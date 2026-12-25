@@ -17,6 +17,7 @@ from agora.core.notify import notify
 from .models import AuditEntry, GroundSession
 
 HEX64 = re.compile(r"[0-9a-f]{64}")
+STEP_KINDS = frozenset(f"neutralground.{k}" for k in ("proposed", "opened", "export_requested", "export_released"))
 BOTH = "you belong to both groups, so you cannot decide for either one; ask another admin"
 
 
@@ -190,7 +191,11 @@ def room_link(session_id: str) -> dict:
 
 def notify_admins(db: Session, group_ids: list[str], kind: str, title: str, data: dict,
                   skip: set[str] | None = None) -> None:
-    """No names in the text: a notification may show on a locked phone."""
+    """No names in the text: a notification may show on a locked phone. The module that opened a managed room tells its
+    members about each step itself, with a link to where they can act."""
+    room = db.get(GroundSession, data["session_id"])
+    if room is not None and room.managed and kind in STEP_KINDS:
+        return
     data = {**data, **room_link(data["session_id"])}
     for uid in sorted({u for g in group_ids for u in admin_ids(db, g)} - (skip or set())):
         notify(db, uid, kind, title, "", data)

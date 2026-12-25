@@ -143,7 +143,7 @@ def accept_session(db: Session, session_id: str, user_id: str, group_id: str | N
     from agora.modules.moderation import api as mod_api
 
     if mod_api.is_blocked(db, s.opened_by, user_id):
-        raise Forbidden("blocked")
+        raise Conflict("this proposal cannot be accepted")  # never says that someone blocked them
     s.group_b_id, s.accepted_b_by = side, user_id
     audit(db, s.id, user_id, "accepted", group_id=side)
     provider = get_provider()

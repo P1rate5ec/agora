@@ -109,3 +109,17 @@ def tick(db: Session, now: datetime | None = None) -> dict[str, int]:
     with each_item(db, "tally purge"):
         _purge(db, now)
     return {"sent": len(new), "looked_at": len(due)}
+
+
+def purge_expired(db: Session, now: datetime | None = None) -> int:
+    """The deleting half of `tick`: nothing is sent out, and questions that still run are left alone."""
+    now = rules.aware(now or utcnow())
+    over = db.execute(select(TallyQuestion.id).where(
+        TallyQuestion.next_look_at <= now, (TallyQuestion.status != "open") | (TallyQuestion.expires_at <= now))
+        .order_by(TallyQuestion.next_look_at).limit(BATCH)).scalars().all()
+    for qid in over:
+        with each_item(db, "tally end"):
+            look(db, qid, now)
+    with each_item(db, "tally purge"):
+        _purge(db, now)
+    return len(over)

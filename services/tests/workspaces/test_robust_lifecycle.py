@@ -111,6 +111,35 @@ def test_failed_wipe_is_retried_until_the_server_is_gone(db, team, pay, vps, mon
     assert ws.state == "ended" and not vps.instances and not vps.snapshots and ws.live_key is None
 
 
+def test_an_ended_server_is_destroyed_while_the_module_is_off(db, team, pay, vps, monkeypatch):
+    from agora import jobs
+    from agora.core import release
+
+    ws = running(db, team, pay)
+    ending.request_end(db, ws, team["admin"].id)
+    ending.confirm_end(db, ws, team["admin"].id, "Lab Group")
+    monkeypatch.setenv("AGORA_FEATURE_WORKSPACES", "off")
+    release.reload()
+    try:
+        sideeffects.drain(db)
+        assert ws.state == "ending" and vps.instances  # the ordinary route is held
+        found = {j.name: j for j in jobs.all_jobs()}
+        assert not release.job_allowed(found["workspaces.tick"])
+        assert release.job_allowed(found["workspaces.finish_ended"])
+        found["workspaces.finish_ended"].run(db, T0 + DAY)
+        assert ws.state == "ended" and not vps.instances and not vps.snapshots
+    finally:
+        monkeypatch.undo()
+        release.reload()
+
+
+def test_the_protective_job_leaves_live_workspaces_alone(db, team, pay, vps):
+    ws = running(db, team, pay)
+    before = (ws.state, ws.paid_until, len(vps.instances))
+    assert lifecycle.finish_ended(db, T0 + 90 * DAY) == 0
+    assert (ws.state, ws.paid_until, len(vps.instances)) == before
+
+
 def test_ending_can_be_withdrawn_and_an_old_vote_then_does_nothing(db, team, pay, vps):
     ws = running(db, team, pay)
     a = team["admin"].id

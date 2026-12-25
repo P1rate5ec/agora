@@ -242,3 +242,18 @@ def tick(db: Session, now: datetime | None = None) -> int:
         devices.sweep(db, now)
     db.flush()
     return len(ids)
+
+
+def finish_ended(db: Session, now: datetime | None = None) -> int:
+    """Finish what was already decided: destroy the servers of workspaces that a group ended, and cut off devices that
+    were revoked. Runs while the module is off too (core.release.ALWAYS_JOBS). It never bills, rents or ends anything."""
+    from agora.jobs import each_item
+
+    now = now or datetime.now(UTC)
+    ids = list(db.scalars(select(Workspace.id).where(Workspace.state == "ending").order_by(Workspace.id)))
+    for wid in ids:
+        with each_item(db, f"workspace wipe {wid}"):
+            ending.finish_wipe(db, db.get(Workspace, wid), now)
+    with each_item(db, "workspace devices"):
+        devices.sweep(db, now)
+    return len(ids)

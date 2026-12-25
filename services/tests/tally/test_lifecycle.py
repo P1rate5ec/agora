@@ -85,3 +85,31 @@ def test_turning_ai_off_removes_drafts(client, db, make_user):
     events.publish(db, "group.ai_policy_changed", {"group_id": gids[0], "ai_policy": "humans_only"})
     db.commit()
     assert inbox(client, members[0], gids[0])[0]["ai_draft"] is None
+
+
+def test_raw_answers_go_on_time_while_the_module_is_off(client, db, make_user, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func, select
+
+    from agora import jobs
+    from agora.core import release
+    from agora.modules.tally.models import TallyAnswer, TallyQuestion
+    from tests.tally import helpers as t
+
+    asker, members, gids = t.world(db, make_user)
+    qid = t.ask(client, db, asker)
+    t.respond(client, members[0], gids[0], **t.COUNT)
+    monkeypatch.setenv("AGORA_FEATURE_TALLY", "off")
+    release.reload()
+    try:
+        job = next(j for j in jobs.all_jobs() if j.name == "tally.purge_expired")
+        assert release.job_allowed(job) and not release.job_allowed(next(j for j in jobs.all_jobs() if j.name == "tally.tick"))
+        count = select(func.count()).select_from(TallyAnswer)
+        job.run(db, datetime.now(UTC) + timedelta(days=2))
+        assert db.execute(count).scalar_one() == 1 and db.get(TallyQuestion, qid).status == "open"  # not over yet
+        job.run(db, datetime.now(UTC) + timedelta(days=40))
+        assert db.execute(count).scalar_one() == 0 and db.get(TallyQuestion, qid).status != "open"
+    finally:
+        monkeypatch.undo()
+        release.reload()

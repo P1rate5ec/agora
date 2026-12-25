@@ -62,6 +62,7 @@ export interface Next { title: string; text: string; mine: boolean }
 export function nextStep(r: Room, runs: Run[]): Next {
   const them = other(r)?.name ?? "the other group";
   const say = (mine: boolean, title: string, text: string): Next => ({ mine, title, text });
+  if (r.managed && (r.status === "proposed" || r.status === "failed")) return say(false, "Continue where you agreed on this room", "Your groups set it up from another part of Agora.");
   if (r.status === "proposed") {
     if (r.waiting_for_me.includes("accept")) return say(true, "Your answer is needed", "Read what the room is for, then accept or decline.");
     return r.my_group_ids.includes(r.group_a_id)
@@ -75,6 +76,7 @@ export function nextStep(r: Room, runs: Run[]): Next {
   if (r.status === "wiping") return say(false, "The room is closed and is being wiped", "Nothing can be added or taken out any more.");
   if (r.status === "wiped") return say(false, "This room is gone", "Its files and results were deleted. The log below stays.");
   if (r.status === "cancelled") return say(false, "This proposal was cancelled", "No room was made and no file was stored.");
+  if (r.managed) return say(false, "Continue where you agreed on this room", "Your groups opened it from another part of Agora. Files, programs and signatures are handled there.");
   if (r.waiting_for_me.includes("approve")) return say(true, "A program needs your approval", "Read it under Programs before you decide.");
   if (r.waiting_for_me.includes("sign")) return say(true, "A result needs your signature", "It can leave the room only when both groups sign.");
   if (runs.some(isLive)) return say(false, "A program is running", "This page updates by itself.");

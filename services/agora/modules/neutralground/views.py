@@ -37,13 +37,16 @@ def status_of(s: GroundSession) -> str:
 
 
 def _result_labels(runs: Iterable[GroundRun]) -> dict[str, dict]:
-    """{export_id: {"name", "size", "run_id"}} of run outputs, the name only when both groups agreed on it before."""
+    """{export_id: {"name", "size", "run_total", "run_id"}} of run outputs, the name only when both groups agreed on it
+    before. Before release only a band of the run's total size is shown: one band per file could spell something."""
     out = {}
     for r in runs:
         agreed = set(r.output_files or [])
+        total = sum(o.get("size") or 0 for o in r.outputs or [])
         for n, o in enumerate(r.outputs or [], 1):
             out[o.get("export_id")] = {"name": o["name"] if o["name"] in agreed else f"Result {n}",
-                                       "real_name": o["name"], "size": o.get("size"), "run_id": r.id}
+                                       "real_name": o["name"], "size": o.get("size"), "run_total": total,
+                                       "run_id": r.id}
     return out
 
 
@@ -62,7 +65,7 @@ def export_view(e: ExportRequest, labels: dict[str, dict], viewer_id: str | None
     return {"export_id": e.id, "session_id": e.session_id, "run_id": e.run_id,
             "requested_by": e.requested_by if viewer_id in (None, e.requested_by) else None,
             "artifact_name": name, "sha256": None if hidden else e.sha256, "summary": e.summary, "status": e.status,
-            "size": None if hidden else size, "size_band": size_band(size) if out else None,
+            "size": None if hidden else size, "size_band": size_band(out["run_total"]) if out else None,
             "downloadable": bool(e.status == "released" and out and room_open), "signed_by_groups": _signed(e.signatures),
             "seal_id": e.seal_id, "released_at": iso(e.released_at), "created_at": iso(e.created_at)}
 
@@ -121,7 +124,8 @@ def _session_view(s: GroundSession, items: list[ManifestItem], exports: list[Exp
                   viewer_group: str | None, is_agent: bool, cfg: Any) -> dict:
     my_groups = [g for g in sides(s) if g in mine] or ([viewer_group] if viewer_group else [])
     admin_of = [g for g in my_groups if mine.get(g) == "admin"] if not is_agent else []
-    decide = admin_of[0] if len(admin_of) == 1 and len(my_groups) == 1 else None
+    # A managed room is decided in the module that opened it (router._own_room), so nothing waits for anyone here.
+    decide = admin_of[0] if len(admin_of) == 1 and len(my_groups) == 1 and not s.managed else None
     invited = bool(user_id) and s.status == "proposed" and s.invited_user_id == user_id
     labels = _result_labels(runs)
     counts, staged = {g: 0 for g in sides(s)}, {g: 0 for g in sides(s)}
@@ -172,7 +176,8 @@ def _coarse_ms(ms: int | None) -> int | None:
 
 
 def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[str], room_open: bool) -> dict:
-    """For members: outputs masked until released, the running time in steps of ten seconds."""
+    """For members: outputs masked until released, the running time in steps of ten seconds. The program picks its exit
+    code, so a code other than 0 is not passed on: the status already says that it failed."""
     side = next(iter(sorted((r.approvals or {}).items(), key=lambda kv: str(kv[1].get("at")))), (None, {}))[0]
     labels = _result_labels([r])
     command = ["python", "program.py", *r.command[4:]] if r.program else r.command
@@ -185,7 +190,7 @@ def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[st
                                               "signed_by_groups")} | {"name": v["artifact_name"]})
     return {"run_id": r.id, "session_id": r.session_id, "proposed_by_group": side,
             "requested_by": r.requested_by if side in my_groups else None, "command": command, "program": r.program,
-            "summary": r.summary, "status": r.status, "exit_code": r.exit_code, "duration_ms": _coarse_ms(r.duration_ms),
+            "summary": r.summary, "status": r.status, "exit_code": 0 if r.exit_code == 0 else None, "duration_ms": _coarse_ms(r.duration_ms),
             "timeout_s": r.timeout_s, "output_files": r.output_files, "approved_by_groups": _signed(r.approvals),
             "info": {k: v for k, v in (r.info or {}).items() if k in ("image", "limits", "note")},
             "outputs": outputs, "created_at": iso(r.created_at), "started_at": iso(r.started_at)}

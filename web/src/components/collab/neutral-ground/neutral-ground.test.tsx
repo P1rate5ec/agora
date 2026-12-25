@@ -226,6 +226,20 @@ describe("an open room", () => {
   });
 });
 
+describe("a room another part of Agora opened", () => {
+  it("can be followed and wiped here, and nothing else", async () => {
+    const r = await ng.room("ng_open");
+    vi.spyOn(ng, "room").mockResolvedValue({ ...r, managed: true, decides_for: null, waiting_for_me: [] });
+    await openRoom();
+    expect(screen.getByText("Continue where you agreed on this room")).toBeInTheDocument();
+    for (const name of ["Approve and run", "Sign", "Propose a program"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Add files")).not.toBeInTheDocument();
+    expect(screen.queryByText("Have both groups sign another file")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Only an admin of your group can/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wipe now" })).toBeInTheDocument();
+  });
+});
+
 describe("words", () => {
   it("makes names the room accepts and sizes people read", () => {
     expect(roomName("Résumé données.csv")).toBe("Resume_donnees.csv");

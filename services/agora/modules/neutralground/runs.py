@@ -142,7 +142,7 @@ def _output_names(names: list[str] | None, limit: int) -> list[str] | None:
     return clean
 
 
-def _get_run(db: Session, run_id: str, user_id: str) -> tuple[GroundRun, GroundSession]:
+def get_run(db: Session, run_id: str, user_id: str) -> tuple[GroundRun, GroundSession]:
     r = db.get(GroundRun, run_id)
     if r is None:
         raise NotFound("run not found")
@@ -155,7 +155,7 @@ def _get_run(db: Session, run_id: str, user_id: str) -> tuple[GroundRun, GroundS
 
 
 def _proposed(db: Session, run_id: str, user_id: str) -> tuple[GroundRun, GroundSession, str]:
-    r, s = _get_run(db, run_id, user_id)
+    r, s = get_run(db, run_id, user_id)
     side = decider_side(db, s, user_id)
     s = lock_session(db, s.id)
     db.refresh(r)

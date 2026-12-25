@@ -29,6 +29,14 @@ def tick(db: Session, now: datetime | None = None) -> int:
     return lifecycle.tick(db, now)
 
 
+def finish_ended(db: Session, now: datetime | None = None) -> int:
+    """Job, also while the module is off: finish wipes a group asked for and cut off revoked devices."""
+    return lifecycle.finish_ended(db, now)
+
+
+PERIODIC_JOBS = [("workspaces.finish_ended", finish_ended, 300)]
+
+
 def export_user_data(db: Session, user_id: str) -> dict:
     """What Agora holds about this user for workspaces (never workspace contents: Agora cannot read them)."""
     def rows(q: Select) -> list:

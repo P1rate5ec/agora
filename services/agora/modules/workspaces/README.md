@@ -179,6 +179,8 @@ address must be allowed in the web app's `connect-src` and in the storage server
   `storage_get(db, group_id, workspace_id, key) -> bytes`, `storage_delete(db, group_id, workspace_id, key)`:
   raise `LookupError` without a live workspace of that group, `storage.QuotaExceeded` / `storage.StorageError` otherwise.
 - `tick(db, now=None) -> int`
+- `finish_ended(db, now=None) -> int` (job, also while the module is off: finishes wipes a group asked for, cuts off
+  revoked devices; never bills or rents)
 - `delete_user_data(db, user_id)`
 - `export_user_data(db, user_id) -> dict` (keys, export requests, actions; never workspace contents)
 

@@ -68,7 +68,8 @@ Limits: 5 questions per member per day (withdrawing does not give one back). Que
 ## api.py
 - `ask_question(db, asker_id, text, tags=None, k=3, wording_ok=False) -> str`
 - `tally_for(db, question_id, asker_id) -> dict`
-- `tick(db, now=None)` (job), `export_user_data`, `delete_user_data`
+- `tick(db, now=None)` (job), `purge_expired(db, now=None)` (job, hourly, also while the module is off: ends questions
+  that are over and deletes their raw answers), `export_user_data`, `delete_user_data`
 
 ## Events
 Publishes `notify`: `tally.question` (group admins), `tally.released`, `tally.ended` (asker). Consumes `user.deleted`

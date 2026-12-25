@@ -34,4 +34,10 @@ def delete_user_data(db: Session, user_id: str) -> None:
     lifecycle.delete_user_data(db, user_id)
 
 
-PERIODIC_JOBS = [("tally.tick", tick, 60)]
+def purge_expired(db: Session, now: datetime | None = None) -> int:
+    """Worker job, also while the module is off (core.release.ALWAYS_JOBS): end questions whose time is up and delete
+    their raw answers, and clear old inbox rows."""
+    return releases.purge_expired(db, now)
+
+
+PERIODIC_JOBS = [("tally.tick", tick, 60), ("tally.purge_expired", purge_expired, 3600)]

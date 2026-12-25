@@ -30,7 +30,7 @@ export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reloa
                 <StatusTag status={e.status} label={RESULT_WORD[e.status]} />
               </div>
               <p className="small muted">{e.run_id ? <>From the program “{from(e) || e.summary}”</> : <>{e.summary || "No description"}. This file is not stored in the room.</>}
-                {e.size !== null ? ` · ${fileSize(e.size)}` : e.size_band ? ` · ${e.size_band}` : ""}</p>
+                {e.size !== null ? ` · ${fileSize(e.size)}` : e.size_band ? ` · all results of this program together: ${e.size_band}` : ""}</p>
               {open && <p className="small">Still to sign: {waiting.join(" and ")}.</p>}
               {open && room.decides_for && (
                 <div className="row">
@@ -53,7 +53,7 @@ export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reloa
         })}
       </ul>
       {room.status === "open" && room.exports.some((e) => e.status === "pending") && <NoSay room={room} what="sign results" />}
-      {room.status === "open" && <OtherFile room={room} reload={reload} />}
+      {room.status === "open" && !room.managed && <OtherFile room={room} reload={reload} />}
     </Part>
   );
 }

@@ -72,6 +72,20 @@ def test_outputs_are_masked_until_both_signed(h, w, ground):
     assert not h.get(w.b, f"/exports/{out['export_id']}")["downloadable"]
 
 
+def test_a_program_cannot_talk_through_its_exit_code_or_its_file_sizes(h, w, ground, db):
+    from agora.modules.neutralground.models import GroundRun
+
+    ground.job = lambda inputs, cmd: {"a.txt": b"x" * 5, "b.txt": b"x" * 150_000}
+    sid = h.room(w)
+    rid = h.propose(w.a, sid, output_files=["a.txt", "b.txt"])["run_id"]
+    h.ok(w.b, f"/runs/{rid}/approve")
+    assert {o["size_band"] for o in h.runs(w.a, sid)[0]["outputs"]} == {"under 1 MB"}  # one band for the whole run
+    r = db.get(GroundRun, rid)
+    r.status, r.exit_code = "failed", 77
+    db.commit()
+    assert h.runs(w.a, sid)[0]["exit_code"] is None and h.runs(w.a, sid)[0]["status"] == "failed"
+
+
 def test_undeclared_names_are_not_shown_and_undeclared_files_are_dropped(h, w, ground):
     ground.job = lambda inputs, cmd: {"patient-7-is-ill.txt": b"1"}
     sid = h.room(w)
@@ -140,8 +154,8 @@ def test_the_one_shot_call_is_for_rooms_a_module_opened(h, w, db):
     api.accept_session(db, s["session_id"], w.b.id)
     assert api.run_job(db, s["session_id"], w.a.id, ["true"])["status"] == "succeeded"
     db.commit()
-    # and in that same room a member's own program still needs the other group
-    assert h.propose(w.a, s["session_id"])["status"] == "proposed"
+    # and in that same room members cannot propose programs of their own
+    assert h.code(w.a, f"/sessions/{s['session_id']}/runs", {"program": "print(1)"}) == 409  # only through that module
 
 
 def test_bad_programs_are_refused(h, w):

@@ -32,7 +32,8 @@ export function Programs({ room, runs, reload }: { room: Room; runs: Run[]; relo
   return (
     <Part title="Programs" id="ng-programs">
       <p className="small muted">
-        {room.run_approval ? "A program runs only after an admin of each group has read and approved it."
+        {room.managed ? "What runs here was agreed where the room was opened."
+          : room.run_approval ? "A program runs only after an admin of each group has read and approved it."
           : "You agreed on a room without approvals: an admin of either group can run a program at once."}{" "}
         It has no internet access and can write only the result files it names.
       </p>

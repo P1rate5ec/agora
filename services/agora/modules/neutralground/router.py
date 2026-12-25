@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
-from agora.core.errors import BadRequest
+from agora.core.errors import BadRequest, Conflict
 from agora.core.groups import groups_of
 from agora.fieldlimits import ID
 from agora.modules.tripwire.api import exports_open
@@ -80,6 +80,15 @@ def _view(db: Session, s: GroundSession, user_id: str) -> dict:
     return views.session_views(db, [s], user_id)[0]
 
 
+def _own_room(db: Session, session_id: str, user_id: str) -> None:
+    """Rooms that another module opened (Score) are driven there: its agreement decides what enters, runs and leaves,
+    and signing here would go around its checks. Reading, cancelling and wiping stay possible here."""
+    s = load_session(db, session_id)
+    side_of(db, s, user_id)
+    if s.managed:
+        raise Conflict("another part of Agora opened this room for both groups; continue there")
+
+
 @router.post("/sessions")
 def open_session(body: OpenIn, db: DB, me: Human) -> dict:
     s = service.open_session(db, body.group_a_id, body.group_b_id or "", me.user_id, body.purpose, body.meta,
@@ -110,6 +119,8 @@ def get_session(session_id: str, db: DB, me: Me) -> dict:
 
 @router.post("/sessions/{session_id}/accept")
 def accept(session_id: str, db: DB, me: Human, body: AcceptIn | None = None) -> dict:
+    if not is_invited(load_session(db, session_id), me.user_id):
+        _own_room(db, session_id, me.user_id)
     s = service.accept_session(db, session_id, me.user_id, body.group_id if body else None)
     return _view(db, s, me.user_id)
 
@@ -124,28 +135,33 @@ def cancel(session_id: str, db: DB, me: Human) -> dict:
 
 @router.post("/sessions/{session_id}/manifest")
 def manifest(session_id: str, body: ManifestIn, db: DB, me: Me) -> dict:
+    _own_room(db, session_id, me.user_id)
     files.submit_manifest(db, session_id, body.group_id, me.user_id, [i.model_dump() for i in body.items])
     return _view(db, load_session(db, session_id), me.user_id)
 
 
 @router.delete("/sessions/{session_id}/manifest/{item_id}")
 def remove_file(session_id: str, item_id: str, db: DB, me: Me) -> dict:
+    _own_room(db, session_id, me.user_id)
     return _view(db, files.remove_item(db, session_id, item_id, me.user_id), me.user_id)
 
 
 @router.post("/sessions/{session_id}/exports", dependencies=[Depends(exports_open)])
 def request_export(session_id: str, body: ExportIn, db: DB, me: Me) -> dict:
+    _own_room(db, session_id, me.user_id)
     e = exports.request_export(db, session_id, me.user_id, body.artifact_name, body.sha256, body.summary)
     return views.export_dict(db, e, me.user_id)
 
 
 @router.post("/exports/{export_id}/sign", dependencies=[Depends(exports_open)])
 def sign(export_id: str, db: DB, me: Human) -> dict:
+    _own_room(db, exports.get_export(db, export_id, me.user_id)[1].id, me.user_id)
     return views.export_dict(db, exports.sign_export(db, export_id, me.user_id), me.user_id)
 
 
 @router.post("/exports/{export_id}/decline", dependencies=[Depends(exports_open)])
 def decline_export(export_id: str, db: DB, me: Human) -> dict:
+    _own_room(db, exports.get_export(db, export_id, me.user_id)[1].id, me.user_id)
     return views.export_dict(db, exports.decline_export(db, export_id, me.user_id), me.user_id)
 
 
@@ -186,6 +202,7 @@ async def _body(request: Request, cap: int) -> bytes:
 async def stage_input(session_id: str, request: Request, db: DB, me: Me,
                       group_id: str = Query(..., max_length=ID), name: str = Query(..., max_length=256)) -> dict:
     """Raw request body = the file's bytes (application/octet-stream)."""
+    await run_in_threadpool(_own_room, db, session_id, me.user_id)
     await run_in_threadpool(files.check_upload, db, session_id, group_id, me.user_id)
     data = await _body(request, ng_settings().max_input_mb * 1024 * 1024)
     return await run_in_threadpool(files.stage_input, db, session_id, group_id, me.user_id, name, data)
@@ -195,6 +212,7 @@ async def stage_input(session_id: str, request: Request, db: DB, me: Me,
 def propose_run(session_id: str, body: RunIn, db: DB, me: Human) -> dict:
     """Propose a program. It runs once an admin of the other group approved it (at once when the session was agreed
     without approvals); follow it with `GET .../runs`."""
+    _own_room(db, session_id, me.user_id)
     return _run_view(db, runs.propose_run(
         db, session_id, me.user_id, command=body.command, program=body.program, args=body.args, summary=body.summary,
         timeout_s=body.timeout_s, output_files=body.output_files), me.user_id)
@@ -206,11 +224,13 @@ def _run_view(db: Session, r: GroundRun, user_id: str) -> dict:
 
 @router.post("/runs/{run_id}/approve")
 def approve_run(run_id: str, db: DB, me: Human) -> dict:
+    _own_room(db, runs.get_run(db, run_id, me.user_id)[1].id, me.user_id)
     return _run_view(db, runs.approve_run(db, run_id, me.user_id), me.user_id)
 
 
 @router.post("/runs/{run_id}/decline")
 def decline_run(run_id: str, db: DB, me: Human) -> dict:
+    _own_room(db, runs.get_run(db, run_id, me.user_id)[1].id, me.user_id)
     return _run_view(db, runs.decline_run(db, run_id, me.user_id), me.user_id)
 
 
@@ -223,6 +243,7 @@ def list_runs(session_id: str, db: DB, me: Me, limit: Limit = 200, offset: Offse
 
 @router.get("/exports/{export_id}/content", dependencies=[Depends(exports_open)])
 def export_content(export_id: str, db: DB, me: Me) -> Response:
+    _own_room(db, exports.get_export(db, export_id, me.user_id)[1].id, me.user_id)
     name, data = exports.released_output(db, export_id, me.user_id)
     safe = name.replace("/", "_").replace('"', "")
     return Response(content=data, media_type="application/octet-stream",

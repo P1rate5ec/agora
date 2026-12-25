@@ -42,7 +42,7 @@ export function HonestNote({ className = "notice" }: { className?: string }) {
 
 /** Why this member sees no buttons, when they have no say. */
 export function NoSay({ room, what }: { room: Room; what: string }) {
-  if (room.decides_for) return null;
+  if (room.decides_for || room.managed) return null;
   return (
     <p className="small muted">
       {room.my_group_ids.length > 1 ? `You are in both groups, so you cannot ${what} for either of them.` : `Only an admin of your group can ${what}.`}

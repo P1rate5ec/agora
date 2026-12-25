@@ -29,7 +29,7 @@ export function Files({ room, runs, reload }: { room: Room; runs: Run[]; reload:
                   <span className="small muted">{f.in_room ? fileSize(f.size) : "listed, not in the room yet: add the same file again"}
                     {room.my_group_ids.length > 1 ? ` · ${sideName(room, f.group_id)}` : ""}{f.name_shared ? " · name shown to the other group" : ""}</span>
                 </span>
-                {room.status === "open" && <ConfirmButton label={`Remove ${f.name}`} yesLabel="Remove" disabled={running || busy !== null}
+                {room.status === "open" && !room.managed && <ConfirmButton label={`Remove ${f.name}`} yesLabel="Remove" disabled={running || busy !== null}
                   question={waiting ? "Remove this file? Proposed programs then need a new approval." : "Remove this file from the room?"}
                   onConfirm={async () => { await act("remove", () => ng.removeFile(room.session_id, f.item_id)); }} />}
               </li>
@@ -37,7 +37,7 @@ export function Files({ room, runs, reload }: { room: Room; runs: Run[]; reload:
           </ul>
         )}
       </div>
-      {room.status === "open" && <AddFiles room={room} files={files} disabled={running} waiting={waiting} reload={reload} onError={setError} />}
+      {room.status === "open" && !room.managed && <AddFiles room={room} files={files} disabled={running} waiting={waiting} reload={reload} onError={setError} />}
       {running && <p className="small muted">Files cannot change while a program runs.</p>}
       <Problem text={error} />
       <div>

@@ -137,7 +137,8 @@ def test_blocks(h, w, db):
     db.add(Block(blocker_id=w.b.id, blocked_id=w.a.id))
     db.commit()
     sid = h.ok(w.a, "/sessions", {"group_a_id": w.ga.id, "group_b_id": w.gb.id})["session_id"]
-    assert h.code(w.b, f"/sessions/{sid}/accept") == 403
+    refused = h.call("POST", w.b, f"/sessions/{sid}/accept")
+    assert refused.status_code == 409 and "block" not in refused.text  # it does not say why
     assert h.ok(w.b2, f"/sessions/{sid}/accept")["status"] == "open"  # another admin may
 
 

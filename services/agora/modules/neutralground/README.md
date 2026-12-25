@@ -37,7 +37,7 @@ arrives and before a program starts: one given by somebody who is no longer an a
 admins are told. AI agents cannot decide.
 
 ### What members see of a result before release
-A rough size, and the name only if both groups agreed on it before (`output_files`); otherwise "Result N". The exact
+The rough size of all the results of the run together, and the name only if both groups agreed on it before (`output_files`); otherwise "Result N". The exact
 size, hash and name come with the release, the running time in steps of ten seconds. A program that saw both sides' files could
 otherwise tell something through them. Signers therefore decide on the program they read, not on a preview.
 Sessions made by other modules through `api.py` get the real values: never show those to members before release.
@@ -103,6 +103,8 @@ Settings (`config.py`, prefix `AGORA_NEUTRALGROUND_`): `PROVIDER`, `DOCKER_BIN`,
 - `open_session(db, group_a_id, group_b_id, opened_by, purpose, meta) -> dict`: a `managed` room for a module whose own
   two-sided agreement fixes what runs. `accept_session`, `session_status`, `submit_manifest`, `stage_input`,
   `request_export`, `sign_export`, `export_is_released`, `wipe`, `expire_due`, `list_runs`, `released_output`.
+  In a managed room members can only read, cancel and wipe through this module's own routes (409 otherwise), and the
+  opening module announces the steps itself.
 - `run_job(db, session_id, user_id, command, summary="", timeout_s=None) -> dict`: runs at once, in the caller's
   transaction. Only in managed rooms or rooms agreed without approvals; otherwise 403.
 - `sealed_job(inputs, command, *, purpose, timeout_s=None) -> dict` (`oneshot.py`): provision, stage, run once, read
