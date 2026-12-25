@@ -100,6 +100,47 @@ old_copy; touch "$work/unhealthy"
 check "--force goes on although unhealthy (and going back says so)" refused --from "$work/package" --force
 check "  with a new copy, not the old one" test ! -e "$last/volumes/agora_demo/marker"
 
+# ---- an update that was cut off
+cut_off() {  # cut_off <step>: what is on disk when the machine stopped at that step
+  old_copy; rm -rf "$last"; mkdir -p "$last/settings/infra" "$last/volumes/agora_demo"
+  echo before >"$last/volumes/agora_demo/data"; echo half-migrated >"$work/vol/data"
+  cp "$repo/infra/.env" "$last/settings/infra/.env"; echo "DOMAIN=half.written" >"$repo/infra/.env"; echo "$1" >"$last/step"; echo x >"$last/ballast"
+}
+stepped() { [ "$(cat "$last/step")" = "$1" ]; }
+cut_off started
+check "a new update refuses while one is unfinished" refused --from "$work/package"
+check "  and keeps the copy" test "$(cat "$last/volumes/agora_demo/data")" = before
+check "--recover goes back" update --recover
+check "  data from before" test "$(cat "$work/vol/data")" = before
+check "  settings from before" grep -qx DOMAIN=agora.test "$repo/infra/.env"
+check "  finished" stepped went-back
+check "  room given back" test ! -e "$last/ballast"
+cut_off going-back-from-started; echo half >"$work/vol/data"
+check "cut off while going back: --recover does it again" update --recover
+check "  data from before" test "$(cat "$work/vol/data")" = before
+cut_off stopped; echo untouched >"$work/vol/data"; echo half >"$last/volumes/agora_demo/data"
+check "cut off while copying: --recover" update --recover
+check "  leaves the data alone, the copy was not whole" test "$(cat "$work/vol/data")" = untouched
+old_copy
+check "--recover after a finished update changes nothing" update --recover
+check "  copy kept" kept
+cut_off started
+check "--recover waits its turn while an update runs" sh -c '! flock "$1/rollback/lock" bash "$2/update.sh" --recover >"$1/out" 2>&1' _ "$work" "$small"
+check "  nothing changed" stepped started
+cp "$last/settings/infra/.env" "$repo/infra/.env"
+mkdir -p "$work/sys/run/systemd/system"; : >"$work/systemctl.log"; old_copy
+check "an update with systemd" update --from "$work/package"
+check "  switches the recovery timer on" grep -q "enable --now agora-update-recover.timer" "$work/systemctl.log"
+check "  and off at the end" sh -c 'tail -n 1 "$1" | grep -q "disable --now agora-update-recover.timer"' _ "$work/systemctl.log"
+check "  it runs a copy outside the code, on this folder" grep -q "AGORA_SMALL_DIR=$small" "$work/sys/etc/systemd/system/agora-update-recover.service"
+check "  which goes back" sh -c 'echo started >"$1/last/step"; AGORA_SMALL_DIR="$2" bash "$1/recover.sh" --recover >/dev/null && grep -qx went-back "$1/last/step"' _ "$work/rollback" "$small"
+rm -rf "$work/sys/run"
+# A step that cannot be written (disk full) leaves the old one: an empty one would read as "no copy here".
+if [ -c /dev/full ]; then
+  old_copy; ln -s /dev/full "$last/.step"
+  check "disk full: the step on disk is never empty" sh -c 'UPDATE_CONFIRM=rollback bash "$1/update.sh" --rollback >/dev/null 2>&1; test -s "$2/step"' _ "$small" "$last"
+fi
+
 # ---- removal after a week
 expire="$work/sys/usr/local/sbin/agora-rollback-expire"
 age() { touch -d "$1 days ago" "$last/since"; }

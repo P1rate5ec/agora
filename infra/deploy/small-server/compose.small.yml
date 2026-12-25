@@ -5,10 +5,13 @@
 # media storage (MinIO), Caddy and a mail catcher.
 # NOT here: video calls (Jitsi needs public UDP 10000 and about 1.5 GB more), the self-hosted embedding model
 # (word matching instead; about 1 GB more), the money test rails and the analysis sandbox.
-# Every service has a memory cap; they add up to 7.0 GiB. Measured use is in README.md.
+# Every service has a memory cap; they add up to 7.8 GiB (the one-shot migration aside), measured use to about 3.7 GiB
+# (README.md). test/config-test.sh checks this file: caps, logs, ports, digests, database connections.
 services:
   agora-db:
     mem_limit: 512m
+    # 60 connections: API 20, worker 8, sign-in service 15, the rest for the migration, the backup and a person. Each
+    # service's own limit is set below; their defaults add up to 160, and then the slowest one to ask gets an error.
     command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60"]
   agora-redis:
     mem_limit: 64m
@@ -20,6 +23,8 @@ services:
     image: agora/api:${AGORA_IMAGE_TAG:-small}
     mem_limit: 640m
     environment:
+      AGORA_DB_POOL_SIZE: "8"
+      AGORA_DB_MAX_OVERFLOW: "12"
       AGORA_VIDEO_CALLS: "0"  # no video service on this server (see the top): no call links
     # Keeps the per-member keys (AGORA_KEY_DIR=/app/.cache/agora-keys) across restarts and updates.
     volumes: [agora-keys:/app/.cache]
@@ -28,6 +33,8 @@ services:
     mem_limit: 448m
     environment:
       AGORA_WORKER_THREADS: "2"
+      AGORA_DB_POOL_SIZE: "4"
+      AGORA_DB_MAX_OVERFLOW: "4"
       AGORA_VIDEO_CALLS: "0"
     volumes: [agora-keys:/app/.cache]
   web:
@@ -36,6 +43,7 @@ services:
   keycloak:
     mem_limit: 768m
     environment:
+      KC_DB_POOL_MAX_SIZE: "15"
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=15"
   zulip-db:
     mem_limit: 384m
@@ -89,6 +97,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "5"}}
     profiles: [proxy]
     mem_limit: 64m
     environment: {MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1", MP_MAX_MESSAGES: "2000"}

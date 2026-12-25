@@ -311,6 +311,8 @@ job_compose() {
       -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
       caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null | python3 "$ROOT/infra/caddy/test/check_sites.py" || return 1
   fi
+  # The small server in every mode: ports, digests, memory caps, logs, database connections, "Connect your AI" addresses.
+  "$ROOT/infra/deploy/small-server/test/config-test.sh" || return 1
   # The chat engine's e-mail template override is mounted over the engine's own folder: it must come from the pinned
   # engine version (a set generated from another release can break e-mails).
   local zv bv

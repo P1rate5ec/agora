@@ -292,6 +292,10 @@ Chat: the same with `zulip`, `zulip-db`, `zulip` (database) and `chat.dump`. Fee
 `feed.dump`, and start all three. Uploads stay in place.
 
 ### Agora itself: every upgrade
+Small server: only `sudo infra/deploy/small-server/update.sh`. It backs up, migrates, checks and goes back by itself, also
+after a restart half way ([its README](../infra/deploy/small-server/README.md), Update and "If something breaks"). The rest of
+this section is for other set-ups.
+
 Do the "once" steps below first if this server has not had them (the edge network one replaces the `up` here). From
 `infra/`, after pulling the new code:
 ```

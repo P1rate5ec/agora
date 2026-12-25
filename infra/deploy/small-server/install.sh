@@ -32,6 +32,8 @@ docker compose version >/dev/null 2>&1 || { echo "missing: the docker compose v2
 say "checks"
 mem_kb="$(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
 [ "${mem_kb:-0}" -lt 7500000 ] && echo "WARNING: $((mem_kb / 1024)) MiB of memory. This set is sized for 8 GB."
+swap_kb="$(awk '/SwapTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+[ "${swap_kb:-0}" -lt 2000000 ] && echo "WARNING: less than 2 GB of swap: building an update here can run out of memory. README.md, Install, has the four commands."
 disk_kb="$(df -Pk /var/lib/docker 2>/dev/null | awk 'NR==2 {print $4}')"
 [ -n "$disk_kb" ] && [ "$disk_kb" -lt 25000000 ] && echo "WARNING: $((disk_kb / 1048576)) GiB free for Docker; images and data need about 25 GiB."
 
@@ -40,9 +42,10 @@ say "settings (infra/.env; values never printed)"
 ./scripts/gen-secrets.sh >/dev/null   # adds settings new since the last run; keeps every existing value
 chmod 600 .env
 get() { sed -n "s/^$1=//p" "${2:-.env}" | tail -1; }
-set_kv() { local f="$1" k="$2" v="$3" tmp; touch "$f"; tmp="$(mktemp)"
+# Moved into place whole: a full disk or a restart in the middle must not leave half a file of secrets.
+set_kv() { local f="$1" k="$2" v="$3" tmp; [ -e "$f" ] || (umask 077; : >"$f"); tmp="$(mktemp "$(dirname "$f")/.env.XXXXXX")"
   awk -v k="$k" -v v="$v" 'BEGIN{d=0} index($0, k "=") == 1 {if(!d) print k "=" v; d=1; next} {print} END{if(!d) print k "=" v}' "$f" >"$tmp"
-  cat "$tmp" >"$f"; rm -f "$tmp"; }
+  chmod --reference="$f" "$tmp"; chown --reference="$f" "$tmp" 2>/dev/null || true; mv -f "$tmp" "$f"; }
 ingress="${AGORA_INGRESS:-$(get AGORA_INGRESS)}"; ingress="${ingress:-direct}"
 [[ "$ingress" =~ ^(direct|tunnel)$ ]] || { echo "AGORA_INGRESS must be direct or tunnel" >&2; exit 1; }
 signup="${AGORA_SIGNUP:-$(get AGORA_SIGNUP)}"; signup="${signup:-open}"
@@ -58,6 +61,8 @@ for kv in "DOMAIN=$domain" "AGORA_HOST_PREFIX=$prefix" "AGORA_MAIL_DOMAIN=$maild
           "AGORA_ALLOW_FAKE_PROVIDERS=llm,embeddings,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters,workspace_storage,workspace_mesh,integrations,rosetta"; do
   set_kv .env "${kv%%=*}" "${kv#*=}"
 done
+# Which version this is, for the staff release page (empty from a zip: "unknown").
+set_kv .env AGORA_RELEASE_SHA "$(git -c safe.directory='*' -C .. rev-parse HEAD 2>/dev/null || true)"
 [ -n "${AGORA_TEST_LOGINS:-}" ] && set_kv .env AGORA_TEST_LOGINS "$AGORA_TEST_LOGINS"  # usernames for accounts.sh
 [ -n "$(get ANTHROPIC_API_KEY)" ] && set_kv .env AGORA_ALLOW_FAKE_PROVIDERS "$(get AGORA_ALLOW_FAKE_PROVIDERS | sed 's/^llm,//')"
 # Mail: keep a real relay once it is set; otherwise everything goes to the on-server catcher.
@@ -162,6 +167,12 @@ root=(); [ "$(id -u)" = 0 ] || root=(sudo)
 ${root[@]+"${root[@]}"} "$HERE/backup.sh" expire-timer || echo "WARNING: old update copies are not removed by themselves (above)."
 
 say "health"
+well=0
+for i in $(seq 30); do if "$HERE/health.sh" --services "$domain" >/dev/null 2>&1; then well=1; break; fi; sleep 10; done
 "$HERE/health.sh" "$domain" || true
+if [ "$well" = 0 ]; then
+  echo; echo "INSTALLED, BUT NOT HEALTHY: see FAIL above. Wait five minutes and run $HERE/health.sh; if it still fails, look at" >&2
+  echo "$HERE/dc logs --tail 50 <service>. Running install.sh again is safe." >&2; exit 1
+fi
 echo
 echo "Done. Test logins: $HERE/accounts.txt (this server only). Members sign up at https://${prefix}app.$domain"

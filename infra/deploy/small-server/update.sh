@@ -5,11 +5,13 @@
 #   sudo infra/deploy/small-server/update.sh --from <folder or zip>   the new server package
 #   sudo infra/deploy/small-server/update.sh --rollback         go back after an update that looked fine (within a week);
 #                                                               what members wrote since the update is lost
+#   sudo infra/deploy/small-server/update.sh --recover          only finishes going back when an update was cut off (a reboot,
+#                                                               a killed process); a timer calls it while an update runs
 # Options: --no-backup (go on although the off-server backup is not set up or fails), --force (although Agora is unhealthy now).
 # Members cannot reach Agora from the stop until the end: 3 to 10 minutes. What somebody writes in the last of those
 # minutes, after the new version is up but before the check fails, is lost if it goes back.
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; INFRA="$(cd "$HERE/../.." && pwd)"; REPO="$(cd "$INFRA/.." && pwd)"
+HERE="$(cd "${AGORA_SMALL_DIR:-$(dirname "$0")}" && pwd)"; INFRA="$(cd "$HERE/../.." && pwd)"; REPO="$(cd "$INFRA/.." && pwd)"
 BASE="${AGORA_ROLLBACK_DIR:-/var/lib/agora-rollback}"; ROLL="$BASE/last"
 WORK="$BASE/work"   # the checks before an update write here: the copy of the last update stays until they pass
 HLOG="$ROLL/health.log"
@@ -21,7 +23,10 @@ IMAGES="agora/api agora/web"
 SKIP_VOLUMES=" agora_minio-data agora_agora-keys "
 die() { echo "$*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
-step() { echo "$1" >"$ROLL/step"; }
+# Written beside and moved into place: on a full disk or a power cut the old step stays, never an empty file, which would
+# read as "no copy here" and let the next update delete the only way back.
+step() { echo "$1" >"$ROLL/.step" && [ -s "$ROLL/.step" ] && mv -f "$ROLL/.step" "$ROLL/step"; }
+unfinished() { [ -s "$ROLL/step" ] && case "$(cat "$ROLL/step")" in done|went-back|prepared) return 1 ;; esac; }
 get() { sed -n "s/^$1=//p" "$INFRA/.env" | tail -1; }
 # Whose files these are, asked before any of them is replaced.
 OWNER="$(stat -c %u:%g "$INFRA/docker-compose.yml")"
@@ -84,11 +89,30 @@ data_back() {
   done
 }
 
+# An update can be cut off where nothing here can react: a reboot, a power cut, a killed process. While one runs, a timer
+# (also right after a boot) calls --recover from a copy of this file; it waits for the lock and then goes back.
+recover_timer() {  # recover_timer on|off
+  local units="${AGORA_SYSTEM_ROOT:-}/etc/systemd/system"
+  command -v systemctl >/dev/null && [ -d "${AGORA_SYSTEM_ROOT:-}/run/systemd/system" ] || return 0
+  if [ "$1" = off ]; then systemctl disable --now agora-update-recover.timer >/dev/null 2>&1 || true; return 0; fi
+  # Not started by the timer itself, which stops with it: a copy, because the code under $HERE is being replaced.
+  cp "$HERE/update.sh" "$BASE/recover.sh" && chmod 700 "$BASE/recover.sh" && mkdir -p "$units" || return 1
+  printf '[Unit]\nDescription=Agora: go back when an update was cut off\nAfter=docker.service\nWants=docker.service\n\n[Service]\nType=oneshot\nTimeoutStartSec=infinity\nEnvironment="AGORA_SMALL_DIR=%s" "AGORA_ROLLBACK_DIR=%s"\nExecStart=/bin/bash "%s/recover.sh" --recover\n' \
+    "$HERE" "$BASE" "$BASE" >"$units/agora-update-recover.service"
+  printf '[Unit]\nDescription=Schedule: agora-update-recover, only on while an update runs\n\n[Timer]\nOnActiveSec=5min\nOnBootSec=1min\nOnUnitInactiveSec=5min\n\n[Install]\nWantedBy=timers.target\n' \
+    >"$units/agora-update-recover.timer"
+  systemctl daemon-reload && systemctl enable --now agora-update-recover.timer >/dev/null 2>&1
+}
+
 go_back() {
   local at i
   trap '' INT TERM HUP; set +e
   at="$(sed 's/^going-back-from-//' "$ROLL/step")"   # "going back" itself may have been interrupted: do the same again
   say "going back to the version from before"
+  # A full disk may be why this is happening: give the way back its room first. The copy of the data is only needed when
+  # the new version has run on the data.
+  rm -f "$ROLL/ballast" "$ROLL/new.tar"
+  case "$at" in new-code|stopped) rm -rf "${ROLL:?}/volumes"/* ;; esac
   step "going-back-from-$at"
   case "$at" in started|stopped|done) "$HERE/dc" down --remove-orphans --timeout 60 >/dev/null 2>&1 ;; esac
   code_back || { echo "COULD NOT PUT THE OLD CODE BACK in $REPO"; return 1; }
@@ -103,6 +127,7 @@ go_back() {
     healthy 15 || { echo "THE OLD VERSION AND DATA ARE BACK BUT NOT HEALTHY: look at $HERE/health.sh"; step went-back; return 1; } ;;
   esac
   step went-back
+  recover_timer off
   echo "The version from before is running with the data from before the update."
 }
 failed() {
@@ -126,6 +151,8 @@ put_in() {  # everything that changes something; uses new_code from main
   elif [ -z "${UPDATE_SKIP_BUILD:-}" ]; then
     echo "building Agora's images (20 to 30 minutes on 2 CPUs)"
     "$HERE/dc" build migrate web >"$ROLL/build.log" 2>&1 || { tail -20 "$ROLL/build.log"; false; }
+    # Every build leaves layers behind; keep enough for the next one to be quick, not a full disk after some months.
+    docker builder prune -f --keep-storage 4GB >/dev/null 2>&1 || true
   fi
   "$HERE/dc" pull --quiet --ignore-buildable >/dev/null 2>&1 || echo "note: some engine images could not be fetched now; the start fails if one is missing"
 
@@ -133,6 +160,7 @@ put_in() {  # everything that changes something; uses new_code from main
   step stopped
   "$HERE/dc" stop --timeout 60 >/dev/null 2>&1
   for v in $(volumes); do cp -a --reflink=auto "$(mount_of "$v")" "$ROLL/volumes/$v"; done
+  sync -f "$ROLL"   # on the disk before the new version may touch the data: a power cut must not cost both
   echo "$(du -sh "$ROLL/volumes" | cut -f1) copied"
 
   say "starting the new version (install.sh)"
@@ -148,14 +176,19 @@ main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) from="${2:?--from needs a folder or a zip}"; shift ;;
-      --rollback) back=1 ;; --no-backup) backup=0 ;; --force) force=1 ;;
-      *) sed -n '2,12p' "$0" | cut -c3-; exit 2 ;;
+      --rollback) back=1 ;; --recover) back=2 ;; --no-backup) backup=0 ;; --force) force=1 ;;
+      *) sed -n '2,14p' "$0" | cut -c3-; exit 2 ;;
     esac; shift
   done
   [ "$(id -u)" = 0 ] || die "run it with sudo"
   mkdir -p "$BASE"; chmod 700 "$BASE"
   exec 8>"$BASE/lock"; flock -n 8 || die "another update is running"
 
+  if [ "$back" = 2 ]; then
+    # Nobody holds the lock, so an unfinished step means its update is dead.
+    if unfinished; then go_back; exit $?; fi
+    recover_timer off; exit 0
+  fi
   if [ "$back" = 1 ]; then
     [ -s "$ROLL/step" ] || die "there is no copy to go back to"
     case "$(cat "$ROLL/step")" in
@@ -167,9 +200,7 @@ main() {
     esac
     go_back; exit $?
   fi
-  if [ -s "$ROLL/step" ]; then
-    case "$(cat "$ROLL/step")" in done|went-back|prepared) ;; *) die "An earlier update stopped half way. First run: sudo $HERE/update.sh --rollback" ;; esac
-  fi
+  if unfinished; then die "An earlier update stopped half way. First run: sudo $HERE/update.sh --rollback"; fi
   # Nothing of the last update's copy is touched until this one is sure to go ahead: it may be the only way back.
   rm -rf "$WORK"; mkdir "$WORK"; HLOG="$WORK/health.log"; trap 'rm -rf "$WORK/unpacked"' EXIT
 
@@ -198,7 +229,7 @@ main() {
   echo "ok"
 
   say "backup"
-  if "$HERE/backup.sh" run >"$WORK/backup.log" 2>&1; then tail -1 "$WORK/backup.log"
+  if AGORA_UPDATE_RUNNING=1 "$HERE/backup.sh" run >"$WORK/backup.log" 2>&1; then tail -1 "$WORK/backup.log"
   else
     tail -3 "$WORK/backup.log"
     [ "$backup" = 0 ] || die "no backup, no update (README.md, Backups; --no-backup goes on without one)"
@@ -206,6 +237,7 @@ main() {
 
   say "new code and images (Agora keeps running)"
   rm -rf "$ROLL"; mkdir -p "$ROLL/settings" "$ROLL/volumes"; touch "$ROLL/since"; step prepared
+  head -c 200000000 /dev/zero >"$ROLL/ballast"   # room for going back when the disk fills up meanwhile
   cp "$WORK"/*.log "$ROLL/"; HLOG="$ROLL/health.log"
   "$HERE/backup.sh" expire-timer || echo "WARNING: the daily removal of old copies could not be set up (above)"
   for k in "${KEEP[@]}"; do
@@ -213,8 +245,11 @@ main() {
     mkdir -p "$ROLL/settings/$(dirname "$k")"; cp -a "$REPO/$k" "$ROLL/settings/$k"
   done
   for i in $IMAGES; do docker tag "$i:small" "$i:before-update"; done
+  # Old images of earlier updates: nothing can go back to them any more. Images in use stay.
+  docker image prune -f >/dev/null 2>&1 || true
   if [ -z "$new_code" ]; then g rev-parse HEAD >"$ROLL/head"
   else tar -C "$REPO" --exclude=./.git --exclude='./infra/deploy/small-server/agora-images.tar.gz' -cf "$ROLL/code.tar" .; fi
+  recover_timer on || echo "WARNING: if this machine restarts during the update, run: sudo $HERE/update.sh --rollback"
   step new-code
   # In a subshell that stops at the first error. Ctrl-C ends the subshell only, and a lost connection not even that:
   # this process always gets to the check below.
@@ -222,6 +257,7 @@ main() {
   set +e; ( set -e; put_in ); i=$?; set -e
   [ "$i" = 0 ] || failed
   step "done"
+  rm -f "$ROLL/ballast"; recover_timer off
   echo "UPDATED. The version and data from before stay on this server for a week: sudo $HERE/update.sh --rollback"
 }
 # Everything is read before anything runs: the update replaces this file.

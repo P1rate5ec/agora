@@ -23,6 +23,17 @@ the rest, prepares the databases, starts everything, wires the engines to Agora,
 ends with `health.sh`. About 15 minutes with the prebuilt images. Afterwards use `infra/deploy/small-server/dc`
 (docker compose with the right files and profiles), for example `dc ps`, `dc logs -f api`.
 
+Give the server 4 GB of swap first (once). Building an update here needs up to 2 GB on top of the running services:
+
+```sh
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/90-agora.conf && sudo sysctl -q --system
+```
+
+`install.sh` ends with an error when Agora is not healthy; running it again is safe.
+
 Options (environment variables for `install.sh`, kept in `infra/.env`):
 - `AGORA_INGRESS` `direct` (default) or `tunnel`. `AGORA_TUNNEL_PORT` (default 8480).
 - `AGORA_SIGNUP` `open` (default: anyone can sign up with e-mail and password) or `invite` (only logins made with
@@ -223,7 +234,14 @@ Run it in `tmux` or `screen`, so that a lost connection does not end it. In orde
 backup, new code and images while Agora keeps running, stop, a copy of the data on this server, start with the database
 migrations, health check. **If anything fails it puts the old version, settings and data back by itself** and says so.
 Members cannot reach Agora for about 3 to 10 minutes near the end; pick a quiet hour.
-The shell tests of this folder need no Docker: `test/rollback-test.sh` and `test/mail-test.sh`.
+**If the server restarts or the update is killed half way**, it also goes back by itself: within a minute or two of the
+restart, or five minutes after the end of what was still running (systemd timer `agora-update-recover`, on only during an
+update). `sudo infra/deploy/small-server/update.sh --rollback` does the same at once. Each update also removes images that
+no version needs any more, so weekly updates do not fill the disk.
+
+Tests of this folder: `test/rollback-test.sh`, `test/mail-test.sh` (no Docker), `test/config-test.sh` (Compose only) and
+`test/server-drill.sh` (Docker, about an hour: a whole pretend server with systemd that is installed, updated, broken,
+cut off, filled up, restarted, wiped and restored).
 
 If a problem shows up later, `update.sh --rollback` goes back within a week; everything written since the update is then
 lost, so for a small problem wait for a fixed version instead. The copy (`/var/lib/agora-rollback`, readable by root
@@ -252,12 +270,30 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
 
 ## Health, logs, migrations
 
-- `infra/deploy/small-server/health.sh` checks every public name end to end, the disk, the age of the
-  newest backup, and prints memory per container (`--services`: without the backup check).
+- `infra/deploy/small-server/health.sh` checks every public name end to end, the background jobs, the tunnel (or the
+  certificates), the disk, the age of the newest backup and unfinished updates, and prints memory per container. `--services`:
+  only what the running version is judged by. Exit code 0 = healthy, so it can run from a monitor.
+- Logs: at most 5 files of 10 MB per container (`dc logs`), Caddy's access log 14 days without visitors' addresses.
 - Web path for an uptime check: `https://Papi.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
   the compose files (`dc ps` shows them).
 - Database migrations: `infra/deploy/small-server/dc run --rm migrate` (Alembic `upgrade head`; `install.sh` runs it).
   Going back: `update.sh --rollback`.
+
+## If something breaks
+
+Start with `infra/deploy/small-server/health.sh`; the lines with FAIL say what.
+
+| What you see | Why | Do |
+|---|---|---|
+| `FAIL  tunnel`, all else ok | cloudflared is down, or its token was revoked or replaced | `systemctl status cloudflared`; in the Cloudflare dashboard, Networks > Tunnels: is it healthy? A new token: `sudo cloudflared service uninstall`, then the install command shown there. Agora itself needs no restart |
+| `FAIL  certificate` | direct mode: port 80 or 443 closed, or the DNS record gone, so renewal fails | open them again; `dc restart caddy`; `dc logs --tail 50 caddy` |
+| `FAIL  disk` | photos, or backups on this disk | `docker system df`, `sudo du -xh --max-depth=2 /var | sort -h | tail`. Safe to remove: `docker builder prune -f`, `docker image prune -f`. Never `docker volume prune` or `docker system prune --volumes`: that deletes Agora's data. Backups on this disk: move them off (Backups). At 100% the databases stop until there is room, then come back by themselves; nothing already saved is lost |
+| `FAIL  container ...` | it crashed, or ran out of its memory cap | `dc logs --tail 50 <service>`, then `dc up -d <service>` |
+| `FAIL  background jobs` | the worker hangs or cannot start | `dc logs --tail 50 worker`, then `dc restart worker` |
+| `FAIL  backups` | the store refused or was not reached | `sudo journalctl -u agora-small-backup -n 40`; after fixing it `sudo .../backup.sh run` |
+| the server restarted | everything comes back by itself in 3 to 6 minutes; a missed nightly backup is made then | `health.sh` after ten minutes |
+
+`dc` is `infra/deploy/small-server/dc`.
 
 ## Outside services called
 

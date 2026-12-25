@@ -159,7 +159,13 @@ run() {
   as_root
   expire_script | sh || echo "WARNING: could not remove update.sh's old copy in $ROLLBACK" >&2  # before anything can fail
   load
+  # The nightly run waits for an update to end: half way through one the databases are stopped, or about to be put back.
+  if [ -z "${AGORA_UPDATE_RUNNING:-}" ] && [ -e "$ROLLBACK/lock" ]; then
+    exec 7>>"$ROLLBACK/lock"; flock -w 7200 7 || die "an update has been running for two hours: no backup now"; exec 7>&-
+  fi
   exec 9>"$STATE/lock"; flock -n 9 || die "another backup is running"
+  # Locks in the store left by a run that was killed (a restart in the night) would stop every later one. Only stale ones go.
+  restic unlock >/dev/null 2>&1 || true
   local stamp failed="" part ids; stamp="$(date -u +%Y%m%dT%H%M%SZ)"; export BACKUP_STAMP="$stamp"
   for part in postgres volumes; do bash "$INFRA/backup/backup-$part.sh" || failed="$failed $part"; done
   if [ -z "$failed" ]; then
@@ -179,7 +185,6 @@ run() {
   set_state last_success "$(date +%s)"; set_state off_box "$BACKUP_OFF_BOX"; set_state failed_part ""
   # Tidying up is not the backup: its failure is reported, the backup stays good.
   set_state prune_failed ""
-  restic unlock >/dev/null 2>&1 || true   # locks left by a job that was killed
   PRUNE_SKIP_CHECK=1 bash "$INFRA/backup/backup-host/prune.sh" >/dev/null || set_state prune_failed "$(date +%s)"
   if [ "$(date +%u)" = 7 ]; then restic check --read-data-subset=5% >/dev/null || { set_state failed_part "weekly check"
     set_state last_failure "$(date +%s)"; die "THE STORED BACKUPS DID NOT PASS THE WEEKLY CHECK"; }; fi
