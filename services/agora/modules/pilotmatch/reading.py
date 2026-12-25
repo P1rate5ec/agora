@@ -74,17 +74,20 @@ def _maker_names(db: Session, viewer_id: str, ids: set[str]) -> dict[str, str]:
 
 
 def inbox(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
-    """Invites to the groups I am in. Waiting ones from makers I can no longer reach are left out."""
+    """Invites to the groups I am in. Waiting ones from makers I can no longer reach are left out before the page is
+    cut, so a short page always means the end of the list."""
     roles = _roles(db, user_id)
-    rows = db.execute(select(PMInvite, PMPilot).join(PMPilot, PMPilot.id == PMInvite.pilot_id).where(
-        PMInvite.group_id.in_(roles), PMPilot.status != "draft").order_by(PMInvite.created_at.desc(), PMInvite.id)
+    mine = (PMInvite.group_id.in_(roles), PMPilot.status != "draft")
+    joined = PMPilot.id == PMInvite.pilot_id
+    names = _maker_names(db, user_id, set(db.scalars(select(PMPilot.maker_id).join(PMInvite, joined).where(*mine).distinct())))
+    rows = db.execute(select(PMInvite, PMPilot).join(PMPilot, joined).where(
+        *mine, PMPilot.maker_id.in_(names) | PMInvite.status.in_(("accepted", "completed"))).order_by(PMInvite.created_at.desc(), PMInvite.id)
         .limit(limit).offset(offset)).all()
-    names = _maker_names(db, user_id, {p.maker_id for _i, p in rows})
     labs = dict(db.execute(select(Group.id, Group.name).where(Group.id.in_({i.group_id for i, _p in rows}))).all())
     return [{"invite_id": i.id, "group_id": i.group_id, "group_name": labs.get(i.group_id, ""), "status": i.status,
              "title": p.title, "i_can_answer": roles[i.group_id] == "admin", "maker_name": names.get(p.maker_id),
              "created_at": i.created_at, "pilot": pilot_view(p)}
-            for i, p in rows if p.maker_id in names or i.status in ("accepted", "completed")]
+            for i, p in rows]
 
 
 def invite_view(db: Session, invite_id: str, user_id: str) -> dict[str, Any]:

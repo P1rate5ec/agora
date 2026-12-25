@@ -34,7 +34,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 def delete_user_data(db: Session, user_id: str) -> None:
     for p in db.execute(select(PMPilot).where(PMPilot.maker_id == user_id)).scalars():
-        ids = list(db.execute(select(PMInvite.id).where(PMInvite.pilot_id == p.id)).scalars())
+        ids = list(db.execute(select(PMInvite.id).where(PMInvite.pilot_id == p.id).with_for_update()).scalars())  # an answer first
         if ids:
             db.execute(delete(PMCheckin).where(PMCheckin.invite_id.in_(ids)))
             db.execute(delete(PMFeedback).where(PMFeedback.invite_id.in_(ids)))

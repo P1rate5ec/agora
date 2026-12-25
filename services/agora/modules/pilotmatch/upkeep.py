@@ -35,7 +35,8 @@ def tick(db: Session, now: datetime | None = None) -> dict[str, int]:
         with each_item(db, "pilot"):
             p = service.get_pilot(db, pid, lock=True)
             for inv in db.scalars(select(PMInvite).where(PMInvite.pilot_id == pid, PMInvite.status == "invited",
-                                                         PMInvite.created_at <= now - ANSWER_WITHIN).with_for_update()):
+                                                         PMInvite.created_at <= now - ANSWER_WITHIN)
+                                  .with_for_update().execution_options(populate_existing=True)):
                 inv.status = "expired"
                 done["expired"] += 1
             db.flush()

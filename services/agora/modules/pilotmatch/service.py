@@ -8,7 +8,7 @@ import logging
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -147,9 +147,11 @@ def open_pilot(db: Session, pilot: PMPilot) -> list[PMInvite]:
 def close_pilot(db: Session, pilot: PMPilot) -> PMPilot:
     """No new labs. Unanswered invites end; labs already in keep their agreement, check-ins and feedback."""
     pilot.status = "closed"
-    for inv in db.scalars(select(PMInvite).where(PMInvite.pilot_id == pilot.id, PMInvite.status == "invited")):
-        inv.status = "expired"
     db.flush()
+    # The condition is checked by the UPDATE itself, on the row as it is once a lab's answer has committed: an invite
+    # accepted at the same moment is never overwritten.
+    db.execute(update(PMInvite).where(PMInvite.pilot_id == pilot.id, PMInvite.status == "invited").values(status="expired")
+               .execution_options(synchronize_session="fetch"))
     return pilot
 
 
@@ -197,7 +199,8 @@ def agreement_terms(p: PMPilot, g: Group) -> dict[str, Any]:
 
 
 def _make_deal(db: Session, inv: PMInvite, p: PMPilot, user_id: str) -> None:
-    """A draft Deal card both sides must still sign. Without it the pilot goes ahead and says that no payment is set up."""
+    """A draft Deal card both sides must still sign: the maker pays (buyer), the admin who accepted is paid for the lab
+    (seller). Without it the pilot goes ahead and says that no payment is set up."""
     if not payment_available():
         return
     if not _is_adult(db, user_id):
@@ -206,9 +209,9 @@ def _make_deal(db: Session, inv: PMInvite, p: PMPilot, user_id: str) -> None:
 
     try:
         with db.begin_nested():
-            deal = escrow.create_deal(db, user_id, user_id, f"Pilot: {p.title}", [{
-                "amount_minor": _payment(p.offers), "description": "pilot completed", "condition": "both_sign_off"}],
-                buyer_id=p.maker_id, purpose="other")
+            deal = escrow.create_deal(
+                db, created_by=user_id, seller_id=user_id, buyer_id=p.maker_id, title=f"Pilot: {p.title}", purpose="other",
+                milestones=[{"amount_minor": _payment(p.offers), "description": "pilot completed", "condition": "both_sign_off"}])
         inv.escrow_deal_id = deal["id"]
     except HTTPException as exc:
         log.warning("no deal card for a pilot: status %s", exc.status_code)
@@ -228,15 +231,15 @@ def accept(db: Session, user_id: str, invite_id: str, accept_terms: bool) -> PMI
         _make_deal(db, inv, p, user_id)
     inv.agreement = {**agreement_terms(p, g), "accepted_by": user_id, "accepted_at": utcnow().isoformat()}
     db.flush()
-    _tell_maker(db, p, inv, user_id, "pilotmatch.accepted", "A lab accepted your pilot")
+    _tell_maker(db, p, inv, "pilotmatch.accepted", "A lab accepted your pilot")
     events.publish(db, "pilotmatch.accepted", {"pilot_id": p.id, "invite_id": inv.id, "group_id": inv.group_id})
     return inv
 
 
-def _tell_maker(db: Session, p: PMPilot, inv: PMInvite, actor_id: str, kind: str, title: str) -> None:
-    if mod().may_reach(db, actor_id, p.maker_id):
-        notify(db, p.maker_id, kind, title, "Open your pilot to see it.",
-               {"invite_id": inv.id, "pilot_id": p.id, "actor_id": actor_id})
+def _tell_maker(db: Session, p: PMPilot, inv: PMInvite, kind: str, title: str) -> None:
+    """The news comes from the lab. Who in it acted is never in the notice, and the notice never depends on it: a
+    missing alert after blocking a suspect would name them too."""
+    notify(db, p.maker_id, kind, title, "Open your pilot to see it.", {"invite_id": inv.id, "pilot_id": p.id})
 
 
 def decline(db: Session, user_id: str, invite_id: str) -> PMInvite:
@@ -249,7 +252,7 @@ def decline(db: Session, user_id: str, invite_id: str) -> PMInvite:
 
 
 def checkin(db: Session, user_id: str, invite_id: str, status: str, hours: float, note: str) -> PMCheckin:
-    inv, p = invite_for_member(db, invite_id, user_id)
+    inv, p = invite_for_member(db, invite_id, user_id, lock=True)  # not beside the maker's account being erased
     if inv.status != "accepted":
         raise Conflict("pilot not in progress")
     if status not in ("on_track", "blocked", "done"):
@@ -259,7 +262,7 @@ def checkin(db: Session, user_id: str, invite_id: str, status: str, hours: float
     c = PMCheckin(invite_id=inv.id, author_id=user_id, status=status, hours_spent=max(0.0, hours), note=note.strip())
     db.add(c)
     db.flush()
-    _tell_maker(db, p, inv, user_id, "pilotmatch.checkin", "A lab checked in on your pilot")
+    _tell_maker(db, p, inv, "pilotmatch.checkin", "A lab checked in on your pilot")
     return c
 
 
@@ -284,5 +287,5 @@ def submit_feedback(db: Session, user_id: str, invite_id: str, data: dict[str, A
     inv.status = "completed"
     db.flush()
     if first:
-        _tell_maker(db, p, inv, user_id, "pilotmatch.feedback", "A lab gave feedback on your pilot")
+        _tell_maker(db, p, inv, "pilotmatch.feedback", "A lab gave feedback on your pilot")
     return fb
