@@ -27,7 +27,7 @@ function ThirdParty({ d, reload }: { d: Dispute; reload: () => void }) {
         <input aria-label="Search for a skill or field" placeholder="Search by skill or field" value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
         <button type="submit" className="btn">Search</button>
       </form>
-      <Async state={list} skeleton="row" empty={(r) => !r.length} emptyState={<p className="muted">Nobody independent was found. Try other words, or agree that one of you runs it.</p>}>
+      <Async state={list} skeleton="row" empty={(r) => !r.length} emptyState={<p className="muted">Nobody independent was found. Try other words, or agree that one of you runs it. Only members who show their methods or topics to everyone can be found here.</p>}>
         {(rows) => (
           <div role="radiogroup" aria-label="Possible runners" className="stack">
             {rows.map((c) => (
