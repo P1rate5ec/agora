@@ -75,8 +75,9 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 3. **Zulip**: create the realm: `docker compose exec -u zulip zulip /home/zulip/deployments/current/manage.py generate_realm_creation_link`, then follow `infra/zulip/README.md` (OIDC snippet, DM policy, bridge bot, outgoing webhook, Jitsi).
 4. **Mastodon**: follow `infra/mastodon/README.md` (VAPID, `db:setup`, admin account, registrations closed, webhook, admin token).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
-6. The first admin (Agora is invite-only by default, see "Letting people in"): create the user in Keycloak, give it the
-   realm role `admin`, let it set up two-step sign-in, then sign in on `app.DOMAIN`. Staff need no invite.
+6. The first admin (Agora is invite-only by default, see "Letting people in"): create the user in Keycloak, sign in once
+   and set up the authenticator app, then give it the realm role `admin` and sign in again on `app.DOMAIN` (staff without
+   a second step are refused, so the app comes first). Staff need no invite.
 7. Smoke test: as that admin make an invite link (`/waitlist-staff`), open it in a private window, register, and confirm
    the account module created the chat and feed users.
 
@@ -281,6 +282,7 @@ docker compose exec -T agora-db sh -c 'dropdb -U "$POSTGRES_USER" --force keyclo
 docker compose exec -T agora-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --create --exit-on-error' < ~/pre-upgrade/keycloak.dump
 docker compose up -d --no-deps keycloak
 ```
+The dump also holds the sign-in rules of that day: run `keycloak/apply_signin.py` again afterwards (it works on both versions).
 Chat: the same with `zulip`, `zulip-db`, `zulip` (database) and `chat.dump`. Feed: stop all three services, then
 `mastodon-db`, the database named by `POSTGRES_DB` there (`mastodon` here, `zulip` for chat) and
 `feed.dump`, and start all three. Uploads stay in place.
@@ -316,6 +318,15 @@ network but reconnects the running Caddy with an address from the range (seen wi
 page answers 403 and all visitors count as one address. If that happened: `docker compose up -d --force-recreate caddy`.
 With your own `AGORA_EDGE_SUBNET`, also set `AGORA_EDGE_IP_RANGE` to a part of it that does not contain `AGORA_CADDY_IP`;
 otherwise Docker refuses to create the network. On the test server use `/opt/agora/dc` in place of `docker compose`.
+
+### Sign-in rules, after every upgrade of a server with its own realm
+The realm file is imported once, so its later changes come from a script (the test-server and small-server installers run it):
+```
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py --check    # what differs
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py
+```
+Mail has to work first when e-mail confirmation is on: members whose address was never confirmed are asked to confirm it at
+their next sign-in. What the rules are: `infra/keycloak/CHANGES-security.md`.
 
 ### Browser sign-in only, once
 A realm imported earlier keeps its old client settings: apply `infra/keycloak/CHANGES-security.md` "Browser sign-in only"

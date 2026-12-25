@@ -120,3 +120,7 @@ a:hover, .pf-v5-c-button.pf-m-link:hover { color: var(--ag-primary-strong); }
   --pf-v5-c-button--m-control--hover--Color: var(--ag-text);
   --pf-v5-c-button--m-control--after--BorderBottomColor: var(--ag-border);
 }
+
+/* What to do without the second step (footer.ftl). */
+#agora-help { padding: 0 var(--pf-v5-c-login__main-body--PaddingRight, 2rem) 1.5rem; font-size: 0.85rem; line-height: 1.5; color: var(--ag-muted); }
+#agora-help p + p { margin-top: 0.5rem; }
