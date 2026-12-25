@@ -5,6 +5,55 @@ operating model"; Phase 2 items 7 and 10) and the third-pass audit finding N3. T
 is the core loop only; every other feature stays in the code, switched off on the server and hidden, and is turned
 on in waves.
 
+## One feature a week
+
+On the small server (as `sudo`; the scripts are in `infra/deploy/small-server/`). Nothing here needs a new version of
+the code: every feature is already installed, switched off.
+
+1. **Choose.** `feature.sh list` shows every feature and the first thing it still needs. `feature.sh status <feature>`
+   shows everything: what blocks, what will be missing because another feature is off, which jobs start, what waits.
+2. **Prepare.** Solve each line that says BLOCKS. Random keys: `feature.sh keys <feature>`, then `backup.sh run`.
+   Another feature first ("needs seal"): switch that one on first, on the same channel or wider. Its own switch
+   (`AGORA_FLAG_...`) waits for a decision, often a lawyer's; once that is taken add `--own-switch` in step 3.
+3. **Labs.** `feature.sh on <feature>`: staff and invited testers only. It checks, changes the settings, restarts the API
+   and the worker (about a minute), checks that Agora is healthy and that the API says so, and puts everything back by
+   itself if not. Use the feature for a few days with two accounts, on the phone and on the web.
+4. **Everybody.** `feature.sh on <feature> ga`. The check is stricter now: a stand-in instead of a real service (AI,
+   training computer, ...) blocks. Look at support and at the worker's log the same evening.
+5. **Trouble?** `feature.sh off <feature>`, about a minute. Nothing is deleted. Features that need it go off with it (the
+   command names them). Fix it, and switch it on again next week.
+6. **Write it down** in "Promotion records" below, and put the channel into `release_manifest.json` with the next version.
+
+Elsewhere (test server, Kubernetes, a laptop) the same tool prints the lines to set by hand, inside the api container:
+`python -m agora.ops.feature list | preflight <feature> --channel labs | plan <feature> --channel labs | rollback <feature>`.
+It only reads. Put `AGORA_FEATURE_<MODULE>` where **both** the API and the worker read it.
+
+### Switching on after a pause
+
+A feature that was off for months still has its rows: deadlines passed, reminders fell due, outbound work waits. The
+worker notices (it keeps a row `release:<module>` in `core_job_runs`) and prepares the module before any of its jobs run
+(`services/agora/core/release_resume.py`):
+
+- Waiting outbound work older than 24 hours is dropped when it would speak, run or buy something (a bot's post, an AI
+  answer, a new server), and kept when it takes something away, repairs or is owed (wipes, removals, money). Which is
+  which: `late_side_effects` in the manifest; a test fails for a kind without a decision. Waiting **money** blocks
+  the check until each row is settled by hand.
+- The first run of each of its jobs, and every run in the first 10 minutes, is quiet: things expire and close as they
+  should, members find it in their list, nobody gets a push or an e-mail. At most three per member and feature are unread.
+- Its old unread notifications come back as read.
+- If the preparation fails, the module's jobs and outbound work wait and the worker tries again at its next pass.
+
+A module can add `api.on_switched_on(db, off_since, now)` (move deadlines nobody could keep) and
+`api.on_late_side_effect(db, kind, payload)` (put its own row right when waiting work is dropped).
+`tests/release/test_backlog.py` proves it for every module with data its own tests leave behind, moved back four months.
+
+### The manifest
+
+One entry per module in `release_manifest.json`; an unknown key is refused. `channel`, `disposition`, `money`,
+`providers`, `requires` as below, and facts the code cannot tell: `flag` (the module's main switch), `env` (settings it
+cannot work without), `env_not_off` (switches that must not be 0), `late_side_effects`. Everything else the check says is
+read from the code: jobs, handlers, notifications, other modules used, smaller switches, AI use, start checks.
+
 ## The model
 
 Every package in `services/agora/modules/` has one entry in `services/agora/release_manifest.json`
@@ -66,7 +115,7 @@ takes `agents` on the same channel or a wider one).
   own key: `outsideear` needs `AGORA_OUTSIDEEAR_KEY`, `signedskills` needs `AGORA_SKILL_SIGNING_KEY`. Set them before
   changing the channel (docs/RUNBOOK.md). Modules that are off need none.
 - **Side effects** (`core/sideeffects.py`): rows whose handler belongs to an `off` module are **held** (pending, no
-  attempt counted, retried every 10 minutes, `last_error = "held: module off"`), never run and never dead-lettered.
+  attempt counted, retried every 10 minutes, `last_error = "held: module off"`), never run and never dead-lettered while it is off (when it comes back: "Switching on after a pause").
   An escrow payout queued before a kill therefore does not leave; the money inventory lists held money rows.
 - **Cross-module calls** (`release_gate.guard_api`): public functions of a non-core module's `api.py` raise
   `FeatureUnavailable` (403, `{"code": "feature_unavailable", "feature": "<m>"}`) while that module is off. The
@@ -164,10 +213,9 @@ Registry-specific checks for the review:
   pass the teen-safety review of third-pass N2 before labs leaves staff-only data.
 - **Money.** Never promoted through this process alone; `AGORA_PAYMENTS_ACTIVATED` needs the payment gate.
 
-How: change the module's `channel` in `release_manifest.json` in a reviewed commit (or, for a temporary labs test,
-`AGORA_FEATURE_<MODULE>=labs` on the environment), deploy, confirm in `GET /v1/admin/release`, and record the owner,
-cohort and review date in the commit message. Rollback: set it back to `off` and restart; data stays, held side
-effects wait, nothing is deleted.
+How: "One feature a week" at the top (`AGORA_FEATURE_<MODULE>` on the server), confirm in `GET /v1/admin/release`, then
+change the module's `channel` in `release_manifest.json` in a reviewed commit and record the owner, cohort and review date
+in its message. Rollback: `off` and restart; data stays, held side effects wait, nothing is deleted.
 
 ## Money state inventory (Phase 0 item 5)
 

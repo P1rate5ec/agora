@@ -11,6 +11,7 @@ AGORA_TIMETRAVEL_RAW=1 leaves the pause unnoticed (what would happen without cor
 `test_backlog.py` runs it over a sample of every off module's tests; leave AGORA_TIMETRAVEL_STEP out for all of them."""
 from __future__ import annotations
 
+import gc
 import json
 import os
 from collections import Counter
@@ -72,8 +73,13 @@ def outside(db) -> dict[str, Counter]:
         # Everything Agora asked the engines and the AI to do, by name.
         "chat": Counter(c[0] for c in getattr(chat, "calls", [])),
         "social": Counter(c[0] for c in getattr(social, "calls", [])),
-        "ai": Counter({"call": len(getattr(llm.get_llm(), "calls", []))}),
+        "ai": Counter({"call": _asked(llm.get_llm())}),
     }
+
+
+def _asked(model) -> int:
+    calls = getattr(model, "calls", [])  # some tests bring a model of their own that only counts
+    return calls if isinstance(calls, int) else len(calls)
 
 
 def travel(db, module: str) -> dict:
@@ -104,6 +110,11 @@ def travel(db, module: str) -> dict:
     return {k: dict(late[k] - before[k]) for k in late} | {"errors": sorted(status)}
 
 
+def _note(out: str, line: dict) -> None:
+    with open(out, "a") as fh:
+        fh.write(json.dumps(line) + "\n")
+
+
 def with_requires(module: str) -> list[str]:
     """The module and everything it cannot run without."""
     from agora.core import release
@@ -124,9 +135,14 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_call(item: pytest.Item):
-    res = yield
     module = _module(item)
     out = os.environ.get("AGORA_TIMETRAVEL_OUT")
+    try:
+        res = yield
+    except Exception as exc:
+        if out:  # with ALONE: often a test that needs another feature as well
+            _note(out, {"module": module, "test": item.nodeid, "failed": f"{type(exc).__name__}: {exc}"[:400]})
+        raise
     if out:
         from agora.core.db import session_factory
 
@@ -140,6 +156,6 @@ def pytest_runtest_call(item: pytest.Item):
             line = {"module": module, "test": item.nodeid, "broken": f"{type(exc).__name__}: {exc}"[:300]}
         finally:
             db.close()
-        with open(out, "a") as fh:
-            fh.write(json.dumps(line) + "\n")
+        _note(out, line)
+        gc.collect()  # every test makes its own app; hundreds of them in one process add up to gigabytes
     return res
