@@ -3,8 +3,8 @@
 Paper Rooms (Standout 5) with journal clubs, live translation (13) and literature maps (11).
 
 ## Rooms
-A room is a group about one paper. Opening one never puts the member into somebody else's room: if a connection has one,
-`existing` says so and the member chooses (`join_existing`). `audience`: `mine` = only people an admin adds; `network` = connections of
+A room is a group about one paper. Opening one never puts the member into somebody else's room:
+`GET /lookup` says whether a connection has an open one, and the member chooses (`join_existing`). `audience`: `mine` = only people an admin adds; `network` = connections of
 people inside may join by themselves, after `moderation.api.may_reach` for everybody in the room, checked again under the
 group lock (`joining.py`). Outsiders get 404 from the room itself; `GET /{id}/door` shows those who may join the paper and
 the people they know, nothing else.
