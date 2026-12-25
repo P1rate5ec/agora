@@ -84,6 +84,15 @@ def test_nobody_else_can_answer_for_an_owner(client, db, make_user, trio):
     assert {s["status"] for s in seats if s["owner_name"] == "Bob"} == {"invited"}
 
 
+def test_a_block_after_the_invitation_ends_it(client, db, trio):
+    a, b, _c = trio
+    gid = _create(client, a, b)["group_id"]
+    assert client.post(f"/v1/moderation/blocks/{a.id}", headers=auth(b)).status_code == 201
+    assert client.get("/v1/agents/rooms/invites", headers=auth(b)).json() == []
+    r = client.post(f"/v1/agents/rooms/{gid}/accept", headers=auth(b))
+    assert r.status_code == 403 and r.json()["detail"] == "this room is not available to you any more"
+
+
 def test_turning_ai_off_takes_the_agent_out(client, db, trio, fake_llm):
     a, b, _c = trio
     gid = _create(client, a, b)["group_id"]

@@ -167,7 +167,10 @@ def accept(db: Session, group_id: str, user_id: str) -> RoomSeat:
         room.agent_ids = [agent.id if a == seat.agent_id else a for a in room.agent_ids]
         seat.agent_id = agent.id
     others = [s.owner_id for s in seats(db, group_id) if s.status == "joined" and s.owner_id != user_id]
-    _check_owners(db, [user_id, *dict.fromkeys([room.created_by, *others])])
+    try:
+        _check_owners(db, [user_id, *(o for o in dict.fromkeys([room.created_by, *others]) if o and o != user_id)])
+    except Forbidden as exc:
+        raise Forbidden("this room is not available to you any more") from exc
     if not core_groups.is_member(db, group_id, agent.user_id):
         _groups_api().admit(db, group_id, agent.user_id, via="system", by_user_id=user_id, chosen=True)
     seat.status, seat.decided_at = "joined", utcnow()
