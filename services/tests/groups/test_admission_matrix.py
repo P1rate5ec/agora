@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from agora.core import groups as core
 from agora.core.models import Group
@@ -68,7 +69,13 @@ def missing_piece_helper(w):
     w.db.add(req)
     w.db.flush()
     w.db.add(MPPing(request_id=req.id, user_id=w.new.id, status="helping"))
-    return lambda: mp.invite_to_group(w.db, req.id, w.admin.id, w.new.id, w.g.id)
+
+    def invited_and_accepts():  # an offer to help is no yes to a group: the helper accepts like anyone else
+        mp.invite_to_group(w.db, req.id, w.admin.id, w.new.id, w.g.id)
+        inv = w.db.scalars(select(GroupInvite).where(GroupInvite.group_id == w.g.id, GroupInvite.user_id == w.new.id)).one()
+        service.accept_invite(w.db, inv.id, w.new.id)
+
+    return invited_and_accepts
 
 
 def team_invite(w):
