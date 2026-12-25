@@ -1,7 +1,7 @@
 // The remaining item flows: Outside Ear, Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
 // Radar, Score, Second Opinion (expert side), Signed Skills, Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
-import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
+import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
 
 const OE = "/outsideear/conversations/{pid}";
 const PI = "/pilotmatch/invites/{pid}";
@@ -60,7 +60,8 @@ export const MORE: Record<string, Extension> = {
     },
     sections: [
       { title: "Open a journal club", lookup: { label: "Club id" }, detail: [
-        view("Club", "/paperrooms/clubs/{pid}"),
+        view("Club", "/paperrooms/clubs/{pid}"), view("Times that suit most people", "/paperrooms/clubs/{pid}/times"),
+        act("Set a meeting", "Set meeting", "/paperrooms/clubs/{pid}/sessions", [req(date("start_at", "Starts", { example: "2099-01-15T15:00:00Z" }))], { show: true }),
         act("Suggest a paper", "Add paper", "/paperrooms/clubs/{pid}/papers", [req(text("identifier", "DOI or arXiv id", { example: "10.1000/xyz123" }))], { show: true }),
         act("Vote for a paper", "Vote", "/paperrooms/clubs/papers/{paper_id}/vote", [idInPath("paper_id", "Paper id")]),
         act("Take my vote back", "Remove vote", "/paperrooms/clubs/papers/{paper_id}/vote", [idInPath("paper_id", "Paper id")], { method: "DELETE" }),

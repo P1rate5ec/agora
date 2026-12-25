@@ -1,0 +1,36 @@
+/* Paper Rooms (.pr-) and Two-Way References (.lr-). Everything else comes from globals.css and the kit. */
+.pr-gap { gap: var(--space-6); }
+.pr-narrow { max-width: 720px; }
+.pr-list, .pr-people, .pr-links { list-style: none; margin: 0; padding: 0; }
+.pr-people { display: grid; gap: var(--space-2); }
+.pr-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.pr-grow { flex: 1 1 220px; min-width: 0; }
+.pr-flush { padding-left: 0; }
+.pr-pad { padding-top: var(--space-3); }
+.pr-find { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+.pr-two { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.pr-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 0; }
+.pr-paper { margin: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.pr-list .card p, .pr-ai p { margin: 0; }
+.pr-list .card p + p, .pr-ai p + p { margin-top: var(--space-1); }
+.pr-ai { border-left: 1px solid var(--pink); padding-left: var(--space-4); }
+.pr-sub { font-size: 14px; font-weight: 500; margin: var(--space-2) 0; }
+.pr-bullets { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-1); }
+.pr-time { justify-content: space-between; text-transform: none; letter-spacing: 0; font-size: 14px; width: 100%; }
+.pr-map { margin: 0; }
+.pr-map svg { width: 100%; max-width: 640px; height: auto; display: block; }
+.pr-map circle { fill: var(--bg); stroke: var(--border-strong); }
+.pr-map circle.is-ours { fill: var(--primary); stroke: var(--primary); }
+.pr-map circle.is-ours + text { fill: var(--primary-contrast); }
+.pr-map text { fill: var(--text); font: 500 14px var(--font); }
+.pr-map line { stroke: var(--muted); }
+.pr-map marker path { fill: var(--muted); }
+.pr-gap summary { cursor: pointer; min-height: 36px; align-content: center; }
+
+.lr-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--space-2); line-height: 1.55; }
+.lr-facts { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.lr-scale { display: grid; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px dotted var(--line-2); }
+.lr-msg { max-width: 85%; border: 1px solid var(--line-2); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); }
+.lr-msg.is-mine { margin-left: auto; border-color: var(--primary); }
+:is(.pr-people, .pr-links) a, a.pr-link { text-decoration: underline; text-underline-offset: 3px; }
+.pr-people .pr-grow { flex-basis: 0; }

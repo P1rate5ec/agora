@@ -126,7 +126,7 @@ route group (`AppShell`: auth guard, nav).
 | Contribution ledger | Groups | `/ledger` | `ledger` | wired (generic screen) |
 | Governance | Groups | `/governance` | `governance` | wired (generic screen) |
 | Dead ends | Research tools | `/dead-ends` | `feed` | wired (generic screen) |
-| Paper Rooms | Research tools | `/paper-rooms` | `paperrooms` | wired (generic screen) |
+| Paper Rooms | Research tools | `/paper-rooms` | `paperrooms` | wired (dedicated: rooms, connections' open rooms, journal clubs with meetings and votes, reading map) |
 | AI agents | AI | `/agents` | `agents` | wired (generic screen) |
 | Group AI assistant | AI | `/group-assistant` | `agents` | wired (generic screen) |
 | Bots | Groups | `/bots` | `bots` | wired (generic screen) |
@@ -149,7 +149,7 @@ route group (`AppShell`: auth guard, nav).
 | Pro-Am Bridge | Discover | `/pro-am` | `proam` | wired (generic screen) |
 | Over My Shoulder | Research tools | `/over-my-shoulder` | `overmyshoulder` | wired (generic screen: request help, on-call toggle, accept pings, join Jitsi video) |
 | Outside Ear | Discover | `/outside-ear` | `outsideear` | wired (generic screen) |
-| Two-Way References | Trust and deals | `/references` | `labrefs` | wired (generic screen), behind feature flag |
+| Two-Way References | Trust and deals | `/references` | `labrefs` | wired (dedicated: ask about a lab, answer, my labs, staff reports), behind feature flag |
 | Folklore File | Research tools | `/folklore` | `folklore` | wired (generic screen), behind feature flag |
 | Race Radar | Research tools | `/race-radar` | `raceradar` | wired (generic screen) |
 | Unfinished Business | Research tools | `/unfinished-business` | `handover` | wired (generic screen) |

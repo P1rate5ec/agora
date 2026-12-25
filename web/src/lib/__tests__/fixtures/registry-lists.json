@@ -301,6 +301,26 @@
   }
  },
  {
+  "section": "paper-rooms / Start a journal club",
+  "list": "/paperrooms/clubs",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "group_name",
+   "cadence"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/paperrooms/clubs",
+   "body": {
+    "group_id": "$group",
+    "name": "example text for the contract check",
+    "cadence": "weekly"
+   }
+  }
+ },
+ {
   "section": "agents / Approvals queue",
   "list": "/agents/approvals",
   "titleKeys": [

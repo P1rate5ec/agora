@@ -211,8 +211,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true,
-    description: "Ask former lab members about a lab, and labs about you; both directions, structured.",
+    slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true, custom: true,
+    description: "Before you join a lab, privately ask people who worked there.",
     sections: [
       { title: "Labs", list: "/labrefs/labs", titleKeys: ["name"], metaKeys: ["institution_domain"] },
       { title: "My inquiries", list: "/labrefs/inquiries", titleKeys: ["lab_name"], metaKeys: ["status"] },

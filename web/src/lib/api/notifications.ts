@@ -43,8 +43,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 const PLAIN: Record<string, string> = {
   connect_request: "/requests", request_accepted: "/requests", interview_rating_due: "/requests",
   group_interview: "/requests", group_interview_decision: "/requests", group_invite: "/chats",
-  group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/chats",
-  club_session_scheduled: "/chats", blindvalidation: "/blind-validation", ifwevanish: "/if-we-vanish",
+  group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/paper-rooms?tab=clubs",
+  club_session_scheduled: "/paper-rooms?tab=clubs", club_session_moved: "/paper-rooms?tab=clubs", club_session_cancelled: "/paper-rooms?tab=clubs", blindvalidation: "/blind-validation", ifwevanish: "/if-we-vanish",
 };
 /** Module prefixes whose screen is not the registry entry of the same module. */
 const CUSTOM: Record<string, string> = {

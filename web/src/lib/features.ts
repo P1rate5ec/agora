@@ -312,8 +312,8 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "paper-rooms", secondOpinion: "paper_room", label: "Paper Rooms", group: "Research tools", module: "paperrooms",
-    description: "A room per paper: AI summary (labelled), discussion, and journal clubs that schedule themselves.",
+    slug: "paper-rooms", secondOpinion: "paper_room", label: "Paper Rooms", group: "Research tools", module: "paperrooms", custom: true,
+    description: "Talk about a paper with the people you know, and run a journal club that finds a time for everyone.",
     notices: ["Summaries are AI-generated and labelled as such; check them against the paper."],
     sections: [
       {
@@ -322,11 +322,11 @@ const WAVE1_FEATURES: Feature[] = [
         actions: [{ label: "Leave", path: "/paperrooms/{id}/leave", body: {} }],
         create: { label: "Open a room", path: "/paperrooms", fields: [
           { name: "identifier", label: "DOI or arXiv id", required: true, example: "10.1234/agora.contract", hint: "e.g. 10.1038/s41586-020-2649-2 or 2301.01234" },
-          { name: "audience", label: "Audience", type: "select", options: ["mine", "network"] },
+          { name: "audience", label: "Who can join", type: "select", options: ["mine", "network"] },
         ] },
       },
       {
-        title: "Start a journal club", create: { label: "Create journal club", path: "/paperrooms/clubs", fields: [
+        title: "Start a journal club", list: "/paperrooms/clubs", titleKeys: ["name"], metaKeys: ["group_name", "cadence"], create: { label: "Create journal club", path: "/paperrooms/clubs", fields: [
           { name: "group_id", label: "Group", type: "group", required: true },
           { name: "name", label: "Name", required: true },
           { name: "cadence", label: "Cadence", type: "select", options: ["weekly", "biweekly", "monthly"] },

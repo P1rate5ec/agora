@@ -347,36 +347,77 @@
     "type": "object"
    },
    "AnswersIn": {
+    "description": "Every question may be left out.",
     "properties": {
      "authorship_fairness": {
-      "title": "Authorship Fairness",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Authorship Fairness"
      },
      "funding_stability": {
-      "title": "Funding Stability",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Funding Stability"
      },
      "hours": {
-      "title": "Hours",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hours"
      },
      "mentoring": {
-      "title": "Mentoring",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mentoring"
      },
      "would_join_again": {
-      "maxLength": 20000,
-      "title": "Would Join Again",
-      "type": "string"
+      "anyOf": [
+       {
+        "enum": [
+         "yes",
+         "no",
+         "unsure"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Would Join Again"
      }
     },
-    "required": [
-     "mentoring",
-     "hours",
-     "authorship_fairness",
-     "funding_stability",
-     "would_join_again"
-    ],
     "title": "AnswersIn",
     "type": "object"
    },
@@ -602,6 +643,23 @@
      "deal_id"
     ],
     "title": "AttachIn",
+    "type": "object"
+   },
+   "AudienceIn": {
+    "properties": {
+     "audience": {
+      "enum": [
+       "mine",
+       "network"
+      ],
+      "title": "Audience",
+      "type": "string"
+     }
+    },
+    "required": [
+     "audience"
+    ],
+    "title": "AudienceIn",
     "type": "object"
    },
    "AuthorsIn": {
@@ -1277,16 +1335,144 @@
     "title": "CloseIn",
     "type": "object"
    },
+   "ClubChange": {
+    "properties": {
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "auto_schedule": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Schedule"
+     },
+     "cadence": {
+      "anyOf": [
+       {
+        "enum": [
+         "weekly",
+         "biweekly",
+         "monthly"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cadence"
+     },
+     "duration_min": {
+      "anyOf": [
+       {
+        "maximum": 240.0,
+        "minimum": 15.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Min"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone"
+     },
+     "wake_end": {
+      "anyOf": [
+       {
+        "maximum": 24.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wake End"
+     },
+     "wake_start": {
+      "anyOf": [
+       {
+        "maximum": 24.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wake Start"
+     },
+     "window_days": {
+      "anyOf": [
+       {
+        "maximum": 14.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window Days"
+     }
+    },
+    "title": "ClubChange",
+    "type": "object"
+   },
    "ClubIn": {
     "properties": {
+     "auto_schedule": {
+      "default": false,
+      "title": "Auto Schedule",
+      "type": "boolean"
+     },
      "cadence": {
       "default": "weekly",
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Cadence",
       "type": "string"
      },
      "duration_min": {
       "default": 60,
+      "maximum": 240.0,
+      "minimum": 15.0,
       "title": "Duration Min",
       "type": "integer"
      },
@@ -1313,18 +1499,36 @@
       ],
       "title": "Start After"
      },
+     "timezone": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone"
+     },
      "wake_end": {
       "default": 21.0,
+      "maximum": 24.0,
+      "minimum": 0.0,
       "title": "Wake End",
       "type": "number"
      },
      "wake_start": {
       "default": 8.0,
+      "maximum": 24.0,
+      "minimum": 0.0,
       "title": "Wake Start",
       "type": "number"
      },
      "window_days": {
       "default": 3,
+      "maximum": 14.0,
+      "minimum": 1.0,
       "title": "Window Days",
       "type": "integer"
      }
@@ -1771,22 +1975,51 @@
    },
    "CreateRoom": {
     "properties": {
+     "ai_summary": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Summary"
+     },
      "audience": {
       "default": "mine",
       "maxLength": 64,
       "title": "Audience",
       "type": "string"
      },
+     "details": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaperDetails"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "identifier": {
-      "maxLength": 300,
-      "minLength": 3,
-      "title": "Identifier",
-      "type": "string"
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Identifier"
+     },
+     "join_existing": {
+      "default": false,
+      "title": "Join Existing",
+      "type": "boolean"
      }
     },
-    "required": [
-     "identifier"
-    ],
     "title": "CreateRoom",
     "type": "object"
    },
@@ -2329,6 +2562,17 @@
      }
     },
     "title": "EditQuestionIn",
+    "type": "object"
+   },
+   "EndIn": {
+    "properties": {
+     "take_back": {
+      "default": false,
+      "title": "Take Back",
+      "type": "boolean"
+     }
+    },
+    "title": "EndIn",
     "type": "object"
    },
    "EndpointIn": {
@@ -3254,6 +3498,39 @@
     "title": "HelperIn",
     "type": "object"
    },
+   "HiddenIn": {
+    "properties": {
+     "hidden": {
+      "title": "Hidden",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hidden"
+    ],
+    "title": "HiddenIn",
+    "type": "object"
+   },
+   "HideIn": {
+    "properties": {
+     "hidden": {
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "hidden",
+     "reason"
+    ],
+    "title": "HideIn",
+    "type": "object"
+   },
    "IdeaIn": {
     "properties": {
      "fields": {
@@ -3357,6 +3634,11 @@
       "maxLength": 128,
       "title": "Lab Id",
       "type": "string"
+     },
+     "understood": {
+      "default": false,
+      "title": "Understood",
+      "type": "boolean"
      }
     },
     "required": [
@@ -3913,6 +4195,62 @@
     "title": "MediatorIn",
     "type": "object"
    },
+   "MeetingChange": {
+    "properties": {
+     "paper_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paper Id"
+     },
+     "start_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start At"
+     }
+    },
+    "title": "MeetingChange",
+    "type": "object"
+   },
+   "MeetingIn": {
+    "properties": {
+     "paper_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paper Id"
+     },
+     "start_at": {
+      "format": "date-time",
+      "title": "Start At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start_at"
+    ],
+    "title": "MeetingIn",
+    "type": "object"
+   },
    "MetaIn": {
     "properties": {
      "abstract": {
@@ -4140,6 +4478,19 @@
      "vendor"
     ],
     "title": "ModelIn",
+    "type": "object"
+   },
+   "MutedIn": {
+    "properties": {
+     "muted": {
+      "title": "Muted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "muted"
+    ],
+    "title": "MutedIn",
     "type": "object"
    },
    "MutedWordIn": {
@@ -4679,18 +5030,81 @@
     "title": "OwnerResponseIn",
     "type": "object"
    },
-   "PaperIn": {
+   "PaperDetails": {
+    "description": "A paper typed in by hand.",
     "properties": {
-     "identifier": {
-      "maxLength": 300,
-      "minLength": 3,
-      "title": "Identifier",
+     "abstract": {
+      "default": "",
+      "maxLength": 6000,
+      "title": "Abstract",
       "type": "string"
+     },
+     "authors": {
+      "items": {
+       "maxLength": 300,
+       "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Authors",
+      "type": "array"
+     },
+     "title": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Url",
+      "type": "string"
+     },
+     "year": {
+      "anyOf": [
+       {
+        "maximum": 2200.0,
+        "minimum": 1000.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Year"
      }
     },
     "required": [
-     "identifier"
+     "title"
     ],
+    "title": "PaperDetails",
+    "type": "object"
+   },
+   "PaperIn": {
+    "properties": {
+     "details": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaperDetails"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "identifier": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Identifier"
+     }
+    },
     "title": "PaperIn",
     "type": "object"
    },
@@ -6188,6 +6602,36 @@
     "title": "SponsorIn",
     "type": "object"
    },
+   "StaffCloseIn": {
+    "properties": {
+     "bar": {
+      "anyOf": [
+       {
+        "enum": [
+         "candidate",
+         "member"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bar"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "StaffCloseIn",
+    "type": "object"
+   },
    "StaffReasonIn": {
     "properties": {
      "reason": {
@@ -6456,31 +6900,6 @@
      }
     },
     "title": "StudyPatch",
-    "type": "object"
-   },
-   "SummaryIn": {
-    "properties": {
-     "text": {
-      "maxLength": 2000,
-      "minLength": 1,
-      "title": "Text",
-      "type": "string"
-     },
-     "visibility": {
-      "default": "public",
-      "enum": [
-       "public",
-       "unlisted"
-      ],
-      "maxLength": 64,
-      "title": "Visibility",
-      "type": "string"
-     }
-    },
-    "required": [
-     "text"
-    ],
-    "title": "SummaryIn",
     "type": "object"
    },
    "SurveyIn": {
@@ -8764,6 +9183,31 @@
     "title": "ReplyIn",
     "type": "object"
    },
+   "agora__modules__feed__router__SummaryIn": {
+    "properties": {
+     "text": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "visibility": {
+      "default": "public",
+      "enum": [
+       "public",
+       "unlisted"
+      ],
+      "maxLength": 64,
+      "title": "Visibility",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "SummaryIn",
+    "type": "object"
+   },
    "agora__modules__fieldverdict__router__VoteIn": {
     "properties": {
      "choice": {
@@ -10184,9 +10628,20 @@
    "agora__modules__labrefs__router__ClaimIn": {
     "properties": {
      "evidence": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Evidence",
       "type": "string"
+     },
+     "open_to_questions": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Open To Questions"
      },
      "status": {
       "default": "former",
@@ -10203,6 +10658,12 @@
    },
    "agora__modules__labrefs__router__LabIn": {
     "properties": {
+     "institution": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Institution",
+      "type": "string"
+     },
      "institution_domain": {
       "default": "",
       "maxLength": 200,
@@ -10264,8 +10725,14 @@
       "title": "Close",
       "type": "boolean"
      },
+     "details": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Details",
+      "type": "string"
+     },
      "reason": {
-      "default": "abuse",
+      "default": "other",
       "maxLength": 200,
       "title": "Reason",
       "type": "string"
@@ -10278,6 +10745,11 @@
     "properties": {
      "accept": {
       "title": "Accept",
+      "type": "boolean"
+     },
+     "understood": {
+      "default": false,
+      "title": "Understood",
       "type": "boolean"
      }
     },
@@ -11336,6 +11808,20 @@
      "problem"
     ],
     "title": "RequestIn",
+    "type": "object"
+   },
+   "agora__modules__paperrooms__router__SummaryIn": {
+    "properties": {
+     "text": {
+      "maxLength": 3000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "SummaryIn",
     "type": "object"
    },
    "agora__modules__passport__router__PrefsIn": {
@@ -31053,7 +31539,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/SummaryIn"
+        "$ref": "#/components/schemas/agora__modules__feed__router__SummaryIn"
        }
       }
      },
@@ -46979,6 +47465,300 @@
     ]
    }
   },
+  "/v1/labrefs/admin/labs/{lab_id}/hide": {
+   "post": {
+    "operationId": "staff_hide_lab_v1_labrefs_admin_labs__lab_id__hide_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "lab_id",
+      "required": true,
+      "schema": {
+       "title": "Lab Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HideIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Hide Lab",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/admin/outcomes": {
+   "get": {
+    "description": "Counts only: is this feature working? Never ids or names.",
+    "operationId": "outcomes_v1_labrefs_admin_outcomes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Outcomes",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/admin/threads": {
+   "get": {
+    "operationId": "staff_list_v1_labrefs_admin_threads_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff List",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/admin/threads/{thread_id}": {
+   "get": {
+    "operationId": "staff_read_v1_labrefs_admin_threads__thread_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "thread_id",
+      "required": true,
+      "schema": {
+       "title": "Thread Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reason",
+      "required": true,
+      "schema": {
+       "maxLength": 500,
+       "minLength": 10,
+       "title": "Reason",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Read",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/admin/threads/{thread_id}/close": {
+   "post": {
+    "operationId": "staff_close_v1_labrefs_admin_threads__thread_id__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "thread_id",
+      "required": true,
+      "schema": {
+       "title": "Thread Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffCloseIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Close",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
   "/v1/labrefs/affiliations/me": {
    "get": {
     "operationId": "my_affiliations_v1_labrefs_affiliations_me_get",
@@ -47027,6 +47807,60 @@
    }
   },
   "/v1/labrefs/affiliations/{aff_id}": {
+   "delete": {
+    "operationId": "remove_affiliation_v1_labrefs_affiliations__aff_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aff_id",
+      "required": true,
+      "schema": {
+       "title": "Aff Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Affiliation",
+    "tags": [
+     "labrefs"
+    ]
+   },
    "patch": {
     "operationId": "set_open_v1_labrefs_affiliations__aff_id__patch",
     "parameters": [
@@ -47429,8 +48263,33 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Q",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -47531,6 +48390,62 @@
     ]
    }
   },
+  "/v1/labrefs/labs/{lab_id}": {
+   "get": {
+    "operationId": "get_lab_v1_labrefs_labs__lab_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "lab_id",
+      "required": true,
+      "schema": {
+       "title": "Lab Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Lab",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
   "/v1/labrefs/labs/{lab_id}/affiliations": {
    "post": {
     "operationId": "claim_v1_labrefs_labs__lab_id__affiliations_post",
@@ -47599,7 +48514,7 @@
   },
   "/v1/labrefs/labs/{lab_id}/availability": {
    "get": {
-    "description": "Only a yes/no: never the number of eligible people.",
+    "description": "A yes/no published once a week, plus reasons about the asker: never how many people, never a live answer.",
     "operationId": "availability_v1_labrefs_labs__lab_id__availability_get",
     "parameters": [
      {
@@ -47649,6 +48564,54 @@
      }
     },
     "summary": "Availability",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/threads": {
+   "get": {
+    "description": "Conversations where I answer (the ones I asked for are under my inquiries).",
+    "operationId": "my_threads_v1_labrefs_threads_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Threads",
     "tags": [
      "labrefs"
     ]
@@ -47771,6 +48734,72 @@
      }
     },
     "summary": "Answers",
+    "tags": [
+     "labrefs"
+    ]
+   }
+  },
+  "/v1/labrefs/threads/{thread_id}/end": {
+   "post": {
+    "operationId": "end_thread_v1_labrefs_threads__thread_id__end_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "thread_id",
+      "required": true,
+      "schema": {
+       "title": "Thread Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EndIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "End Thread",
     "tags": [
      "labrefs"
     ]
@@ -61416,6 +62445,30 @@
     "operationId": "my_rooms_v1_paperrooms_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -61513,7 +62566,141 @@
     ]
    }
   },
+  "/v1/paperrooms/admin/outcomes": {
+   "get": {
+    "description": "Counts only: is this feature working? Never ids, names or titles.",
+    "operationId": "outcomes_v1_paperrooms_admin_outcomes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Outcomes",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
   "/v1/paperrooms/clubs": {
+   "get": {
+    "operationId": "my_clubs_v1_paperrooms_clubs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Clubs",
+    "tags": [
+     "paperrooms"
+    ]
+   },
    "post": {
     "operationId": "create_club_v1_paperrooms_clubs_post",
     "parameters": [
@@ -61565,6 +62752,62 @@
      }
     },
     "summary": "Create Club",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/clubs/papers/{paper_id}": {
+   "delete": {
+    "operationId": "remove_paper_v1_paperrooms_clubs_papers__paper_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "paper_id",
+      "required": true,
+      "schema": {
+       "title": "Paper Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Paper",
     "tags": [
      "paperrooms"
     ]
@@ -61682,6 +62925,7 @@
   },
   "/v1/paperrooms/clubs/run-due": {
    "post": {
+    "description": "Staff only (audited): run the scheduler's job now. It runs by itself in the worker every 15 minutes.",
     "operationId": "run_due_v1_paperrooms_clubs_run_due_post",
     "parameters": [
      {
@@ -61722,6 +62966,128 @@
      }
     },
     "summary": "Run Due",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/clubs/sessions/{session_id}": {
+   "patch": {
+    "operationId": "change_meeting_v1_paperrooms_clubs_sessions__session_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeetingChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Meeting",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/clubs/sessions/{session_id}/cancel": {
+   "post": {
+    "operationId": "cancel_meeting_v1_paperrooms_clubs_sessions__session_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Meeting",
     "tags": [
      "paperrooms"
     ]
@@ -61778,6 +63144,70 @@
      }
     },
     "summary": "Get Club",
+    "tags": [
+     "paperrooms"
+    ]
+   },
+   "patch": {
+    "operationId": "change_club_v1_paperrooms_clubs__club_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "club_id",
+      "required": true,
+      "schema": {
+       "title": "Club Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClubChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Club",
     "tags": [
      "paperrooms"
     ]
@@ -61849,8 +63279,75 @@
     ]
    }
   },
+  "/v1/paperrooms/clubs/{club_id}/reminders": {
+   "put": {
+    "operationId": "reminders_v1_paperrooms_clubs__club_id__reminders_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "club_id",
+      "required": true,
+      "schema": {
+       "title": "Club Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MutedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reminders",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
   "/v1/paperrooms/clubs/{club_id}/schedule": {
    "post": {
+    "description": "Let Agora pick the fairest time for the next meeting.",
     "operationId": "schedule_now_v1_paperrooms_clubs__club_id__schedule_post",
     "parameters": [
      {
@@ -61900,6 +63397,186 @@
      }
     },
     "summary": "Schedule Now",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/clubs/{club_id}/sessions": {
+   "post": {
+    "operationId": "set_meeting_v1_paperrooms_clubs__club_id__sessions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "club_id",
+      "required": true,
+      "schema": {
+       "title": "Club Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeetingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Meeting",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/clubs/{club_id}/times": {
+   "get": {
+    "description": "Times that suit the most members; counts only.",
+    "operationId": "suggested_times_v1_paperrooms_clubs__club_id__times_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "club_id",
+      "required": true,
+      "schema": {
+       "title": "Club Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Suggested Times",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/lookup": {
+   "get": {
+    "operationId": "look_up_v1_paperrooms_lookup_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "identifier",
+      "required": true,
+      "schema": {
+       "maxLength": 300,
+       "title": "Identifier",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Look Up",
     "tags": [
      "paperrooms"
     ]
@@ -61956,6 +63633,54 @@
      }
     },
     "summary": "Literature Map",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/open": {
+   "get": {
+    "description": "Rooms my connections opened to their network, that I may walk into.",
+    "operationId": "open_rooms_v1_paperrooms_open_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Open Rooms",
     "tags": [
      "paperrooms"
     ]
@@ -62074,6 +63799,195 @@
     ]
    }
   },
+  "/v1/paperrooms/{room_id}/audience": {
+   "put": {
+    "operationId": "set_audience_v1_paperrooms__room_id__audience_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AudienceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Audience",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/{room_id}/details": {
+   "put": {
+    "operationId": "set_details_v1_paperrooms__room_id__details_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaperDetails"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Details",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/{room_id}/door": {
+   "get": {
+    "description": "What a connection of the host sees before walking in; 404 for everyone who may not.",
+    "operationId": "door_v1_paperrooms__room_id__door_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Door",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
   "/v1/paperrooms/{room_id}/join": {
    "post": {
     "operationId": "join_v1_paperrooms__room_id__join_post",
@@ -62186,6 +64100,63 @@
     ]
    }
   },
+  "/v1/paperrooms/{room_id}/network": {
+   "get": {
+    "description": "My connections who wrote or cited this paper: for me only.",
+    "operationId": "network_v1_paperrooms__room_id__network_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
   "/v1/paperrooms/{room_id}/regenerate": {
    "post": {
     "operationId": "regenerate_v1_paperrooms__room_id__regenerate_post",
@@ -62237,6 +64208,140 @@
      }
     },
     "summary": "Regenerate",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/{room_id}/summary": {
+   "put": {
+    "description": "A member's own summary in place of the AI text; empty text removes it.",
+    "operationId": "write_summary_v1_paperrooms__room_id__summary_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__paperrooms__router__SummaryIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Write Summary",
+    "tags": [
+     "paperrooms"
+    ]
+   }
+  },
+  "/v1/paperrooms/{room_id}/summary/hidden": {
+   "put": {
+    "description": "Hide the AI summary for me only.",
+    "operationId": "hide_summary_v1_paperrooms__room_id__summary_hidden_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "room_id",
+      "required": true,
+      "schema": {
+       "title": "Room Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HiddenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Hide Summary",
     "tags": [
      "paperrooms"
     ]
