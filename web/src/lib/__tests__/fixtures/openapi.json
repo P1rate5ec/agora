@@ -2139,18 +2139,6 @@
     "title": "DownloadIn",
     "type": "object"
    },
-   "DropIn": {
-    "properties": {
-     "reason": {
-      "default": "",
-      "maxLength": 500,
-      "title": "Reason",
-      "type": "string"
-     }
-    },
-    "title": "DropIn",
-    "type": "object"
-   },
    "EdgeIn": {
     "properties": {
      "consent_ref": {
@@ -2629,6 +2617,24 @@
      "question"
     ],
     "title": "EscalateIn",
+    "type": "object"
+   },
+   "EthicsIn": {
+    "properties": {
+     "reference": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Reference",
+      "type": "string"
+     },
+     "status": {
+      "default": "pending",
+      "maxLength": 16,
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "title": "EthicsIn",
     "type": "object"
    },
    "EvalIn": {
@@ -5872,6 +5878,24 @@
     "title": "RoomIn",
     "type": "object"
    },
+   "RowsIn": {
+    "properties": {
+     "data": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "maxItems": 10000,
+      "title": "Data",
+      "type": "array"
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "title": "RowsIn",
+    "type": "object"
+   },
    "RulesIn": {
     "properties": {
      "rules": {
@@ -6519,6 +6543,29 @@
       ],
       "title": "Deadline"
      },
+     "ethics_required": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ethics Required"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
      "materials": {
       "anyOf": [
        {
@@ -6534,6 +6581,19 @@
        }
       ],
       "title": "Materials"
+     },
+     "min_labs": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 2.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Labs"
      },
      "protocol": {
       "anyOf": [
@@ -10511,6 +10571,9 @@
    },
    "agora__modules__manyhands__router__JoinIn": {
     "properties": {
+     "ethics": {
+      "$ref": "#/components/schemas/EthicsIn"
+     },
      "group_id": {
       "maxLength": 128,
       "title": "Group Id",
@@ -10534,6 +10597,18 @@
      "signed_name"
     ],
     "title": "JoinIn",
+    "type": "object"
+   },
+   "agora__modules__manyhands__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "title": "ReasonIn",
     "type": "object"
    },
    "agora__modules__manyhands__router__StudyIn": {
@@ -10567,6 +10642,11 @@
       ],
       "title": "Deadline"
      },
+     "ethics_required": {
+      "default": false,
+      "title": "Ethics Required",
+      "type": "boolean"
+     },
      "group_id": {
       "anyOf": [
        {
@@ -10581,11 +10661,19 @@
      },
      "materials": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
       "maxItems": 50,
       "title": "Materials",
       "type": "array"
+     },
+     "min_labs": {
+      "default": 2,
+      "maximum": 200.0,
+      "minimum": 2.0,
+      "title": "Min Labs",
+      "type": "integer"
      },
      "protocol": {
       "default": "",
@@ -10595,6 +10683,7 @@
      },
      "required_methods": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
       "maxItems": 20,
@@ -10639,6 +10728,7 @@
      },
      "deviations": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
       "maxItems": 50,
@@ -51117,6 +51207,30 @@
     "operationId": "list_open_v1_manyhands_studies_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -51226,6 +51340,55 @@
    }
   },
   "/v1/manyhands/studies/{sid}": {
+   "delete": {
+    "operationId": "delete_v1_manyhands_studies__sid__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete",
+    "tags": [
+     "manyhands"
+    ]
+   },
    "get": {
     "operationId": "get_v1_manyhands_studies__sid__get",
     "parameters": [
@@ -51353,6 +51516,206 @@
     ]
    }
   },
+  "/v1/manyhands/studies/{sid}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_manyhands_studies__sid__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__manyhands__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Manyhands Studies  Sid  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
+  "/v1/manyhands/studies/{sid}/close-signups": {
+   "post": {
+    "operationId": "close_signups_v1_manyhands_studies__sid__close_signups_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Close Signups V1 Manyhands Studies  Sid  Close Signups Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close Signups",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
+  "/v1/manyhands/studies/{sid}/deadline": {
+   "post": {
+    "operationId": "deadline_v1_manyhands_studies__sid__deadline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeadlineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Deadline V1 Manyhands Studies  Sid  Deadline Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Deadline",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
   "/v1/manyhands/studies/{sid}/decline": {
    "post": {
     "operationId": "decline_v1_manyhands_studies__sid__decline_post",
@@ -51447,7 +51810,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DropIn"
+        "$ref": "#/components/schemas/agora__modules__manyhands__router__ReasonIn"
        }
       }
      },
@@ -51478,6 +51841,76 @@
      }
     },
     "summary": "Dropout",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
+  "/v1/manyhands/studies/{sid}/ethics": {
+   "post": {
+    "operationId": "ethics_v1_manyhands_studies__sid__ethics_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EthicsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Ethics V1 Manyhands Studies  Sid  Ethics Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ethics",
     "tags": [
      "manyhands"
     ]
@@ -51866,6 +52299,66 @@
     ]
    }
   },
+  "/v1/manyhands/studies/{sid}/reopen-signups": {
+   "post": {
+    "operationId": "reopen_signups_v1_manyhands_studies__sid__reopen_signups_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reopen Signups V1 Manyhands Studies  Sid  Reopen Signups Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen Signups",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
   "/v1/manyhands/studies/{sid}/results": {
    "get": {
     "operationId": "results_v1_manyhands_studies__sid__results_get",
@@ -51921,6 +52414,66 @@
      }
     },
     "summary": "Results",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
+  "/v1/manyhands/studies/{sid}/retry": {
+   "post": {
+    "operationId": "retry_v1_manyhands_studies__sid__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Retry V1 Manyhands Studies  Sid  Retry Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry",
     "tags": [
      "manyhands"
     ]
@@ -51991,6 +52544,77 @@
      }
     },
     "summary": "Submit",
+    "tags": [
+     "manyhands"
+    ]
+   }
+  },
+  "/v1/manyhands/studies/{sid}/submissions/check": {
+   "post": {
+    "description": "Validate rows without storing or sealing them.",
+    "operationId": "check_v1_manyhands_studies__sid__submissions_check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RowsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check V1 Manyhands Studies  Sid  Submissions Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check",
     "tags": [
      "manyhands"
     ]

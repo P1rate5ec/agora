@@ -647,52 +647,6 @@
   ]
  },
  {
-  "section": "many-hands / Open studies",
-  "list": "/manyhands/studies",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "target_labs",
-   "deadline"
-  ]
- },
- {
-  "section": "many-hands / Mine",
-  "list": "/manyhands/mine",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/manyhands/studies",
-   "body": {
-    "title": "example text for the contract check",
-    "summary": "example text for the contract check",
-    "protocol": "example text for the contract check",
-    "data_schema": {
-     "fields": {
-      "effect_size": {
-       "type": "number",
-       "required": true
-      },
-      "n": {
-       "type": "integer",
-       "required": true,
-       "min": 1
-      }
-     }
-    }
-   }
-  }
- },
- {
   "section": "settle-it / My disagreements",
   "list": "/settleit/disputes",
   "titleKeys": [

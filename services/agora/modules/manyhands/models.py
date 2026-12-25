@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -22,13 +22,19 @@ class MHStudy(Base, IdMixin, TimestampMixin):
     data_schema: Mapped[dict] = mapped_column(JSONType, default=dict)
     target_labs: Mapped[int] = mapped_column(Integer, default=20)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    authorship_rule: Mapped[str] = mapped_column(String(32), default="alphabetical_by_lab")
+    authorship_rule: Mapped[str] = mapped_column(String(64), default="alphabetical_by_lab")
     authorship_terms: Mapped[str] = mapped_column(Text, default="")
     terms_hash: Mapped[str | None] = mapped_column(String(64))
     protocol_version: Mapped[int] = mapped_column(Integer, default=1)
     protocol_hash: Mapped[str | None] = mapped_column(String(64))
     seal_id: Mapped[str | None] = mapped_column(String(64))
-    # draft | recruiting | closed | released | cancelled
+    min_labs: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    ethics_required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    frozen_terms: Mapped[str | None] = mapped_column(Text)  # the exact text labs sign
+    problems: Mapped[list | None] = mapped_column(JSONType)  # follow-ups that failed and can be retried
+    cancelled_reason: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    short_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # draft | recruiting | closed (no new sign-ups) | released | cancelled
     status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
     pooled: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -70,6 +76,9 @@ class MHLab(Base, IdMixin):
     signed_name: Mapped[str] = mapped_column(String(200), default="")
     status: Mapped[str] = mapped_column(String(16), default="accepted")  # accepted | submitted | dropped
     dropped_reason: Mapped[str] = mapped_column(String(500), default="")
+    ethics_status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    ethics_ref: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class MHSubmission(Base, IdMixin):

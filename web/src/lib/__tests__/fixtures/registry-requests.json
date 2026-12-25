@@ -276,18 +276,6 @@
   "single": false
  },
  {
-  "name": "GET many-hands / Open studies",
-  "method": "GET",
-  "path": "/manyhands/studies",
-  "single": false
- },
- {
-  "name": "GET many-hands / Mine",
-  "method": "GET",
-  "path": "/manyhands/mine",
-  "single": false
- },
- {
   "name": "GET settle-it / My disagreements",
   "method": "GET",
   "path": "/settleit/disputes",
@@ -1121,56 +1109,6 @@
    "tags": [
     "example"
    ]
-  }
- },
- {
-  "name": "POST many-hands / Mine",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST many-hands / Mine (all fields)",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "required_methods": [
-    "example"
-   ],
-   "target_labs": 20,
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
   }
  },
  {

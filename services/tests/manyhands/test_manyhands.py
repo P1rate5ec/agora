@@ -93,8 +93,10 @@ def test_full_flow_blinding_release_credit(client, world, db):
     assert client.get(f"/v1/manyhands/studies/{sid}/results", headers=auth(prop)).status_code == 403
     assert client.get(f"/v1/manyhands/studies/{sid}/results", headers=auth(labs[2][0])).status_code == 403
     assert client.post(f"/v1/manyhands/studies/{sid}/release", headers=auth(prop)).status_code == 409
-    # third lab drops out -> all remaining are in
+    # third lab drops out; a place is free again, so the proposer closes sign-ups -> all remaining are in
     assert client.post(f"/v1/manyhands/studies/{sid}/dropout", json={}, headers=auth(labs[2][0])).status_code == 200
+    assert client.get(f"/v1/manyhands/studies/{sid}/results", headers=auth(prop)).status_code == 403
+    assert client.post(f"/v1/manyhands/studies/{sid}/close-signups", headers=auth(prop)).status_code == 200
     prog = client.get(f"/v1/manyhands/studies/{sid}/progress", headers=auth(prop)).json()
     assert prog["release_ready"] and prog["dropped"] == 1
     # participants only
@@ -125,13 +127,14 @@ def test_authors_order_rule(client, world, db):
 def test_late_submission_flagged_and_deadline_release(client, world, db):
     prop, labs = world
     sid, v = frozen(client, prop)
-    u, g = labs[0]
-    client.post(f"/v1/manyhands/studies/{sid}/join", json={"group_id": g.id, "terms_hash": v["terms_hash"], "signed_name": "Sig"}, headers=auth(u))
+    for u, g in labs[:2]:
+        client.post(f"/v1/manyhands/studies/{sid}/join", json={"group_id": g.id, "terms_hash": v["terms_hash"], "signed_name": "Sig"}, headers=auth(u))
+    send = {"data": [{"temp_c": 1, "arm": "b"}], "protocol_version": 1, "deviations": []}
+    assert client.post(f"/v1/manyhands/studies/{sid}/submissions", json=send, headers=auth(labs[0][0])).status_code == 201
     s = db.get(MHStudy, sid)
     s.deadline = utcnow() - timedelta(hours=1)
     db.commit()
-    r = client.post(f"/v1/manyhands/studies/{sid}/submissions",
-                    json={"data": [{"temp_c": 1, "arm": "b"}], "protocol_version": 1, "deviations": []}, headers=auth(u))
+    r = client.post(f"/v1/manyhands/studies/{sid}/submissions", json=send, headers=auth(labs[1][0]))
     assert r.json()["late"] is True
     assert mh_api.release_due(db) == 1
 
@@ -189,9 +192,11 @@ def test_release_without_proposer_group_makes_no_draft(client, world, db):
     prop, labs = world
     sid, v = frozen(client, prop)
     u, g = labs[0]
-    client.post(f"/v1/manyhands/studies/{sid}/join", json={"group_id": g.id, "terms_hash": v["terms_hash"], "signed_name": "Sig"}, headers=auth(u))
-    client.post(f"/v1/manyhands/studies/{sid}/submissions",
-                json={"data": [{"temp_c": 1, "arm": "b"}], "protocol_version": 1, "deviations": []}, headers=auth(u))
+    for u, g in labs[:2]:
+        client.post(f"/v1/manyhands/studies/{sid}/join", json={"group_id": g.id, "terms_hash": v["terms_hash"], "signed_name": "Sig"}, headers=auth(u))
+        client.post(f"/v1/manyhands/studies/{sid}/submissions",
+                    json={"data": [{"temp_c": 1, "arm": "b"}], "protocol_version": 1, "deviations": []}, headers=auth(u))
+    client.post(f"/v1/manyhands/studies/{sid}/close-signups", headers=auth(prop))
     client.post(f"/v1/manyhands/studies/{sid}/release", headers=auth(prop))
     db.expire_all()
     assert db.get(MHStudy, sid).status == "released" and db.get(MHStudy, sid).manuscript_id is None
