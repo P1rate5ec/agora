@@ -1,18 +1,15 @@
-"""Group rulebooks: a private agreement between members on default ownership shares. Not law."""
+"""Rulebook templates, parameter checks, exact share splitting and small shared helpers."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core import events
-from agora.core.groups import member_ids
-from agora.core.ids import utcnow
-from agora.core.models import User
+from agora.core.models import Group
 
-from .models import MemberExit, Rulebook
+from .models import Rulebook
 
 STATEMENT = ("A rulebook is an agreement between the members of this group about default shares. It is not law, not "
              "legal advice, and it cannot override the rights of a university, employer or funder (for example an "
@@ -20,6 +17,10 @@ STATEMENT = ("A rulebook is an agreement between the members of this group about
 GOV_ACTION = "rulebook_adopt"
 TOTAL = 10000
 EXIT_RULES = ("keep_existing", "existing_only")
+# The contribution ledger's kinds (a test keeps the two lists equal).
+KINDS = ("idea", "data", "code", "writing", "analysis", "review", "funding", "supervision", "other")
+MAX_WEIGHT = 100
+COMMON_PARAMS = ("objection_days", "exit_rule", "notice")
 TEMPLATES: dict[str, dict[str, Any]] = {
     "equal": {"name": "Equal shares", "summary": "Every current human member gets an equal share.", "params": []},
     "by_contribution": {"name": "By contribution", "summary": "Shares follow counted contribution-ledger entries "
@@ -30,35 +31,68 @@ TEMPLATES: dict[str, dict[str, Any]] = {
                   "params": ["lab_name"]},
     "funder_first": {"name": "Funder or employer first", "summary": "A funder/employer takes a fixed share, the "
                      "rest is split by contribution; the notice explains the funder's terms.",
-                     "params": ["funder_name", "funder_bps", "notice"]},
+                     "params": ["funder_name", "funder_bps", "kind_weights"]},
 }
 
 
+def _int(value: Any, name: str, low: int, high: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise ValueError(f"{name} must be a whole number from {low} to {high}")
+    return value
+
+
+def _text(value: Any, name: str, limit: int) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be text")  # noqa: TRY004 - the router answers 422
+    out = value.strip()
+    if len(out) > limit:
+        raise ValueError(f"{name} is too long (at most {limit} characters)")
+    check_text(out)
+    return out
+
+
+def check_text(value: str) -> None:
+    """ValueError when the moderation filter refuses the text."""
+    if not value:
+        return
+    from agora.modules.moderation import api as moderation_api
+
+    allowed, _reasons = moderation_api.check_text(value)
+    if not allowed:
+        raise ValueError("this text is not allowed")
+
+
 def validate(template: str, params: dict | None) -> dict:
+    """The stored form of a proposal's settings. Everything is checked here, at proposal time."""
     if template not in TEMPLATES:
         raise ValueError(f"template must be one of {', '.join(TEMPLATES)}")
     p = dict(params or {})
-    out: dict[str, Any] = {"objection_days": int(p.get("objection_days", 14)), "exit_rule": p.get("exit_rule", "keep_existing"),
-                           "notice": str(p.get("notice") or "")[:2000]}
-    if not 1 <= out["objection_days"] <= 90:
-        raise ValueError("objection_days must be 1 to 90")
+    unknown = sorted(set(p) - set(COMMON_PARAMS) - set(TEMPLATES[template]["params"]))
+    if unknown:
+        raise ValueError(f"unknown setting for this template: {unknown[0][:40]}")
+    out: dict[str, Any] = {"objection_days": _int(p.get("objection_days", 14), "objection_days", 1, 90),
+                           "exit_rule": p.get("exit_rule", "keep_existing"),
+                           "notice": _text(p.get("notice"), "notice", 2000)}
     if out["exit_rule"] not in EXIT_RULES:
         raise ValueError(f"exit_rule must be one of {', '.join(EXIT_RULES)}")
-    if template == "by_contribution" or template == "funder_first":
+    if "kind_weights" in TEMPLATES[template]["params"]:
         w = p.get("kind_weights") or {}
-        if not all(isinstance(v, int) and v >= 0 for v in w.values()):
-            raise ValueError("kind_weights must be non-negative integers")
-        out["kind_weights"] = {str(k): v for k, v in w.items()}
+        if not isinstance(w, dict) or not set(w) <= set(KINDS):
+            raise ValueError(f"kind_weights keys must be among {', '.join(KINDS)}")
+        out["kind_weights"] = {k: _int(v, f"the weight of {k}", 0, MAX_WEIGHT) for k, v in w.items()}
+        if all(out["kind_weights"].get(k, 1) == 0 for k in KINDS):
+            raise ValueError("at least one kind of work must count")
     if template == "lab_owned":
-        out["lab_name"] = str(p.get("lab_name") or "").strip()[:200]
+        out["lab_name"] = _text(p.get("lab_name"), "lab_name", 200)
         if not out["lab_name"]:
             raise ValueError("lab_owned needs lab_name")
     if template == "funder_first":
-        out["funder_name"] = str(p.get("funder_name") or "").strip()[:200]
-        bps = p.get("funder_bps")
-        if not out["funder_name"] or not isinstance(bps, int) or not 0 < bps <= TOTAL:
-            raise ValueError("funder_first needs funder_name and funder_bps in 1..10000")
-        out["funder_bps"] = bps
+        out["funder_name"] = _text(p.get("funder_name"), "funder_name", 200)
+        if not out["funder_name"]:
+            raise ValueError("funder_first needs funder_name")
+        out["funder_bps"] = _int(p.get("funder_bps"), "funder_bps", 1, TOTAL)
     return out
 
 
@@ -76,111 +110,25 @@ def split_bps(weights: dict[str, int], total: int = TOTAL) -> dict[str, int]:
     return base
 
 
+def lock_group(db: Session, group_id: str) -> Group | None:
+    """Row lock (Postgres) on the group: one rulebook change or objection at a time per group."""
+    q = select(Group).where(Group.id == group_id).execution_options(populate_existing=True)
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update()
+    return db.scalars(q).first()
+
+
+def with_status(db: Session, group_id: str, status: str) -> Rulebook | None:
+    return db.scalars(select(Rulebook).where(Rulebook.group_id == group_id, Rulebook.status == status)
+                      .execution_options(populate_existing=True)).first()
+
+
 def active(db: Session, group_id: str) -> Rulebook | None:
-    return db.execute(select(Rulebook).where(Rulebook.group_id == group_id, Rulebook.status == "active")).scalars().first()
+    return with_status(db, group_id, "active")
 
 
-def _excluded(db: Session, group_id: str) -> set[str]:
-    return set(db.execute(select(MemberExit.user_id).where(MemberExit.group_id == group_id,
-                                                          MemberExit.rule == "existing_only")).scalars())
-
-
-def _owner_of(db: Session, user_id: str) -> str:
-    u = db.get(User, user_id)
-    return u.owner_user_id if u is not None and u.is_agent and u.owner_user_id else user_id
-
-
-def contribution_weights(db: Session, group_id: str, subject_id: str | None, kind_weights: dict | None) -> dict[str, int]:
-    if not subject_id:
-        return {}
-    try:
-        from agora.modules.ledger import api as ledger_api
-
-        entries = ledger_api.contributions_for(db, "project", subject_id)
-    except Exception:  # noqa: BLE001 - ledger missing: fall back to equal shares
-        return {}
-    excluded, kw, w = _excluded(db, group_id), kind_weights or {}, {}  # type: ignore[var-annotated]
-    for e in entries:
-        if e.get("group_id") not in (None, group_id) or e.get("status") in ("superseded", "disputed"):
-            continue
-        uid = _owner_of(db, str(e.get("user_id")))  # agents cannot own: the share goes to the owner
-        if uid in excluded:
-            continue
-        w[uid] = w.get(uid, 0) + int(kw.get(e.get("kind"), 1))
-    return w
-
-
-def default_owners(db: Session, group_id: str, subject_id: str | None = None) -> dict | None:
-    rb = active(db, group_id)
-    if rb is None:
-        return None
-    p, notes = rb.params or {}, []
-    humans = [u for u in sorted(member_ids(db, group_id, humans_only=True)) if u not in _excluded(db, group_id)]
-    equal = {u: 1 for u in humans}
-    owners: list[dict] = []
-    contributors: list[str] = []
-    if rb.template == "equal":
-        owners = [{"user_id": u, "share_bps": b, "basis": "rulebook: equal shares"} for u, b in sorted(split_bps(equal).items())]
-    elif rb.template in ("by_contribution", "funder_first"):
-        w = contribution_weights(db, group_id, subject_id, p.get("kind_weights"))
-        if not w:
-            notes.append("no counted ledger entries: fell back to equal shares among current members")
-            w = equal
-        rest = TOTAL - (p.get("funder_bps", 0) if rb.template == "funder_first" else 0)
-        if rb.template == "funder_first":
-            owners.append({"user_id": None, "name": p["funder_name"], "share_bps": p["funder_bps"],
-                           "basis": "rulebook: funder/employer first"})
-        owners += [{"user_id": u, "share_bps": b, "basis": "rulebook: by contribution"}
-                   for u, b in sorted(split_bps(w, rest).items())]
-        owners = [o for o in owners if o["share_bps"] > 0]
-    elif rb.template == "lab_owned":
-        owners = [{"user_id": None, "name": p["lab_name"], "share_bps": TOTAL, "basis": "rulebook: lab-owned"}]
-        contributors = sorted(contribution_weights(db, group_id, subject_id, None)) or humans
-    return {"owners": owners, "contributor_ids": contributors, "rulebook_id": rb.id, "template": rb.template,
-            "version": rb.version, "notice": p.get("notice", ""), "notes": notes,
-            "objection_until": (utcnow() + timedelta(days=p.get("objection_days", 14))).isoformat(),
-            "statement": STATEMENT}
-
-
-def propose(db: Session, group_id: str, user_id: str, template: str, params: dict | None) -> Rulebook:
-    clean = validate(template, params)
-    prev = db.execute(select(Rulebook).where(Rulebook.group_id == group_id).order_by(Rulebook.version.desc())).scalars().first()
-    rb = Rulebook(group_id=group_id, template=template, params=clean, version=(prev.version + 1) if prev else 1,
-                  status="proposed", proposed_by=user_id)
-    db.add(rb)
-    db.flush()
-    from agora.modules.governance import api as gov_api
-
-    verb = "Amend" if active(db, group_id) else "Adopt"
-    prop = gov_api.propose(db, group_id, user_id, GOV_ACTION, {"rulebook_id": rb.id},
-                           f"{verb} IP rulebook: {TEMPLATES[template]['name']}")
-    rb.proposal_id = prop["id"]
-    db.flush()
-    return rb
-
-
-def on_vote_passed(db: Session, proposal: dict) -> dict:
-    rb = db.get(Rulebook, (proposal.get("payload") or {}).get("rulebook_id"))
-    if rb is None or rb.group_id != proposal.get("group_id") or rb.status != "proposed":
-        return {"error": "rulebook not found or not pending"}
-    old = active(db, rb.group_id)
-    if old is not None:
-        old.status = "superseded"
-    rb.status = "active"
-    db.flush()
-    events.publish(db, "rulebooks.adopted", {"group_id": rb.group_id, "rulebook_id": rb.id, "template": rb.template,
-                                             "version": rb.version})
-    return {"rulebook_id": rb.id, "status": "active"}
-
-
-def record_exit(db: Session, group_id: str, user_id: str) -> MemberExit | None:
-    rb = active(db, group_id)
-    if rb is None:
-        return None
-    ex = MemberExit(group_id=group_id, user_id=user_id, rule=(rb.params or {}).get("exit_rule", "keep_existing"), at=utcnow())
-    db.add(ex)
-    db.flush()
-    return ex
+def aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def to_dict(rb: Rulebook) -> dict:

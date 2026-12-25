@@ -1,23 +1,26 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
-from agora.core.errors import Conflict, NotFound
-from agora.core.groups import is_member
+from agora.core.errors import NotFound
+from agora.core.groups import membership
 from agora.core.ids import utcnow
-from agora.fieldlimits import TEXT
+from agora.fieldlimits import ID, TEXT
 
-from . import service
-from .models import Objection, Rulebook
+from . import owners, service, titles, votes
+from .models import Acknowledgement, Rulebook
+from .people import names
+
+HISTORY_PAGE = 50
 
 
 def _flag() -> None:
@@ -33,29 +36,75 @@ Human = Annotated[Principal, Depends(require_human)]
 
 class ProposeIn(BaseModel):
     template: str = Field(max_length=TEXT)
-    params: dict = Field(default_factory=dict)
+    params: dict = Field(default_factory=dict, max_length=10)
+
+
+class PreviewIn(ProposeIn):
+    subject_id: str | None = Field(None, max_length=ID)
 
 
 class ObjectIn(BaseModel):
-    reason: str = Field(min_length=1, max_length=4000)
+    reason: str = Field(min_length=1, max_length=3900)
 
 
-def _member(db: Session, group_id: str, p: Principal) -> None:
-    if not is_member(db, group_id, p.user_id):
+class AckIn(BaseModel):
+    office: str = Field(min_length=1, max_length=200)
+    statement: str = Field(min_length=1, max_length=2000)
+    acknowledged_on: date
+
+
+def _member(db: Session, group_id: str, p: Principal) -> str:
+    """The caller's role; 404 for anyone else, so a group's existence does not show."""
+    m = membership(db, group_id, p.user_id)
+    if m is None:
         raise NotFound("group not found")
+    return m.role
+
+
+def _invalid(exc: ValueError) -> HTTPException:
+    return HTTPException(status_code=422, detail=str(exc))
+
+
+def _named(db: Session, viewer_id: str, result: dict) -> dict:
+    """Adds display names to the people in a set of default owners."""
+    ids = [o.get("user_id") for o in result["owners"]] + result["contributor_ids"]
+    who = names(db, viewer_id, ids)
+    return {**result,
+            "owners": [{**o, "name": who[o["user_id"]]} if o.get("user_id") else o for o in result["owners"]],
+            "contributors": [{"user_id": u, "name": who[u]} for u in result["contributor_ids"]]}
 
 
 @router.get("/templates")
 def templates(p: Me) -> dict:
-    return {"templates": service.TEMPLATES, "exit_rules": service.EXIT_RULES, "statement": service.STATEMENT}
+    return {"templates": service.TEMPLATES, "exit_rules": service.EXIT_RULES, "kinds": service.KINDS,
+            "statement": service.STATEMENT}
 
 
 @router.get("/groups/{group_id}")
-def group_rulebooks(group_id: str, p: Me, db: DB) -> dict:
-    _member(db, group_id, p)
-    rows = db.execute(select(Rulebook).where(Rulebook.group_id == group_id).order_by(Rulebook.version)).scalars()
-    act = service.active(db, group_id)
-    return {"active": service.to_dict(act) if act else None, "history": [service.to_dict(r) for r in rows],
+def group_rulebooks(group_id: str, p: Me, db: DB, offset: int = Query(0, ge=0)) -> dict:
+    """The rulebook in force, the open proposal, and a page of history (newest versions first page, listed oldest
+    first within the page)."""
+    from agora.modules.governance import api as gov_api
+
+    role = _member(db, group_id, p)
+    gov_api.close_due_votes(db)
+    where = Rulebook.group_id == group_id
+    total = db.scalar(select(func.count()).select_from(Rulebook).where(where)) or 0
+    rows = db.scalars(select(Rulebook).where(where).order_by(Rulebook.version.desc())
+                      .offset(offset).limit(HISTORY_PAGE)).all()[::-1]
+    act, pending = service.active(db, group_id), service.with_status(db, group_id, "proposed")
+    shown = [r.id for r in [*rows, act, pending] if r]
+    acks = db.scalars(select(Acknowledgement).where(Acknowledgement.rulebook_id.in_(shown))
+                      .order_by(Acknowledgement.created_at)).all() if shown else []
+    who = names(db, p.user_id, [r.proposed_by for r in [*rows, act, pending] if r] + [a.added_by for a in acks])
+
+    def view(r: Rulebook) -> dict[str, Any]:
+        return {**service.to_dict(r), "proposed_by_name": who.get(r.proposed_by, ""),
+                "acknowledgements": [{**votes.ack_dict(a), "added_by_name": who.get(a.added_by, "")}
+                                     for a in acks if a.rulebook_id == r.id]}
+
+    return {"active": view(act) if act else None, "pending": view(pending) if pending else None,
+            "history": [view(r) for r in rows], "total": total, "page_size": HISTORY_PAGE, "my_role": role,
             "statement": service.STATEMENT}
 
 
@@ -64,34 +113,72 @@ def propose(group_id: str, body: ProposeIn, p: Human, db: DB) -> dict:
     """Adoption and amendment both go through a group vote (governance)."""
     _member(db, group_id, p)
     try:
-        rb = service.propose(db, group_id, p.user_id, body.template, body.params)
+        rb = votes.propose(db, group_id, p.user_id, body.template, body.params)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise _invalid(exc) from exc
     return service.to_dict(rb)
 
 
-@router.get("/groups/{group_id}/preview")
-def preview(group_id: str, p: Me, db: DB, subject_id: str | None = None) -> dict:
+@router.post("/groups/{group_id}/rulebooks/{rulebook_id}/withdraw")
+def withdraw_proposal(group_id: str, rulebook_id: str, p: Human, db: DB) -> dict:
     _member(db, group_id, p)
-    d = service.default_owners(db, group_id, subject_id)
+    return service.to_dict(votes.withdraw(db, group_id, rulebook_id, p.user_id))
+
+
+@router.get("/groups/{group_id}/preview")
+def preview(group_id: str, p: Me, db: DB, subject_id: str | None = Query(None, max_length=ID)) -> dict:
+    _member(db, group_id, p)
+    d = owners.default_owners(db, group_id, subject_id)
     if d is None:
         raise NotFound("this group has no active rulebook")
-    return d
+    return _named(db, p.user_id, d)
+
+
+@router.post("/groups/{group_id}/preview")
+def preview_change(group_id: str, body: PreviewIn, p: Me, db: DB) -> dict:
+    """What would change: shares now and under these settings. Saves nothing."""
+    _member(db, group_id, p)
+    try:
+        params = service.validate(body.template, body.params)
+    except ValueError as exc:
+        raise _invalid(exc) from exc
+    draft = Rulebook(id="", group_id=group_id, template=body.template, params=params, version=0)
+    after = owners.compute(db, draft, group_id, body.subject_id)
+    now = owners.default_owners(db, group_id, body.subject_id)
+    return {"current": _named(db, p.user_id, now) if now else None,
+            "proposed": _named(db, p.user_id, after) if after else None, "statement": service.STATEMENT}
+
+
+@router.post("/groups/{group_id}/rulebooks/{rulebook_id}/acknowledgements", status_code=201)
+def add_ack(group_id: str, rulebook_id: str, body: AckIn, p: Human, db: DB) -> dict:
+    _member(db, group_id, p)
+    return votes.ack_dict(votes.add_acknowledgement(db, group_id, rulebook_id, p.user_id, body.office,
+                                                    body.statement, body.acknowledged_on))
+
+
+@router.delete("/groups/{group_id}/acknowledgements/{ack_id}")
+def delete_ack(group_id: str, ack_id: str, p: Human, db: DB) -> dict:
+    _member(db, group_id, p)
+    votes.delete_acknowledgement(db, group_id, ack_id, p.user_id)
+    return {"ok": True}
+
+
+@router.get("/groups/{group_id}/titles")
+def group_titles(group_id: str, p: Me, db: DB, offset: int = Query(0, ge=0)) -> dict:
+    _member(db, group_id, p)
+    return titles.listing(db, group_id, p.user_id, offset)
 
 
 @router.post("/titles/{title_id}/object")
 def object_to_defaults(title_id: str, body: ObjectIn, p: Human, db: DB) -> dict:
     """Any group member may object to rulebook-computed defaults within the window; this disputes the title."""
-    from agora.modules.ipregistry import api as ip_api
+    try:
+        return titles.object_to(db, title_id, p.user_id, body.reason, utcnow())
+    except ValueError as exc:
+        raise _invalid(exc) from exc
 
-    t = ip_api.get_title(db, title_id)
-    if t is None or not t.get("group_id") or not is_member(db, t["group_id"], p.user_id):
-        raise NotFound("title not found")
-    rb = t.get("rulebook") or {}
-    if not rb.get("objection_until"):
-        raise Conflict("this title's owners were not set by a rulebook")
-    if utcnow() > datetime.fromisoformat(rb["objection_until"]):
-        raise Conflict("the objection window has closed; open a dispute instead")
-    db.add(Objection(group_id=t["group_id"], title_id=title_id, user_id=p.user_id, reason=body.reason))
-    db.flush()
-    return ip_api.dispute_title(db, title_id, p.user_id, f"Objection to rulebook defaults: {body.reason}")
+
+@router.delete("/titles/{title_id}/object")
+def withdraw_objection(title_id: str, p: Human, db: DB) -> dict:
+    titles.withdraw(db, title_id, p.user_id)
+    return {"ok": True}
