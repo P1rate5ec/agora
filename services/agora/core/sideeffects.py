@@ -103,6 +103,13 @@ def registered_kinds() -> list[str]:
     return sorted(_handlers)
 
 
+def kinds_of(module: str) -> list[str]:
+    """The kinds whose handler belongs to this module."""
+    from . import release
+
+    return sorted(k for k, fn in _handlers.items() if release.module_of(fn) == module)
+
+
 def is_isolated(kind: str) -> bool:
     """True for kinds registered `isolated=True` (money side effects): public, so staff tools need no privates."""
     return kind in _isolated

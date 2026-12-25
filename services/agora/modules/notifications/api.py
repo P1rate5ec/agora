@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
@@ -28,6 +28,22 @@ def listening(db: Session, user_ids: Iterable[str], kind: str, now: datetime | N
     return {uid for uid in ids if service.paused_until(prefs.get(uid), now) is None
             and ((f := service.flags_for(prefs.get(uid), kind))["in_app"] or f["push"]
                  or notices.wants_email(prefs.get(uid), kind))}
+
+
+def mark_module_read(db: Session, module: str, before: datetime) -> int:
+    """A module that was off is switched on again (core.release_resume): what it told members before `before` comes back
+    to their list, but as read. Returns how many."""
+    done = db.execute(update(NotificationItem).where(
+        NotificationItem.read_at.is_(None), NotificationItem.created_at < before,
+        hidden.module_clause(NotificationItem.kind, module)).values(read_at=utcnow())
+        .execution_options(synchronize_session=False))
+    return int(done.rowcount or 0)
+
+
+def unread_of_module(db: Session, module: str) -> int:
+    """How many unread notifications of this module are stored, over all members."""
+    return db.scalar(select(func.count()).select_from(NotificationItem).where(
+        NotificationItem.read_at.is_(None), hidden.module_clause(NotificationItem.kind, module))) or 0
 
 
 def language_of(db: Session, user_id: str) -> str | None:

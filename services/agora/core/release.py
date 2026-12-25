@@ -40,6 +40,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from .release_schema import entry_problem
+
 log = logging.getLogger("agora.release")
 
 CHANNELS = ("off", "labs", "alpha", "beta", "ga", "core")
@@ -135,13 +137,21 @@ def _read_manifest(path: str) -> dict[str, Any]:
     if not isinstance(data, dict) or not isinstance(data.get("modules"), dict):
         raise ReleaseConfigError(f"release manifest {path} has no 'modules' object")
     for name, entry in data["modules"].items():
-        if not isinstance(entry, dict) or entry.get("channel") not in CHANNELS:
-            raise ReleaseConfigError(f"release manifest {path}: module {name} has no valid channel")
+        if problem := entry_problem(name, entry, CHANNELS):
+            raise ReleaseConfigError(f"release manifest {path}: {problem}")
     return data
 
 
 def manifest_path() -> str:
     return os.environ.get("AGORA_RELEASE_MANIFEST", "").strip() or str(DEFAULT_MANIFEST)
+
+
+def manifest_entry(name: str) -> dict[str, Any]:
+    """The module's own lines in the manifest ({} when there is none, or no usable manifest)."""
+    try:
+        return _read_manifest(manifest_path())["modules"].get(name, {})
+    except ReleaseConfigError:
+        return {}
 
 
 def _ids(value: str) -> frozenset[str]:
@@ -290,9 +300,19 @@ def module_of(obj: Any) -> str | None:
     return parts[2] if len(parts) > 2 and parts[0] == "agora" and parts[1] == "modules" else None
 
 
+_on_hold: frozenset[str] = frozenset()
+
+
+def hold(modules: set[str]) -> None:
+    """Modules that were switched on but could not be prepared yet (release_resume): in this process their side effects
+    wait as if they were off."""
+    global _on_hold
+    _on_hold = frozenset(modules)
+
+
 def callable_running(fn: Any) -> bool:
     m = module_of(fn)
-    return m is None or is_running(m)
+    return m is None or (is_running(m) and m not in _on_hold)
 
 
 def is_staff(principal: Any) -> bool:

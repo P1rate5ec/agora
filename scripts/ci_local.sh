@@ -324,9 +324,10 @@ job_compose() {
 # images with a stub in Keycloak's place (infra/caddy/test/), about five minutes; needs a Docker daemon.
 job_edge() {
   "$ROOT/infra/caddy/test/log-cleanup-test.sh" || return 1
-  # the small server's update and mail set-up, with stand-ins for Docker
+  # the small server's update, mail set-up and feature switch, with stand-ins for Docker
   "$ROOT/infra/deploy/small-server/test/rollback-test.sh" || return 1
   "$ROOT/infra/deploy/small-server/test/mail-test.sh" || return 1
+  "$ROOT/infra/deploy/small-server/test/feature-test.sh" || return 1
   docker info >/dev/null 2>&1 || { echo "no Docker daemon: the edge test needs one"; return 1; }
   "$ROOT/infra/caddy/test/edge-test.sh" || return 1
   "$ROOT/infra/caddy/test/visitor-test.sh"  # whose address the services see on the small server, tunnel and direct
