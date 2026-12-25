@@ -360,8 +360,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "co-op-model", label: "Co-op Model", group: "AI", module: "coopmodel", flagged: true,
-    description: "Groups pool data to train a shared model under a rulebook.",
+    slug: "co-op-model", label: "Co-op Model", group: "AI", module: "coopmodel", custom: true, flagged: true,
+    description: "Several groups train one model together, under rules they all agreed to.",
     sections: [{ title: "My co-ops", list: "/coopmodel/coops/mine", titleKeys: ["name"], metaKeys: ["status", "base_model"] }],
   },
   {

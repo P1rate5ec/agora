@@ -163,7 +163,7 @@ route group (`AppShell`: auth guard, nav).
 | Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
 | Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
 | Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | wired (generic screen) |
-| Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (generic screen), behind feature flag |
+| Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (dedicated screen), behind feature flag |
 | Near-Miss Exchange | AI | `/near-miss` | `nearmiss` | wired (generic screen) |
 | Outside Testers | AI | `/outside-testers` | `outsidetesters` | wired (generic screen), behind feature flag |
 | Publishing | Publishing | `/publishing` | `publishing` | wired (generic screen), behind feature flag |
