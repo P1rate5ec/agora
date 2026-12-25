@@ -1,4 +1,4 @@
-"""CLI: `python -m agora.modules.matching.evaluation {evaluate,build-dataset,synthetic} --help`."""
+"""CLI: `python -m agora.modules.matching.evaluation {evaluate,build-dataset,synthetic,multilingual} --help`."""
 from __future__ import annotations
 
 import argparse
@@ -178,6 +178,13 @@ def cmd_synthetic(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_multilingual(a: argparse.Namespace) -> int:
+    from .multilingual import evaluate_languages, render
+
+    print(render(evaluate_languages()))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m agora.modules.matching.evaluation",
                                 description="Held-out co-author evaluation of Agora matching")
@@ -232,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--seed", type=int, default=7)
     s.add_argument("--out", required=True)
     s.set_defaults(func=cmd_synthetic)
+    m = sub.add_parser("multilingual", help="related against unrelated invented short profiles in nine languages")
+    m.set_defaults(func=cmd_multilingual)
     a = p.parse_args(argv)
     _quiet_logs()
     from . import harness

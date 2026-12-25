@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import NotFound
 
-from . import deps, switches
+from . import deps, ranking, switches
 from .models import Fingerprint, OverlapChoice
 
 OVERLAP_ENV = "AGORA_MATCHING_OVERLAP"
@@ -45,7 +45,7 @@ def enabled() -> bool:
 
 
 def _norm(values: object) -> set[str]:
-    return {" ".join(str(v).lower().split()) for v in values} - {""} if isinstance(values, list) else set()
+    return {ranking.norm_label(v) for v in values} - {""} if isinstance(values, list) else set()
 
 
 def shared(db: Session, viewer: Fingerprint, others: Iterable[Fingerprint]) -> dict[str, dict[str, list[str]]]:
