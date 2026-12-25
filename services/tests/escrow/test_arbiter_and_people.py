@@ -235,3 +235,20 @@ def test_receipts_add_up(db, two):
     flow.pay(db)
     rows = views.receipts(db, service.get_deal(db, did))
     assert [(r["kind"], r["amount_minor"], r["status"]) for r in rows] == [("funding", 1000, "paid"), ("release", 600, "paid")]
+
+
+def test_a_group_vote_is_shown_reused_and_bound_to_the_terms(client, db, make_user, two):
+    a, b = two
+    group = create_group(db, "Lab", a.id)
+    did = signed(db, a, b, buyer_group_id=group.id)
+    db.commit()
+    first = call(client, "post", f"/deals/{did}/funding-vote", a, 201)
+    assert call(client, "post", f"/deals/{did}/funding-vote", a, 201)["id"] == first["id"]
+    vote = call(client, "get", f"/deals/{did}", a)["funding_vote"]
+    assert vote["id"] == first["id"] and vote["status"] == "open" and vote["fits"]
+    assert call(client, "get", f"/deals/{did}", b)["funding_vote"] is None  # how the group votes is the group's business
+    arb = make_user()
+    dealcard.nominate_arbiter(db, did, a.id, arb.id)
+    db.commit()
+    assert not call(client, "get", f"/deals/{did}", a)["funding_vote"]["fits"]
+    assert call(client, "post", f"/deals/{did}/funding-vote", a, 201)["id"] != first["id"]

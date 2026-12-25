@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import agreement, divide, rules, spends, terms
+from . import agreement, divide, fundingvote, rules, spends, terms
 from .base import _group_admins, get_deal, milestones, role_of
 from .chargebacks import contested
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone, EscrowPayout
@@ -68,7 +68,7 @@ def deal_view(db: Session, deal: EscrowDeal, viewer_id: str, role: str) -> dict[
                     if offer and role in ("buyer", "seller") else None),
         spends=[spends.describe(deal, s) for s in spends.of_deal(db, deal, "pending", "broadcast", "confirmed")],
         arbiter_draw=_draw(deal, role), initiated_by_agent=meta.get("initiated_by_agent"),
-        funding_vote_id=deal.group_vote_id or _last_vote(db, deal))
+        funding_vote=fundingvote.current(db, deal) if deal.buyer_group_id and role == "buyer" else None)
     return out
 
 
@@ -89,13 +89,6 @@ def _draw(deal: EscrowDeal, role: str) -> dict[str, Any] | None:
     struck = d.get("struck") or {}
     return {"candidates": d["candidates"], "you_struck": struck.get(role), "done": len(struck) == 2,
             "available": [c for c in d["candidates"] if c not in struck.values()]}
-
-
-def _last_vote(db: Session, deal: EscrowDeal) -> str | None:
-    if not deal.buyer_group_id:
-        return None
-    ev = _last(db, deal, "funding_vote_proposed")
-    return (ev.data or {}).get("vote_id") if ev else None
 
 
 def _last(db: Session, deal: EscrowDeal, action: str) -> EscrowEvent | None:
