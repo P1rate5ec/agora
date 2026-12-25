@@ -16,8 +16,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import secrets
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Protocol
 
 from sqlalchemy import select, text
@@ -28,6 +30,9 @@ from .models import ChainEntry, Seal
 from .rfc3161 import BadTimestamp, build_tsq, verify_response
 
 MAX_ANSWER = 200_000
+OTS_HEADERS = {"Accept": "application/vnd.opentimestamps.v1"}
+# The calendars the standard OpenTimestamps client follows by default; a reply can never send us anywhere else.
+KNOWN_CALENDAR = re.compile(r"https://(?:[a-z0-9-]+\.){1,2}calendar\.(?:opentimestamps\.org|eternitywall\.com|catallaxy\.com)/?")
 CHAIN_DOMAIN = "agora-seal-chain/v1"
 GENESIS = "0" * 64
 
@@ -174,36 +179,50 @@ class OpenTimestampsTimestamper:
         self.calendars = [c.rstrip("/") for c in calendars]
 
     def stamp(self, db: Session, seal_id: str, sha256_hex: str, at: str) -> tuple[str, dict]:
-        return "pending", {"digest": sha256_hex, "calendars": self.calendars, "calendar_responses_b64": {}}
+        # Calendars are run by others: they get SHA-256(value + random bytes), so nobody there learns the sealed value.
+        return "pending", {"digest": sha256_hex, "nonce": secrets.token_hex(16), "calendars": self.calendars,
+                           "calendar_responses_b64": {}}
 
     def upgrade(self, data: dict) -> tuple[str, dict]:
         if data.get("ots_b64"):
             return "complete", data
-        digest = bytes.fromhex(data["digest"])
+        digest, nonce = bytes.fromhex(data["digest"]), bytes.fromhex(data.get("nonce") or "")
+        # The first steps of the proof: append the random bytes, then SHA-256 (proofs from before have none).
+        first = b"\xf0" + ots.varint(len(nonce)) + nonce + b"\x08" if nonce else b""
+        asked = hashlib.sha256(digest + nonce).digest() if nonce else digest
         answers = dict(data.get("calendar_responses_b64") or {})
-        headers = {"Accept": "application/vnd.opentimestamps.v1"}
         for cal in data.get("calendars") or self.calendars or list(answers):
             try:
                 if cal not in answers:
-                    resp = _transport("POST", f"{cal}/digest", digest, headers)
-                    ots.parse(resp, digest)
+                    resp = _transport("POST", f"{cal}/digest", asked, OTS_HEADERS)
+                    ots.parse(resp, asked)
                     answers[cal] = base64.b64encode(resp).decode()
-                for att in ots.parse(base64.b64decode(answers[cal]), digest):
-                    final = att if att.kind == "bitcoin" else None
-                    path = b""
-                    if att.kind == "pending":
-                        # The calendar files its answer under the commitment, not under our hash.
-                        more = ots.parse(_transport("GET", f"{cal}/timestamp/{att.message.hex()}", None, headers), att.message)
-                        final = next((m for m in more if m.kind == "bitcoin"), None)
-                        path = att.path
-                    if final is not None:
-                        done = {"height": final.height, "merkle_root": ots.block_root(final.message), "calendar": cal}
-                        file = ots.ots_file(digest, path + final.path, final.raw)
-                        return "complete", _label({**_clean(data), "calendar_responses_b64": answers, "bitcoin": done,
-                                                   "ots_b64": base64.b64encode(file).decode()})
+                found = ots.parse(base64.b64decode(answers[cal]), asked)
             except Exception:  # noqa: BLE001, S112 - one calendar down or answering badly must not block the others
                 continue
+            for att in found:
+                try:
+                    final = self._finish(cal, att)
+                except Exception:  # noqa: BLE001, S112 - try the next attestation
+                    continue
+                if final is not None:
+                    done = {"height": final.height, "merkle_root": ots.block_root(final.message), "calendar": cal}
+                    file = ots.ots_file(digest, first + final.path, final.raw)
+                    return "complete", _label({**_clean(data), "calendar_responses_b64": answers, "bitcoin": done,
+                                               "ots_b64": base64.b64encode(file).decode()})
         return "pending", _label({**_clean(data), "calendar_responses_b64": answers})
+
+    @staticmethod
+    def _finish(cal: str, att: ots.Attestation) -> ots.Attestation | None:
+        """The Bitcoin attestation at or behind `att`, with the whole path from what we asked; None while there is none."""
+        if att.kind != "pending":
+            return att if att.kind == "bitcoin" else None
+        # The calendar files its answer under the commitment inside its first reply, not under our hash. The reply may
+        # name another calendar (a pool address hands work on); only the well-known ones are followed.
+        home = att.uri.rstrip("/") if KNOWN_CALENDAR.fullmatch(att.uri) else cal
+        more = ots.parse(_transport("GET", f"{home}/timestamp/{att.message.hex()}", None, OTS_HEADERS), att.message)
+        final = next((m for m in more if m.kind == "bitcoin"), None)
+        return replace(final, path=att.path + final.path) if final else None
 
 
 class SandboxTimestamper:

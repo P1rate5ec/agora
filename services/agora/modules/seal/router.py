@@ -4,12 +4,13 @@ import base64
 import binascii
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_admin, require_member_human
+from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.fieldlimits import CODE, ID
@@ -154,7 +155,7 @@ def check_in(seal_id: str, p: Human, db: DB) -> dict:
 
 @router.post("/{seal_id}/verify")
 def verify(seal_id: str, body: VerifyIn, p: Me, db: DB) -> dict:
-    seal = member.get(db, seal_id, p.user_id)
+    seal = member.value_known(db, seal_id, p.user_id)
     given = body.sha256.lower()
     matches = given == seal.sha256
     if not matches and seal.salt_sealed and seal.owner_id == p.user_id and service.HEX64.match(given):
@@ -163,9 +164,10 @@ def verify(seal_id: str, body: VerifyIn, p: Me, db: DB) -> dict:
 
 
 @router.get("/{seal_id}/proof")
-def proof(seal_id: str, p: Me, db: DB) -> dict:
+def proof(seal_id: str, p: Me, db: DB, response: Response) -> dict:
     """The self-contained proof file. The owner's copy carries the secret code of a blinded seal, if Agora keeps it."""
-    seal = member.get(db, seal_id, p.user_id)
+    response.headers["Cache-Control"] = "no-store"
+    seal = member.value_known(db, seal_id, p.user_id)
     salt = None
     opened = service.is_released(seal) and p.user_id in policy.audience(seal.release_policy) and seal.origin == "member"
     if seal.salt_sealed and (seal.owner_id == p.user_id or opened):
@@ -174,8 +176,9 @@ def proof(seal_id: str, p: Me, db: DB) -> dict:
 
 
 @router.get("/{seal_id}/payload")
-def payload(seal_id: str, p: Me, db: DB) -> dict:
+def payload(seal_id: str, p: Me, db: DB, response: Response) -> dict:
     """Stored content (base64): the owner any time; the people the rule names once it is met."""
+    response.headers["Cache-Control"] = "no-store"
     seal: Seal = member.get(db, seal_id, p.user_id)
     if seal.ciphertext is None:
         raise NotFound("no stored payload (hash-only seal)")
@@ -199,14 +202,17 @@ def _open(fn, *args):  # type: ignore[no-untyped-def]
 
 @router.post("/verify-bundle")
 def verify_bundle_route(body: BundleVerifyIn, p: Me, db: DB) -> dict:
-    """Checks a proof file against Agora's published keys and says whether its entry is in Agora's chain."""
-    has_signature = isinstance(body.bundle.get("signature"), dict)
-    out = verify_bundle(body.bundle, sha256_hex=body.sha256,
-                        public_keys=[k["public_key"] for k in signing.public_keys()] if has_signature else None)
+    """Checks a proof file against Agora's published keys and says whether its entry is in Agora's chain. `ok` needs one
+    of the two: a file that only fits together could have been made, and dated, by anybody."""
+    keys = [k["public_key"] for k in signing.public_keys() if not (k["test_key"] and get_settings().is_production)]
+    out = verify_bundle(body.bundle, sha256_hex=body.sha256, public_keys=keys)
+    passed = {c["name"]: c["ok"] for c in out["checks"]}
     raw = body.bundle.get("proofs")
     first = next((x for x in raw if isinstance(x, dict) and x.get("method") == "local_chain"), {}) if isinstance(raw, list) else {}
     data = first.get("data") if isinstance(first.get("data"), dict) else {}
     entry_hash = data.get("entry_hash")
     row = db.execute(select(ChainEntry).where(ChainEntry.entry_hash == entry_hash)).scalar_one_or_none() \
         if isinstance(entry_hash, str) and len(entry_hash) == 64 else None
-    return {**out, "in_agora_chain": row is not None and row.sha256 == body.bundle.get("sha256")}
+    known = row is not None and row.sha256 == body.bundle.get("sha256") and passed["local_chain"]
+    ok = out["ok"] or (known and all(v for k, v in passed.items() if k in ("content_hash", "local_chain", "rfc3161")))
+    return {**out, "ok": ok, "made_by_agora": bool(out["made_by_agora"] or known), "in_agora_chain": known}

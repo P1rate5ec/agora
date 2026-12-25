@@ -7,11 +7,13 @@ run a Bitcoin node, so a block attestation is reported with its height and merkl
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 
 HEADER = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94\x01"
 PENDING, BITCOIN = bytes.fromhex("83dfe30d2ef90c8e"), bytes.fromhex("0588960d73d71901")
 MAX_BYTES = 10_000
+URI = re.compile(rb"[A-Za-z0-9.\-_/:]*")  # the characters the format allows in a calendar address
 
 
 class BadOts(ValueError):
@@ -52,11 +54,15 @@ class _Reader:
             if shift > 35:
                 raise BadOts("number too large")
 
-    def varbytes(self, limit: int) -> bytes:
+    def varbytes(self, limit: int, least: int = 0) -> bytes:
         n = self.varint()
-        if n > limit:
-            raise BadOts("field too long")
+        if not least <= n <= limit:
+            raise BadOts("field has a wrong length")
         return self.take(n)
+
+    def end(self) -> None:
+        if self.pos != len(self.data):
+            raise BadOts("unexpected bytes")
 
 
 def varint(n: int) -> bytes:
@@ -74,9 +80,14 @@ def _attestation(r: _Reader, msg: bytes, path: bytes) -> None:
     att = Attestation("unknown", msg, path, r.data[start:r.pos])
     inner = _Reader(payload)
     if tag == PENDING:
-        att.kind, att.uri = "pending", inner.varbytes(1000).decode("ascii", "replace")
+        uri = inner.varbytes(1000)
+        inner.end()
+        if not URI.fullmatch(uri):
+            raise BadOts("not a calendar address")
+        att.kind, att.uri = "pending", uri.decode("ascii")
     elif tag == BITCOIN:
         att.kind, att.height = "bitcoin", inner.varint()
+        inner.end()
         if len(msg) != 32:
             raise BadOts("a block commitment must be 32 bytes")
     r.found.append(att)
@@ -98,9 +109,9 @@ def _step(r: _Reader, tag: int, msg: bytes, path: bytes, depth: int) -> None:
         _attestation(r, msg, path)
         return
     if tag == 0xF0:
-        new = msg + r.varbytes(4096)
+        new = msg + r.varbytes(4096, 1)
     elif tag == 0xF1:
-        new = r.varbytes(4096) + msg
+        new = r.varbytes(4096, 1) + msg
     elif tag == 0x08:
         new = hashlib.sha256(msg).digest()
     elif tag == 0x02:
@@ -118,8 +129,7 @@ def parse(timestamp: bytes, digest: bytes) -> list[Attestation]:
         raise BadOts("empty or too long")
     r = _Reader(timestamp)
     _walk(r, digest, b"", 0)
-    if r.pos != len(timestamp) or not r.found:
-        raise BadOts("unexpected bytes")
+    r.end()
     return r.found
 
 

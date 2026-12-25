@@ -95,6 +95,14 @@ def get(db: Session, seal_id: str, user_id: str) -> Seal:
     raise NotFound("seal not found")
 
 
+def value_known(db: Session, seal_id: str, user_id: str) -> Seal:
+    """`get`, for the routes that say something about the sealed value: not for an approver while it is closed."""
+    seal = get(db, seal_id, user_id)
+    if seal.owner_id != user_id and not service.is_released(seal):
+        raise Forbidden("not released yet")
+    return seal
+
+
 def _own(db: Session, seal_id: str, user_id: str) -> Seal:
     seal = db.get(Seal, seal_id)
     if seal is None or seal.owner_id != user_id:
@@ -132,6 +140,11 @@ def view(db: Session, seal: Seal, viewer_id: str) -> dict[str, Any]:
     due = policy.due_at(pol)
     out["opens_after"] = policy.iso(due) if owner and due else None
     out["code_kept"] = owner and seal.salt_sealed is not None
+    if not owner and not out["released"]:
+        # Before it opens, an approver learns that it exists and when, not its value: the plain hash of a short text can
+        # be guessed. The link of the chain gives the same away.
+        out["sha256"] = None
+        out["timestamp"] = {k: v for k, v in out["timestamp"].items() if k in ("at", "methods")}
     if not owner:  # the owner's notes, the other recipients and the check-in dates are the owner's business
         out["meta"] = {k: v for k, v in (seal.meta or {}).items() if k == "title"}
         if out["release_policy"]:
