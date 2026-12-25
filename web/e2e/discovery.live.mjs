@@ -4,7 +4,8 @@
 // failed requests are collected. The exit code is the number of failed steps.
 // Env: AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_DATABASE_URL (database name must contain "walk": it is EMPTIED
 // before each width). Optional: AGORA_DISCOVERY_PYTHON, AGORA_DISCOVERY_FLOWS (names, comma separated),
-// AGORA_DISCOVERY_WIDTHS (phone,desktop), AGORA_LIVE_WEB_SHOTS. Setup: web/README.md, "Discovery live walk".
+// AGORA_DISCOVERY_WIDTHS (phone,desktop), AGORA_DISCOVERY_THEME=dark, AGORA_DISCOVERY_TEXT=200 (percent; every
+// screenshot and check then has letters of that size), AGORA_LIVE_WEB_SHOTS. Setup: web/README.md, "Discovery live walk".
 import { createHarness } from "./discovery/harness.mjs";
 
 const env = process.env;
@@ -12,14 +13,18 @@ if (!(env.AGORA_LIVE_WEB_URL && env.AGORA_LIVE_API_URL && env.AGORA_DATABASE_URL
   console.log("SKIP: needs AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL and AGORA_DATABASE_URL (web/README.md)");
   process.exit(0);
 }
-const FLOWS = ["missing", "pilot", "desk", "reading", "help", "data", "private"];
+const FLOWS = ["missing", "pilot", "desk", "reading", "help", "data", "private", "more", "recovery"];
+const FRESH = ["more", "recovery"]; // start from new members: these flows need full weekly budgets and unused vault keys
 const want = (env.AGORA_DISCOVERY_FLOWS || FLOWS.join(",")).split(",");
 const widths = (env.AGORA_DISCOVERY_WIDTHS || "phone,desktop").split(",");
 
 const h = await createHarness();
 for (const width of widths) {
   h.reset(width);
+  let first = true;
   for (const file of FLOWS.filter((f) => want.includes(f))) {
+    if (FRESH.includes(file) && !first) h.reset(width);
+    first = false;
     const { default: flows } = await import(`./discovery/${file}.mjs`);
     for (const [name, fn] of Object.entries(flows)) await h.flow(name, () => fn(h));
   }
