@@ -52,6 +52,7 @@ def test_last_approval_and_still_here_never_both_win(db, make_user):
 def test_two_agents_approving_at_once_both_count(db, make_user):
     w = world(db, make_user)
     run_worker(db, utcnow(), 46)
+    db.commit()
     did, ids = w.d.id, (w.a1.id, w.a2.id)
     together(*(lambda s, a=a: release.approve_release(s, did, a).state for a in ids))
     db.expire_all()
