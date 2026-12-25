@@ -1,37 +1,50 @@
-# manyhands: Many Hands (one small experiment, ~20 labs, authorship agreed first)
+# manyhands: Many Hands (one protocol, many labs, sealed data, authorship agreed first)
 
-A proposer writes one exact protocol; matched labs (groups) run it and results pool into one study.
-**Not legal advice**: the authorship terms are a shared statement of intent, not a binding contract; ethics approval at each
-site is the labs' own responsibility (no human or animal studies are vetted here).
+A proposer writes one exact protocol; labs (groups) run it and their results are pooled into one study.
+**Not legal advice**: the authorship terms are a shared statement of intent, not a contract. Agora does not check
+ethics approvals.
 
-## Flow
-1. `POST /studies` draft: protocol, materials, `data_schema` (`{"fields": {name: {type: number|integer|string|boolean|enum, required, min, max, values}}, "max_rows"}`),
-   `target_labs`, `deadline`, `authorship_rule` (alphabetical_by_lab | submission_order | proposer_first_then_alphabetical | proposer_first_then_submission_order), extra terms.
-   `PATCH` bumps the version while draft.
-2. `POST /studies/{id}/freeze`: canonical snapshot (protocol, materials, schema, terms, version) hashed and sealed with
-   `seal.api.seal_hash` (kind `manyhands_protocol`; local hash kept if seal fails). After this nothing can change; recruiting opens.
-3. `POST /studies/{id}/recruit` {query?, limit}: `matching.api.search_people` (block-filtered), invitations + notifications.
-   Studies are also listed at `GET /studies`.
-4. `POST /studies/{id}/join` {group_id, terms_hash, signed_name} (`require_human`, caller must be a member of the lab group; the
-   `terms_hash` must equal the sealed one, so labs sign before seeing any results). One lab per group, capped at `target_labs`.
-5. `POST /studies/{id}/submissions` {data: rows, protocol_version, deviations: [..]} (deviations is mandatory, `[]` = none):
-   validated against the schema, sealed (kind `manyhands_submission`), cannot be replaced. After the deadline it is accepted but flagged `late` until release.
-   `POST /dropout` marks a lab as dropped.
-6. Blinded: `GET /labs` and `/progress` show statuses only. `GET /results` is 403 until all active labs are in or the deadline has passed, then the
-   pooled summary is built (lazily, or by `POST /release` / the `api.release_due` job) and shown to the proposer and the labs.
-   Release logs `ledger.api.log_contribution` (kind `data` in each lab's group, kind `idea` in the proposer's group if given) and hands
-   off to `publishing.api.create_manuscript_shell` (a draft in the proposer's group, stored as `manuscript_id`; no group or a
-   failure = no draft, logged, release still succeeds).
+## Flow and rules
+1. `POST /studies` draft (protocol, materials, `data_schema`, places `target_labs`, `min_labs` >= 2, `deadline`,
+   `authorship_rule`, extra terms, `ethics_required`, optional own `group_id`). `PATCH` edits and `DELETE` removes a draft.
+2. `POST .../freeze`: protocol, data format and terms are hashed and sealed. The terms text is stored and includes the
+   protocol fingerprint. Nothing in the protocol can change afterwards.
+3. `POST .../recruit` invites matched people; `POST .../decline`.
+4. `POST .../join` {group_id, terms_hash, signed_name, ethics}: one lab per group, one lab per person, not a post
+   discussion group, never a group the proposer is in. The same route lets a withdrawn lab sign again, or another
+   member take over when the signer left the group. `POST .../ethics` updates the confirmation.
+5. `POST .../submissions/check` validates rows; `POST .../submissions` seals them (once). Only the signer, while a
+   member. `POST .../dropout` (signer or lab group admin).
+6. Proposer: `close-signups` / `reopen-signups`, `deadline` (later only), `cancel`, `release`, `retry`.
 
-Other routes: `GET /terms-template`, `GET /mine`, `GET /studies/{id}`, `POST /studies/{id}/decline`, `GET /submissions/mine`.
-Ownership: proposer-only routes 404 for others; drafts are invisible to others; lab routes need a lab membership.
+**Release** needs at least `min_labs` returned, and either (every signed lab returned AND sign-ups are full or closed)
+or the deadline passed. Short of labs at the deadline, data stays sealed: late data is accepted, the proposer may move
+the deadline or cancel. Cancelled studies are never pooled. Release happens on request, on first look at the results,
+or through `api.release_due` (worker job `manyhands.release_due`, which also sends due-soon and too-few-labs notices).
+
+**Blinding**: before release only a lab's signer can read that lab's rows. The proposer sees statuses only. After
+release, results go to the proposer and the labs whose data is in them.
+
+**Authorship** follows the signed rule. Labs that returned by the deadline are authors through their signer; late
+labs are pooled, marked and acknowledged; labs with the same name are told apart ("Name (2)").
+
+**Follow-ups** that fail (timestamp seal, ledger credit, draft manuscript) are listed to the proposer in `problems`
+and re-run by `POST .../retry`.
+
+## Data format
+`{"fields": {name: {type: number|integer|string|boolean|enum, required, help, min, max, max_length, values}}, "max_rows"}`.
+Up to 100 fields, 10,000 rows and 2 MB per lab. Errors come back as `{row, field, message}`.
+
+## Reads
+`GET /terms-template`, `/studies` (open, `limit`/`offset`), `/mine`, `/studies/{id}`, `.../labs`, `.../progress`,
+`.../submissions/mine`, `.../results`. Drafts are invisible to others; blocked people and outsiders get 404.
 
 ## api.py
-`study_summary(db, study_id) -> dict | None`, `release_due(db) -> int` (for a scheduler), `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`.
+`study_summary(db, study_id)`, `release_due(db) -> int`, `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`.
 
 ## Events
-Publishes `manyhands.frozen|lab_joined|submitted|released`. Consumes `user.deleted` (invites deleted, signed names removed, identities
-pseudonymised, unreleased proposals cancelled; sealed science is kept).
+Publishes `manyhands.frozen|lab_joined|submitted|released`. Consumes `user.deleted` (drafts deleted, running studies
+cancelled, names removed, returned data kept without identity) and `group.member_left` (a lab needs a new signer).
 
-## Stubbed / not done
-No ethics-approval tracking; no ledger agreement document (terms live in the study); no scheduler wired for `release_due`; pilot-results blinding is by design (there are none before signing).
+## Screen
+`web/src/components/collab/many-hands/` (route `/many-hands`).
