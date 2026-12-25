@@ -59,11 +59,11 @@ function EndProject({ e, reload }: { e: Engagement; reload: () => void }) {
   const early = e.status === "requested" || e.status === "scoped";
   return (
     <div className="stack">
-      {staffOnly
+      <div>{staffOnly
         ? <AskButton danger label={early ? "Decline this request" : "End this project"} prompt="Tell the group why" submitLabel={early ? "Decline" : "End"} required
             onSubmit={async (note) => { await act.run(() => ftlabs.end(e.id, note), early ? "Request declined" : "Project ended"); }} />
         : <ConfirmButton label={early ? "Take the request back" : "End this project"} yesLabel={early ? "Take it back" : "End it"} question="Training stops, and the data files and models are removed from Agora's computers."
-            onConfirm={async () => { await act.run(() => ftlabs.end(e.id, ""), early ? "Request taken back" : "Project ended"); }} />}
+            onConfirm={async () => { await act.run(() => ftlabs.end(e.id, ""), early ? "Request taken back" : "Project ended"); }} />}</div>
       <ActError act={act} />
     </div>
   );
@@ -92,7 +92,7 @@ export function EngagementView({ id, pollMs = POLL_MS }: { id: string; pollMs?: 
   const o = options.data;
   return (
     <>
-      <PageHeader title={e ? e.lab_name : "Fine-tuning project"} subtitle={e ? `For ${e.group_name}` : undefined} showTitleOnPhone back={{ href: "/fine-tuning-labs", label: "Fine-tuning labs" }}
+      <PageHeader title={e ? e.lab_name : "Fine-tuning project"} subtitle={e ? `For ${e.group_name}` : undefined} showTitleOnPhone showSubtitleOnPhone back={{ href: "/fine-tuning-labs", label: "Fine-tuning labs" }}
         actions={<div className="row"><PreviewTag />{e && <StatusTag status={e.status} label={STATUS[e.status]} />}</div>} />
       {state.error && !e ? <ApiProblem error={state.error} what="This project" /> : (
         <Async state={state}>

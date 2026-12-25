@@ -74,8 +74,8 @@ export function PlanForm({ e, options, onDone, onCancel }: { e: Engagement; opti
         <label htmlFor={`${id}-note`}>What you will do, in plain words</label>
         <textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(x) => setNote(x.target.value)} />
       </div>
-      <fieldset className="stack" style={{ border: 0, margin: 0, padding: 0 }}>
-        <legend className="small muted">Milestones</legend>
+      <fieldset className={`stack ${s.part}`}>
+        <legend>Milestones</legend>
         {steps.map((m, i) => (
           <div key={i} className={s.milestone}>
             <div className="field"><label htmlFor={`${id}-m${i}`}>Milestone {i + 1}</label>

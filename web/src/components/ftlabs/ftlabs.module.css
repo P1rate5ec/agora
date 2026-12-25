@@ -31,3 +31,6 @@
   .steps { gap: 4px; }
   .steps li { font-size: 11px; }
 }
+.part { border: 0; margin: 0; padding: var(--space-3) 0 0; min-width: 0; border-top: 1px solid var(--line-1); }
+.part > legend { float: left; width: 100%; padding: 0; font-weight: 600; }
+.part > legend + * { clear: both; }

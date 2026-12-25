@@ -49,8 +49,8 @@ export function SettingsFields({ value, onChange, options }: { value: SpecText; 
     </div>
   );
   return (
-    <fieldset className="stack" style={{ border: 0, margin: 0, padding: 0 }}>
-      <legend className="small muted">Training settings</legend>
+    <fieldset className={`stack ${s.part}`}>
+      <legend>Training settings</legend>
       <div className={s.grid}>
         <div className="field">
           <label htmlFor={`${id}-m`}>Kind of training</label>
