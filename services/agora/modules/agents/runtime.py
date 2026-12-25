@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
+from . import spendcap
 from .identity import agent_user, create_agent
 from .models import Agent, AgentMemory, AgentSettings, AuditLog, Budget, Usage
 from .prompting import STANDING_RULES, build_messages, system_prompt, untrusted
@@ -25,7 +26,8 @@ DEFAULT_BUDGETS = {
     # one member's questions to one group's assistant, so nobody can use up the whole group's day alone
     "asker": {"daily_tokens": 40_000, "monthly_tokens": 600_000, "daily_usd": 0.35, "monthly_usd": 6.0},
     # calls no person or group pays for (paper summaries without a user, system jobs); scope_id is "system"
-    "system": {"daily_tokens": 2_000_000, "monthly_tokens": 30_000_000, "daily_usd": 20.0, "monthly_usd": 300.0},
+    "system": {"daily_tokens": 2_000_000, "monthly_tokens": 30_000_000, "daily_usd": 2.0, "monthly_usd": 20.0},
+    # "global" (spendcap.py) lies over all of these: the most Agora spends on AI in a day and a month
 }
 # USD per 1M tokens (input, output), from the provider's public price list (checked 2026-12-25). A model that is not
 # listed is charged at the "standard" price.
@@ -41,7 +43,7 @@ RECENT_TURNS = 10
 
 _BUDGET_TEXT = {"owner": "You have used your AI allowance for {when}.", "group": "This group has used its AI allowance for {when}.",
                 "asker": "You have used your share of this group's AI allowance for {when}.",
-                "system": "Agora's own AI allowance for {when} is used up."}
+                "system": "Agora's own AI allowance for {when} is used up.", "global": "Agora has used all of its AI for {when}."}
 
 
 class BudgetExceeded(HTTPException):
@@ -183,10 +185,14 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def default_budget(scope_type: str) -> dict:
+    return spendcap.defaults() if scope_type == spendcap.SCOPE[0] else dict(DEFAULT_BUDGETS[scope_type])
+
+
 def budget_for(db: Session, scope_type: str, scope_id: str) -> dict:
     row = db.execute(select(Budget).where(Budget.scope_type == scope_type, Budget.scope_id == scope_id)).scalar_one_or_none()
     if row is None:
-        return dict(DEFAULT_BUDGETS[scope_type])
+        return default_budget(scope_type)
     return {"daily_tokens": row.daily_tokens, "monthly_tokens": row.monthly_tokens, "daily_usd": row.daily_usd,
             "monthly_usd": row.monthly_usd}
 
@@ -194,19 +200,23 @@ def budget_for(db: Session, scope_type: str, scope_id: str) -> dict:
 def set_budget(db: Session, scope_type: str, scope_id: str, **limits: float) -> dict:
     row = db.execute(select(Budget).where(Budget.scope_type == scope_type, Budget.scope_id == scope_id)).scalar_one_or_none()
     if row is None:
-        row = Budget(scope_type=scope_type, scope_id=scope_id, **DEFAULT_BUDGETS[scope_type])
+        row = Budget(scope_type=scope_type, scope_id=scope_id, **default_budget(scope_type))
         db.add(row)
     for k, v in limits.items():
-        if v is not None and k in DEFAULT_BUDGETS[scope_type]:
+        if v is not None and k in ("daily_tokens", "monthly_tokens", "daily_usd", "monthly_usd"):
             setattr(row, k, v)
     db.flush()
+    if scope_type == spendcap.SCOPE[0]:
+        spendcap.rearm(db)
     return budget_for(db, scope_type, scope_id)
 
 
 def usage_totals(db: Session, scope_type: str, scope_id: str) -> dict:
     if scope_type == "asker":  # never set by staff and not a column of Usage: its counters start at zero
         return {"day": {"tokens": 0, "usd": 0.0}, "month": {"tokens": 0, "usd": 0.0}}
-    if scope_type == "system":
+    if scope_type == spendcap.SCOPE[0]:
+        conds = []
+    elif scope_type == "system":
         conds = [Usage.owner_id.is_(None), Usage.group_id.is_(None)]
     else:
         conds = [(Usage.owner_id if scope_type == "owner" else Usage.group_id) == scope_id]

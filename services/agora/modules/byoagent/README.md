@@ -10,6 +10,7 @@ picked for posting, and otherwise only drafts: the owner reviews, edits and appr
 | `service.py` | scopes (labels, `sensitive`), agents, tokens, `authenticate`, audit, limits |
 | `oauth.py`, `oauth_grants.py`, `oauth_clients.py`, `oauth_urls.py`, `oauth_router.py` | the sign-in flow, grant versions, known apps, URLs and metadata, routes |
 | `client_auth.py`, `cimd.py`, `redirects.py`, `consent_checks.py` | how an app proves itself, guarded document fetches, allowed return addresses, warnings |
+| `posting.py` | posts wait for the owner after the AI read others' text |
 | `connections.py`, `grants.py`, `group_access.py`, `approvals.py`, `activity.py` | the owner's screens: apps, groups, drafts, activity |
 | `mcp.py`, `protocol.py`, `toolspec.py`, `untrusted.py` | the MCP server, version and header rules, tool definition and argument checks, marking other people's text |
 | `tools.py` (registry), `people.py`, `group_tools.py`, `forum.py`, `drafts.py`, `a2a_tools.py` | the tools |
@@ -71,13 +72,22 @@ as well. Batches are refused. A web page may call only from Agora's own origins 
 | `questions.read` | `search_questions`, `read_question`, `list_communities` |
 | `requests.read` | `list_connect_requests` (another member's note only if they turned AI on) |
 | `connections.read` | `list_connections` (pen names, never real names) |
-| `groups.read` / `groups.post` | `list_my_groups`, `read_group_messages` (senders who agreed to AI) / `post_group_message` (labelled `[AI]`, no mass mentions) |
+| `groups.read` / `groups.post` | `list_my_groups`, `read_group_messages` (senders who agreed to AI) / `post_group_message` (labelled `[AI]`, no mass mentions; a draft for an hour after reading others' text) |
 | `profile.read`, `notifications.read`, `approvals.read`, `terms.read` | `get_owner_profile`, `list_notifications` (kinds and times, never text), `list_pending_approvals`, `get_standing_terms` |
 | `connect.draft`, `drafts.write` | `draft_connect_request`, `draft_group_post`, `draft_question`, `draft_answer`, `draft_home_post` |
 | `a2a.handshake` | `find_agents`, `prescreen_person` |
 
 Forum rule: only questions open to all members, and text only when its author signed it and turned AI on (or it is the owner's own). For everything else the
 AI gets a link its owner can open. Unsigned text is never given, so its absence says nothing about who wrote it.
+
+## Posting after reading (`posting.py`)
+Text by other people can carry instructions for the AI that reads it. So for an hour after a tool gave an AI text written by
+others (anything in an `<untrusted source=...>` block, also in A2A messages; names of groups and connections do not count),
+`post_group_message` does not post: the message becomes a draft the owner reads, changes, approves or rejects, and the AI gets
+`{posted: false, approval_id, status: "pending", note}`. The server decides; nothing the AI sends changes it. Held posts count
+toward the daily draft limit. The owner may switch one AI to posting directly: `PUT /agents/{id}/posting`
+`{after_reading: "ask"|"direct", understood}`; "direct" is refused unless `understood` is true, and `GET /posting-warning`
+gives the text to show first. Default "ask". `after_reading` is in `GET /connections` and `GET /agents`.
 
 ## Drafts
 Each is an `agents_approvals` row. `GET /approvals` returns the agents module's shared view (its own copy of that shape when the module does not offer
@@ -99,7 +109,7 @@ Sign-in requests 1 to 7 days; dead tokens 30 days; never-connected apps 7 days (
 
 ## api.py
 - `authenticate_agent_token(db, token) -> AgentPrincipal | None`, `agent_name(db, agent_id, owner_id=None) -> str | None`, `agents_of(db, owner_id)`
-- `agent_is_active(db, agent_id, owner_id=None)`, `agent_has_group_grant(db, agent_id, group_id, scope="draft")` (agent id or its `users.id`; all per-call checks)
+- `agent_is_active(db, agent_id, owner_id=None)`, `agent_has_group_grant(db, agent_id, group_id, scope=None)` (None: may draft or post) (agent id or its `users.id`; all per-call checks)
 - `revoke_agent(db, agent_id, reason="", actor_id=None) -> bool` (staff and tripwire, no owner check), `revoke_credentials_for_owner(db, owner_id)`
 - `export_user_data(db, user_id)` (agents, tokens, activity, group access, connected apps, handshakes), `purge_expired(db, now=None)`, `PERIODIC_JOBS`
 

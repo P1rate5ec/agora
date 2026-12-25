@@ -7,9 +7,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import runtime as rt
+from . import spendcap
 from .models import Usage
 
-WHO = {"owner": ("You have", "your"), "group": ("This group has", "its"), "system": ("Agora has", "its")}
+WHO = {"owner": ("You have", "your"), "group": ("This group has", "its"), "system": ("Agora has", "its"), "global": ("Agora has", "its")}
 
 
 def _percent(used: dict, tokens: float, usd: float) -> int:
@@ -27,6 +28,8 @@ def plain(db: Session, scope_type: str, scope_id: str) -> dict:
     day0 = rt._now().replace(hour=0, minute=0, second=0, microsecond=0)
     cond = {"owner": Usage.owner_id == scope_id, "group": Usage.group_id == scope_id}.get(
         scope_type, Usage.owner_id.is_(None) & Usage.group_id.is_(None))
+    if scope_type == "global":
+        cond = Usage.id.is_not(None)
     n = db.scalar(select(func.count(Usage.id)).where(cond, Usage.created_at >= day0)) or 0
     reset = (day0.replace(day=1) + timedelta(days=32)).replace(day=1) if month >= 100 else day0 + timedelta(days=1)
     have, its = WHO.get(scope_type, WHO["owner"])
@@ -38,5 +41,9 @@ def plain(db: Session, scope_type: str, scope_id: str) -> dict:
         text = f"{have} not used AI today. {month}% of this month's allowance is used."
     else:
         text = f"{have} used {today}% of today's AI allowance ({n} request{'' if n == 1 else 's'}) and {month}% of this month's."
+    out_of_all = spendcap.exhausted(db) if scope_type in ("owner", "group") and max(today, month) < 100 else None
+    if out_of_all:  # the member has allowance left, but Agora as a whole has not
+        reset = (day0.replace(day=1) + timedelta(days=32)).replace(day=1) if out_of_all == "monthly" else day0 + timedelta(days=1)
+        text = str(rt.BudgetExceeded(out_of_all, "global").detail)
     return {"text": text, "today_percent": today, "month_percent": month, "today_requests": n,
-            "resets_at": reset.isoformat(), "exhausted": today >= 100 or month >= 100}
+            "resets_at": reset.isoformat(), "exhausted": today >= 100 or month >= 100 or out_of_all is not None}

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -20,6 +20,9 @@ class ByoAgent(Base, IdMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | revoked
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # posting.py: when a tool last gave it text by other members, and whether its owner lets it post on its own after that.
+    read_members_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    post_after_reading: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class ByoToken(Base, IdMixin):

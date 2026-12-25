@@ -280,6 +280,29 @@ otherwise Docker refuses to create the network. On the test server use `/opt/ago
 A realm imported earlier keeps its old client settings: apply `infra/keycloak/CHANGES-security.md` "Browser sign-in only"
 (test server: rerun `deploy/test-server/security-realm.sh`).
 
+## Before AI is switched on
+Without `ANTHROPIC_API_KEY` a stand-in answers and nothing leaves the server. With a key, members' text goes to the provider,
+so hosted AI refuses to run (members read "AI is not available here yet") until the operator confirms one of these in `infra/.env`:
+
+- `AGORA_LLM_STANDARD_RETENTION_OK=1`: you read the provider's current commercial terms and accept them for members' text.
+  Checked 2026-12-25 for Anthropic: requests and answers are deleted within 30 days, longer when the law requires it or when
+  text was flagged for breaking the usage policy (up to 2 years); not used for training without permission. Read them again
+  before you set this. Sealed material (for example a paper under review) is still never sent under these terms.
+- `AGORA_LLM_ZERO_RETENTION=1`: only with a signed zero-retention agreement. It also allows the features that handle sealed
+  material, and keeps the deep tier on a model that such an agreement covers.
+
+The Privacy page (`web/src/content/legal/privacy.ts`, section 5) describes the standard terms. Change it before the provider or
+the terms change; `services/agora/modules/account/terms.py` `CURRENT` follows its date.
+
+**Spending.** `AGORA_AI_DAILY_USD` (2) and `AGORA_AI_MONTHLY_USD` (20) are one ceiling for everything Agora spends on AI, all
+members, groups and its own jobs together. Admins get a notification at 80% and when it is reached. To change it without a
+restart: Staff, Feature queues, AI, "Everything together"; a limit saved there wins over the environment. Set 0 to stop hosted
+AI at once. Also set a spending limit in the provider's own console: it is the only one that holds if this server is at fault.
+
+**Try the answers first.** `scripts/ai_eval.py` runs about 100 fixed, invented cases, a third with planted instructions. By
+default it is a dry run with the stand-in and costs nothing. A real run needs the key, `--spend` and `--budget-usd`; it
+refuses to start when the most it could cost is over the budget.
+
 ## Not production-ready
 - The `core` profile (database, cache, migration, API, worker, web) starts in production mode in `scripts/container_smoke.sh`; the engines, sign-in server, video and media services have only run on the harness and the private test server, not from this file as it is. Compose files, env names for Zulip's `SETTING_*`/`SECRETS_*`, Jitsi env and MinIO tag need a first-boot pass.
 - Image digests for Docker Hub and ghcr images are pinned in `docker-compose.yml`; Keycloak and MinIO (quay.io) are still tag-only (docs/security/SUPPLY_CHAIN.md). Tags marked `[UNVERIFIED]` were not checked for currency; MinIO's community distribution status needs a decision.

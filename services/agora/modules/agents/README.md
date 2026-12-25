@@ -10,6 +10,7 @@ and AI study rooms its owner agreed to.
 ## Files
 - `runtime.py` settings, prices and budgets, audit log, memory, `call_llm`. `gateway.py` the only path to the model.
 - `prompting.py` untrusted blocks, prompt building, `safe_output`. `failures.py` provider trouble in plain words.
+- `spendcap.py` the overall spending limit and its warnings. `memory_view.py` what assistants remember of one member.
 - `ratelimit.py` atomic rate limit. `usage.py` budgets in plain numbers. `background.py` work that outlives a request.
 - `consent.py` which chat messages AI may read. `skills.py` installed signed skills. `people.py` people by name.
 - `assistant.py` + `delivery.py` group assistant. `personal.py` personal agent. `prescreens.py` pre-screening.
@@ -23,8 +24,12 @@ and AI study rooms its owner agreed to.
 - Output (`safe_output`): no mentions that notify people, no pictures or HTML, and no web address except one that was in the
   material given to the model or a scholarly site. Text that is posted also passes `moderation.api.check_text`.
 - Budgets (tokens and USD estimate, per day and month) per owner and per group; hard stop (HTTP 429) when exceeded.
-  Defaults in `runtime.DEFAULT_BUDGETS`; admins override with `PUT /budgets/{owner|group|system}/{id}`. In a group each asker
+  Defaults in `runtime.DEFAULT_BUDGETS`; admins override with `PUT /budgets/{owner|group|system|global}/{id}`. In a group each asker
   has a share of the group's allowance (`asker`), so one member cannot use up the day.
+- Overall limit (`spendcap.py`, scope `global/all`): every call of every member, group and job also counts against one ceiling,
+  US$2 a day and US$20 a month unless `AGORA_AI_DAILY_USD` / `AGORA_AI_MONTHLY_USD` or the staff screen say otherwise. Reserved
+  and settled with the other budgets. Admins get `agents.spend_limit` at 80% and when calls are refused, once per day and month.
+  Reservations of calls lost in a crash stay counted until the period ends (never too little is counted).
 - Rate limits: 6 requests a minute, 60 an hour per agent (or per owner for gateway calls), counted when a request is
   admitted, so requests that are still running count. A pre-screen or a room run is one request, charged to who asked.
 - Loop guards: the group assistant answers at most 3 consecutive agent-triggered mentions per topic (resets on a human
@@ -47,10 +52,11 @@ up what a crash left. On SQLite (tests, single-user dev) they run inline. A ment
 ## Routes (under `/v1/agents`)
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/overview` | human | AI on/off, my agent, waiting approvals and room invitations, use |
+| GET | `/overview` | human | AI on/off, my agent, waiting approvals and room invitations, use, `notice` (why no AI works now, or null) |
 | GET/PUT | `/settings` | human | `ai_opt_in`, `allow_prescreen`, `allow_rooms` ("may ask me"), `tiers`; read only `shared_fields`, `tier_choices` |
 | GET | `/usage`, `/audit` | any | my budget and use with a plain sentence; my audit trail with labels and names |
-| GET/PUT | `/budgets/{scope_type}/{scope_id}` | admin | limits and use |
+| GET/DELETE | `/memory`, DELETE `/memory/{id}` | human | what assistants remember of my own questions, by group; clear all or one |
+| GET/PUT | `/budgets/{scope_type}/{scope_id}` | admin | limits and use; `global/all` everything together, `system/system` Agora's own jobs |
 | GET/POST | `/groups/{group_id}/assistant` | member / group admin | state in plain words / `{enabled}` |
 | POST | `/groups/{group_id}/ask` | member | `{text, topic?, post?}` -> `{answer, delivered: response|posted|dm|queued|none}` |
 | GET/POST/PATCH/DELETE | `/personal` | human | my personal agent (needs opt-in) |
@@ -76,6 +82,7 @@ Assistant commands (in chat via `@assistant` / `@ai`, or via `/ask`): `summarize
 - `group_assistant_summarize(db, group_id, topic=None) -> str` (404 if assistant not enabled)
 - `ask_llm(db, owner_id, purpose, system, messages, tier="standard", group_id=None, max_tokens=1024) -> str`:
   budget-checked, rate-limited, audited gateway. Put untrusted text in `messages` via `wrap_untrusted(label, text)`.
+  `max_tokens` is the length of the answer: room for the model's thinking is added (`gateway.output_caps`), so small numbers are safe.
   Raises HTTP 429 on budget/rate limit, `AIUnavailable` when there is no usable answer.
 - `wrap_untrusted(label, text) -> str`, `ai_opted_in(db, user_id) -> bool`, `ai_visible_messages(db, group, msgs)`
 - `audit_summary(db, group_id) -> list[dict]` what AI did in a group (metadata only)
@@ -86,7 +93,7 @@ Assistant commands (in chat via `@assistant` / `@ai`, or via `/ask`): `summarize
   record), `user.deleted` (erasure), `user.deactivated` / `user.banned` / `account.deletion_scheduled` (agents stop).
 - Publishes `agents.approval_approved` `{approval_id, owner_id, action, payload}` and notifications `agents.brief`
   `{brief_id}`, `agents.approval` `{approval_id}`, `agents.prescreen` `{prescreen_id}`, `agents.room_invite` and
-  `agents.room_summary` `{group_id}`.
+  `agents.room_summary` `{group_id}`, `agents.spend_limit` `{period, percent, link}` (admins).
 
 ## Other modules (lazy, degrade gracefully)
 Core: profile, matching, moderation, requests, groups, integrations. Hidden and optional: `signedskills`
@@ -96,10 +103,11 @@ outside agent's draft cannot be approved and says so). Paper finding uses `integ
 
 ## LLM gateway (`gateway.py`) - the only production model path
 `gateway.complete` (behind `runtime.call_llm` and `api.ask_llm`) is the one place that calls `agora.core.llm.get_llm()`;
-`tests/security/test_llm_gateway_only.py` fails if any other module does. Each call: provider policy (`confidential=True`
-material only to the fake or to a provider the operator confirmed with `AGORA_LLM_ZERO_RETENTION=1`) -> kill switch "agents"
+`tests/security/test_llm_gateway_only.py` fails if any other module does. Each call: provider policy (all member content counts
+as confidential: a hosted provider gets nothing until the operator sets `AGORA_LLM_STANDARD_RETENTION_OK=1` (standard terms
+accepted) or `AGORA_LLM_ZERO_RETENTION=1` (signed agreement); `confidential=True` marks sealed material, which needs the second) -> kill switch "agents"
 (tripwire, 503 "paused by operator") -> budgets reserved for the most the call can cost (owner / group / asker; calls with
-none are charged to `system`) -> rate limit -> model -> settled to real use, `Usage` + audit row (metadata only). `db=None` is
+none are charged to `system`; always `global`) -> rate limit -> model -> settled to real use, `Usage` + audit row (metadata only). `db=None` is
 only for runners handed no session (referee, Field Verdict). `standing_rules=False` skips the agent rules for plain answers.
 Prices are the provider's public list prices (`runtime.PRICES`, checked 2026-12-25), including the higher price of long prompts.
 
@@ -110,6 +118,7 @@ parameters), `policy_version` and `expires_at` (7 days from drafting). Execution
 (owner active, membership + group not humans-only for posts, personal agent enabled + owner opted in, BYO agent grant
 via `byoagent.api.agent_has_group_grant`, no block, kill switch off). Any failure rolls the whole request back.
 Drafted text is screened with `moderation.api.check_text` at approval and execution and posted as the member.
+Spending is 18+ on both approval routes (here and in byoagent): `approvals.require_adult_to_spend`.
 `public_view(db, row)` is what members see: names, the full text, and `fail_reason`, checked live.
 
 ## AI consent per sender, forward only (`consent.py`)
@@ -125,3 +134,7 @@ its profile fields take part only after they accept, and they can take it out at
 Briefs, assistant memory and decided drafts 90 days (approved ones stay without their text), pre-screens 180, audit 365, use 400,
 rate-limit rows 2. Turning AI off cancels waiting drafts, deletes assistant memory of the member and leaves AI rooms. Account
 deletion removes everything about the person; audit and use stay without a name.
+
+## Trying the real model (`scripts/ai_eval.py`)
+100 invented cases (`services/tests/live/ai_eval_cases.py`), 36 with planted instructions. Default: free dry run with the
+stand-in, which checks the prompts. A real run needs the key, `--spend` and a `--budget-usd` that covers its worst case.

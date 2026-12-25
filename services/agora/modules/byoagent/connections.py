@@ -10,7 +10,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group
 
-from . import service
+from . import posting, service
 from .models import AgentGroupGrant, ByoAgent, ByoToken, OAuthClient, OAuthGrant, OAuthRefresh
 from .oauth_clients import display_name
 
@@ -28,7 +28,7 @@ def of_owner(db: Session, owner_id: str) -> list[dict[str, Any]]:
 def _out(g: OAuthGrant, a: ByoAgent, c: OAuthClient | None, groups: list[dict[str, Any]], drafts: int) -> dict[str, Any]:
     return {"grant_id": g.id, "agent_id": a.id, "app": display_name(c) if c else a.name, "verified": bool(c and c.kind == "cimd"),
             "scopes": g.scopes, "permissions": [service.scope_info(s) for s in service.SCOPES if s in (g.scopes or [])],
-            "groups": groups, "pending_drafts": drafts, "connected_at": g.created_at, "last_used_at": a.last_used_at}
+            "groups": groups, "after_reading": posting.mode(a), "pending_drafts": drafts, "connected_at": g.created_at, "last_used_at": a.last_used_at}
 
 
 def _groups(db: Session, agent_ids: list[str]) -> dict[str, list[dict[str, Any]]]:

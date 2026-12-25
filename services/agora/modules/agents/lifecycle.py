@@ -152,7 +152,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
 # ---- the audit trail in plain words -------------------------------------------------------------------------------
 LABELS = {
     "agent.created": "AI agent set up", "agent.renamed": "AI agent renamed", "agent.removed": "AI agent removed",
-    "settings.updated": "AI settings changed", "llm.call": "AI wrote something", "llm.failed": "AI could not answer",
+    "settings.updated": "AI settings changed", "memory.cleared": "What assistants remembered was deleted", "llm.call": "AI wrote something", "llm.failed": "AI could not answer",
     "assistant.enabled": "Group assistant turned on", "assistant.disabled": "Group assistant turned off",
     "assistant.posted": "Group assistant replied in the group", "assistant.dm": "Group assistant replied privately",
     "assistant.withheld": "A reply was withheld by the content filter", "assistant.loop_guard": "Group assistant stopped a loop",

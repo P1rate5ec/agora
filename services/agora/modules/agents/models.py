@@ -58,7 +58,7 @@ class AgentMemory(Base, IdMixin, TimestampMixin):
 class Budget(Base, IdMixin, TimestampMixin):
     __tablename__ = "agents_budgets"
 
-    scope_type: Mapped[str] = mapped_column(String(16), index=True)  # owner | group
+    scope_type: Mapped[str] = mapped_column(String(16), index=True)  # owner | group | system | global
     scope_id: Mapped[str] = mapped_column(String(64), index=True)
     daily_tokens: Mapped[int] = mapped_column(Integer)
     monthly_tokens: Mapped[int] = mapped_column(Integer)
@@ -89,11 +89,12 @@ class BudgetCounter(Base, IdMixin):
     __tablename__ = "agents_budget_counters"
     __table_args__ = (UniqueConstraint("scope_type", "scope_id", "period", name="uq_agents_budget_counters_scope"),)
 
-    scope_type: Mapped[str] = mapped_column(String(16))  # owner | group | system | asker
+    scope_type: Mapped[str] = mapped_column(String(16))  # owner | group | system | asker | global
     scope_id: Mapped[str] = mapped_column(String(64))
     period: Mapped[str] = mapped_column(String(16))
     tokens: Mapped[int] = mapped_column(BigInteger, default=0)
     usd: Mapped[float] = mapped_column(Float, default=0.0)
+    alerted: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # percent admins were told about (spendcap)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

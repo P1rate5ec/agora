@@ -64,7 +64,7 @@ def test_empty_answer_is_an_error_and_is_charged(db, make_user):
         agents_api.ask_llm(db, "u1", "t", "S", [{"role": "user", "content": "x"}])
     assert e.value.kind == "empty" and isinstance(e.value, failures.LLMError)
     assert db.scalar(select(func.count(Usage.id))) == 1
-    assert db.scalar(select(func.sum(BudgetCounter.tokens)).where(BudgetCounter.period.like("d:%"))) == 15
+    assert db.scalar(select(func.sum(BudgetCounter.tokens)).where(BudgetCounter.period.like("d:%"), BudgetCounter.scope_type == "owner")) == 15
     row = db.scalars(select(AuditLog).where(AuditLog.action == "llm.failed")).one()
     assert row.detail["why"] == "empty"
 
