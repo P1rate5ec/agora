@@ -13,11 +13,10 @@ import json
 import sys
 from urllib.parse import urlsplit
 
-from sqlalchemy import text, update
-
 from agora.core.config import get_settings
 from agora.core.db import session_factory
 from agora.core.ids import utcnow
+from sqlalchemy import text, update
 
 
 def person(user_id: str) -> str:
