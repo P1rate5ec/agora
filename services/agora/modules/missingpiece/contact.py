@@ -7,8 +7,9 @@ Missing Piece themselves (in a labs/alpha/beta release nobody outside the cohort
 All of it is read at the moment of contact, never remembered from an earlier wave."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
+from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import func, select, text
@@ -21,9 +22,9 @@ from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from .models import MPPing, MPSettings, TeamInvite
+from .models import MPPing, MPSettings, OpportunityAsk, TeamInvite
 
-WEEKLY_PING_CAP = 3  # Missing Piece asks per person per rolling 7 days, over all requests
+WEEKLY_PING_CAP = 3  # asks per person per rolling 7 days: Missing Piece requests and "join a team?" together
 WEEKLY_TEAM_INVITE_CAP = 3
 DAY = 86_400
 
@@ -45,6 +46,29 @@ def check_text(*texts: str) -> None:
 def limit(db: Session, user_id: str, action: str, times: int, what: str, per_seconds: int = DAY) -> None:
     if not mod().allow_action(db, user_id, f"missingpiece.{action}", times, per_seconds):
         raise HTTPException(status_code=429, detail=f"you have reached today's limit for {what}")
+
+
+def spend(db: Session, user_id: str, action: str, times: int, what: str) -> None:
+    """Count one try and keep the count even when the request is refused afterwards (a refusal rolls back everything
+    not yet committed). For a route's first step only: an answer about other people must not be free to repeat."""
+    limit(db, user_id, action, times, what)
+    db.commit()
+
+
+def visible_page(fetch: Callable[[int, int], list[Any]], show: Callable[[list[Any]], list[dict]], limit: int, offset: int) -> list[dict]:
+    """`limit` rows the reader may see, after `offset` such rows. `fetch(offset, n)` reads rows in order, `show` leaves
+    out the hidden ones. Hidden rows are read past, so a short page always means the end of the list."""
+    out: list[dict] = []
+    skip, at, step = offset, 0, max(50, limit)
+    while len(out) < limit:
+        rows = fetch(at, step)
+        seen = show(rows)
+        out += seen[skip:]
+        skip = max(0, skip - len(seen))
+        at += len(rows)
+        if len(rows) < step:
+            break
+    return out[:limit]
 
 
 def lock_budgets(db: Session) -> None:
@@ -77,8 +101,10 @@ def set_pings_enabled(db: Session, user_id: str, enabled: bool) -> None:
 def pings_this_week(db: Session, user_id: str, now: datetime | None = None) -> int:
     """Asks received; offers the person made themselves from the board do not count."""
     since = (now or utcnow()) - timedelta(days=7)
-    return db.execute(select(func.count()).select_from(MPPing).where(
+    pings = db.execute(select(func.count()).select_from(MPPing).where(
         MPPing.user_id == user_id, MPPing.created_at >= since, MPPing.source != "board")).scalar_one()
+    return pings + db.execute(select(func.count()).select_from(OpportunityAsk).where(
+        OpportunityAsk.user_id == user_id, OpportunityAsk.created_at >= since)).scalar_one()
 
 
 def team_invites_this_week(db: Session, user_id: str) -> int:

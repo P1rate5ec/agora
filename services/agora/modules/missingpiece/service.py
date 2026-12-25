@@ -34,6 +34,7 @@ DEFAULT_BATCH = 5
 MAX_OPEN = 10  # open requests per person
 CREATE_PER_DAY = 5
 REFER_PER_DAY = 5
+REFER_TRIES_PER_DAY = 15  # refused ones count here (router.py)
 REFER_PER_REQUEST = 3
 VOLUNTEER_PER_DAY = 10
 NOTE_MAX = 600  # what the connect request accepts
@@ -309,19 +310,14 @@ def invite_to_group(db: Session, request_id: str, author_id: str, helper_id: str
     req = _own(db, request_id, author_id)
     _helper_ping(db, req, helper_id)
     groups.require_group_admin(db, group_id, author_id)
-    if is_blocked(db, author_id, helper_id):
+    if not contact.mod().may_reach(db, author_id, helper_id):
         raise Forbidden(GONE)
     if groups.is_member(db, group_id, helper_id):
         raise Conflict("they are already in this group")
     gapi = groups_api()
-    if contact.mod().is_minor(db, helper_id):  # younger members are never added by someone else: they accept an invite (N2)
-        gapi.check_newcomer(db, group_id, helper_id, author_id)
-        gapi.offer_invite(db, group_id, helper_id, author_id)
-        return {"group_id": group_id, "user_id": helper_id, "status": "invited"}
-    gapi.admit(db, group_id, helper_id, via="added", by_user_id=author_id)
-    notify(db, helper_id, "missingpiece.invited", "You were added to a group", "By the person you offered to help.",
-           {"request_id": req.id, "group_id": group_id, "actor_id": author_id})
-    return {"group_id": group_id, "user_id": helper_id, "status": "member"}
+    gapi.check_newcomer(db, group_id, helper_id, author_id)
+    gapi.offer_invite(db, group_id, helper_id, author_id)  # an offer to help is not a yes to a group: they accept it (it tells them)
+    return {"group_id": group_id, "user_id": helper_id, "status": "invited"}
 
 
 def close_request(db: Session, request_id: str, author_id: str, helper_id: str | None = None, note: str = "",

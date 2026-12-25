@@ -106,9 +106,9 @@ def list_open(db: Session, viewer_id: str, mine: bool = False, limit: int = 50, 
     else:
         q = q.where(ReplicationChallenge.status == "open",
                     ReplicationChallenge.owner_id.not_in(contact.mod().blocked_ids(db, viewer_id)))
-    rows = db.execute(q.order_by(ReplicationChallenge.created_at.desc(), ReplicationChallenge.id)
-                      .limit(limit).offset(offset)).scalars().all()
-    return views(db, list(rows), viewer_id)
+    q = q.order_by(ReplicationChallenge.created_at.desc(), ReplicationChallenge.id)
+    return contact.visible_page(lambda at, n: list(db.scalars(q.limit(n).offset(at))),
+                                lambda rows: views(db, rows, viewer_id), limit, offset)
 
 
 def _independent(db: Session, user_id: str, owner_id: str) -> bool:

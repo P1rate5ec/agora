@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, String, Text, true
+from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -77,6 +77,21 @@ class TeamInvite(Base, IdMixin):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class OpportunityAsk(Base, IdMixin):
+    """One person asked in private whether they want to join a team for an opportunity. Whoever asks learns how many
+    were asked, and who only once that person said "I'm interested"."""
+
+    __tablename__ = "missingpiece_opportunity_asks"
+    __table_args__ = (Index("uq_missingpiece_opportunity_asks", "opportunity_id", "asker_id", "user_id", unique=True),)
+    opportunity_id: Mapped[str] = mapped_column(String(64), index=True)
+    asker_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    why: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="asked")  # asked | interested | declined
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    interested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # the first yes
+
+
 class ReplicationChallenge(Base, IdMixin, TimestampMixin):
     __tablename__ = "missingpiece_replication_challenges"
     subject_kind: Mapped[str] = mapped_column(String(32), index=True)  # post | paper | registry
@@ -99,6 +114,6 @@ class ReplicationResult(Base, IdMixin):
     report: Mapped[str] = mapped_column(Text, default="")
     artifact_hashes: Mapped[list] = mapped_column(JSONType, default=list)
     owner_response: Mapped[str] = mapped_column(Text, default="")
-    # False when the person could not be confirmed as independent of the challenge's author (shared co-authors)
-    independent: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # False unless the person was confirmed as independent of the challenge's author (no shared co-authors)
+    independent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

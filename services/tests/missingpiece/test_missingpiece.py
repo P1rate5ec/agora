@@ -104,8 +104,10 @@ def test_invite_to_group(db, world):
     req = service.create_request(db, author.id, "x")
     helper = next(u for u in users if u.id in pinged(db, req.id))
     service.respond(db, req.id, helper.id, "help")
-    service.invite_to_group(db, req.id, author.id, helper.id, g.id)
-    assert groups.is_member(db, g.id, helper.id)
+    assert service.invite_to_group(db, req.id, author.id, helper.id, g.id)["status"] == "invited"
+    assert not groups.is_member(db, g.id, helper.id)  # an offer to help is not a yes to a group: they accept first
+    from agora.modules.groups import api as gapi
+    assert gapi.membership_state(db, g.id, helper.id) == "invited"
 
 
 def test_routes_idor_and_agent(client, db, world, make_user):
@@ -158,7 +160,7 @@ def test_export_and_user_deleted(db, world):
 
 
 def test_opportunity_team(db, world):
-    users, state = world
+    users, _ = world
     me = users[0]
     o = opportunity.create(db, users[9].id, "grant", "Genomics grant", fields=["genomics"])
     ms = opportunity.matches(db, o.id, me.id)
@@ -174,9 +176,6 @@ def test_opportunity_team(db, world):
     assert groups.is_member(db, g.id, pick[0]) and not groups.is_member(db, g.id, pick[1])
     with pytest.raises(HTTPException):
         opportunity.form_team(db, o.id, me.id, ["not-a-match"])
-    state["blocked"].add((pick[0], pick[1]))
-    with pytest.raises(HTTPException):
-        opportunity.form_team(db, o.id, me.id, pick)
     with pytest.raises(HTTPException):
         opportunity.create(db, me.id, "party", "x")
 

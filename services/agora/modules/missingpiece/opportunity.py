@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import date
 from functools import lru_cache
-from itertools import combinations
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,20 +10,21 @@ from sqlalchemy.orm import Session
 from agora.core import groups
 from agora.core.db import cosine
 from agora.core.embeddings import embed_one, get_embedder
-from agora.core.errors import BadRequest, Conflict, NotFound
+from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 from agora.core.notify import notify
 
 from . import contact
 from . import service as mp
-from .models import Opportunity, TeamInvite
+from .models import Opportunity, OpportunityAsk, TeamInvite
 
 KINDS = {"grant", "conference", "postdoc", "job"}
 MAX_TEAM = 8
 SCAN = 300  # newest open opportunities considered for one member's list
 CREATE_PER_DAY = 10
 TEAMS_PER_DAY = 5
+TEAM_TRIES_PER_DAY = 20  # refused ones count here (router.py)
 CANNOT_INVITE = "only matched, compatible people can be invited"
 
 
@@ -48,7 +48,7 @@ def _today() -> date:
     return utcnow().date()
 
 
-def _open(o: Opportunity) -> bool:
+def is_open(o: Opportunity) -> bool:
     return o.status == "open" and (o.deadline is None or o.deadline >= _today())
 
 
@@ -99,7 +99,7 @@ def _hits(db: Session, o: Opportunity, viewer_id: str, limit: int) -> list[dict]
 def matches(db: Session, opp_id: str, viewer_id: str, limit: int = 20) -> list[dict]:
     """People matched to the opportunity whom the viewer may invite now (never the viewer or the poster)."""
     o = get(db, opp_id, viewer_id)
-    if not _open(o):
+    if not is_open(o):
         return []
     hits = _hits(db, o, viewer_id, limit * 2)
     names = contact.shown_to(db, viewer_id, [h["user_id"] for h in hits])
@@ -134,13 +134,15 @@ def mine(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[di
     """Everything I shared, closed and past ones included."""
     rows = db.execute(select(Opportunity).where(Opportunity.poster_id == user_id)
                       .order_by(Opportunity.created_at.desc(), Opportunity.id).limit(limit).offset(offset)).scalars()
-    return [{**view(o), "mine": True, "open": _open(o)} for o in rows]
+    return [{**view(o), "mine": True, "open": is_open(o)} for o in rows]
 
 
 def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], name: str = "") -> dict:
-    """Create a group with the creator and invite selected matches; each is added only when they accept."""
+    """Create a group with the creator and invite selected people: public matches, and people who said they are
+    interested. Each is added only when they accept. Two selected people who blocked each other are nobody's business
+    here: nothing is said, and groups.admit lets only the first of them in."""
     o = get(db, opp_id, creator_id)
-    if not _open(o):
+    if not is_open(o):
         raise Conflict("opportunity closed")
     selected = [u for u in dict.fromkeys(user_ids) if u != creator_id]
     if not selected or len(selected) > MAX_TEAM:
@@ -149,12 +151,15 @@ def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], na
     contact.limit(db, creator_id, "team", TEAMS_PER_DAY, "new teams")
     found = {h["user_id"] for h in _hits(db, o, creator_id, 200)}
     contact.lock_budgets(db)
+    said_yes = set(db.scalars(select(OpportunityAsk.user_id).where(
+        OpportunityAsk.opportunity_id == o.id, OpportunityAsk.asker_id == creator_id, OpportunityAsk.status == "interested")))
     for uid in selected:  # asked again now: someone may have blocked, muted or opted out since the list was shown
-        if (uid not in found or not contact.may_ask(db, creator_id, uid, opp_text(o))
+        if uid in said_yes:
+            if not contact.mod().may_reach(db, creator_id, uid):
+                raise BadRequest(CANNOT_INVITE)
+        elif (uid not in found or not contact.may_ask(db, creator_id, uid, opp_text(o))
                 or contact.team_invites_this_week(db, uid) >= contact.WEEKLY_TEAM_INVITE_CAP):
             raise BadRequest(CANNOT_INVITE)
-    if any(mp.is_blocked(db, a, b) for a, b in combinations(selected, 2)):
-        raise BadRequest("this selection cannot work together; try other people")
     group = groups.create_group(db, name.strip() or f"Team: {o.title}"[:200], creator_id, [], description=o.description[:1000],
                                 kind="team", meta={"opportunity_id": o.id})
     invites = []
@@ -179,7 +184,10 @@ def answer_invite(db: Session, invite_id: str, user_id: str, accept: bool) -> di
         raise NotFound("invite not found")
     inv.status = "accepted" if accept else "declined"
     if accept:
-        mp.groups_api().admit(db, inv.group_id, user_id, via="invite", by_user_id=inv.inviter_id)
+        try:
+            mp.groups_api().admit(db, inv.group_id, user_id, via="invite", by_user_id=inv.inviter_id)
+        except Forbidden:  # a ban, or a block with someone already in: never say which
+            raise Conflict("this team cannot take you in any more") from None
         notify(db, inv.inviter_id, "missingpiece.team_answer", "Someone joined your team", "Open your teams to see who.",
                {"invite_id": inv.id, "actor_id": user_id})
     return {"status": inv.status, "group_id": inv.group_id if accept else None}
@@ -190,8 +198,12 @@ def _opps(db: Session, ids: set[str]) -> dict[str, Opportunity]:
 
 
 def my_invites(db: Session, user_id: str) -> list[dict]:
-    rows = list(db.execute(select(TeamInvite).where(TeamInvite.user_id == user_id, TeamInvite.status == "invited")
-                           .order_by(TeamInvite.created_at.desc()).limit(50)).scalars())
+    q = select(TeamInvite).where(TeamInvite.user_id == user_id, TeamInvite.status == "invited").order_by(
+        TeamInvite.created_at.desc(), TeamInvite.id)
+    return contact.visible_page(lambda at, n: list(db.scalars(q.limit(n).offset(at))), lambda rows: _invite_views(db, rows, user_id), 50, 0)
+
+
+def _invite_views(db: Session, rows: list[TeamInvite], user_id: str) -> list[dict]:
     names, opps = contact.shown_to(db, user_id, [r.inviter_id for r in rows]), _opps(db, {r.opportunity_id for r in rows})
     archived = set(db.scalars(select(Group.id).where(Group.id.in_([r.group_id for r in rows]), Group.status == "archived")))
     out = []

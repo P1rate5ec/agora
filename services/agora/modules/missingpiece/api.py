@@ -12,6 +12,7 @@ from .models import (
     MPRequest,
     MPSettings,
     Opportunity,
+    OpportunityAsk,
     ReplicationChallenge,
     ReplicationResult,
     TeamInvite,
@@ -49,6 +50,11 @@ def export_user_data(db: Session, user_id: str) -> dict:
             select(MPPing).where(MPPing.referred_by == user_id))],
         "settings": rows(MPSettings, MPSettings.user_id),
         "opportunities": rows(Opportunity, Opportunity.poster_id),
+        "team_asks_received": rows(OpportunityAsk, OpportunityAsk.user_id),
+        # who was asked is theirs to tell: only the ones who said yes are named
+        "team_asks_sent": [{"opportunity_id": a.opportunity_id, "created_at": a.created_at,
+                            "interested_user_id": a.user_id if a.status == "interested" else None}
+                           for a in db.scalars(select(OpportunityAsk).where(OpportunityAsk.asker_id == user_id))],
         "team_invites": rows(TeamInvite, TeamInvite.user_id),
         "team_invites_sent": rows(TeamInvite, TeamInvite.inviter_id),
         "replication_challenges": rows(ReplicationChallenge, ReplicationChallenge.owner_id),
@@ -67,6 +73,8 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(MPSettings).where(MPSettings.user_id == user_id))
     db.execute(delete(TeamInvite).where((TeamInvite.user_id == user_id) | (TeamInvite.inviter_id == user_id)))
     db.execute(delete(ReplicationResult).where(ReplicationResult.user_id == user_id))
+    db.execute(delete(OpportunityAsk).where((OpportunityAsk.user_id == user_id) | (OpportunityAsk.asker_id == user_id)
+               | OpportunityAsk.opportunity_id.in_(select(Opportunity.id).where(Opportunity.poster_id == user_id))))
     db.execute(delete(Opportunity).where(Opportunity.poster_id == user_id))
     for c in db.execute(select(ReplicationChallenge).where(ReplicationChallenge.owner_id == user_id)).scalars().all():
         db.execute(delete(ReplicationResult).where(ReplicationResult.challenge_id == c.id))

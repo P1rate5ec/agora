@@ -11,7 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, ID, Code, Id
 
-from . import contact, followup
+from . import asks, contact, followup
 from . import opportunity as opp
 from . import replicate as rep
 from . import service as svc
@@ -108,6 +108,7 @@ def respond(request_id: str, body: RespondIn, p: Principal = Depends(require_mem
 
 @router.post("/requests/{request_id}/refer", status_code=201)
 def refer(request_id: str, body: ReferIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    contact.spend(db, p.user_id, "refer_try", svc.REFER_TRIES_PER_DAY, "suggestions")
     svc.refer(db, request_id, p.user_id, body.user_id)
     return {"referred": body.user_id}
 
@@ -166,6 +167,10 @@ class AnswerIn(BaseModel):
     accept: bool
 
 
+class InterestIn(BaseModel):
+    interested: bool
+
+
 @router.post("/opportunities", status_code=201)
 def opp_create(body: OppIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return opp.view(opp.create(db, p.user_id, **body.model_dump()))
@@ -203,6 +208,34 @@ def opp_answer(invite_id: str, body: AnswerIn, p: Principal = Depends(require_me
     return opp.answer_invite(db, invite_id, p.user_id, body.accept)
 
 
+@router.get("/team-asks")
+def team_asks(p: Principal = Depends(get_principal), db: Session = Depends(get_db),
+              limit: Limit = 50, offset: Offset = 0) -> list[dict]:
+    """People looking for a team who asked me, privately, whether I am interested."""
+    return asks.received(db, p.user_id, limit, offset)
+
+
+@router.get("/team-asks/sent")
+def team_asks_sent(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
+    return asks.sent(db, p.user_id)
+
+
+@router.post("/team-asks/{ask_id}/answer")
+def team_ask_answer(ask_id: str, body: InterestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return asks.answer(db, ask_id, p.user_id, body.interested)
+
+
+@router.get("/opportunities/{opp_id}/ask")
+def opp_ask_status(opp_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    return asks.status(db, opp_id, p.user_id)
+
+
+@router.post("/opportunities/{opp_id}/ask")
+def opp_ask(opp_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """Ask people who fit, in private: how many were asked, and who said yes."""
+    return asks.ask(db, opp_id, p.user_id)
+
+
 @router.get("/opportunities/{opp_id}/matches")
 def opp_matches(opp_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
     return opp.matches(db, opp_id, p.user_id)
@@ -210,6 +243,7 @@ def opp_matches(opp_id: str, p: Principal = Depends(get_principal), db: Session 
 
 @router.post("/opportunities/{opp_id}/team", status_code=201)
 def opp_team(opp_id: str, body: TeamIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    contact.spend(db, p.user_id, "team_try", opp.TEAM_TRIES_PER_DAY, "new teams")
     return opp.form_team(db, opp_id, p.user_id, body.user_ids, body.name)
 
 

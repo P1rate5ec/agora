@@ -12,7 +12,7 @@ from agora.core.notify import notify
 from agora.jobs import each_item
 
 from . import contact, service
-from .models import MPPing, MPRequest, MPSettings
+from .models import MPPing, MPRequest, MPSettings, OpportunityAsk
 
 WIDEN_AFTER_HOURS = 72
 MAX_WAVES = 4
@@ -112,4 +112,7 @@ def metrics(db: Session, now: datetime | None = None) -> dict[str, Any]:
     out.update(asked=sum(asks.values()), said_yes=asks.get("helping", 0), passed=asks.get("declined", 0) + asks.get("withdrawn", 0),
                suggested_someone=asks.get("referred", 0),
                turned_off=db.scalar(select(func.count()).select_from(MPSettings).where(MPSettings.pings_enabled.is_(False))) or 0)
+    team = dict(db.execute(select(OpportunityAsk.status, func.count()).where(OpportunityAsk.created_at >= since)
+                           .group_by(OpportunityAsk.status)).all())
+    out.update(team_asks=sum(team.values()), team_interested=team.get("interested", 0))
     return out

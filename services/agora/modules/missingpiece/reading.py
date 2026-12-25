@@ -82,23 +82,28 @@ def list_mine(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> li
 
 def board(db: Session, viewer_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
     hidden = contact.mod().blocked_ids(db, viewer_id) | contact.mod().muted_ids(db, viewer_id)
-    rows = list(db.execute(select(MPRequest).join(User, User.id == MPRequest.author_id).where(
+    q = select(MPRequest).join(User, User.id == MPRequest.author_id).where(
         MPRequest.visibility == "board", MPRequest.status == "open", User.status == "active",
         MPRequest.author_id.not_in(hidden)).order_by(MPRequest.created_at.desc(), MPRequest.id)
-        .limit(limit).offset(offset)).scalars())
+    rows = contact.visible_page(lambda at, n: list(db.scalars(q.limit(n).offset(at))),
+                                lambda found: _views(db, found, viewer_id), limit, offset)
     mine = dict(db.execute(select(MPPing.request_id, MPPing.status).where(
-        MPPing.user_id == viewer_id, MPPing.request_id.in_([r.id for r in rows]))).all())
-    return [{**v, "mine": v["author_id"] == viewer_id, "my_status": mine.get(v["id"])} for v in _views(db, rows, viewer_id)]
+        MPPing.user_id == viewer_id, MPPing.request_id.in_([r["id"] for r in rows]))).all())
+    return [{**v, "mine": v["author_id"] == viewer_id, "my_status": mine.get(v["id"])} for v in rows]
 
 
 def inbox(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
     """What I was asked, and what I offered to help with. A closed request stays only for those who offered to help."""
-    pairs = db.execute(select(MPPing, MPRequest).join(MPRequest, MPRequest.id == MPPing.request_id).where(
-        MPPing.user_id == user_id, (MPRequest.status == "open") | (MPPing.status == "helping"))
-        .order_by(MPPing.created_at.desc(), MPPing.id).limit(limit).offset(offset)).all()
-    seen = {v["id"]: v for v in _views(db, [r for _p, r in pairs], user_id)}
-    names = contact.shown_to(db, user_id, [p.referred_by for p, _r in pairs if p.referred_by])
-    return [{**seen[r.id], **_my_side(p, names)} for p, r in pairs if r.id in seen]
+    q = select(MPPing, MPRequest).join(MPRequest, MPRequest.id == MPPing.request_id).where(
+        MPPing.user_id == user_id, (MPRequest.status == "open") | (MPPing.status == "helping")).order_by(
+        MPPing.created_at.desc(), MPPing.id)
+
+    def show(pairs: list) -> list[dict]:
+        seen = {v["id"]: v for v in _views(db, [r for _p, r in pairs], user_id)}
+        names = contact.shown_to(db, user_id, [p.referred_by for p, _r in pairs if p.referred_by])
+        return [{**seen[r.id], **_my_side(p, names)} for p, r in pairs if r.id in seen]
+
+    return contact.visible_page(lambda at, n: list(db.execute(q.limit(n).offset(at)).all()), show, limit, offset)
 
 
 def _my_side(p: MPPing, names: dict[str, str]) -> dict:
