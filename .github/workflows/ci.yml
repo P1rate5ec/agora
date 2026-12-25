@@ -255,7 +255,9 @@ jobs:
           curl -sSfL -o gl.sum "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep " ${tgz}\$" gl.sum | sha256sum -c -
           tar xzf "${tgz}" gitleaks
-          ./gitleaks detect --source . --redact --verbose --config .gitleaks.toml
+          # HEAD: the whole history of what is checked here. Without it the scan also reads every other open branch, which its
+          # own pull request scans with its own allowlist.
+          ./gitleaks detect --source . --log-opts="HEAD" --redact --verbose --config .gitleaks.toml
 
   trivy-config:
     runs-on: ubuntu-latest
