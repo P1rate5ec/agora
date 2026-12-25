@@ -13,8 +13,11 @@ sealed (`seal.api`), so the record shows that this exact content existed at that
 
 ## Rules
 - **Visibility** `private | group | public`. Public means any signed-in member. Going public answers 409 with the
-  warning text when `acknowledge_disclosure` is false, or when *patent-safe mode* is on and it is not true: publishing
-  can end patent rights in many countries, and hiding the page later does not undo it.
+  warning text unless `acknowledge_disclosure` is `true` (no answer is not a yes): publishing can end patent rights in many
+  countries, and hiding the page later does not undo it. The same yes is needed for new words on something that is already
+  public (title, description, custom terms) and from every other owner who agrees to publish (`/changes/{id}/agree`).
+- **The timeline cannot be backdated.** A ledger line stands at the moment Agora wrote it down; the day its author stated is
+  only `ref.stated_date`. A source the viewer may not open is not named in the history. Outsiders see the terms in force, not older ones.
 - **Being listed is a claim, not a fact.** Contributors and owners with an account get asked; until they confirm, only
   the people on the page see their name (state `waiting`). People without an account are `named`. Anyone can take
   their own name off (`/leave`). Banned or blocking people cannot be listed.
@@ -39,7 +42,7 @@ Titles (flag): `GET /licences`, `POST|GET /titles`, `GET /titles/public?q&kind&l
 `GET|PATCH|DELETE /titles/{id}`, `POST /titles/{id}/versions|cosign|leave|dispute|dispute/withdraw|objections`,
 `POST /titles/{id}/derived-from`, `DELETE /titles/{id}/derived-from/{edge_id}`, `GET|POST /titles/{id}/terms`,
 `POST /titles/{id}/transfers` (adult), `POST /titles/{id}/owners`, `GET /titles/{id}/changes|history`, `GET /changes`,
-`POST /changes/{id}/agree` (adult), `POST /changes/{id}/refuse`, `GET /items/{id}/trail`, `GET /items/{id}/trail/export`.
+`POST /changes/{id}/agree {acknowledge_disclosure?}` (adult), `POST /changes/{id}/refuse`, `GET /items/{id}/trail`, `GET /items/{id}/trail/export`.
 
 ## api.py (works without the title flag)
 `register`, `get_record` (also takes a title id and answers in the same shape, `is_title`), `records_for_hash`,

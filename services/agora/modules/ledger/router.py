@@ -52,7 +52,7 @@ class ReasonIn(BaseModel):
 
 class SignIn(BaseModel):
     version: int | None = Field(None, ge=1, le=100_000)
-    # Fingerprint of the text the signer read (version.content_sha256); a mismatch is refused.
+    # Fingerprint of the text the signer read (version.content_sha256); none, or another, is refused.
     content_sha256: str | None = Field(None, max_length=HASH)
 
 

@@ -16,7 +16,8 @@ Breadth-first over `ipregistry.api.provenance`, cycle-safe, 8 levels, at most 50
   `upstream_missing`, `node_limit_reached` for gaps in the walk
 
 The worst severity gives the status: `conflicts`, `warnings` or `clean` (clean = nothing found in what was declared).
-The report is hashed and sealed. Items the viewer cannot open show as private, without their name or id.
+The report is hashed and sealed. Items the viewer cannot open show as private, without their name or id. Evidence addresses appear only for
+people who see them on the item's own page.
 
 **Out of date**: a report remembers the versions, terms, sources and disputes it was based on (`basis`). When any of
 them changes, `out_of_date` is true and `out_of_date_reasons` says why. The report itself never changes.

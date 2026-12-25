@@ -69,6 +69,7 @@ def test_simultaneous_approvals_all_count_and_open_once(db, make_user):
 
 def test_last_two_signatures_at_once_put_the_agreement_in_force_once(db, make_user):
     from agora.modules.ledger import agreements as ag
+    from agora.modules.ledger.agreement_text import content_sha256
     from agora.modules.ledger.models import LedgerAgreement
 
     people = [make_user() for _ in range(6)]
@@ -77,7 +78,8 @@ def test_last_two_signatures_at_once_put_the_agreement_in_force_once(db, make_us
     ag.propose(db, a.id, people[0].id)
     db.commit()
     aid, ids = a.id, [p.id for p in people]
-    out = _race(6, lambda s, i: ag.sign(s, aid, ids[i]))
+    text = content_sha256(a, ag._version(db, aid, 1))
+    out = _race(6, lambda s, i: ag.sign(s, aid, ids[i], content_sha256=text))
     _ok(out)
     assert sum(o["activated"] for o in out) == 1
     db.expire_all()
@@ -86,15 +88,17 @@ def test_last_two_signatures_at_once_put_the_agreement_in_force_once(db, make_us
 
 def test_signing_races_with_asking_for_changes(db, make_user):
     from agora.modules.ledger import agreements as ag
+    from agora.modules.ledger.agreement_text import content_sha256
 
     a, b = make_user(), make_user()
     g = create_group(db, "Lab", a.id, [b.id])
     x = ag.create_agreement(db, g.id, a.id)
     ag.propose(db, x.id, a.id)
-    ag.sign(db, x.id, a.id)
+    text = content_sha256(x, ag._version(db, x.id, 1))
+    ag.sign(db, x.id, a.id, content_sha256=text)
     db.commit()
     xid, aid, bid = x.id, a.id, b.id
-    _race(2, lambda s, i: ag.sign(s, xid, bid)["activated"] if i else ag.withdraw(s, xid, aid).status)
+    _race(2, lambda s, i: ag.sign(s, xid, bid, content_sha256=text)["activated"] if i else ag.withdraw(s, xid, aid).status)
     db.expire_all()
     d = ag.agreement_dict(db, ag.get_agreement(db, xid, aid))
     v = d["versions"][0]

@@ -11,17 +11,18 @@ agreement here may not be a binding contract; the text says so wherever it is sh
 - Other members **confirm** or **dispute** an entry (with a note) and may change their answer. `disputed` = at least as many disputes
   as confirmations. The author is told about a dispute; people who had checked an entry are told when it is corrected.
 - Status: `unconfirmed | confirmed | disputed | superseded` (`superseded` + `retracted: true` = taken back).
-- Members' links must be http(s); dates cannot be in the future. Unknown ids answer like other groups' ids.
+- Members' links must be http(s); dates cannot be in the future. `date` is what the
+  author states and may lie in the past; `logged_at` is when Agora wrote the entry down and nobody can choose it. Unknown ids answer like other groups' ids.
 
 ## Agreements
 `draft -> proposed -> active -> superseded`, `withdrawn` for a draft that was dropped; the agreement is `ended` at any time by a party.
 - Proposing fixes the text and the parties (every human member then). `content_sha256` is the fingerprint of title, text,
-  authorship order and parties; a signer sends the one they read and gets 409 when it differs.
+  authorship order and parties; a signer must send the one they read: 400 without it, 409 when it differs.
 - Everybody signs -> the version is in force, the exact record is kept (`sealed_text`) and sealed. The previous version stays in force
   until then. A party can ask for changes (`withdraw` + reason): back to draft, signatures discarded, everyone told.
 - Someone leaves while signatures are missing -> back to draft, others told (it could never complete). Someone joins or leaves
   after signing -> `membership_changes` says so; amend to include them.
-- Who signed keeps reading the versions they signed after leaving the group, nothing newer.
+- Who signed keeps reading the versions they signed after leaving the group, nothing newer, and not how or why it was ended later.
 - Changes take the agreement's row lock, so simultaneous signatures all count and activation happens once.
 - Text over the limit is refused, never cut. An archived group is read-only. Propose and sign are for adults (18+), humans only.
 

@@ -56,6 +56,12 @@ def _walk(db: Session, item_id: str, intended_use: dict | str, viewer_id: str | 
 
     use = ip.normalize_use(intended_use)
     root = ip.get_title(db, item_id)
+
+    def evidence(node: str) -> dict[str, list]:
+        """Evidence addresses as this viewer sees them on the item's page (outsiders see none)."""
+        page = ip.get_title(db, node, viewer_id) if viewer_id is not None else None
+        return {e["id"]: e["evidence"] for e in (page or {}).get("derived_from", [])}
+
     if root is None:
         raise LookupError("title not found")
     found: list[dict] = []
@@ -68,6 +74,7 @@ def _walk(db: Session, item_id: str, intended_use: dict | str, viewer_id: str | 
     while queue:
         node, depth = queue.popleft()
         edges = ip.provenance(db, node)
+        seen = evidence(node) if viewer_id is not None else {e["id"]: e["evidence"] for e in edges}
         basis[node] = _mark(titles[node], edges)
         for raw in edges:
             if depth > max_depth:
@@ -75,7 +82,7 @@ def _walk(db: Session, item_id: str, intended_use: dict | str, viewer_id: str | 
                     found.append(_finding("depth_limit_reached", None, depth, {}))
                 break
             # The names of what a private item is built on are as private as the item itself.
-            e = raw if shown[node] else {**raw, "title_id": None, "external": raw["external"] and
+            e = {**raw, "evidence": seen.get(raw["id"], [])} if shown[node] else {**raw, "title_id": None, "external": raw["external"] and
                                          {"name": NOT_SHOWN, "url": "", "kind": raw["external"].get("kind")}, "evidence": []}
             links: list[dict] = []
             if e["parent_title_id"]:

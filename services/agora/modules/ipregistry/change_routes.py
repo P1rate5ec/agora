@@ -27,6 +27,10 @@ class TransferIn(BaseModel):
     note: str = Field("", max_length=1000)
 
 
+class AgreeIn(BaseModel):
+    acknowledge_disclosure: bool | None = None
+
+
 class OwnersIn(BaseModel):
     owners: list[OwnerIn] = Field(min_length=1, max_length=ITEMS)
     contributor_ids: list[Id] = Field(default_factory=list, max_length=ITEMS)
@@ -78,9 +82,11 @@ def propose_owners(title_id: str, body: OwnersIn, p: Human, db: DB) -> dict:
 
 
 @router.post("/changes/{change_id}/agree")
-def agree(change_id: str, p: Adult, db: DB) -> dict:
+def agree(change_id: str, p: Adult, db: DB, body: AgreeIn | None = None) -> dict:
+    """Saying yes to making a title public needs the same acknowledgement as publishing it."""
     try:
-        return changes.to_dict(db, changes.agree(db, change_id, p.user_id), p.user_id)
+        c = changes.agree(db, change_id, p.user_id, body.acknowledge_disclosure if body else None)
+        return changes.to_dict(db, c, p.user_id)
     except ValueError as exc:
         raise R._bad(exc) from exc
 

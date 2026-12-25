@@ -87,6 +87,7 @@ class TermsIn(BaseModel):
     expires_on: str | None = Field(None, max_length=TEXT)
     custom_text: str | None = Field(default=None, max_length=50000)
     declared: dict | None = None
+    acknowledge_disclosure: bool | None = None  # needed for own words on a public title
 
 
 class DisputeIn(BaseModel):
@@ -170,7 +171,7 @@ def create_title(body: TitleIn, p: Human, db: DB) -> dict:
     if body.ledger_subject_id:
         meta["ledger_subject_id"] = body.ledger_subject_id
     if body.visibility == "public":
-        disclosure_check(meta, "public", body.acknowledge_disclosure)
+        disclosure_check("public", body.acknowledge_disclosure)
     try:
         _check_named(db, p, {*body.contributor_ids, *(o.user_id for o in body.owners or [] if o.user_id)})
         t = TT.create_title(db, p.user_id, body.item_kind, body.title, body.sha256,
@@ -192,8 +193,7 @@ def edit_title(title_id: str, body: TitlePatch, p: Human, db: DB) -> dict:
     change = None
     try:
         if body.visibility == "public" and TT.visibility_of(t) != "public":
-            disclosure_check({**(t.meta or {}), "patent_safe": bool((t.meta or {}).get("patent_safe")) or bool(body.patent_safe)},
-                             "public", body.acknowledge_disclosure)
+            disclosure_check("public", body.acknowledge_disclosure)
             optional.check_public_text(body.title or t.title, t.ownership_basis)
             titlepage.edit(db, t, body.title, None, body.patent_safe, None, p.user_id)
             change = changes.propose(db, t, p.user_id, "public", {})
@@ -292,8 +292,11 @@ def delete_edge(title_id: str, edge_id: str, p: Human, db: DB) -> None:
 
 @router.get("/titles/{title_id}/terms")
 def terms_history(title_id: str, p: Me, db: DB) -> dict:
-    _viewable(db, title_id, p)
-    return {"terms": licensing.terms_history(db, title_id)}
+    """Everyone on or near the title sees all versions; others only what is in force (older text may be from before
+    the title was public)."""
+    t = _viewable(db, title_id, p)
+    rows = licensing.terms_history(db, title_id)
+    return {"terms": rows if TT.is_insider(db, t, p.user_id) else [r for r in rows if r and r["active"]]}
 
 
 @router.post("/titles/{title_id}/terms")
@@ -303,7 +306,9 @@ def attach_terms(title_id: str, body: TermsIn, p: Human, db: DB) -> dict:
     try:
         if body.expires_on and T._day(body.expires_on) < T._day(None):
             raise ValueError("the end date has already passed")
-        c = changes.propose(db, t, p.user_id, "terms", body.model_dump())
+        if TT.visibility_of(t) == "public" and (body.custom_text or "").strip():
+            disclosure_check("public", body.acknowledge_disclosure)
+        c = changes.propose(db, t, p.user_id, "terms", body.model_dump(exclude={"acknowledge_disclosure"}))
     except ValueError as exc:
         raise _bad(exc) from exc
     return {**(licensing.terms_dict(licensing.active_terms(db, title_id)) or {}),

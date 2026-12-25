@@ -57,12 +57,13 @@ class RecordPatch(BaseModel):
     license_text: str | None = Field(None, max_length=50000)
     contributors: list[ContributorIn] | None = Field(None, max_length=ITEMS)
     patent_safe: bool | None = None
+    acknowledge_disclosure: bool | None = None  # needed when words on a public record change
 
 
 class VisibilityIn(BaseModel):
     visibility: str = Field(max_length=CODE)
     group_id: str | None = Field(None, max_length=ID)
-    # What the person answered to the "going public can end patent rights" question. Absent: a client from before it.
+    # What the person answered to the "going public can end patent rights" question. Going public needs a yes.
     acknowledge_disclosure: bool | None = None
 
 
@@ -114,7 +115,7 @@ def settings(_: Me) -> dict:
 def create_record(body: RecordIn, p: Human, db: DB) -> dict:
     meta = {k: v for k, v in {"ledger_subject_kind": body.ledger_subject_kind, "ledger_subject_id": body.ledger_subject_id,
                               "patent_safe": body.patent_safe}.items() if v}
-    service.disclosure_check(meta, body.visibility, body.acknowledge_disclosure)
+    service.disclosure_check(body.visibility, body.acknowledge_disclosure)
     try:
         _check_people(db, p, body.contributors)
         rec = service.register(db, p.user_id, body.kind, body.title, body.sha256, body.license,
@@ -174,7 +175,8 @@ def edit_record(record_id: str, body: RecordPatch, p: Human, db: DB) -> dict:
         if body.contributors is not None:
             _check_people(db, p, body.contributors, {c["user_id"] for c in rec.contributors or [] if c.get("user_id")})
         service.edit(db, rec, body.title, body.description, body.license, body.license_text,
-                     [c.model_dump() for c in body.contributors] if body.contributors is not None else None, body.patent_safe)
+                     [c.model_dump() for c in body.contributors] if body.contributors is not None else None, body.patent_safe,
+                     body.acknowledge_disclosure)
     except ValueError as exc:
         raise _bad(exc) from exc
     return _show(db, rec, p)

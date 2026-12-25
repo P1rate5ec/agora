@@ -33,6 +33,12 @@ def _get(client, who, path, status=200):
     return r.json()
 
 
+def _sign(client, who, aid, status=200):
+    a = _get(client, who, f"agreements/{aid}")
+    text = next(v["content_sha256"] for v in a["versions"] if v["version"] == a["current_version"])
+    return _post(client, who, f"agreements/{aid}/sign", {"content_sha256": text}, status)
+
+
 def _new(client, a, g, **kw):
     return _post(client, a, "agreements", {"group_id": g.id, **kw}, 201)["id"]
 
@@ -42,7 +48,7 @@ def _signed(client, lab, **kw):
     aid = _new(client, a, g, **kw)
     _post(client, a, f"agreements/{aid}/propose")
     for u in (a, b, c):
-        last = _post(client, u, f"agreements/{aid}/sign")
+        last = _sign(client, u, aid)
     assert last["activated"]
     return aid
 
@@ -78,7 +84,7 @@ def test_whole_life(client, db, lab):
     assert r.status_code == 200 and "x_Budget" not in r.json()["versions"][0]["sections"]
     _post(client, a, f"agreements/{aid}/propose")
     for u in (a, b, c):
-        done = _post(client, u, f"agreements/{aid}/sign")
+        done = _sign(client, u, aid)
     assert done["activated"] and _kinds(db, a)[-1] == "ledger.agreement_active"
     v = done["agreement"]["versions"][0]
     doc = _get(client, c, f"agreements/{aid}/versions/1/document")
@@ -108,7 +114,7 @@ def test_an_ended_proposal_cannot_be_signed_into_force(client, lab):
     a, b, _c, g = lab
     aid = _new(client, a, g)
     _post(client, a, f"agreements/{aid}/propose")
-    _post(client, a, f"agreements/{aid}/sign")
+    _sign(client, a, aid)
     _post(client, b, f"agreements/{aid}/end")
     _post(client, b, f"agreements/{aid}/sign", status=409)
     assert _get(client, b, f"agreements/{aid}")["status"] == "ended"
@@ -136,16 +142,16 @@ def test_leaving_while_waiting_for_signatures_does_not_block_the_rest(client, db
     a, b, c, g = lab
     aid = _new(client, a, g)
     _post(client, a, f"agreements/{aid}/propose")
-    _post(client, a, f"agreements/{aid}/sign")
-    _post(client, b, f"agreements/{aid}/sign")
+    _sign(client, a, aid)
+    _sign(client, b, aid)
     groups.remove_member(db, g.id, c.id)
     db.commit()
     seen = _get(client, a, f"agreements/{aid}")
     assert seen["status"] == "draft" and seen["versions"][0]["returned"]["by"] is None
     assert "ledger.agreement_returned" in _kinds(db, b)
     _post(client, a, f"agreements/{aid}/propose")
-    _post(client, a, f"agreements/{aid}/sign")
-    assert _post(client, b, f"agreements/{aid}/sign")["activated"]
+    _sign(client, a, aid)
+    assert _sign(client, b, aid)["activated"]
     _get(client, c, f"agreements/{aid}", 403)  # never signed, so nothing to keep
 
 
@@ -229,3 +235,25 @@ def test_seal_failure_does_not_lose_the_last_signature(client, lab, monkeypatch)
     a, _b, _c, _g = lab
     v = _get(client, a, f"agreements/{_signed(client, lab)}")["versions"][0]
     assert v["status"] == "active" and v["seal_id"] is None and len(v["sha256"]) == 64
+
+
+def test_nobody_signs_without_naming_the_text_they_read(client, lab):
+    a, _b, _c, g = lab
+    aid = _new(client, a, g)
+    _post(client, a, f"agreements/{aid}/propose")
+    for body in ({}, {"version": 1}, {"content_sha256": ""}):
+        r = _post(client, a, f"agreements/{aid}/sign", body, 400)
+        assert "content_sha256" in r["detail"]
+    assert _get(client, a, f"agreements/{aid}")["versions"][0]["signed_by"] == []
+
+
+def test_someone_who_left_reads_what_they_signed_and_not_how_it_ended(client, db, lab):
+    a, b, c, g = lab
+    aid = _signed(client, lab)
+    groups.remove_member(db, g.id, c.id)
+    db.commit()
+    _post(client, a, f"agreements/{aid}/end", {"reason": "Bo and I start a company"})
+    seen = _get(client, c, f"agreements/{aid}")
+    assert seen["status"] == "ended" and seen["end_reason"] == "" and seen["ended_by"] is None
+    assert "company" not in client.get("/v1/ledger/agreements/signed", headers=auth(c)).text
+    assert _get(client, b, f"agreements/{aid}")["end_reason"] == "Bo and I start a company"

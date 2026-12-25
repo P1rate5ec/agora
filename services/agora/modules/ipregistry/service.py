@@ -62,10 +62,10 @@ def normalize_contributors(contributors: list[dict] | None, owner_id: str | None
     return out
 
 
-def disclosure_check(meta: dict, visibility: str, acknowledged: bool | None) -> None:
-    """Going public: a client that knows the warning says whether the person saw it. For an item in patent-safe mode
-    the yes is always required."""
-    if visibility == "public" and (acknowledged is False or (meta.get("patent_safe") and acknowledged is not True)):
+def disclosure_check(visibility: str, acknowledged: bool | None) -> None:
+    """Before anything becomes public (the item, or new words on a public one) the person says that they read the note
+    about patents. No answer is not a yes."""
+    if visibility == "public" and acknowledged is not True:
         raise Conflict(DISCLOSURE_WARNING)
 
 
@@ -124,8 +124,10 @@ def _ask_contributors(db: Session, rec: IPRecord, already: set[str]) -> None:
 
 
 def edit(db: Session, rec: IPRecord, title: str | None = None, description: str | None = None, license: str | None = None,
-         license_text: str | None = None, contributors: list[dict] | None = None, patent_safe: bool | None = None) -> IPRecord:
+         license_text: str | None = None, contributors: list[dict] | None = None, patent_safe: bool | None = None,
+         acknowledged: bool | None = None) -> IPRecord:
     """Everything but the fingerprint, which is what was timestamped (a new file is a new version)."""
+    was = (rec.title, rec.description, rec.license_text)
     if title is not None:
         if not title.strip():
             raise ValueError("title is required")
@@ -148,6 +150,8 @@ def edit(db: Session, rec: IPRecord, title: str | None = None, description: str 
     if patent_safe is not None:
         rec.meta = {**(rec.meta or {}), "patent_safe": patent_safe}
     if rec.visibility == "public":
+        if (rec.title, rec.description, rec.license_text or "") != (*was[:2], was[2] or ""):
+            disclosure_check("public", acknowledged)
         optional.check_public_text(rec.title, rec.description, rec.license_text)
     db.flush()
     return rec
@@ -157,7 +161,7 @@ def set_visibility(db: Session, rec: IPRecord, visibility: str, group_id: str | 
     gid = group_id or rec.group_id
     _check_visibility(db, rec.owner_id, visibility, gid)
     if visibility == "public" and rec.visibility != "public":
-        disclosure_check(rec.meta or {}, visibility, acknowledged)
+        disclosure_check(visibility, acknowledged)
         optional.check_public_text(rec.title, rec.description, rec.license_text)
     if visibility != rec.visibility:
         log_event(db, rec.id, "visibility_changed", rec.owner_id, {"to": visibility})

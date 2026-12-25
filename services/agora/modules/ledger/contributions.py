@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -21,6 +21,10 @@ from .people import names
 KINDS = ["idea", "data", "code", "writing", "analysis", "review", "funding", "supervision", "other"]
 VERDICTS = ("confirm", "dispute")
 MAX_LINKS = 20
+
+
+def _utc(at: datetime) -> str:
+    return (at if at.tzinfo else at.replace(tzinfo=UTC)).astimezone(UTC).isoformat()
 
 
 def _clean_list(items: list[str] | None, limit: int = MAX_LINKS) -> list[str]:
@@ -195,7 +199,8 @@ def entries(db: Session, group_id: str, subject_id: str | None = None, user_id: 
             status = "superseded"
         e = {"id": r.id, "group_id": r.group_id, "subject_id": r.subject_id, "user_id": r.user_id, "kind": r.kind,
              "description": r.description, "links": r.links, "hashes": r.hashes, "credit_roles": r.credit_roles,
-             "date": r.on.isoformat(), "corrects_id": r.corrects_id, "corrected_by": corrected.get(r.id),
+             # `date` is what the author states; `logged_at` is when Agora wrote it down, which nobody can choose.
+             "date": r.on.isoformat(), "logged_at": _utc(r.created_at), "corrects_id": r.corrects_id, "corrected_by": corrected.get(r.id),
              "retracted": retracted, "status": status, "confirmations": confirms, "disputes": disputes}
         if viewer_id:
             e["name"] = who.get(r.user_id, "")
