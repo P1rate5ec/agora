@@ -349,9 +349,8 @@ services:
   # ---------------------------------------------------------------- id
   keycloak:
     <<: *restart
-    # [verified 2026-12-05] Keycloak 26.8.2 is the latest on https://www.keycloak.org/downloads
-    # TODO(digest): quay.io is blocked from the build sandbox; resolve with `docker buildx imagetools inspect` and pin @sha256 (docs/security/SUPPLY_CHAIN.md).
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 # tag 26.8.2 (index digest, 2026-12-07)
+    # Keycloak 26.8.4. Tag and multi-arch index digest checked 2026-12-25 with `docker buildx imagetools inspect`.
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     profiles: [id, all]
     # Mail port rule, the same for Agora's own mail (services/agora/smtp.py), Keycloak and the chat engine: port 465 =
     # implicit TLS, any other port = STARTTLS. The realm file can only substitute values, so they are derived here. The
@@ -455,8 +454,9 @@ services:
 
   zulip:
     <<: *restart
-    # [verified 2026-12-12] 12.6-0 (security release, 2026-12-08, blog.zulip.com/2026/12/08/zulip-server-12-6-security-release/) is the newest 12.x; pulled from ghcr.io, image label version=12.6-0, digest = the index digest. Tags are fully pinned, no floating tags. 12.5 made OIDC logins use PKCE (our Keycloak client accepts it).
-    image: ghcr.io/zulip/zulip-server:12.6-0@sha256:164499fb203de01ef3facd7acbf4c1e4104b2a86f4fa64923971164f55406e33
+    # 12.7-0, tag and multi-arch index digest checked 2026-12-25. Staying on the 12.x series (13.x is a major upgrade).
+    # Tags are fully pinned, no floating tags. OIDC logins use PKCE since 12.5 (our Keycloak client accepts it).
+    image: ghcr.io/zulip/zulip-server:12.7-0@sha256:9ca6345dcff8c7bc082237896e233b311b3183622b4276bccef9f2e49d73b250
     profiles: [chat, all]
     depends_on: [zulip-db, zulip-memcached, zulip-rabbitmq, zulip-redis]
     env_file: [./zulip/zulip.env]
@@ -589,8 +589,8 @@ services:
 
   mastodon-web:
     <<: *restart
-    # [verified 2026-12-05] github.com/mastodon/mastodon/releases shows v4.7.3 as Latest (v4.6.9, v4.5.19 also current).
-    image: ghcr.io/mastodon/mastodon:v4.7.3@sha256:7d82164ff7304362787dd2c301b4e18a5f3a3ed7bf30e421b2693e57c3ccebb9
+    # v4.7.7 for web, sidekiq and streaming: tags and multi-arch index digests checked 2026-12-25.
+    image: ghcr.io/mastodon/mastodon:v4.7.7@sha256:1571ab45ca63a7a8c38df6fa9e1d673698d11c42e77e382e024bc420cf04b907
     profiles: [social, all]
     command: bundle exec puma -C config/puma.rb
     env_file: [./mastodon/mastodon.env]
@@ -626,7 +626,7 @@ services:
     volumes: &mastodon-brand-volumes
       # Members only ever see "Agora" (infra/engine-brand/README.md): an English locale file loaded after the engine's
       # own (pages, OAuth consent, e-mails) and e-mail views without the engine logo/app links. Generated from this
-      # same release (4.7.3) by infra/engine-brand/build-overrides.sh; regenerate after every upgrade.
+      # same release (4.7.7) by infra/engine-brand/build-overrides.sh; regenerate after every upgrade.
       - ./engine-brand/mastodon/zz-agora.en.yml:/opt/mastodon/config/locales/zz-agora.en.yml:ro
       - ./engine-brand/mastodon/mailer.html.haml:/opt/mastodon/app/views/layouts/mailer.html.haml:ro
       - ./engine-brand/mastodon/welcome.html.haml:/opt/mastodon/app/views/user_mailer/welcome.html.haml:ro
@@ -638,7 +638,7 @@ services:
 
   mastodon-streaming:
     <<: *restart
-    image: ghcr.io/mastodon/mastodon-streaming:v4.7.3@sha256:770f2e1f734fd0ed69628292638211f909eb87769f73db026c36f484ad3c6bd6 # [verified] same release; image name per Mastodon docs, [UNVERIFIED] for 4.7
+    image: ghcr.io/mastodon/mastodon-streaming:v4.7.7@sha256:ecc60beb029739e17c32bbaffe9d5504791f96c2b272c95d4db6108aa13d1a81 # same release as web and sidekiq
     profiles: [social, all]
     command: node ./streaming/index.js
     env_file: [./mastodon/mastodon.env]
@@ -648,7 +648,7 @@ services:
 
   mastodon-sidekiq:
     <<: *restart
-    image: ghcr.io/mastodon/mastodon:v4.7.3@sha256:7d82164ff7304362787dd2c301b4e18a5f3a3ed7bf30e421b2693e57c3ccebb9
+    image: ghcr.io/mastodon/mastodon:v4.7.7@sha256:1571ab45ca63a7a8c38df6fa9e1d673698d11c42e77e382e024bc420cf04b907
     profiles: [social, all]
     command: bundle exec sidekiq
     env_file: [./mastodon/mastodon.env]

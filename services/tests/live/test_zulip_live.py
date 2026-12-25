@@ -1,4 +1,4 @@
-"""The Zulip chat bridge against a real Zulip (zulip-server 12.6 in the live-local harness, see docs/DEFECTS.md
+"""The Zulip chat bridge against a real Zulip (zulip-server 12.7 in the live-local harness, see docs/DEFECTS.md
 LIVE-008). Skipped unless AGORA_LIVE_ZULIP_URL, AGORA_LIVE_ZULIP_BOT_EMAIL and AGORA_LIVE_ZULIP_BOT_KEY are set
 (scripts/live_local.sh sets them from infra/live-local/zulip/bootstrap.sh)."""
 from __future__ import annotations
