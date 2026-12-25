@@ -159,37 +159,10 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder",
+    slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder", custom: true,
     description: "Stuck at the bench? Ask an on-call helper to look over your shoulder on a video call.",
-    sections: [
-      {
-        title: "My help requests", list: "/overmyshoulder/requests/mine", titleKeys: ["instrument", "problem"], metaKeys: ["state", "urgency"],
-        actions: [
-          { label: "Join video", method: "GET", path: "/overmyshoulder/requests/{id}/session", openUrl: "url", showIf: { key: "state", values: ["matched"] } },
-          { label: "Mark complete", path: "/overmyshoulder/requests/{id}/complete", body: {}, showIf: { key: "state", values: ["matched"] } },
-          { label: "Cancel", path: "/overmyshoulder/requests/{id}/cancel", body: {}, danger: true, showIf: { key: "state", values: ["dispatching", "matched", "unanswered"] } },
-        ],
-        create: { label: "Request help", path: "/overmyshoulder/requests", fields: [
-          { name: "instrument", label: "Instrument", required: true },
-          { name: "problem", label: "Problem", type: "textarea", required: true },
-          { name: "urgency", label: "Urgency", type: "select", options: ["normal", "high", "low"] },
-        ] },
-      },
-      { title: "Be a helper", create: { label: "Save helper profile", method: "PUT", path: "/overmyshoulder/helper", fields: [
-        { name: "skills_text", label: "What you can help with", type: "textarea" },
-        { name: "instruments", label: "Instruments (comma separated)", type: "list" },
-        { name: "languages", label: "Languages (comma separated)", type: "list", initial: "en" },
-      ] } },
-      { title: "Go on call", create: { label: "I'm on call", path: "/overmyshoulder/helper/on-call", fields: [{ name: "minutes", label: "For how many minutes", type: "number", required: true }] } },
-      {
-        title: "Pings for me", list: "/overmyshoulder/pings", titleKeys: ["instrument", "problem"], metaKeys: ["urgency", "ping_status"],
-        actions: [
-          { label: "Accept", path: "/overmyshoulder/requests/{id}/accept", body: {}, showIf: { key: "ping_status", values: ["pinged"] } },
-          { label: "Decline", path: "/overmyshoulder/requests/{id}/decline", body: {}, showIf: { key: "ping_status", values: ["pinged"] } },
-          { label: "Join video", method: "GET", path: "/overmyshoulder/requests/{id}/session", openUrl: "url", showIf: { key: "ping_status", values: ["accepted"] } },
-        ],
-      },
-    ],
+    notices: ["Do not show patient data or anything identifying a person on camera. This is peer help, not a certified service engineer."],
+    sections: [],
   },
   {
     slug: "outside-ear", label: "Outside Ear", group: "Discover", module: "outsideear",

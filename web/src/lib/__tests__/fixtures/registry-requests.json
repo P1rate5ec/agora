@@ -312,18 +312,6 @@
   "single": true
  },
  {
-  "name": "GET over-my-shoulder / My help requests",
-  "method": "GET",
-  "path": "/overmyshoulder/requests/mine",
-  "single": false
- },
- {
-  "name": "GET over-my-shoulder / Pings for me",
-  "method": "GET",
-  "path": "/overmyshoulder/pings",
-  "single": false
- },
- {
   "name": "GET outside-ear / Resources",
   "method": "GET",
   "path": "/outsideear/resources",
@@ -1257,62 +1245,6 @@
     }
    },
    "region": "CA-ON"
-  }
- },
- {
-  "name": "POST over-my-shoulder / My help requests",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "normal"
-  }
- },
- {
-  "name": "POST over-my-shoulder / My help requests (all fields)",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "normal"
-  }
- },
- {
-  "name": "PUT over-my-shoulder / Be a helper",
-  "method": "PUT",
-  "path": "/overmyshoulder/helper",
-  "body": {}
- },
- {
-  "name": "PUT over-my-shoulder / Be a helper (all fields)",
-  "method": "PUT",
-  "path": "/overmyshoulder/helper",
-  "body": {
-   "skills_text": "example text for the contract check",
-   "instruments": [
-    "example"
-   ],
-   "languages": [
-    "example"
-   ]
-  }
- },
- {
-  "name": "POST over-my-shoulder / Go on call",
-  "method": "POST",
-  "path": "/overmyshoulder/helper/on-call",
-  "body": {
-   "minutes": 1
-  }
- },
- {
-  "name": "POST over-my-shoulder / Go on call (all fields)",
-  "method": "POST",
-  "path": "/overmyshoulder/helper/on-call",
-  "body": {
-   "minutes": 1
   }
  },
  {
@@ -2505,28 +2437,6 @@
    }
   },
   "option": "kind"
- },
- {
-  "name": "POST over-my-shoulder / My help requests [urgency=high]",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "high"
-  },
-  "option": "urgency"
- },
- {
-  "name": "POST over-my-shoulder / My help requests [urgency=low]",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "low"
-  },
-  "option": "urgency"
  },
  {
   "name": "POST folklore / My statements [scope_kind=method]",
