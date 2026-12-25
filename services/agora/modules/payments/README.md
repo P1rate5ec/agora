@@ -73,7 +73,7 @@ checkout gets 404, the same as for an id that does not exist.
 | POST | `/checkouts/{id}/check`, `/checkouts/{id}/cancel` | the payer: ask the partner now (at most every 20 s) / close an unpaid page |
 | POST | `/checkouts/{id}/simulate` `{outcome}` | dev/test only, stand-in provider only: the practice payment page |
 | GET/POST | `/groups/{id}/plans` | members / adult group admin (or a proposal) |
-| POST | `/groups/{id}/plans/preview` | members: exactly what each person would pay; stores nothing |
+| POST | `/groups/{id}/plans/preview` | members (18+, a person): exactly what each person would pay; stores nothing |
 | PATCH/DELETE | `/plans/{id}` | adult group admin (or a proposal): change, pause (`active: false`), resume / cancel for good |
 | GET | `/groups/{id}/contributions` `?period=YYYY-MM` | members: who has paid |
 | GET | `/me/contributions` | my open shares in every group |
