@@ -99,7 +99,7 @@ def complete(db: Session, request_id: str, user_id: str) -> HelpRequest:
 
 def _redispatch(db: Session, req: HelpRequest, helper_id: str, ping_status: str) -> None:
     if not transition(db, req, {"state": "matched", "helper_id": helper_id},
-                      {"state": "dispatching", "helper_id": None, "room_name": None, "matched_at": None,
+                      {"state": "dispatching", "wave": 0, "helper_id": None, "room_name": None, "matched_at": None,
                        "recording_consent": {}, "camera_ack": {}, "helper_joined_at": None}):
         raise Conflict("This help session is not open.")
     ping = ping_of(db, req, helper_id)

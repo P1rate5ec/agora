@@ -285,3 +285,19 @@ def test_helper_who_accepted_reports_under_their_own_name(client, db, make_user)
     db.commit()
     client.post(f"{URL}/requests/{req.id}/report", headers=auth(h), json={"reason": "spam"})
     assert len(client.get("/v1/moderation/reports/mine", headers=auth(h)).json()) == 1
+
+
+@pytest.mark.parametrize("how", ["no_show", "leave"])
+def test_helpers_who_were_only_too_late_are_asked_again(db, make_user, how):
+    r, h, other, req = _matched(db, make_user)
+    assert db.query(Ping).filter_by(helper_id=other.id).one().status == "closed"
+    if how == "no_show":
+        service.no_show(db, req.id, r.id)
+    else:
+        service.leave(db, req.id, h.id)
+    assert req.state == "dispatching"
+    assert db.query(Ping).filter_by(helper_id=other.id).one().status == "pinged"
+    assert _kinds(db, other).count("overmyshoulder.ping") == 1
+    assert db.query(Ping).filter_by(helper_id=h.id).one().status in ("no_show", "declined")
+    service.decline(db, req.id, other.id)
+    assert req.state == "unanswered"  # nobody is asked twice after saying no

@@ -88,8 +88,8 @@ def _blocked(db: Session, user_id: str) -> set[str]:
 
 def rank_helpers(db: Session, req: HelpRequest, now: datetime, limit: int = 3) -> list[dict[str, Any]]:
     """Next wave: instrument match, available now (on call or local window), shared language, listening for pings,
-    reachable for this requester, not asked before."""
-    asked = set(db.execute(select(Ping.helper_id).where(Ping.request_id == req.id)).scalars())
+    reachable for this requester, not asked before (a ping that was closed because someone else was faster may go out again)."""
+    asked = set(db.execute(select(Ping.helper_id).where(Ping.request_id == req.id, Ping.status != "closed")).scalars())
     skip = asked | _blocked(db, req.requester_id) | {req.requester_id}
     rows = db.execute(select(Helper).where(Helper.active.is_(True))).scalars().all()
     ids = {h.user_id for h in rows}

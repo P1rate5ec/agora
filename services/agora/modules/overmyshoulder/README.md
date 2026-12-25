@@ -20,6 +20,8 @@ share a language with the request (if given), may be reached by the requester (`
 either way), have not paused or turned off `overmyshoulder.ping` notifications, and were not asked before.
 Waves of 3 every 2/5/15 min for high/normal/low urgency, at most 4 waves; pings from earlier waves stay open until
 the request closes. If everyone asked has declined, the next wave goes out at once. Nobody left -> `unanswered`.
+When a matched helper steps back or does not show up, the waves start again and also reach helpers who were asked
+before but had no chance to answer because someone else was faster; a helper who declined is not asked again.
 When a request closes, unanswered ping notifications (and their queued pushes) are withdrawn. Rate limit 5/hour.
 The first accept wins: every state change is one conditional UPDATE, so two accepts, two workers or a worker and a
 page load cannot both apply.
