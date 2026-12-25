@@ -22,7 +22,11 @@ class FakeProvider:
         ref = f"fake_cs_{checkout_id}"
         self.checkouts[ref] = {"checkout_id": checkout_id, "amount_minor": amount_minor, "currency": currency,
                                "metadata": dict(metadata)}
-        return CheckoutResult(provider_ref=ref, url=f"https://fake-pay.invalid/checkout/{ref}")
+        base = success_url.split("/payments/", 1)[0] if "/payments/" in success_url else "https://fake-pay.invalid"
+        return CheckoutResult(provider_ref=ref, url=f"{base}/payments/practice/{ref}")  # the web app's practice page
+
+    def expire_checkout(self, provider_ref: str) -> None:
+        self.checkouts.setdefault(provider_ref, {"checkout_id": "", "amount_minor": 0, "currency": ""})["state"] = "expired"
 
     def sign(self, body: bytes) -> str:
         return hmac.new(self.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
@@ -45,7 +49,8 @@ class FakeProvider:
             raise WebhookError("bad body") from exc
         return WebhookEvent(kind=data.get("kind", "ignored"), provider_ref=data.get("ref", ""),
                             checkout_id=data.get("checkout_id", ""), amount_minor=data.get("amount_minor"),
-                            currency=data.get("currency", ""), event_id=data.get("id", ""), raw_type=data.get("kind", ""))
+                            currency=data.get("currency", ""), event_id=data.get("id", ""), raw_type=data.get("kind", ""),
+                            payment_ref=data.get("payment_ref", ""), detail=data.get("detail", ""))
 
     def set_state(self, ref: str, state: str) -> None:
         """Tests: what the provider would answer for this checkout ("open" | "paid" | "expired")."""
