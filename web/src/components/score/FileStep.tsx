@@ -9,7 +9,7 @@ import { groupId, label } from "./words";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 
-export function fileProblem(files: { name: string; size: number }[], info: Pick<ScoreInfo, "max_files" | "max_file_bytes">, entry: string | null): string | null {
+export function fileProblem(files: { name: string; size: number }[], info: Pick<ScoreInfo, "max_files" | "max_file_bytes">, entry: string | null, have: string[] = []): string | null {
   if (!files.length) return "Choose at least one file.";
   if (files.length > info.max_files) return `Choose at most ${info.max_files} files.`;
   const odd = files.find((f) => !NAME.test(f.name));
@@ -18,7 +18,7 @@ export function fileProblem(files: { name: string; size: number }[], info: Pick<
   if (big) return `"${big.name}" is ${sizeText(big.size)}. One file can be at most ${sizeText(info.max_file_bytes)} here.`;
   const empty = files.find((f) => !f.size);
   if (empty) return `"${empty.name}" is empty.`;
-  if (entry && !files.some((f) => f.name === entry)) return `One file must be called ${entry}: it is the program that works out the numbers.`;
+  if (entry && !have.includes(entry) && !files.some((f) => f.name === entry)) return `One file must be called ${entry}: it is the program that works out the numbers.`;
   return null;
 }
 
@@ -31,7 +31,7 @@ export function FileStep({ p, info, onChange }: { p: ScoreProposal; info: ScoreI
   const missing = p.my_files.filter((f) => !f.staged);
 
   const send = () => act(async () => {
-    const problem = fileProblem(files, info, entry);
+    const problem = fileProblem(files, info, entry, p.my_files.filter((f) => f.staged).map((f) => f.name));
     if (problem) throw new Error(problem);
     const gid = groupId(p, p.your_side!);
     setState("Reading your files…");
@@ -58,10 +58,10 @@ export function FileStep({ p, info, onChange }: { p: ScoreProposal; info: ScoreI
           {p.my_files.map((f) => <li key={f.name} className="spread"><span style={{ overflowWrap: "anywhere" }}>{f.name}</span><span className="tag">{f.staged ? "Uploaded" : "Not uploaded yet"}</span></li>)}
         </ul>
       )}
-      {missing.length > 0 && !busy && <p className="notice">An upload was cut off. Choose all your files again.</p>}
-      <div className="field"><label htmlFor="sc-files">{p.my_files.length ? "Choose other files instead (all of them)" : model ? "Your model and its scoring program" : "Your data files"}</label>
+      {missing.length > 0 && !busy && <p className="notice">An upload was cut off. Choose the missing files again, or other ones instead of them.</p>}
+      <div className="field"><label htmlFor="sc-files">{p.my_files.length ? "Add or replace files" : model ? "Your model and its scoring program" : "Your data files"}</label>
         <input id="sc-files" type="file" multiple disabled={busy} onChange={(e) => setFiles([...(e.target.files ?? [])])} />
-        <p className="small muted">Up to {info.max_files} files of {sizeText(info.max_file_bytes)} each. The other group only sees whether you are ready.</p>
+        <p className="small muted">Up to {info.max_files} files of {sizeText(info.max_file_bytes)} each. The other group only sees whether you are ready.{p.my_files.length > 0 && " A file with the same name is replaced; your other uploaded files stay."}</p>
       </div>
       {files.length > 0 && <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>{files.map((f) => <li key={f.name} style={{ overflowWrap: "anywhere" }}>{f.name} ({sizeText(f.size)})</li>)}</ul>}
       <p role="status" className="small muted">{state}</p>

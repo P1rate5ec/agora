@@ -18,15 +18,14 @@ from agora.core.groups import is_member
 from agora.core.ids import utcnow
 
 from . import ground, sheet
+from .access import _locked, _require_open, _sides, get, is_overdue, lock, shown_to
+from .files import MAX_FILES, side_ready, stage_input, submit_manifest
 from .models import ScoreProposal
-from .parties import admin_side, group_of, open_group, reachable_admins, side_of, tell
+from .parties import admin_side, admins, group_of, open_group, reachable_admins, side_of, tell
 from .scorer import SheetRejected, availability, get_scorer
 from .view import public_dict, released, to_dict
 
-__all__ = ["public_dict", "released", "to_dict"]
-FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}")
-HEX64 = re.compile(r"[0-9a-f]{64}")
-MAX_FILES = 50
+__all__ = ["MAX_FILES", "lock", "public_dict", "released", "shown_to", "stage_input", "submit_manifest", "to_dict"]
 MAX_PRICE_MINOR = 100_000_000
 
 
@@ -45,36 +44,6 @@ def proposal_days() -> int:
 
 def pair_key(a: str, b: str) -> str:
     return "|".join(sorted([a, b]))
-
-
-def _sides(p: ScoreProposal) -> tuple[str, str]:
-    return p.model_group_id, p.data_group_id
-
-
-def get(db: Session, pid: str, user_id: str) -> ScoreProposal:
-    """The proposal, for members of either group. The invited group sees it once the asking group stands behind it."""
-    p = db.get(ScoreProposal, pid)
-    if p is None or not any(is_member(db, g, user_id) and shown_to(p, g) for g in _sides(p)):
-        raise NotFound("score proposal not found")
-    return p
-
-
-def shown_to(p: ScoreProposal, group_id: str) -> bool:
-    return group_id == (p.asked_by or group_id) or p.asked_by in (p.approvals or {})
-
-
-def lock(db: Session, pid: str) -> ScoreProposal | None:
-    return db.execute(select(ScoreProposal).where(ScoreProposal.id == pid).with_for_update()
-                      .execution_options(populate_existing=True)).scalar_one_or_none()
-
-
-def _locked(db: Session, pid: str, user_id: str) -> tuple[ScoreProposal, str]:
-    """(freshly read and locked proposal, the group the caller acts for)."""
-    get(db, pid, user_id)
-    p = lock(db, pid)
-    if p is None:
-        raise NotFound("score proposal not found")
-    return p, admin_side(db, p, user_id)
 
 
 def _check_available() -> None:
@@ -140,18 +109,12 @@ def propose(db: Session, user_id: str, model_group_id: str, data_group_id: str, 
     db.flush()
     events.publish(db, "score.proposed", {"proposal_id": p.id, "model_group_id": model_group_id,
                                           "data_group_id": data_group_id})
-    if user_id in _admins(db, mine[0]):
+    if user_id in admins(db, mine[0]):
         _record_approval(db, p, mine[0], user_id)
     else:
         tell(db, p, "score.proposed", "A member wants your group to propose a score", [side_of(p, mine[0])])
     db.flush()
     return p
-
-
-def _admins(db: Session, group_id: str) -> list[str]:
-    from .parties import admins
-
-    return admins(db, group_id)
 
 
 def _record_approval(db: Session, p: ScoreProposal, side: str, user_id: str) -> None:
@@ -163,10 +126,10 @@ def _record_approval(db: Session, p: ScoreProposal, side: str, user_id: str) -> 
 
 
 def _pair_usage(db: Session, key: str) -> tuple[int, int]:
-    """(sheets produced, runs started) by these two groups together. Locks their proposals: two runs take turns."""
-    rows = db.execute(select(ScoreProposal).where(ScoreProposal.pair_key == key).order_by(ScoreProposal.id)
-                      .with_for_update()).scalars().all()
-    return sum(1 for r in rows if r.sheet_sha256), sum(r.attempts or 0 for r in rows)
+    """(sheets produced, runs started) by these two groups together. The caller holds the pair lock."""
+    rows = db.execute(select(ScoreProposal.sheet_sha256, ScoreProposal.attempts)
+                      .where(ScoreProposal.pair_key == key)).all()
+    return sum(1 for sha, _n in rows if sha), sum(n or 0 for _sha, n in rows)
 
 
 def _check_caps(db: Session, p: ScoreProposal) -> None:
@@ -178,7 +141,7 @@ def _check_caps(db: Session, p: ScoreProposal) -> None:
 
 
 def approve(db: Session, pid: str, user_id: str) -> ScoreProposal:
-    p, side = _locked(db, pid, user_id)
+    p, side = _locked(db, pid, user_id, pair=True)
     if p.status != "proposed" or is_overdue(p):
         raise Conflict("not awaiting approval")
     if side in (p.approvals or {}):
@@ -189,10 +152,29 @@ def approve(db: Session, pid: str, user_id: str) -> ScoreProposal:
     _record_approval(db, p, side, user_id)
     if set(p.approvals) == set(_sides(p)):
         _check_caps(db, p)
+        _stand_in(db, p, side, user_id)
         _make_deal(db, p)
         _open(db, p, user_id)
     db.flush()
     return p
+
+
+def _stand_in(db: Session, p: ScoreProposal, side: str, user_id: str) -> None:
+    """The room is opened in the name of one admin of each group. Whoever agreed first may have left since, or may not
+    be in contact with `user_id`: then another admin of that group stands in. One answer for every reason why nobody
+    can. A priced score is a deal with one person, so nobody stands in there."""
+    from agora.modules.moderation import api as mod_api
+
+    other = p.data_group_id if side == p.model_group_id else p.model_group_id
+    first = p.approvals[other]
+    people = [u for u in sorted(admins(db, other), key=lambda u: u != first)
+              if not is_member(db, side, u) and mod_api.may_reach(db, user_id, u)]
+    if not people:
+        raise Conflict("this group cannot take part right now")
+    if people[0] != first:
+        if p.price_minor > 0:
+            raise Conflict("the person who agreed for the other group can no longer take part; propose it again")
+        p.approvals = {**p.approvals, other: people[0]}
 
 
 def _open(db: Session, p: ScoreProposal, user_id: str) -> None:
@@ -213,13 +195,6 @@ def _when(value: str | None) -> Any:
     from datetime import datetime
 
     return datetime.fromisoformat(value) if value else None
-
-
-def is_overdue(p: ScoreProposal) -> bool:
-    from .view import aware
-
-    at = aware(p.expires_at)
-    return at is not None and at <= utcnow()
 
 
 def _make_deal(db: Session, p: ScoreProposal) -> None:
@@ -259,74 +234,11 @@ def reject(db: Session, pid: str, user_id: str) -> ScoreProposal:
     return p
 
 
-# ---- files -----------------------------------------------------------------------------------------------
-def submit_manifest(db: Session, pid: str, user_id: str, group_id: str, items: list[dict]) -> ScoreProposal:
-    """List the files your group will use, by name and hash. The other side only learns when you are ready."""
-    p, mine = _locked(db, pid, user_id)
-    _require_open(p)
-    if group_id not in _sides(p):
-        raise BadRequest("group is not a party")
-    if group_id != mine:
-        raise Forbidden("you can only add files for your own group")
-    have = {f["name"]: f for f in (p.files or {}).get(group_id, [])}
-    fresh = []
-    for it in items:
-        name, sha = str(it.get("name", "")), str(it.get("sha256", "")).lower()
-        if not FILE_NAME.fullmatch(name):
-            raise BadRequest("file names may use letters, digits, dots, dashes and underscores")
-        if not HEX64.fullmatch(sha):
-            raise BadRequest("each file needs its SHA-256")
-        if have.get(name, {}).get("sha256") != sha:
-            have[name] = {"name": name, "sha256": sha, "staged": False}
-            fresh.append({"name": name, "sha256": sha})
-    if len(have) > MAX_FILES:
-        raise BadRequest(f"at most {MAX_FILES} files for each group")
-    if fresh:
-        ground.call(db, "submit_manifest", p.session_id, group_id, user_id, fresh)
-    p.files = {**(p.files or {}), group_id: sorted(have.values(), key=lambda f: f["name"])}
-    p.manifests = {**(p.manifests or {}), group_id: len(have)}
-    db.flush()
-    return p
-
-
-def stage_input(db: Session, pid: str, user_id: str, group_id: str, name: str, data: bytes) -> dict:
-    p, mine = _locked(db, pid, user_id)
-    _require_open(p)
-    if group_id not in _sides(p):
-        raise BadRequest("group is not a party")
-    if group_id != mine:
-        raise Forbidden("you can only add files for your own group")
-    if not data:
-        raise BadRequest("the file is empty")
-    out = ground.call(db, "stage_input", p.session_id, group_id, user_id, name, data)
-    files = [{**f, "staged": True} if f["name"] == name and f["sha256"] == out["sha256"] else f
-             for f in (p.files or {}).get(group_id, [])]
-    was_ready = side_ready(p, group_id)
-    p.files = {**(p.files or {}), group_id: files}
-    if side_ready(p, group_id) and not was_ready and all(side_ready(p, g) for g in _sides(p)):
-        tell(db, p, "score.ready", "Both groups added their files; the score can run", skip=(user_id,))
-    return out
-
-
-def side_ready(p: ScoreProposal, group_id: str) -> bool:
-    """Files listed, and (when a real program runs) every one of them uploaded, the program itself included."""
-    from .view import side_ready as ready
-
-    return ready(p, group_id)
-
-
-def _require_open(p: ScoreProposal) -> None:
-    if p.status != "open":
-        raise Conflict("session not open")
-    if is_overdue(p):
-        raise Conflict("this score ran out of time")
-
-
 # ---- run -------------------------------------------------------------------------------------------------
 def run(db: Session, pid: str, user_id: str) -> ScoreProposal:
     """One run. `SheetRejected` means it ran without an acceptable sheet: the caller must commit, not roll back, so
     the attempt counts (the router answers 409 without raising)."""
-    p, _mine = _locked(db, pid, user_id)
+    p, _mine = _locked(db, pid, user_id, pair=True)
     _require_open(p)
     if set(p.manifests or {}) != set(_sides(p)):
         raise Conflict("both sides must seal their manifests first")

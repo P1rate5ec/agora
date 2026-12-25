@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -121,8 +122,12 @@ def delete_dataset(dataset_id: str, db: DB, me: Human) -> dict:
 async def add_dataset_file(dataset_id: str, request: Request, db: DB, me: Human,
                            name: str = Query(..., max_length=100)) -> dict:
     """Raw body = one data file. Only this group's admins can see that it exists."""
-    d = datasets.add_file(db, dataset_id, me.user_id, name, await request.body())
-    return datasets.view(db, d, me.user_id)
+    data = await request.body()
+
+    def work() -> dict:  # never on the event loop: it waits for locks and writes files
+        return datasets.view(db, datasets.add_file(db, dataset_id, me.user_id, name, data), me.user_id)
+
+    return await run_in_threadpool(work)
 
 
 @router.delete("/datasets/{dataset_id}/files")
@@ -157,7 +162,7 @@ async def upload_archive(pkg_id: str, request: Request, db: DB, me: Human) -> di
     """Raw body = the code archive (tar.gz) whose sha256 is the sealed code_sha256 (requester only)."""
     if int(request.headers.get("content-length") or 0) > store.MAX_ARCHIVE_MB * 1024 * 1024:
         raise BadRequest("archive too large")
-    return service.upload_archive(db, pkg_id, me.user_id, await request.body())
+    return await run_in_threadpool(service.upload_archive, db, pkg_id, me.user_id, await request.body())
 
 
 @router.get("/packages/{pkg_id}/code")

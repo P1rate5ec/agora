@@ -391,3 +391,11 @@ def test_service_cancel_twice(db, make_user):
     service.cancel(db, sid, a.id)
     with pytest.raises(HTTPException):
         service.cancel(db, sid, a.id)
+
+
+def test_a_purpose_that_cannot_be_stored_is_refused(client, make_user):
+    a, b = make_user("A"), make_user("B")
+    raw = json.dumps({"party_a": {"kind": "user", "id": a.id}, "party_b": {"kind": "user", "id": b.id},
+                      "questions": ["Do our plans overlap?"], "purpose": "bad \ud800 text"})
+    r = client.post("/v1/referee/sessions", content=raw, headers={**auth(a), "Content-Type": "application/json"})
+    assert r.status_code in (400, 422), r.text

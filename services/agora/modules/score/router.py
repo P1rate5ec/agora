@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -123,7 +124,7 @@ async def stage_input(pid: str, request: Request, db: DB, me: Human, group_id: s
                       name: str = Query(..., max_length=120)) -> dict:
     """Raw body = the bytes of a listed file; staged read-only on the ground (model side: /in/a, with the
     scoring entrypoint; data side: /in/b). Forwards to `neutralground.api.stage_input` (which checks the hash)."""
-    return service.stage_input(db, pid, me.user_id, group_id, name, await request.body())
+    return await run_in_threadpool(service.stage_input, db, pid, me.user_id, group_id, name, await request.body())
 
 
 @router.post("/proposals/{pid}/run")

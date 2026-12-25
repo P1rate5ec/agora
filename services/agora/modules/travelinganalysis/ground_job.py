@@ -21,6 +21,8 @@ import tarfile
 import threading
 
 MAX_UNPACKED = 200 * 1024 * 1024
+BOOT = ("import runpy,sys;sys.argv=sys.argv[1:];sys.path.insert(0,sys.argv[0].rpartition('/')[0]);"
+        "runpy.run_path(sys.argv[0],run_name='__main__')")  # isolated, but may import the files next to it
 
 
 def unpack(archive: str, dest: str) -> None:
@@ -68,7 +70,7 @@ def main(argv: list[str]) -> int:
     if not os.path.isfile(entry_path):
         clear(out_dir)
         return 6
-    proc = subprocess.Popen([sys.executable, "-I", entry_path, data_dir], cwd=code_dir, stdout=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, "-I", "-c", BOOT, entry_path, data_dir], cwd=code_dir, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
 
     def kill() -> None:

@@ -6,7 +6,7 @@ import { Async } from "@/components/ui";
 import { EmptyState } from "@/components/kit";
 import { TurnTag } from "@/components/trustchecks/parts";
 import { When } from "@/lib/format/When";
-import { nameOf, otherSide, STATUS } from "./words";
+import { nameOf, otherSide, statusText } from "./words";
 
 export function ScoreList({ onNew }: { onNew: () => void }) {
   const list = useApi(() => score.list(), []);
@@ -20,9 +20,9 @@ export function ScoreList({ onNew }: { onNew: () => void }) {
               <Link href={`/score/${encodeURIComponent(p.id)}`} className={`card spread${p.your_turn ? " unread" : ""}`}>
                 <span className="stack" style={{ gap: 4, minWidth: 0 }}>
                   <strong style={{ overflowWrap: "anywhere" }}>{p.title}</strong>
-                  <span className="small muted">With {nameOf(p, otherSide(p.your_side ?? "model"))} · {STATUS[p.status]} · <When at={p.created_at} /></span>
+                  <span className="small muted">With {nameOf(p, otherSide(p.your_side ?? "model"))} · {statusText(p)} · <When at={p.created_at} /></span>
                 </span>
-                <TurnTag yours={p.your_turn} waiting={p.waiting_for.length > 0} over={STATUS[p.status]} />
+                <TurnTag yours={p.your_turn} waiting={p.waiting_for.length > 0} over={statusText(p)} />
               </Link>
             </li>
           ))}

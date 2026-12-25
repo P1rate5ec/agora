@@ -54,7 +54,7 @@ def acting_side(db: Session, s: RefereeSession, user_id: str) -> str:
             return side
     if viewing_side(db, s, user_id):
         raise Forbidden("only the user or a group admin can act for a party")
-    raise NotFound("session not found")
+    raise NotFound("this check was not found")
 
 
 def reachable_actors(db: Session, proposer_id: str, kind: str, pid: str) -> list[str]:

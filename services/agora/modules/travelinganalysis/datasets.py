@@ -2,7 +2,7 @@
 title and description of datasets the group chose to list, never file names, sizes or contents."""
 from __future__ import annotations
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
@@ -65,6 +65,9 @@ def add_file(db: Session, dataset_id: str, user_id: str, name: str, data: bytes)
     d = _locked(db, dataset_id, user_id)
     if not data:
         raise BadRequest("the file is empty")
+    g = db.get(Group, d.owner_group_id)
+    if g is None or g.status != "open":
+        raise Conflict("this group is archived")
     others = [f for f in d.files if f["name"].casefold() != name.casefold()]
     if len(others) >= MAX_FILES:
         raise BadRequest(f"at most {MAX_FILES} files in a dataset")
@@ -99,7 +102,7 @@ def delete(db: Session, dataset_id: str, user_id: str) -> None:
 
 def to_dict(d: AnalysisDataset, g: Group | None, member: bool, admin: bool) -> dict:
     out = {"dataset_id": d.id, "owner_group_id": d.owner_group_id, "title": d.title, "description": d.description,
-           "group_name": g.name if g else None, "listed": d.listed, "mine": member, "can_edit": admin,
+           "group_name": g.name if g and (member or is_public(g)) else None, "listed": d.listed, "mine": member, "can_edit": admin,
            "ready": bool(d.files)}
     if admin:
         out |= {"files": d.files, "created_at": iso(d.created_at)}
@@ -115,16 +118,26 @@ def list_for(db: Session, user_id: str, group_id: str | None = None) -> list[dic
     """Datasets of the caller's own groups, plus those that open public groups list. With `group_id`: that group's
     (for a private group somebody shared with you: only the listed ones)."""
     mine = {g.id for g in groups_of(db, user_id)}
-    q = select(AnalysisDataset, Group).join(Group, Group.id == AnalysisDataset.owner_group_id).where(
-        Group.status == "open", or_(AnalysisDataset.owner_group_id.in_(mine), AnalysisDataset.listed.is_(True)))
+    base = select(AnalysisDataset, Group).join(Group, Group.id == AnalysisDataset.owner_group_id)
     if group_id:
-        q = q.where(AnalysisDataset.owner_group_id == group_id)
-    out = []
-    for d, g in db.execute(q.order_by(AnalysisDataset.created_at.desc()).limit(LIST_LIMIT * 5)):
-        if g.id in mine or group_id or is_public(g):
-            m = membership(db, g.id, user_id) if g.id in mine else None
-            out.append(to_dict(d, g, m is not None, m is not None and m.role == "admin"))
-    return out[:LIST_LIMIT]
+        base = base.where(AnalysisDataset.owner_group_id == group_id)
+    base = base.order_by(AnalysisDataset.created_at.desc(), AnalysisDataset.id)
+    # Own ones first and all of them (also of an archived group, so that its files can still be deleted): what
+    # strangers offer must never push them off the list.
+    own = db.execute(base.where(AnalysisDataset.owner_group_id.in_(mine)).limit(1000)).all() if mine else []
+    roles = {gid: m.role for gid in {g.id for _d, g in own} if (m := membership(db, gid, user_id)) is not None}
+    out = [to_dict(d, g, True, roles.get(g.id) == "admin") for d, g in own]
+    offered = db.execute(base.where(Group.status == "open", AnalysisDataset.listed.is_(True),
+                                    AnalysisDataset.owner_group_id.not_in(mine)).execution_options(yield_per=200))
+    n = 0
+    for d, g in offered:
+        if group_id or is_public(g):
+            out.append(to_dict(d, g, False, False))
+            n += 1
+            if n >= LIST_LIMIT:
+                offered.close()
+                break
+    return out
 
 
 def titles(db: Session, refs: set[str]) -> dict[str, str]:

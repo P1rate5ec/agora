@@ -13,6 +13,9 @@ const WHY: Record<string, string> = {
   "instruction tampering": "This reads like an instruction to the referee.",
   "markup or links": "Leave out links and special characters.",
   "uses hidden or look-alike characters": "This contains hidden or unusual characters. Type it again.",
+  "must be a yes/no question (start with Do/Does/Is/Are/Can/Has/...)": "Start with a word like Do, Does, Is, Are, Can or Has.",
+  "must be a single question ending with '?'": "Write one question that ends with a question mark.",
+  "either/or questions are not yes/no": "Ask about one thing at a time, without \"or\".",
   "asked twice": "This is the same as another question.",
 };
 const plain = (r: string) => WHY[r] ?? r.charAt(0).toUpperCase() + r.slice(1) + ".";

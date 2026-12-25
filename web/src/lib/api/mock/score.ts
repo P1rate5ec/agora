@@ -25,11 +25,12 @@ function base(id: string, over: Partial<ScoreProposal>): ScoreProposal {
   };
 }
 const both = ["g_bayes", "g_reef"];
-const sheet = { accuracy: 0.914, false_alarms: 12 };
+/** What the program printed. As on the server it is in no answer before both groups signed. */
+const middle = (p: ScoreProposal) => (p.id === "sc_sign" ? { accuracy: 0.914, false_alarms: 12 } : Object.fromEntries(p.schema.fields.map((f) => [f.name, Number(((f.min + f.max) / 2).toFixed(f.decimals))])));
 const seed = (): ScoreProposal[] => [
   base("sc_ask", {}),
   base("sc_files", { title: "Rainfall model, first test", status: "open", approved_by_groups: both, ready: { model: true, data: false } }),
-  base("sc_sign", { title: "Coral cover model v2", status: "scored", approved_by_groups: both, ready: { model: true, data: true }, all_ready: true, sheet, sheet_sha256: SHA, signed_by_groups: ["g_reef"], attempts: 1 }),
+  base("sc_sign", { title: "Coral cover model v2", status: "scored", approved_by_groups: both, ready: { model: true, data: true }, all_ready: true, sheet_sha256: SHA, signed_by_groups: ["g_reef"], attempts: 1 }),
   base("sc_done", { title: "Coral cover model v1", status: "released", approved_by_groups: both, ready: { model: true, data: true }, all_ready: true, sheet: { accuracy: 0.871, false_alarms: 31 }, sheet_sha256: SHA,
     signed_by_groups: both, released: true, released_at: day(2), seal_id: "seal_demo", visibility: "public", waiting_for: [], your_turn: false, expires_at: null, attempts: 1 }),
 ];
@@ -80,10 +81,11 @@ export function scoreMock(method: string, full: string, body: unknown): Res {
   if (step === "/approve" && p.status === "proposed") {
     p.approved_by_groups = [...new Set([...p.approved_by_groups, mine])];
     if (p.approved_by_groups.length === 2) p.status = "open";
-  } else if (step === "/reject" && ["proposed", "open", "scored"].includes(p.status)) {
-    Object.assign(p, { status: p.status === "proposed" && !p.proposed_by_me ? "rejected" : "cancelled", sheet: null, my_files: [], expires_at: null });
+  } else if (step === "/reject" && p.status === "proposed") {
+    Object.assign(p, { status: !p.proposed_by_me ? "rejected" : "cancelled", sheet: null, my_files: [], expires_at: null });
   } else if (step === "/manifest" && p.status === "open") {
-    p.my_files = (b.items as { name: string; sha256: string }[]).map((f) => ({ ...f, staged: false }));
+    const items = b.items as { name: string; sha256: string }[];
+    p.my_files = [...p.my_files.filter((f) => f.staged && !items.some((x) => x.name === f.name)), ...items.map((f) => ({ ...f, staged: false }))];
     p.ready = { ...p.ready, [p.your_side]: false };
   } else if (step === "/inputs" && p.status === "open") {
     const name = new URLSearchParams(qs).get("name");
@@ -92,13 +94,12 @@ export function scoreMock(method: string, full: string, body: unknown): Res {
     turn(p);
     return ok({ name });
   } else if (step === "/run" && p.status === "open" && p.all_ready) {
-    const fields = p.schema.fields;
-    Object.assign(p, { status: "scored", attempts: p.attempts + 1, sheet_sha256: SHA, sheet: Object.fromEntries(fields.map((f) => [f.name, Number(((f.min + f.max) / 2).toFixed(f.decimals))])) });
+    Object.assign(p, { status: "scored", attempts: p.attempts + 1, sheet_sha256: SHA });
   } else if (step === "/sign" && p.status === "scored") {
     if (b.sheet_sha256 !== p.sheet_sha256) return fail(409, "the sheet changed");
     p.signed_by_groups = [...new Set([...p.signed_by_groups, mine])];
-    if (p.signed_by_groups.length === 2) Object.assign(p, { status: "released", released_at: new Date().toISOString(), expires_at: null });
-  } else if (step === "/wipe" && p.status === "released") p.status = "wiped";
+    if (p.signed_by_groups.length === 2) Object.assign(p, { status: "released", sheet: middle(p), released_at: new Date().toISOString(), expires_at: null });
+  } else if (step === "/wipe" && ["open", "scored", "released", "failed"].includes(p.status)) Object.assign(p, { status: "wiped", expires_at: null });
   else return fail(409, "that is not possible now");
   return ok(turn(p));
 }
