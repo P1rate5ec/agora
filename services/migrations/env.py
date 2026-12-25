@@ -11,9 +11,13 @@ from agora.main import load_modules
 load_modules()
 target_metadata = Base.metadata
 
-# In the database but not in the models, on purpose: an index on an expression that only Postgres with pgvector has
-# (c4e8a2d7f9b1_matching_vector_index.py), so the models (which also build SQLite) cannot declare it.
-MIGRATION_ONLY_INDEXES = {"ix_matching_fingerprints_vector_hnsw"}
+# In the database but not in the models, on purpose: indexes on expressions that only Postgres with an extension has
+# (c4e8a2d7f9b1_matching_vector_index.py, 981d4291d57e_search_keyword_indexes.py), so the models (which also build
+# SQLite) cannot declare them.
+MIGRATION_ONLY_INDEXES = {
+    "ix_matching_fingerprints_vector_hnsw", "ix_users_search_trgm", "ix_groups_search_trgm", "ix_feed_posts_search_trgm",
+    "ix_integrations_works_search_trgm", "ix_profile_profiles_search_trgm",
+}
 
 
 def include_object(_obj: object, name: str | None, type_: str, _reflected: bool, _compare_to: object) -> bool:
