@@ -64,13 +64,14 @@ def admins(db: Session, group_id: str) -> list[str]:
 
 
 def may_connect(db: Session, user_id: str, group_id: str) -> bool:
-    """May this person reach that team? No block with anyone in it, and an admin there they may reach."""
-    if moderation.blocked_ids(db, user_id) & set(humans(db, group_id)):
-        return False
+    """Is there an admin there this person may reach? Blocks with ordinary members are not looked at: an answer that
+    changes when you block someone would say which group they are in."""
     return any(moderation.may_reach(db, user_id, a) for a in admins(db, group_id))
 
 
-def tell_admins(db: Session, group_id: str, kind: str, title: str, body: str, tab: str) -> None:
+def tell_admins(db: Session, group_id: str, kind: str, title: str, body: str, tab: str, by: str = "") -> None:
+    """`by`: the person this comes from; admins they may not reach are not told."""
     data = {"group_id": group_id, "link": f"/near-miss?group={group_id}&tab={tab}"}
     for uid in admins(db, group_id):
-        notify(db, uid, kind, title, body, data)
+        if not by or moderation.may_reach(db, by, uid):
+            notify(db, uid, kind, title, body, data)

@@ -17,10 +17,13 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("secondopinion_experts", sa.Column("weekly_cap", sa.Integer(), nullable=False, server_default="3"))
     op.add_column("datafinder_cards", sa.Column("share_conditions", sa.Boolean(), nullable=False, server_default=sa.false()))
+    # "" = made before card details became private: the module embeds those cards again before searching them
+    op.add_column("datafinder_cards", sa.Column("vector_key", sa.String(length=64), nullable=False, server_default=""))
     op.add_column("datafinder_requests", sa.Column("quiet", sa.Boolean(), nullable=False, server_default=sa.false()))
 
 
 def downgrade() -> None:
     op.drop_column("datafinder_requests", "quiet")
+    op.drop_column("datafinder_cards", "vector_key")
     op.drop_column("datafinder_cards", "share_conditions")
     op.drop_column("secondopinion_experts", "weekly_cap")

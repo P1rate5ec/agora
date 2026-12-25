@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
@@ -49,7 +49,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 
 def purge_orphans(db: Session) -> int:
-    ids = set(db.execute(select(NMReport.group_id).distinct()).scalars())
+    ids = {g for g in db.execute(select(NMReport.group_id).distinct()).scalars() if not g.startswith("gone:")}
     ids |= set(db.execute(select(NMCircleGroup.group_id).distinct()).scalars())
     gone = [g for g in ids if not core_groups.member_ids(db, g, humans_only=True)]
     for g in gone:
@@ -61,11 +61,8 @@ def delete_user_data(db: Session, user_id: str) -> None:
     for g in core_groups.groups_of(db, user_id):
         if not [u for u in core_groups.member_ids(db, g.id, humans_only=True) if u != user_id]:
             circles.purge_group(db, g.id)
-    ids = list(db.execute(select(NMReport.id).where(NMReport.filed_by == user_id)).scalars())
-    if ids:
-        db.execute(delete(NMResult).where(NMResult.report_id.in_(ids)))
-        db.execute(delete(NMReport).where(NMReport.id.in_(ids)))
-    db.execute(delete(NMResult).where(NMResult.reported_by == user_id))
+    circles.forget_author(db, NMReport.filed_by == user_id, whole_group=False)
+    db.execute(update(NMResult).where(NMResult.reported_by == user_id).values(reported_by=""))  # the team's outcome
     for c in db.execute(select(NMCircle).where(NMCircle.created_by == user_id)).scalars():
         c.created_by = ""
     for s in db.execute(select(NMCircleGroup).where(

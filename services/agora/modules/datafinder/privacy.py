@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
 from agora.core.ids import utcnow
+from agora.jobs import commit_point
 
 from . import cards, service
 from .models import DataCard, DataHit, DataRequest, DataSearch
@@ -64,19 +65,26 @@ def delete_user_data(db: Session, user_id: str) -> None:
 
 
 def expire_and_purge(db: Session, now: datetime | None = None) -> int:
-    """Daily: unanswered requests end as "no answer"; old search text and result handles are dropped."""
+    """Daily: unanswered requests end as "no answer"; ALL old search text and result handles are dropped (in batches,
+    committed as it goes); cards whose vector is out of date are embedded again."""
     now = now or utcnow()
-    late = db.execute(select(DataRequest.id).where(
-        DataRequest.status == "pending", DataRequest.created_at < now - timedelta(days=service.ANSWER_DAYS))
-        .limit(BATCH)).scalars().all()
-    if late:
+    done = 0
+    while late := db.execute(select(DataRequest.id).where(
+            DataRequest.status == "pending", DataRequest.created_at < now - timedelta(days=service.ANSWER_DAYS))
+            .limit(BATCH)).scalars().all():
         db.execute(update(DataRequest).where(DataRequest.id.in_(late)).values(status="expired"))
-    old = db.execute(select(DataSearch.id).where(DataSearch.created_at < now - KEEP_SEARCHES).limit(BATCH)).scalars().all()
-    if old:
+        done += len(late)
+        commit_point(db)
+    while old := db.execute(select(DataSearch.id).where(DataSearch.created_at < now - KEEP_SEARCHES)
+                            .limit(BATCH)).scalars().all():
         db.execute(delete(DataHit).where(DataHit.search_id.in_(old)))
         db.execute(delete(DataSearch).where(DataSearch.id.in_(old)))
-    db.flush()
-    return len(late) + len(old)
+        done += len(old)
+        commit_point(db)
+    while made := cards.refresh_vectors(db, BATCH):
+        done += made
+        commit_point(db)
+    return done
 
 
 def stats(db: Session) -> dict[str, Any]:

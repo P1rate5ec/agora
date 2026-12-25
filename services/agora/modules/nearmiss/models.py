@@ -20,13 +20,15 @@ class NMCircle(Base, IdMixin, TimestampMixin):
 
 
 class NMCircleGroup(Base, IdMixin, TimestampMixin):
-    """One group's place in a circle. Only that group's own admin can make it `accepted`."""
+    """One group's place in a circle, or the memory of one (so a "no" is respected for a while). Only that group's own
+    admin can make it `accepted`."""
 
     __tablename__ = "nearmiss_circle_groups"
     __table_args__ = (UniqueConstraint("circle_id", "group_id", name="uq_nearmiss_circle_groups_pair"),)
     circle_id: Mapped[str] = mapped_column(String(64), index=True)
     group_id: Mapped[str] = mapped_column(String(64), index=True)
-    status: Mapped[str] = mapped_column(String(16), default="invited")  # invited | accepted
+    status: Mapped[str] = mapped_column(String(16), default="invited")
+    # invited | accepted | declined (said no, or left) | removed (by the circle's admins); the last two hold no place
     invited_by: Mapped[str] = mapped_column(String(64), default="")
     answered_by: Mapped[str] = mapped_column(String(64), default="")
 

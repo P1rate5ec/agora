@@ -1,11 +1,14 @@
 """A group's data cards: descriptors only, never data. Only members see their group's cards."""
 from __future__ import annotations
 
+import hashlib
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
-from agora.core.embeddings import embed_one
+from agora.core.config import get_settings
+from agora.core.embeddings import get_embedder
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.models import Group
 from agora.modules.moderation import api as moderation
@@ -52,6 +55,31 @@ def search_text(c: DataCard) -> str:
     return " ".join([c.modality, c.organism, *descriptor(c)["conditions"]])
 
 
+def model_key() -> str:
+    """Names the embedding model in use: vectors made by another one are not comparable."""
+    e = get_embedder()
+    name = f"{type(e).__name__}:{e.dim}:{get_settings().embedding_model or ''}"
+    return hashlib.sha256(name.encode()).hexdigest()[:12]
+
+
+def embed_cards(rows: list[DataCard]) -> None:
+    """(Re)make the vectors from exactly what a searcher may see."""
+    texts = [search_text(c) for c in rows]
+    model = model_key()
+    for c, text, vec in zip(rows, texts, get_embedder().embed(texts) if texts else [], strict=True):
+        c.vector, c.vector_key = vec, f"{model}:{hashlib.sha256(text.encode()).hexdigest()[:40]}"
+
+
+def refresh_vectors(db: Session, limit: int = 200) -> int:
+    """Embed cards again whose vector is from before details were private, or from another model."""
+    rows = list(db.execute(select(DataCard).where(
+        DataCard.active.is_(True), DataCard.vector_key.not_like(f"{model_key()}:%"))
+        .order_by(DataCard.id).limit(limit).with_for_update(skip_locked=True)).scalars())
+    embed_cards(rows)
+    db.flush()
+    return len(rows)
+
+
 def add_card(db: Session, group_id: str, user_id: str, modality: str, organism: str, size_bucket: str,
              conditions: list[str], access_terms: str, rights_status: str = "unclear",
              share_conditions: bool = False) -> dict:
@@ -80,7 +108,7 @@ def add_card(db: Session, group_id: str, user_id: str, modality: str, organism: 
     c = DataCard(group_id=group_id, created_by=user_id, modality=modality, organism=organism, size_bucket=size_bucket,
                  conditions=conditions, share_conditions=share_conditions, access_terms=access_terms,
                  rights_status=rights_status, active=True)
-    c.vector = embed_one(search_text(c))
+    embed_cards([c])
     db.add(c)
     db.flush()
     return card_out(db, c, user_id)

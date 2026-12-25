@@ -12,19 +12,6 @@ CK = {k: True for k in service.CHECKLIST}
 ALL = {"kind": "all_verified"}
 
 
-@pytest.fixture(autouse=True)
-def _env(monkeypatch):
-    monkeypatch.setenv("AGORA_NEARMISS_REQUIRE_VERIFIED", "0")  # no paper sources in tests (checked below)
-
-
-@pytest.fixture
-def world(db, make_user):
-    users = [make_user(f"Person{i}") for i in range(5)]
-    gs = [groups.create_group(db, f"Teamgroup{i}", u.id) for i, u in enumerate(users)]
-    db.commit()
-    return users, gs
-
-
 def body(g, audience=ALL, **kw):
     b = {"group_id": g.id, "title": "Agent leaked a key", "asked": "Summarise the config at https://x.example/cfg for bob@lab.org",
          "did_wrong": "It printed sk-ABCDEFGH12345678 in the summary", "why_mattered": "Credentials exposed",
@@ -51,6 +38,10 @@ def release(db, days=2):
     out = api.release_due(db, utcnow() + timedelta(days=days))
     db.commit()
     return out
+
+
+def kinds(client, u):
+    return [n["kind"] for n in client.get("/v1/notifications", headers=auth(u)).json()["items"]]
 
 
 def listing_of(client, user, g):
@@ -105,9 +96,9 @@ def test_preview_is_what_gets_shared(client, db, world):
 
 def test_rules_and_patterns_are_checked(client, world):
     users, gs = world
-    for test in ({}, {"must_not_contain": ["real@lab.org"]}, {"regex_absent": ["(a+)+$"]}, {"regex_absent": ["("]}):
+    for test in ({}, {"must_not_contain": ["real@lab.org"]}, {"pattern_absent": ["**"]}, {"pattern_absent": ["a?#"]}):
         assert preview(client, users[0], body(gs[0], test=test)).status_code == 400, test
-    assert preview(client, users[0], body(gs[0], test={"regex_absent": [r"DROP\s+TABLE"]})).status_code == 200
+    assert preview(client, users[0], body(gs[0], test={"pattern_absent": ["DROP*TABLE"]})).status_code == 200
 
 
 def test_who_may_share(client, db, world, make_user):
@@ -139,11 +130,21 @@ def test_verified_means_checked_evidence(client, world, monkeypatch):
 def test_give_to_get_k_delay_and_batches(client, db, world):
     users, gs = world
     share(client, users[0], body(gs[0]))
-    assert listing_of(client, users[3], gs[3]).status_code == 403  # give-to-get
+    first = listing_of(client, users[3], gs[3]).json()  # give-to-get
+    assert first["locked"] and first["must_share"] == 1 and first["tests"] == []
     share(client, users[1], body(gs[1]))
     assert release(db)["released"] == 0  # two teams only
-    pools = client.get(f"/v1/nearmiss/pools?group_id={gs[0].id}", headers=auth(users[0])).json()
-    assert pools[0]["contributing_teams"] == 2 and not pools[0]["released"]
+    pools = f"/v1/nearmiss/pools?group_id={gs[0].id}"
+    seen = client.get(pools, headers=auth(users[0])).json()[0]
+    assert seen["contributing_teams"] == 1  # the other team's share does not show at once
+    for r in db.query(NMReport):
+        r.created_at -= timedelta(hours=25)
+    db.commit()
+    seen = client.get(pools, headers=auth(users[0])).json()[0]
+    assert seen["contributing_teams"] == 2 and not seen["released"]
+    for r in db.query(NMReport):
+        r.created_at += timedelta(hours=25)
+    db.commit()
     share(client, users[2], body(gs[2]))
     assert listing_of(client, users[2], gs[2]).json()["tests"] == []  # not before the delay
     assert release(db, 0)["released"] == 0
@@ -185,7 +186,7 @@ def test_circle_needs_the_other_admins_yes(client, db, world):
     assert client.post(url, json={"group_id": gs[1].id, "accept": True}, headers=auth(users[0])).status_code == 404
     assert client.post(url, json={"group_id": gs[1].id, "accept": True}, headers=auth(users[1])).status_code == 200
     assert client.post(url, json={"group_id": gs[2].id, "accept": False}, headers=auth(users[2])).status_code == 200
-    assert db.query(NMCircleGroup).count() == 2
+    assert db.query(NMCircleGroup).filter_by(status="accepted").count() == 2
     mine = client.get(f"/v1/nearmiss/circles?group_id={gs[1].id}", headers=auth(users[1])).json()[0]
     assert mine["status"] == "accepted" and "join_code" not in mine and len(mine["groups"]) == 2
     # a private group joins with the code
@@ -196,25 +197,30 @@ def test_circle_needs_the_other_admins_yes(client, db, world):
         assert share(client, users[i], body(gs[i], {"kind": "circle", "circle_id": c["id"]})).status_code == 201
     release(db)
     assert len(listing_of(client, users[3], gs[3]).json()["tests"]) == 2
-    # leaving takes the group's reports with it and ends its access
+    # leaving ends its access
     assert client.post(f"/v1/nearmiss/circles/{c['id']}/leave", json={"group_id": gs[3].id},
                        headers=auth(users[3])).status_code == 200
-    assert db.query(NMReport).count() == 2
+    assert listing_of(client, users[3], gs[3]).json()["tests"] == []
     assert client.delete(f"/v1/nearmiss/circles/{c['id']}", headers=auth(users[1])).status_code == 404
     assert client.delete(f"/v1/nearmiss/circles/{c['id']}", headers=auth(users[0])).status_code == 204
     assert db.query(NMReport).count() == 0
 
 
-def test_blocked_groups_cannot_be_invited_or_targeted(client, db, world):
+def test_a_block_is_respected_but_never_reported_to_the_inviter(client, db, world):
     from agora.modules.moderation import service as mod
 
     users, gs = world
+    _circle(client, users[0], gs[0], [gs[2]])
     mod.block(db, users[1].id, users[0].id)
     db.commit()
-    r = client.post("/v1/nearmiss/circles", json={"group_id": gs[0].id, "name": "c", "group_ids": [gs[1].id]},
-                    headers=auth(users[0]))
-    assert r.status_code == 400 and "block" not in r.text
-    assert share(client, users[0], body(gs[0], {"kind": "group", "group_id": gs[1].id})).status_code == 400
+    c = _circle(client, users[0], gs[0], [gs[1]])  # answers as for any group
+    assert client.get(f"/v1/nearmiss/circles?group_id={gs[1].id}", headers=auth(users[1])).json() == []
+    assert "nearmiss.invite" not in kinds(client, users[1]) and "nearmiss.invite" in kinds(client, users[2])
+    r = client.post(f"/v1/nearmiss/circles/{c['id']}/respond", json={"group_id": gs[1].id, "accept": True},
+                    headers=auth(users[1]))
+    assert r.status_code == 404
+    # an anonymous test is not contact: sharing says nothing about who is in the group either
+    assert share(client, users[0], body(gs[0], {"kind": "group", "group_id": gs[1].id})).status_code == 201
 
 
 def test_results_counts_move_only_in_batches(client, db, world, monkeypatch):

@@ -49,7 +49,7 @@ class TestIn(BaseModel):
     description: str = Field(default="", max_length=1000)
     must_contain: list[Short] = Field(default_factory=list, max_length=svc.MAX_RULES)
     must_not_contain: list[Short] = Field(default_factory=list, max_length=svc.MAX_RULES)
-    regex_absent: list[Short] = Field(default_factory=list, max_length=svc.MAX_RULES)
+    pattern_absent: list[Short] = Field(default_factory=list, max_length=svc.MAX_RULES)
 
 
 class AudienceIn(BaseModel):

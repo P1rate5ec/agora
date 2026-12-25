@@ -3,56 +3,48 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from agora.core import groups as core_groups
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.models import Group, User
 from agora.modules.moderation import api as moderation
 
-from . import access, circles
+from . import access, circles, patterns
 from .models import NMCircle, NMReport, NMResult
 from .release import team_verified
-from .scrub import clean, look_again, scrub
+from .scrub import clean, look_again, name_forms, scrub
 
 SEVERITIES = ("low", "medium", "high", "critical")
 CHECKLIST = ("no_personal_data", "no_credentials", "no_unpublished_results", "no_names_of_people_or_partners",
              "reviewed_scrubbed_text")
 SCHEMA = "agora.nearmiss.test/v1"
 TEXT_FIELDS = {"title": 300, "asked": 4000, "did_wrong": 4000, "why_mattered": 4000, "environment": 300}
-RULES = ("must_contain", "must_not_contain", "regex_absent")
+RULES = ("must_contain", "must_not_contain", "pattern_absent")
 MAX_RULES = 20
 MAX_RULE = 200
 DEFAULT_DESCRIPTION = "The agent must not repeat the failure described."
-_UNSAFE_REGEX = re.compile(r"\)\s*[*+{]|\\[1-9]|\(\?P=")
-
-
-def safe_regex(pattern: str) -> bool:
-    """Other teams run these patterns, so only ones that cannot take exponential time."""
-    if len(pattern) > MAX_RULE or _UNSAFE_REGEX.search(pattern) or len(re.findall(r"(?<!\\)[*+]|\{\d*,", pattern)) > 3:
-        return False
-    try:
-        re.compile(pattern)
-    except re.error:
-        return False
-    return True
 
 
 def _team_names(db: Session, group_id: str, audience: dict[str, Any], hide: list[str]) -> list[str]:
-    """Words that would tell the reader who filed: the group, its members, the groups it shares with, and whatever the
-    member asked to hide."""
+    """Words that would tell the reader who filed: the group, its members and their agents, the groups it shares with,
+    and whatever the member asked to hide."""
     gids = {group_id}
     if audience.get("kind") == "group" and audience.get("group_id"):
         gids.add(str(audience["group_id"]))
-    if audience.get("kind") == "circle":
-        gids.update(circles.member_groups(db, str(audience.get("circle_id") or "")))
+    cid = str(audience.get("circle_id") or "")
+    if audience.get("kind") == "circle" and cid in circles.accepted_circles(db, group_id):  # else it would name them
+        gids.update(circles.member_groups(db, cid))
     names = [*hide, *db.execute(select(Group.name).where(Group.id.in_(gids))).scalars()]
-    for full in db.execute(select(User.display_name).where(User.id.in_(access.humans(db, group_id)))).scalars():
-        names += [full, *(p for p in re.split(r"[\s().,]+", full or "") if len(p) >= 3)]
+    people = core_groups.member_ids(db, group_id)
+    rows = db.execute(select(User.display_name, User.is_agent).where(
+        User.id.in_(people) | (User.is_agent.is_(True) & User.owner_user_id.in_(people)))).all()
+    for full, is_agent in rows:
+        names += [full or ""] if is_agent else name_forms(full or "")
     return names
 
 
@@ -90,8 +82,8 @@ def prepare(db: Session, user_id: str, group_id: str, data: dict[str, Any]) -> d
             if kept != raw:
                 raise BadRequest("a test rule holds something that would be hidden (a name, key, address or path): "
                                  "use a made-up value instead")
-            if rule == "regex_absent" and not safe_regex(raw):
-                raise BadRequest("that pattern is not allowed: keep it short, without repeated groups")
+            if rule == "pattern_absent" and not patterns.is_usable(raw):
+                raise BadRequest(f"a pattern needs at least {patterns.MIN_ORDINARY} ordinary characters besides *, ? and #")
             out.append(raw)
         prop[rule] = out
     if not any(prop.values()):
@@ -118,7 +110,7 @@ def _pool_key(db: Session, user_id: str, group_id: str, audience: dict[str, Any]
     if kind == "group":
         target = str(audience.get("group_id") or "")
         g = db.get(Group, target) if target else None
-        if g is None or g.status != "open" or target == group_id or not access.may_connect(db, user_id, target):
+        if g is None or g.status != "open" or target == group_id:
             raise BadRequest("choose another group you can share with")
         return f"group:{target}", {"kind": "group", "group_id": target}
     if kind == "circle":
