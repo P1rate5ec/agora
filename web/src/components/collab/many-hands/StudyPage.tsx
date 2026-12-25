@@ -5,7 +5,7 @@ import { ErrorState, Skeleton } from "@/components/kit";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { useApi } from "@/lib/useApi";
 import { manyhands, type Study } from "./api";
-import { limitsOf, TYPE_LABELS } from "./data";
+import { fieldList, limitsOf, TYPE_LABELS } from "./data";
 import { NOTICE } from "./Home";
 import { LabPanel } from "./LabPanel";
 import { ProposerPanel } from "./ProposerPanel";
@@ -46,7 +46,7 @@ function Plan({ s }: { s: Study }) {
       <details className="card">
         <summary>Data each lab returns</summary>
         <ul>
-          {Object.entries(s.data_schema.fields ?? {}).map(([name, f]) => (
+          {fieldList(s.data_schema).map(([name, f]) => (
             <li key={name}><strong>{name}</strong>: {TYPE_LABELS[f.type].toLowerCase()}, {limitsOf(f)}{(f.required ?? true) ? "" : ", optional"}{f.help ? `. ${f.help}` : ""}</li>
           ))}
         </ul>

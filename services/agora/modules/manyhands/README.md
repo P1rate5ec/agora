@@ -33,6 +33,7 @@ and re-run by `POST .../retry`.
 
 ## Data format
 `{"fields": {name: {type: number|integer|string|boolean|enum, required, help, min, max, max_length, values}}, "max_rows"}`.
+`order` (stored automatically) keeps the fields as the proposer wrote them: Postgres does not keep object key order.
 Up to 100 fields, 10,000 rows and 2 MB per lab. Errors come back as `{row, field, message}`.
 
 ## Reads
@@ -48,3 +49,4 @@ cancelled, names removed, returned data kept without identity) and `group.member
 
 ## Screen
 `web/src/components/collab/many-hands/` (route `/many-hands`).
+Live walk: `web/e2e/collab/many-hands.live.mjs`.

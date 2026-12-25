@@ -3,7 +3,8 @@ import { http } from "@/lib/api/http";
 
 export type FieldType = "number" | "integer" | "string" | "boolean" | "enum";
 export interface FieldSpec { type: FieldType; required?: boolean; help?: string; min?: number; max?: number; max_length?: number; values?: string[] }
-export interface DataSchema { fields: Record<string, FieldSpec>; max_rows?: number }
+/** `order`: the field names as the proposer wrote them (the server's database does not keep object key order). */
+export interface DataSchema { fields: Record<string, FieldSpec>; max_rows?: number; order?: string[] }
 export type Rule = "alphabetical_by_lab" | "submission_order" | "proposer_first_then_alphabetical" | "proposer_first_then_submission_order";
 export type StudyStatus = "draft" | "recruiting" | "closed" | "released" | "cancelled";
 export type EthicsStatus = "pending" | "approved" | "not_required";

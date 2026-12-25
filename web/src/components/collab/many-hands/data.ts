@@ -14,8 +14,15 @@ let seq = 0;
 export const blankField = (over: Partial<FieldDraft> = {}): FieldDraft =>
   ({ key: ++seq, name: "", type: "number", required: true, help: "", min: "", max: "", maxLength: "", choices: "", ...over });
 
+/** The fields in the order the proposer wrote them. */
+export function fieldList(schema: DataSchema | undefined): [string, FieldSpec][] {
+  const fields = schema?.fields ?? {};
+  const names = [...new Set([...(schema?.order ?? []).filter((n) => Object.hasOwn(fields, n)), ...Object.keys(fields)])];
+  return names.map((n) => [n, fields[n]!]);
+}
+
 export function draftsFrom(schema: DataSchema | undefined): FieldDraft[] {
-  const out = Object.entries(schema?.fields ?? {}).map(([name, f]) => blankField({
+  const out = fieldList(schema).map(([name, f]) => blankField({
     name, type: f.type, required: f.required ?? true, help: f.help ?? "", min: f.min?.toString() ?? "", max: f.max?.toString() ?? "",
     maxLength: f.max_length?.toString() ?? "", choices: (f.values ?? []).join("\n"),
   }));
@@ -103,7 +110,7 @@ export function readRows(schema: DataSchema, cells: Cells[]): { rows: Row[]; err
   if (cells.length > max) return { rows, errors: [{ row: null, field: null, message: `too many rows (max ${max})` }] };
   cells.forEach((c, i) => {
     const row: Row = {};
-    for (const [name, f] of Object.entries(schema.fields)) {
+    for (const [name, f] of fieldList(schema)) {
       const { value, problem } = readCell(f, c[name] ?? "");
       if (problem && errors.length < MAX_ERRORS) errors.push({ row: i + 1, field: name, message: problem });
       if (value !== undefined) row[name] = value;
@@ -145,7 +152,7 @@ export function parseTable(text: string): string[][] {
 export function cellsFromCsv(schema: DataSchema, text: string): { cells: Cells[]; problem: string | null } {
   const [header, ...body] = parseTable(text);
   if (!header || !body.length) return { cells: [], problem: "Put the field names on the first line and at least one row under it." };
-  const byLower = new Map(Object.keys(schema.fields).map((n) => [n.toLowerCase(), n]));
+  const byLower = new Map(fieldList(schema).map(([n]) => n).map((n) => [n.toLowerCase(), n]));
   const names: string[] = [];
   for (const h of header) {
     const name = byLower.get(h.trim().toLowerCase());
@@ -153,7 +160,7 @@ export function cellsFromCsv(schema: DataSchema, text: string): { cells: Cells[]
     if (names.includes(name)) return { cells: [], problem: `The column "${name}" appears twice.` };
     names.push(name);
   }
-  const missing = Object.entries(schema.fields).filter(([n, f]) => (f.required ?? true) && !names.includes(n)).map(([n]) => n);
+  const missing = fieldList(schema).filter(([n, f]) => (f.required ?? true) && !names.includes(n)).map(([n]) => n);
   if (missing.length) return { cells: [], problem: `Missing column: ${missing.join(", ")}.` };
   const long = body.findIndex((r) => r.slice(names.length).some((x) => x.trim()));
   if (long >= 0) return { cells: [], problem: `Row ${long + 1} has more cells than there are columns.` };
@@ -161,5 +168,5 @@ export function cellsFromCsv(schema: DataSchema, text: string): { cells: Cells[]
 }
 
 const quote = (s: string) => (/[",;\t\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-export const csvHeader = (schema: DataSchema) => Object.keys(schema.fields).map(quote).join(",") + "\n";
+export const csvHeader = (schema: DataSchema) => fieldList(schema).map(([n]) => quote(n)).join(",") + "\n";
 export const errorText = (e: RowError) => `${e.row ? `Row ${e.row}: ` : ""}${e.field ? `${e.field}: ` : ""}${e.message}`;

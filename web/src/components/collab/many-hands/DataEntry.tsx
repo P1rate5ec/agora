@@ -4,7 +4,7 @@ import { Select } from "@/components/kit/Select";
 import { ConfirmButton } from "@/components/Confirm";
 import { ApiError } from "@/lib/api/http";
 import { manyhands, type DataSchema, type FieldSpec, type RowError, type Study } from "./api";
-import { cellsFromCsv, csvHeader, errorText, limitsOf, MAX_ROWS, readRows, type Cells } from "./data";
+import { cellsFromCsv, csvHeader, errorText, fieldList, limitsOf, MAX_ROWS, readRows, type Cells } from "./data";
 import { message } from "./text";
 
 const SHOWN = 30; // rows edited on screen; a longer CSV is checked whole and listed by row number
@@ -26,7 +26,7 @@ function Cell({ id, name, spec, value, bad, onChange }: { id: string; name: stri
   );
 }
 
-const blank = (schema: DataSchema): Cells => Object.fromEntries(Object.keys(schema.fields).map((n) => [n, ""]));
+const blank = (schema: DataSchema): Cells => Object.fromEntries(fieldList(schema).map(([n]) => [n, ""]));
 
 /** A lab's data: a form made from the study's fields, or CSV pasted or uploaded into it. Sealed once. */
 export function DataEntry({ study, onSubmitted }: { study: Study; onSubmitted: () => void | Promise<void> }) {
@@ -124,7 +124,7 @@ export function DataEntry({ study, onSubmitted }: { study: Study; onSubmitted: (
               onClick={() => change(rows.filter((_, j) => j !== i))}>Remove</button>}
           </div>
           <div className="row" style={{ alignItems: "flex-start" }}>
-            {Object.entries(schema.fields).map(([name, spec], k) => (
+            {fieldList(schema).map(([name, spec], k) => (
               <Cell key={name} id={`mh-r${i}-${k}`} name={name} spec={spec} value={row[name] ?? ""} bad={bad(i, name)}
                 onChange={(v) => change(rows.map((r, j) => (j === i ? { ...r, [name]: v } : r)))} />
             ))}

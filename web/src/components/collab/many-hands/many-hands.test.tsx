@@ -6,7 +6,7 @@ import { resetMock } from "@/lib/api/mock/router";
 import { axeViolations } from "@/test/axe";
 import { chooseOption } from "@/test/select";
 import { manyhands } from "./api";
-import { cellsFromCsv, parseTable, readRows, schemaFrom, blankField } from "./data";
+import { cellsFromCsv, csvHeader, fieldList, parseTable, readRows, schemaFrom, blankField } from "./data";
 import { ManyHandsHome } from "./Home";
 import { StudyPage } from "./StudyPage";
 
@@ -27,6 +27,11 @@ describe("data fields and CSV", () => {
     const { rows, errors } = readRows(SCHEMA, cells);
     expect(rows[0]).toEqual({ temp_c: 12.5, ok: true });
     expect(errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:temp_c", "2:ok", "2:note", "3:temp_c"]);
+  });
+  it("follows the proposer's order, not the order of the stored object", () => {
+    const stored = { ...SCHEMA, order: ["note", "temp_c", "ok"] };
+    expect(fieldList(stored).map(([n]) => n)).toEqual(["note", "temp_c", "ok"]);
+    expect(csvHeader(stored)).toBe("note,temp_c,ok\n");
   });
   it("refuses unknown, repeated and missing columns", () => {
     expect(cellsFromCsv(SCHEMA, "temp_c,ok,extra\n1,yes,2").problem).toMatch(/not a field/);

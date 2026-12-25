@@ -96,7 +96,7 @@ export function ProposerPanel({ study, reload }: { study: Study; reload: () => v
       {study.status !== "draft" && (
         <>
           <h2 className="gh">Labs</h2>
-          <p className="hint">You see who signed and whether data is in. You cannot see any data before release.</p>
+          <p className="hint">{study.status === "released" ? "Who signed, and whose data is in." : "You see who signed and whether data is in. You cannot see any data before release."}</p>
           <Async state={labs} skeleton="row">{(list) => <LabList labs={list} ethics={study.ethics_required} />}</Async>
         </>
       )}
@@ -117,7 +117,7 @@ export function ProposerPanel({ study, reload }: { study: Study; reload: () => v
           {!study.release_ready && <Deadline study={study} act={act} />}
         </div>
       )}
-      {study.status === "released" && <Results id={study.id} />}
+      {study.status === "released" && <Results study={study} />}
     </section>
   );
 }

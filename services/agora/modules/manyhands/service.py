@@ -55,6 +55,7 @@ def _check(db: Session, proposer_id: str, data: dict) -> None:
         errs = sch.check_schema(data["data_schema"])
         if errs:
             raise BadRequest("; ".join(errs[:10]))
+        data["data_schema"] = sch.ordered(data["data_schema"])
     spec = data.get("data_schema") or {}
     texts = [data.get(k) or "" for k in ("title", "summary", "protocol", "authorship_terms")]
     texts += [*(data.get("materials") or []), *(data.get("required_methods") or [])]

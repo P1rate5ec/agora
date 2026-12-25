@@ -154,7 +154,7 @@ export function LabPanel({ study, reload }: { study: Study; reload: () => void }
         </>
       )}
       {running && you.status === "accepted" && !you.signer && !you.needs_signer && <p className="notice">A colleague signed for {you.lab_name} and sends its data.</p>}
-      {study.status === "released" && (you.in_results ? <Results id={study.id} />
+      {study.status === "released" && (you.in_results ? <Results study={study} />
         : <p className="notice">The results are shared with the labs whose data is in them.</p>)}
       {running && you.can_withdraw && (
         <div className="row">

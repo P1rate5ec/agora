@@ -1,5 +1,7 @@
 """The data format each lab returns: `{"fields": {name: spec}, "max_rows": n}`.
 
+`order` lists the names as the proposer wrote them (Postgres JSONB does not keep the order of object keys).
+
 A spec is `{type, required, help}` plus `min`/`max` (number, integer), `max_length` (string) or `values` (enum).
 """
 from __future__ import annotations
@@ -62,8 +64,9 @@ def check_schema(schema: Any) -> list[str]:
     if len(fields) > MAX_FIELDS:
         return [f"too many fields (max {MAX_FIELDS})"]
     errs: list[str] = []
-    if set(schema) - {"fields", "max_rows"}:
-        errs.append("the data format has only fields and max_rows")
+    order = schema.get("order", [])
+    if set(schema) - {"fields", "max_rows", "order"} or not (isinstance(order, list) and all(isinstance(n, str) for n in order)):
+        errs.append("the data format has only fields, max_rows and the order of the fields")
     max_rows = schema.get("max_rows", MAX_ROWS)
     if not isinstance(max_rows, int) or isinstance(max_rows, bool) or not 1 <= max_rows <= MAX_ROWS:
         errs.append(f"the row limit must be 1 to {MAX_ROWS}")
@@ -77,6 +80,18 @@ def check_schema(schema: Any) -> list[str]:
         seen.add(name.casefold())
         errs += _check_spec(name, spec)
     return errs
+
+
+def field_names(schema: dict) -> list[str]:
+    """The field names in the proposer's order."""
+    fields = schema.get("fields") or {}
+    order = [n for n in schema.get("order") or [] if n in fields]
+    return list(dict.fromkeys([*order, *fields]))
+
+
+def ordered(schema: dict) -> dict:
+    """The data format with its field order written down, ready to store."""
+    return {**schema, "order": field_names(schema)}
 
 
 def _check_value(spec: dict, v: Any) -> str | None:
@@ -124,8 +139,8 @@ def row_errors(schema: dict, rows: Any) -> list[Err]:
             continue
         for extra in sorted(set(row) - set(fields)):
             errs.append({"row": i, "field": extra[:MAX_NAME], "message": "this field is not part of the study"})
-        for name, spec in fields.items():
-            v = row.get(name)
+        for name in field_names(schema):
+            spec, v = fields[name], row.get(name)
             if v is None or v == "":
                 if spec.get("required", True):
                     errs.append({"row": i, "field": name, "message": "missing"})

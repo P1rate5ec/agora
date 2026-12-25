@@ -200,3 +200,15 @@ def test_release_without_proposer_group_makes_no_draft(client, world, db):
     client.post(f"/v1/manyhands/studies/{sid}/release", headers=auth(prop))
     db.expire_all()
     assert db.get(MHStudy, sid).status == "released" and db.get(MHStudy, sid).manuscript_id is None
+
+
+def test_the_fields_keep_the_order_the_proposer_wrote(client, world):
+    """Postgres JSONB sorts object keys, so the order is stored as a list next to the fields."""
+    prop, _ = world
+    fields = {"temp_c": {"type": "number"}, "cores": {"type": "integer"}, "a": {"type": "boolean"}}
+    _, v = frozen(client, prop, data_schema={"fields": fields})
+    assert v["data_schema"]["order"] == ["temp_c", "cores", "a"]
+    _, v = frozen(client, prop, data_schema={"fields": fields, "order": ["a", "gone"]})
+    assert v["data_schema"]["order"] == ["a", "temp_c", "cores"]
+    r = client.post("/v1/manyhands/studies", json={"title": "t", "data_schema": {"fields": fields, "order": "a"}}, headers=auth(prop))
+    assert r.status_code == 400
