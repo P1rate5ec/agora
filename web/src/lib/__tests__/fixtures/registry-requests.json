@@ -1,23 +1,5 @@
 [
  {
-  "name": "GET seals / My seals",
-  "method": "GET",
-  "path": "/seal/mine",
-  "single": false
- },
- {
-  "name": "GET ip-registry / My records",
-  "method": "GET",
-  "path": "/ipregistry/records",
-  "single": false
- },
- {
-  "name": "GET ip-registry / Public registry",
-  "method": "GET",
-  "path": "/ipregistry/public",
-  "single": false
- },
- {
   "name": "GET missing-piece / My requests",
   "method": "GET",
   "path": "/missingpiece/requests/mine",
@@ -51,24 +33,6 @@
   "name": "GET replicate / Replication challenges",
   "method": "GET",
   "path": "/missingpiece/replications",
-  "single": false
- },
- {
-  "name": "GET ledger / Contributions",
-  "method": "GET",
-  "path": "/ledger/groups/$group/contributions",
-  "single": false
- },
- {
-  "name": "GET ledger / CRediT summary (export)",
-  "method": "GET",
-  "path": "/ledger/groups/$group/summary",
-  "single": true
- },
- {
-  "name": "GET ledger / Collaboration agreements",
-  "method": "GET",
-  "path": "/ledger/groups/$group/agreements",
   "single": false
  },
  {
@@ -546,31 +510,6 @@
   "single": true
  },
  {
-  "name": "POST ip-registry / My records",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "private"
-  }
- },
- {
-  "name": "POST ip-registry / My records (all fields)",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "description": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "private"
-  }
- },
- {
   "name": "POST missing-piece / My requests",
   "method": "POST",
   "path": "/missingpiece/requests",
@@ -638,51 +577,6 @@
    "description": "example text for the contract check",
    "code_url": "https://example.org/code",
    "data_url": "https://example.org/data"
-  }
- },
- {
-  "name": "POST ledger / Contributions",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "code"
-  }
- },
- {
-  "name": "POST ledger / Contributions (all fields)",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "code",
-   "description": "example text for the contract check",
-   "credit_roles": [
-    "Software",
-    "Formal analysis"
-   ],
-   "links": [
-    "https://example.org/commit/1"
-   ]
-  }
- },
- {
-  "name": "POST ledger / Collaboration agreements",
-  "method": "POST",
-  "path": "/ledger/agreements",
-  "body": {
-   "group_id": "$group"
-  }
- },
- {
-  "name": "POST ledger / Collaboration agreements (all fields)",
-  "method": "POST",
-  "path": "/ledger/agreements",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check"
   }
  },
  {
@@ -1713,26 +1607,6 @@
   }
  },
  {
-  "name": "POST clean-title / Run a check",
-  "method": "POST",
-  "path": "/cleantitle/check",
-  "body": {
-   "item_id": "example text for the contract check",
-   "purpose": "research",
-   "derivative": true
-  }
- },
- {
-  "name": "POST clean-title / Run a check (all fields)",
-  "method": "POST",
-  "path": "/cleantitle/check",
-  "body": {
-   "item_id": "example text for the contract check",
-   "purpose": "research",
-   "derivative": true
-  }
- },
- {
   "name": "POST human-hand / My records",
   "method": "POST",
   "path": "/humanhand/records",
@@ -1749,97 +1623,6 @@
    "item_id": "example text for the contract check",
    "title": "example text for the contract check"
   }
- },
- {
-  "name": "POST ip-registry / My records [kind=dataset]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "dataset",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "private"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ip-registry / My records [kind=code]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "code",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "private"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ip-registry / My records [kind=result]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "result",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "private"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ip-registry / My records [license=CC0-1.0]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC0-1.0",
-   "visibility": "private"
-  },
-  "option": "license"
- },
- {
-  "name": "POST ip-registry / My records [license=MIT]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "MIT",
-   "visibility": "private"
-  },
-  "option": "license"
- },
- {
-  "name": "POST ip-registry / My records [license=Apache-2.0]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "Apache-2.0",
-   "visibility": "private"
-  },
-  "option": "license"
- },
- {
-  "name": "POST ip-registry / My records [visibility=public]",
-  "method": "POST",
-  "path": "/ipregistry/records",
-  "body": {
-   "kind": "idea",
-   "title": "example text for the contract check",
-   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "license": "CC-BY-4.0",
-   "visibility": "public"
-  },
-  "option": "visibility"
  },
  {
   "name": "POST missing-piece / My requests [visibility=board]",
@@ -1902,72 +1685,6 @@
    "title": "example text for the contract check"
   },
   "option": "subject_kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=data]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "data"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=writing]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "writing"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=analysis]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "analysis"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=review]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "review"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=idea]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "idea"
-  },
-  "option": "kind"
- },
- {
-  "name": "POST ledger / Contributions [kind=other]",
-  "method": "POST",
-  "path": "/ledger/contributions",
-  "body": {
-   "group_id": "$group",
-   "subject_id": "example text for the contract check",
-   "kind": "other"
-  },
-  "option": "kind"
  },
  {
   "name": "POST governance / Charter [template=small_team]",
@@ -2753,27 +2470,5 @@
    "currency": "USD"
   },
   "option": "currency"
- },
- {
-  "name": "POST clean-title / Run a check [purpose=commercial]",
-  "method": "POST",
-  "path": "/cleantitle/check",
-  "body": {
-   "item_id": "example text for the contract check",
-   "purpose": "commercial",
-   "derivative": true
-  },
-  "option": "purpose"
- },
- {
-  "name": "POST clean-title / Run a check [purpose=redistribution]",
-  "method": "POST",
-  "path": "/cleantitle/check",
-  "body": {
-   "item_id": "example text for the contract check",
-   "purpose": "redistribution",
-   "derivative": true
-  },
-  "option": "purpose"
  }
 ]

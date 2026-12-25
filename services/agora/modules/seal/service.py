@@ -189,7 +189,7 @@ def proof_bundle(db: Session, seal: Seal, salt: str | None = None) -> dict:
         "chain": {"entry_seq": entry.seq if entry else None,
                   "head_seq": head.seq if head else None, "head_hash": head.entry_hash if head else None,
                   "rule": "entry_hash = sha256('agora-seal-chain/v1|seq|prev_hash|sha256|seal_id|at')"},
-        "how_to_verify": "Open this file on Agora's Seals page (Check a proof) with the original file; everything is "
+        "how_to_verify": "Open this file on Agora's Seals page (Check a file) with the original file; everything is "
                          "computed in the browser. By hand: recompute SHA-256 of the content (for a blinded seal, "
                          "sha256 = HMAC-SHA256(salt, 'agora-seal/v2|commit|' + SHA-256 bytes)), then entry_hash from "
                          "the local_chain fields, then the Ed25519 signature over 'agora-seal-signature/v1|entry_hash'. "

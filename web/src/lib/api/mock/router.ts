@@ -34,6 +34,10 @@ import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
+import { ledgerMock, resetLedger } from "./ledger";
+import { ipregistryMock, resetIpregistry } from "./ipregistry";
+import { cleantitleMock, resetCleantitle } from "./cleantitle";
+import { resetSeals, sealsMock } from "./seals";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
 /** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
@@ -83,6 +87,10 @@ export function resetMock(): void {
   resetChat();
   resetGroupsJoin();
   resetQuestions();
+  resetSeals();
+  resetLedger();
+  resetIpregistry();
+  resetCleantitle();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -424,7 +432,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

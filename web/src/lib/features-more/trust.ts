@@ -84,16 +84,6 @@ Object.assign(TRUST, {
       ],
     }],
   },
-  "clean-title": {
-    patch: { "Run a check": { showCreate: true } },
-    sections: [
-      act("Reports for an item", "Show reports", "/cleantitle/items/{item_id}/reports", [idInPath("item_id", "IP registry title id")], { method: "GET", show: true }),
-      { title: "Open a report", lookup: { label: "Report id" }, detail: [
-        view("Report", "/cleantitle/reports/{pid}"),
-        act("Attach to an escrow deal", "Attach", "/cleantitle/reports/{pid}/attach", [req(text("deal_id", "Deal id"))]),
-      ] },
-    ],
-  },
   "human-hand": {
     patch: {
       "My records": {
@@ -185,21 +175,6 @@ Object.assign(TRUST, {
       },
     },
   },
-  seals: {
-    patch: {
-      "My seals": {
-        detail: [
-          view("Seal", "/seal/{pid}"), view("Proof", "/seal/{pid}/proof", "The chain entry and any outside timestamps."),
-          act("Check a file against this seal", "Verify", "/seal/{pid}/verify", [{ name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." }], { show: true }),
-          act("Approve release", "Approve", "/seal/{pid}/approve", [], { show: true }),
-          view("Released content", "/seal/{pid}/payload", "Only once the seal's release rule is met."),
-        ],
-      },
-    },
-    sections: [
-      act("Seal a file", "Create seal", "/seal/hash", [{ name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." }, text("kind", "Kind", { initial: "generic" })], { show: true }),
-    ],
-  },
   "settle-it": {
     patch: {
       "My disagreements": {
@@ -262,33 +237,6 @@ Object.assign(TRUST, {
           choice("would_join_again", "Would you join again?", ["yes", "no", "unsure"], { required: true }),
         ]),
         act("Report this conversation", "Report", "/labrefs/threads/{pid}/report", [text("reason", "Reason", { initial: "abuse" }), check("close", "Also close the conversation", { initial: "off" })]),
-      ] },
-    ],
-  },
-  "ip-registry": {
-    patch: {
-      "My records": {
-        detail: [
-          view("Record", "/ipregistry/records/{pid}"), view("Export", "/ipregistry/records/{pid}/export"),
-          act("Who can see it", "Save visibility", "/ipregistry/records/{pid}/visibility", [choice("visibility", "Visibility", ["private", "group", "public"], { required: true }), myGroup("group_id", "Group (for group visibility)")], { method: "PATCH" }),
-        ],
-      },
-    },
-    sections: [
-      list("Licences", "/ipregistry/licences", { titleKeys: ["name", "key"], metaKeys: ["key", "summary"] }),
-      act("A group's records", "Show records", "/ipregistry/groups/{group_id}", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Register a title", "Create title", "/ipregistry/titles", [
-        req(text("title", "Title")), choice("item_kind", "Kind", ["dataset", "model", "code", "analysis"], { required: true }),
-        { name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." },
-        area("ownership_basis", "Why you own it"), choice("visibility", "Who can see it", ["private", "group", "public"]), myGroup("group_id", "Group (optional)"),
-      ], { show: true, hint: "Titles are switched on by the server after legal review. Keep the title id from the answer." }),
-      { title: "Open a title", lookup: { label: "Title id" }, detail: [
-        view("Title", "/ipregistry/titles/{pid}"), view("History", "/ipregistry/titles/{pid}/history"),
-        view("Trail", "/ipregistry/items/{pid}/trail", "Where the item came from and what was built on it."), view("Trail export", "/ipregistry/items/{pid}/trail/export"),
-        act("Co-owner: sign", "Co-sign", "/ipregistry/titles/{pid}/cosign"),
-        act("Attach licence terms", "Attach terms", "/ipregistry/titles/{pid}/terms", [req(text("licence_key", "Licence key", { hint: "A key from the licences above.", example: "CC-BY-4.0" })), text("field_of_use", "Field of use"), area("custom_text", "Custom terms")], { show: true }),
-        act("Built on another title", "Add link", "/ipregistry/titles/{pid}/derived-from", [text("parent_title_id", "Parent title id"), text("licence", "Licence you rely on"), text("consent_ref", "Consent reference")], { show: true }),
-        act("Dispute this title", "Open dispute", "/ipregistry/titles/{pid}/dispute", [req(area("statement", "What is wrong"))], { show: true }),
       ] },
     ],
   },
