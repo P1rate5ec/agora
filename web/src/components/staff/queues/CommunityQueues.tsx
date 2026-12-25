@@ -32,7 +32,8 @@ export function BusinessQueue({ admin }: { admin: boolean }) {
                         effect={<p>The page and its open briefs stop showing, and its people cannot contact members. Nothing is deleted and it can be lifted.</p>} run={async (v) => { await staffQueues.setOrg(o.slug, { status: "suspended" }, v.reason!); return "Suspended."; }} onDone={q.reload} />}
                   <StaffAction label={o.verified ? "Remove verified" : "Verify"} name={`${o.verified ? "Remove verified from" : "Verify"} ${o.name}`} title={o.verified ? `Remove the verified mark of ${o.name}?` : `Verify ${o.name}?`}
                     confirm={o.verified ? "Remove mark" : "Verify"} primary={!o.verified} reason reasonLabel={o.verified ? undefined : "How you checked (kept in the staff log)"}
-                    effect={<p>{o.verified ? "Members no longer see the verified mark on this page." : "Members see a verified mark: Agora vouches that this organisation is who it says it is."}</p>}
+                    effect={<p>{o.verified ? "Members no longer see the verified mark on this page." : MARK_PLANS.includes(o.plan) ? "Members see a verified mark: Agora vouches that this organisation is who it says it is."
+                      : `You record the check now. Members see the mark only on the Business and Partner plans; this one is on ${planName(o.plan)}.`}</p>}
                     run={async (v) => { await staffQueues.setOrg(o.slug, { verified: !o.verified }, v.reason!); return o.verified ? "The mark is gone." : "Verified."; }} onDone={q.reload} />
                 </>}>
                 {o.tagline && <p className="small staff-row-text">{o.tagline}</p>}
@@ -46,6 +47,8 @@ export function BusinessQueue({ admin }: { admin: boolean }) {
 }
 
 const PLANS = [{ value: "startup_free", label: "Startup listing" }, { value: "startup_plus", label: "Startup" }, { value: "business", label: "Business" }, { value: "partner", label: "Partner" }];
+/** Plans that show the verified mark (services/agora/modules/business/plans.py, verified_badge). */
+const MARK_PLANS = ["business", "partner"];
 const planName = (p: string) => PLANS.find((x) => x.value === p)?.label ?? words(p);
 
 function PlanRequests() {
