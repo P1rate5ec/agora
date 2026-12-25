@@ -2,40 +2,14 @@
 // Hand, Rulebooks, Neutral Ground, Forgetful Referee, Traveling Analysis, IP registry, Seals, Settle It, references.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
-import type { Field, Section } from "../features";
+import type { Section } from "../features";
 
-const B = "/blindvalidation/studies/{pid}";
-const sealed = (label: string): Field => ({ name: "payload_b64", label, type: "file-b64", required: true,
-  hint: "Encrypt the file for the other party before choosing it. It is stored sealed and only opened as the study's rules allow." });
 
 export const TRUST: Record<string, Extension> = {
-  "blind-validation": {
-    patch: { "Commission a validation": { showCreate: true, hint: "Keep the study id from the answer: both sides open the study with it." } },
-    sections: [{
-      title: "Open a study", lookup: { label: "Study id", hint: "The commissioning team shares the study id with the lab." },
-      detail: [
-        view("Study", B),
-        act("Invite a lab", "Invite lab", `${B}/lab`, [req(person("lab_id", "Lab contact"))]),
-        act("Lab: accept the invitation", "Accept", `${B}/lab/accept`),
-        act("Team: seal the prediction", "Seal prediction", `${B}/prediction`, [sealed("Prediction file")], { hint: "Sealed before the lab starts, so nobody can adjust it afterwards." }),
-        { ...view("Protocol", `${B}/protocol`), create: { label: "Lab: propose protocol", path: `${B}/protocol`, fields: [sealed("Protocol file")] } },
-        act("Team: agree to the protocol", "Agree", `${B}/protocol/agree`),
-        act("Fund the study", "Fund through escrow", `${B}/fund`, [], { show: true, hint: "No money moves until payments are switched on for this server." }),
-        act("Lab: submit the result", "Submit result", `${B}/result`, [sealed("Result file"), req(text("protocol_sha256", "SHA-256 of the agreed protocol", { example: "a".repeat(64) }))]),
-        view("Opened prediction and result", `${B}/opened`, "Available once both are in."),
-        act("Publish the outcome", "Publish", `${B}/publish`, [], { show: true, hint: "Published whatever the result is: that is the point of a blind validation." }),
-      ],
-    }, {
-      title: "Read a published validation", lookup: { label: "Study id" },
-      detail: [view("Published record", "/blindvalidation/public/{pid}")],
-    }],
-  },
 };
 
 const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
-const R = "/referee/sessions/{pid}";
-const T = "/travelinganalysis/packages/{pid}";
 const S = "/settleit/disputes/{pid}";
 
 Object.assign(TRUST, {
@@ -90,40 +64,6 @@ Object.assign(TRUST, {
           act("Seal the record", "Seal", `${H}/seal`, [], { show: true, hint: "A sealed record can no longer be edited; its timestamp proves when it existed." }),
           view("Export: inventorship summary", `${H}/export/inventorship`),
           view("Export: journal AI-use statement", `${H}/export/journal`),
-        ],
-      },
-    },
-  },
-  "forgetful-referee": {
-    patch: {
-      Sessions: {
-        hint: "Two sides each give a secret; the referee answers only the agreed questions, then forgets both.",
-        actions: [button("Cancel", "/referee/sessions/{id}/cancel", { danger: true, showIf: { key: "status", values: ["proposed", "approved"] } })],
-        detail: [
-          view("Session", R),
-          act("Change the questions", "Save questions", `${R}/questions`, [req(tags("questions", "Questions", { hint: "Separate with commas. Changing them needs both approvals again." }))], { method: "PUT" }),
-          act("Approve this version", "Approve", `${R}/approve`, [req(num("version", "Version you read", { initial: "1" }))]),
-          act("Give my secret", "Submit secret", `${R}/secret`, [req(area("content", "Your side's text", { hint: "Seen only by the sealed referee, never by the other side or stored after the answer." }))], { show: true }),
-          view("Audit trail", `${R}/audit`),
-        ],
-      },
-    },
-    sections: [
-      act("Check questions before proposing", "Screen questions", "/referee/screen", [req(tags("questions", "Questions"))], { show: true, hint: "Flags questions that would leak a secret outright." }),
-    ],
-  },
-  "traveling-analysis": {
-    patch: {
-      Packages: {
-        hint: "Your code travels to the data; only results the data's owners release come back.",
-        detail: [
-          view("Package", T),
-          act("Upload the code archive", "Upload archive", `${T}/archive`, [{ name: "file", label: "Archive file (tar.gz)", type: "upload-raw", required: true }], { show: true }),
-          act("Data owner: review", "Record review", `${T}/review`, [check("approve", "Approve this analysis"), num("min_count", "Smallest group size a result may show", { initial: "10" }), text("note", "Note")]),
-          act("Run", "Run the analysis", `${T}/run`, [], { show: true }),
-          act("See a result", "Open result", "/travelinganalysis/results/{result_id}", [idInPath("result_id", "Result id")], { method: "GET", show: true }),
-          act("Data owner: release or withhold a result", "Decide", "/travelinganalysis/results/{result_id}/decide", [idInPath("result_id", "Result id"), check("release", "Release this result to the analysts")]),
-          view("Audit trail", `${T}/audit`),
         ],
       },
     },

@@ -29,12 +29,23 @@ import { coopmodelMock, resetCoopmodel } from "./coopmodel";
 import { favorloopsMock, resetFavorloops } from "./favorloops";
 import { proamMock, resetProam } from "./proam";
 import { neutralgroundMock, resetNeutralground } from "./neutralground";
+import { publishingMock, resetPublishing } from "./publishing";
+import { houseExamMock, resetHouseExam } from "./houseExam";
+import { fieldVerdictMock, resetFieldVerdict } from "./fieldVerdict";
+import { blindValidationMock, resetBlindValidation } from "./blindvalidation";
+import { outsideTestersMock, resetOutsideTesters } from "./outsidetesters";
+import { resetRosetta, rosettaMock } from "./rosetta";
+import { makingofMock, resetMakingof } from "./makingof";
+import { folkloreMock, resetFolklore } from "./folklore";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
 import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
+import { refereeMock, resetReferee } from "./referee";
+import { resetScore, scoreMock } from "./score";
+import { resetTraveling, travelingMock } from "./traveling";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
@@ -92,6 +103,14 @@ export function resetMock(): void {
   resetFavorloops();
   resetProam();
   resetNeutralground();
+  resetPublishing();
+  resetHouseExam();
+  resetFieldVerdict();
+  resetBlindValidation();
+  resetOutsideTesters();
+  resetRosetta();
+  resetMakingof();
+  resetFolklore();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -104,6 +123,9 @@ export function resetMock(): void {
   resetChat();
   resetGroupsJoin();
   resetQuestions();
+  resetReferee();
+  resetScore();
+  resetTraveling();
   idn.resetIdentity();
   resetIfwevanish();
 }
@@ -451,7 +473,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock]) {
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

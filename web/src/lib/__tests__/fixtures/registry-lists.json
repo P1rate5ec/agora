@@ -738,37 +738,6 @@
   ]
  },
  {
-  "section": "folklore / Entries",
-  "list": "/folklore/entries",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "scope_kind",
-   "scope_name",
-   "confirmations"
-  ]
- },
- {
-  "section": "folklore / My statements",
-  "list": "/folklore/statements/mine",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/folklore/statements",
-   "body": {
-    "scope_kind": "field",
-    "scope_name": "example text for the contract check",
-    "text": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "race-radar / Alerts",
   "list": "/raceradar/groups/$group/alerts",
   "titleKeys": [
@@ -821,107 +790,6 @@
   "metaKeys": [
    "status"
   ]
- },
- {
-  "section": "forgetful-referee / Sessions",
-  "list": "/referee/sessions",
-  "titleKeys": [
-   "purpose",
-   "id"
-  ],
-  "metaKeys": [
-   "status",
-   "version"
-  ]
- },
- {
-  "section": "traveling-analysis / Packages",
-  "list": "/travelinganalysis/packages",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "owner_group_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/travelinganalysis/packages",
-   "body": {
-    "owner_group_id": "$othergroup",
-    "title": "example text for the contract check",
-    "data_ref": "example text for the contract check",
-    "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "manifest": {
-     "language": "python",
-     "entrypoint": "main.py",
-     "output_schema": {
-      "columns": [
-       {
-        "name": "group",
-        "type": "category"
-       },
-       {
-        "name": "n",
-        "type": "count"
-       }
-      ]
-     }
-    }
-   }
-  }
- },
- {
-  "section": "score / Proposals",
-  "list": "/score/proposals",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "metrics"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/score/proposals",
-   "body": {
-    "model_group_id": "$group",
-    "data_group_id": "$othergroup",
-    "title": "example text for the contract check",
-    "metrics": [
-     "accuracy"
-    ],
-    "sheet_schema": {
-     "fields": [
-      {
-       "name": "accuracy",
-       "min": 0,
-       "max": 1,
-       "decimals": 3
-      }
-     ]
-    }
-   }
-  }
- },
- {
-  "section": "field-verdict / My questions",
-  "list": "/fieldverdict/questions/mine",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "field",
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/fieldverdict/questions",
-   "body": {
-    "field": "example text for the contract check",
-    "text": "example text for the contract check"
-   }
-  }
  },
  {
   "section": "fine-tuning-labs / Labs",
@@ -1032,51 +900,6 @@
   ],
   "metaKeys": [
    "status"
-  ]
- },
- {
-  "section": "publishing / This group's manuscripts",
-  "list": "/publishing/manuscripts?group_id=$group",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "license"
-  ]
- },
- {
-  "section": "publishing / Review invitations",
-  "list": "/publishing/invitations/mine",
-  "titleKeys": [
-   "manuscript_title",
-   "alias"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "making-of / Stories",
-  "list": "/makingof/stories?group_id=$group",
-  "titleKeys": [
-   "title",
-   "id"
-  ],
-  "metaKeys": [
-   "status",
-   "group_id"
-  ]
- },
- {
-  "section": "making-of / My opt-ins",
-  "list": "/makingof/optins",
-  "titleKeys": [
-   "item_kind",
-   "id"
-  ],
-  "metaKeys": [
-   "item_id"
   ]
  },
  {

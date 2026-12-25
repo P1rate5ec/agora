@@ -4,7 +4,7 @@ Existing open questions count as already sent, are looked at on the next worker 
 notes are not readable by the group's AI until their writer agrees.
 
 Revision ID: c1a7d4e9b3f8
-Revises: b8c1e5f7a2d4
+Revises: c5e2b7a4d9f1
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from alembic import op
 import agora.core.db
 
 revision = "c1a7d4e9b3f8"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c5e2b7a4d9f1"
 branch_labels = None
 depends_on = None
 

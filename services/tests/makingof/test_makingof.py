@@ -5,6 +5,7 @@ import pytest
 from agora.core import groups
 from agora.modules.publishing import clients
 from tests.conftest import auth
+from tests.publishing.helpers import confirm
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +19,10 @@ def _fakes():
 def story_world(client, db, make_user):
     a1, a2, m = make_user("Ada"), make_user("Alan"), make_user("Mere")
     g = groups.create_group(db, "G", a1.id, [a2.id, m.id], ai_policy="read")
+    from agora.modules.agents import runtime
+
+    for u in (a1, a2):
+        runtime.get_settings_row(db, u.id).ai_opt_in = True
     db.commit()
     from agora.modules.ipregistry import api as ip
     from agora.modules.ledger import api as ledger
@@ -33,9 +38,13 @@ def story_world(client, db, make_user):
     client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={})
     client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1)
     for u in (a1, a2):
-        client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(u), json={})
+        confirm(client, mid, auth(u))
     assert client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={}).status_code == 201
     return type("W", (), {"a1": a1, "a2": a2, "m": m, "g": g, "mid": mid, "rec": rec})
+
+
+def _v(client, user, sid):
+    return {"version": client.get(f"/v1/makingof/stories/{sid}", headers=auth(user)).json()["version"]}
 
 
 def _llm_cite_all(fake_llm):
@@ -89,6 +98,9 @@ def test_private_items_need_owner_optin_per_item(client, db, story_world, fake_l
     from agora.modules.seal import api as seal_api
 
     w = story_world
+    from agora.modules.agents import runtime
+
+    runtime.get_settings_row(db, w.a2.id).ai_opt_in = False  # the dead end's owner has AI features off
     de = deadends.create(db, w.a2.id, "Failed assay", "secret body text", ["pcr"], "private")
     de2 = deadends.create(db, w.a2.id, "Other failure", "x", [], "private")
     seal = seal_api.seal_hash(db, w.a1.id, "c" * 64, "vault_entry", {})
@@ -130,20 +142,21 @@ def test_edit_approve_publish_and_private(client, db, story_world, fake_llm, soc
     sid = s["id"]
     assert set(s["required_approvers"]) == {w.a1.id, w.a2.id}
     # cannot publish before approval; non-member and non-required approver are refused
-    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1)).status_code == 409
-    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(w.m)).status_code == 403
+    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1), json={"version": "x"}).status_code == 409
+    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(w.m), json={"version": "x"}).status_code == 403
     # editing needs refs and clears approvals
     assert client.put(f"/v1/makingof/stories/{sid}/claims", headers=auth(w.a1), json={"claims": [{"text": "no refs", "refs": []}]}).status_code == 400
     edited = client.put(f"/v1/makingof/stories/{sid}/claims", headers=auth(w.a1),
                         json={"claims": [{"text": "We started from an idea.", "refs": ["T1"]}]})
     assert edited.status_code == 200 and edited.json()["claims"][0]["refs"] == ["T1"]
-    client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(w.a1))
-    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1)).status_code == 409  # a2 missing
+    client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(w.a1), json=_v(client, w.a1, sid))
+    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1),
+                       json=_v(client, w.a1, sid)).status_code == 409  # a2 missing
     client.put(f"/v1/makingof/stories/{sid}/claims", headers=auth(w.a2), json={"claims": [{"text": "We started from an idea.", "refs": ["T1"]}]})
     assert client.get(f"/v1/makingof/stories/{sid}", headers=auth(w.a1)).json()["approvals"] == []  # edit reset
     for u in (w.a1, w.a2):
-        client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(u))
-    out = client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1))
+        client.post(f"/v1/makingof/stories/{sid}/approve", headers=auth(u), json=_v(client, u, sid))
+    out = client.post(f"/v1/makingof/stories/{sid}/publish", headers=auth(w.a1), json=_v(client, w.a1, sid))
     assert out.status_code == 200 and out.json()["status"] == "published"
     assert social.statuses and "We started from an idea" in social.statuses[1]["text"] and "AI" in social.statuses[-1]["text"]
     # a second story kept private never touches the feed
@@ -174,7 +187,7 @@ def test_no_evidence_is_400_and_missing_modules_degrade(client, db, make_user, m
     # brand-new group still has its "group.created" milestone; make every source unavailable to get nothing
     from agora.modules.makingof import timeline
 
-    monkeypatch.setattr(timeline, "MILESTONE_EVENTS", ())
+    monkeypatch.setattr(timeline, "MILESTONES", {})
     r = client.post("/v1/makingof/stories", headers=auth(a), json={"group_id": g.id})
     assert r.status_code == 400
     items, status = timeline.collect(db, g.id, a.id)

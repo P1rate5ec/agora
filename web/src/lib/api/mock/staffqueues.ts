@@ -93,6 +93,8 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
   m = /^\/agents\/budgets\/(owner|group|system)\/([^/]+)$/.exec(path);
   if (m && method === "GET") return ok({ budget: st.budget, used: { day: { tokens: 1200, usd: 0.02 }, month: { tokens: 48000, usd: 0.61 } } });
   if (m && method === "PUT") return ok((st.budget = { ...st.budget, ...b }));
+  const vm = /^\/fieldverdict\/admin\/models\/([^/]+)$/.exec(path);
+  if (vm && method === "PATCH") { st.models = st.models.map((m) => (m.id === vm[1] ? { ...m, ...b } : m)); return ok(st.models.find((m) => m.id === vm[1]) ?? b); }
   if (method !== "POST") return { hit: false };
   if (JOBS.test(path)) return ok({});
   for (const [re, key, id] of CLOSES) {
