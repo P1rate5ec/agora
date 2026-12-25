@@ -109,8 +109,11 @@ def delete_exam(db: Session, exam: Exam) -> None:
     """Questions, answers, runs and downloads go for good."""
     exam = items.lock_exam(db, exam)
     store = get_store(exam.store_kind)
+    # locked: an answer the worker is storing at this moment is waited for, then erased with the others
+    all_runs = (select(ExamRun).where(ExamRun.exam_id == exam.id).order_by(ExamRun.id).with_for_update()
+                .execution_options(populate_existing=True))
     refs = [r for r in db.scalars(select(ExamItem.store_ref).where(ExamItem.exam_id == exam.id)) if r]
-    refs += [x["answer_ref"] for r in db.scalars(select(ExamRun).where(ExamRun.exam_id == exam.id))
+    refs += [x["answer_ref"] for r in db.scalars(all_runs)
              for x in r.results if x.get("answer_ref")]
     for ref in refs:
         store.delete(db, exam.group_id, ref)

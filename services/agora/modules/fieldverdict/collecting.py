@@ -35,6 +35,13 @@ def pending(db: Session, field: str) -> list[tuple[Question, FVModel]]:
     return [(q, m) for q in qs for m in models if (q.id, m.id) not in have]
 
 
+def _still_wanted(db: Session, q: Question, m: FVModel) -> bool:
+    """A pass can take minutes: is the question still live, and may this model still get it?"""
+    db.refresh(q)
+    db.refresh(m)
+    return q.status == "active" and m.active and m.zero_retention
+
+
 def answer_one(db: Session, q: Question, m: FVModel) -> bool:
     """Ask one model one question and store the answer. False: it gave none (nothing is stored, nothing is made up)."""
     runner = runner_for(db, m)
@@ -112,6 +119,9 @@ def _work(db: Session, cid: str, now: datetime, start: float) -> int:
         if time.monotonic() - start >= TICK_SECONDS:
             left = True
             break
+        commit_point(db)
+        if not _still_wanted(db, q, m):
+            continue
         commit_point(db)  # no transaction stays open while the model thinks
         try:
             ok = answer_one(db, q, m)

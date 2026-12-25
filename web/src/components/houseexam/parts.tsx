@@ -14,6 +14,9 @@ export const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** The server's reasons come as half sentences ("the model did not answer"). */
+export const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}`;
+
 const RUN_LABEL: Record<RunStatus, string> = { queued: "Waiting to start", running: "Running", needs_grading: "Needs your marks", done: "Finished", failed: "Stopped", cancelled: "Cancelled" };
 export const isLive = (r: ExamRun) => r.status === "queued" || r.status === "running";
 export function RunStatusTag({ run }: { run: ExamRun }) {

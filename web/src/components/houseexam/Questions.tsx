@@ -7,7 +7,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState } from "@/components/ui";
 import { BottomSheet, Chips, toast } from "@/components/kit";
 import { QuestionForm } from "./QuestionForm";
-import { kindLabel, useAct } from "./parts";
+import { kindLabel, plural, useAct } from "./parts";
 
 type Show = "draft" | "approved" | "retired";
 
@@ -105,6 +105,8 @@ const SHEET = { write: "Write a question", keep: "Keep a real question", draft: 
 export function Questions({ exam, onChange }: { exam: ExamDetail; onChange: () => void }) {
   const [show, setShow] = useState<Show>(exam.questions.draft ? "draft" : "approved");
   const [sheet, setSheet] = useState<keyof typeof SHEET | null>(null);
+  const [round, setRound] = useState(0);  // a sheet opened again while the last one still slides away starts empty
+  const openSheet = (s: keyof typeof SHEET) => { setRound((n) => n + 1); setSheet(s); };
   const [offset, setOffset] = useState(0);
   const list = useApi(() => houseExam.items(exam.id, show, offset), [exam.id, show, offset]);
   const changed = () => { list.reload(); onChange(); };
@@ -112,9 +114,9 @@ export function Questions({ exam, onChange }: { exam: ExamDetail; onChange: () =
   return (
     <div className="stack">
       <div className="row">
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => setSheet("write")}>Write a question</button>
-        <button type="button" className="btn btn-sm" onClick={() => setSheet("keep")}>Keep a real one</button>
-        <button type="button" className="btn btn-sm" onClick={() => setSheet("draft")}>Draft from notes</button>
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => openSheet("write")}>Write a question</button>
+        <button type="button" className="btn btn-sm" onClick={() => openSheet("keep")}>Keep a real one</button>
+        <button type="button" className="btn btn-sm" onClick={() => openSheet("draft")}>Draft from notes</button>
       </div>
       <Chips label="Which questions" value={show} onChange={(v) => { setShow(v as Show); setOffset(0); }}
         items={[{ id: "draft", label: "Drafts", count: exam.questions.draft }, { id: "approved", label: "In the exam", count: exam.questions.approved }, { id: "retired", label: "Taken out" }]} />
@@ -133,9 +135,9 @@ export function Questions({ exam, onChange }: { exam: ExamDetail; onChange: () =
       )}
       <p className="small muted">Only members of <Link href={`/chats/${encodeURIComponent(exam.group_id)}`}>{exam.group_name}</Link> can read these. Agora stores them encrypted and never uses them for anything else.</p>
       <BottomSheet open={sheet !== null} onClose={() => setSheet(null)} title={sheet ? SHEET[sheet] : ""} width={640}>
-        {sheet === "write" && <QuestionForm label="Save as a draft" submit={(q) => houseExam.addItem(exam.id, q)} onDone={() => close("draft", "Saved as a draft. Approve it to use it.")} />}
-        {sheet === "keep" && <KeepForm exam={exam} onDone={() => close("approved")} />}
-        {sheet === "draft" && <DraftForm exam={exam} onDone={(n) => (n ? close("draft", `${n} drafts to review.`) : toast({ message: "The AI found nothing usable in that text. Try a more detailed passage.", tone: "warning" }))} />}
+        {sheet === "write" && <QuestionForm key={round} label="Save as a draft" submit={(q) => houseExam.addItem(exam.id, q)} onDone={() => close("draft", "Saved as a draft. Approve it to use it.")} />}
+        {sheet === "keep" && <KeepForm key={round} exam={exam} onDone={() => close("approved")} />}
+        {sheet === "draft" && <DraftForm key={round} exam={exam} onDone={(n) => (n ? close("draft", `${plural(n, "draft")} to review.`) : toast({ message: "The AI found nothing usable in that text. Try a more detailed passage.", tone: "warning" }))} />}
       </BottomSheet>
     </div>
   );

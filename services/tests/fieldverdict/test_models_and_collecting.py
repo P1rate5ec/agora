@@ -158,3 +158,42 @@ def test_staff_can_pause_a_model_and_correct_its_terms(db, make_user, client):
     assert client.get(f"{V}/vendors", headers=auth(admin)).json() == []
     assert client.patch(f"{V}/admin/models/nope", json={}, headers=auth(admin, "admin")).status_code == 404
     assert client.patch(f"{V}/admin/models/{m['id']}", json={"active": True}, headers=auth(admin)).status_code == 403
+
+
+def test_nothing_is_sent_once_a_question_ended_or_a_model_left(db, make_user, client, monkeypatch):
+    """One worker pass can take minutes. A question deleted and a maker whose terms were corrected in that time must not
+    reach the models any more, although the pass started with them on its list."""
+    from agora.core.db import session_factory
+
+    staff, u = make_user("Staff"), make_user("U")
+    verify(monkeypatch, u)
+    tiers = {"builtin:fast": "one", "builtin:deep": "two"}
+    made = sorted((add_model(client, staff, name, f"{name} Co", provider=tier) for tier, name in tiers.items()), key=lambda m: m["id"])
+    stays, leaves = made  # they are asked in the order of their ids
+    ask(client, u, "First question")
+    second = ask(client, u, "Second question")
+    seen: list[tuple[str, bool]] = []
+
+    class Slow:
+        def __init__(self, provider):
+            self.provider = provider
+
+        def answer(self, question):
+            seen.append((self.provider, "Second" in question))
+            if len(seen) == 1:  # while the first model thinks
+                assert client.delete(f"{V}/questions/{second}", headers=auth(u)).status_code == 200
+                assert client.patch(f"{V}/admin/models/{leaves['id']}", json={"zero_retention": False},
+                                    headers=auth(staff, "admin")).status_code == 200
+            return "An answer"
+
+    for t in tiers:
+        runners.set_runner_override(t, Slow(t))
+    try:
+        assert client.post(f"{V}/admin/fields/{FIELD}/collect", headers=auth(staff, "admin")).json()["queued"] == 4
+        with session_factory()() as worker:
+            collecting.collect_due(worker)
+            worker.commit()
+    finally:
+        for t in tiers:
+            runners.set_runner_override(t, None)
+    assert seen == [(stays["provider"], False)]

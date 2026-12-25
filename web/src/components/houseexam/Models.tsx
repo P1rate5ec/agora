@@ -6,7 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { Async } from "@/components/ui";
 import { BottomSheet, CardTitle, Select, SwitchRow, toast } from "@/components/kit";
-import { plural, useAct } from "./parts";
+import { plural, sentence, useAct } from "./parts";
 
 function AddModel({ examId, onAdded, onClose }: { examId: string; onAdded: () => void; onClose: () => void }) {
   const [style, setStyle] = useState<"openai" | "anthropic">("openai");
@@ -40,7 +40,7 @@ function OwnModel({ examId, ep, onChange }: { examId: string; ep: Endpoint; onCh
     <li className="card stack">
       <div><strong>{ep.label}</strong><p className="small muted ait-text">{ep.model} at {ep.base_url}{ep.has_key ? " · key stored" : " · no key"}</p></div>
       {error}
-      <p role="status" className={said && !said.ok ? "alert alert-warning" : "small"}>{said ? (said.ok ? "It answers." : said.message) : ""}</p>
+      <p role="status" className={said && !said.ok ? "alert alert-warning" : "small"}>{said ? (said.ok ? "It answers." : sentence(said.message)) : ""}</p>
       <div className="row">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={async () => { const r = await act(() => houseExam.checkEndpoint(examId, ep.id)); if (r) setSaid(r); }}>{busy ? "Testing…" : "Test"}</button>
         <ConfirmButton label="Remove" question="Remove this model from every exam of the group? Its key is erased. Finished runs stay." yesLabel="Remove" onConfirm={async () => { if (await act(() => houseExam.removeEndpoint(examId, ep.id).then(() => true), "Removed.")) onChange(); }} />

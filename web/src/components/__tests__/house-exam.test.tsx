@@ -105,11 +105,31 @@ describe("runs", () => {
     expect(within(form).getByRole("button", { name: "Start" })).toBeDisabled();  // another model: agree again
     await user.click(within(form).getByLabelText(/I agree that Our department's model/));
     await user.click(within(form).getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(run).toHaveBeenCalledWith("ex_1", "endpoint:ep_1", "", false));
+    await waitFor(() => expect(run).toHaveBeenCalledWith("ex_1", "endpoint:ep_1", "", ""));
     expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuemax", "8");
   });
+  it("asks for the built-in AI too when it marks another model's answers", async () => {
+    const run = vi.spyOn(houseExam, "run");
+    const { user } = await open("Runs");
+    await user.click(screen.getByRole("button", { name: "Run the exam" }));
+    const form = await screen.findByRole("form", { name: "Run the exam" });
+    await chooseOption(within(form).getByLabelText("Model"), "endpoint:ep_1", user);
+    await user.click(within(form).getByLabelText(/I agree that/));
+    await user.click(within(form).getByLabelText(/mark the written answers/));
+    expect(within(form).getByRole("button", { name: "Start" })).toBeDisabled();  // more is shown to more: agree again
+    await user.click(within(form).getByLabelText(/I agree that .* built-in AI reads the written ones/));
+    await user.click(within(form).getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith("ex_1", "endpoint:ep_1", "", "builtin:standard"));
+  });
+  it("offers a way back when the exam is gone or not theirs", async () => {
+    vi.spyOn(houseExam, "get").mockRejectedValue(new ApiError(403, "not a member of this group"));
+    render(<ExamDetail id="ex_1" focusRun={null} />);
+    expect(await screen.findByText("You cannot open this exam")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Your exams" })).toHaveAttribute("href", "/house-exam");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
   it("keeps looking while a run is going and stops when it is finished", async () => {
-    await houseExam.run("ex_1", "builtin:standard", "Live one", true);
+    await houseExam.run("ex_1", "builtin:standard", "Live one", "builtin:standard");
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const runs = vi.spyOn(houseExam, "runs");
     await open("Runs");

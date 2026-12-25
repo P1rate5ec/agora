@@ -57,7 +57,7 @@ def answers(db: Session, exam: Exam, run_id: str, waiting: bool, offset: int, li
 
 
 def public_entry(r: dict) -> dict:
-    return {k: v for k, v in r.items() if k != "answer_ref"}
+    return {k: v for k, v in r.items() if k not in ("answer_ref", "mark_later")}
 
 
 # ---- comparing ----
@@ -75,9 +75,18 @@ def compare(db: Session, exam: Exam, current_run_id: str, candidate_run_id: str)
 
 
 # ---- the group's own server (infra/exam-runner) ----
+def _same_numbers(x: object) -> object:
+    """0 and 0.0 are the same number: a browser saves the file with the first, Python writes the second."""
+    if isinstance(x, dict):
+        return {k: _same_numbers(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_same_numbers(v) for v in x]
+    return float(x) if isinstance(x, int) and not isinstance(x, bool) else x
+
+
 def digest_of(rows: list[dict]) -> str:
     """The runner computes the same over the file it loaded, so results always belong to these exact questions."""
-    return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(_same_numbers(rows), sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
 
 
 def export_for_runner(db: Session, exam: Exam, user_id: str) -> dict:
@@ -161,10 +170,12 @@ def confirm_run(db: Session, exam: Exam, run_id: str, user_id: str) -> ExamRun:
 
 # ---- what clients see ----
 def run_dict(db: Session, r: ExamRun, viewer_id: str | None = None) -> dict:
-    """No question or answer text."""
+    """No question or answer text. `score` and `ci` are null until every answer has a mark."""
+    marked = r.status == "done"
     return {"id": r.id, "exam_id": r.exam_id, "exam_version": r.exam_version, "model_label": r.model_label,
             "provider": r.provider, "provider_name": providers.name_of(db, r.provider), "status": r.status,
-            "note": r.note, "score": r.score, "ci": [r.ci_low, r.ci_high], "canary_leak": r.canary_leak,
+            "note": r.note, "score": r.score if marked else None,
+            "ci": [r.ci_low, r.ci_high] if marked else [None, None], "canary_leak": r.canary_leak,
             "consent": r.consent, "results": [public_entry(x) for x in r.results], "ai_grading": r.ai_grading,
             "progress": {"answered": len(r.results), "total": len(r.plan) or len(r.results),
                          "waiting": sum(1 for x in r.results if x["score"] is None)},
