@@ -126,7 +126,8 @@ class EscrowPayout(IdMixin, TimestampMixin, Base):
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.
 
     status: requested (claimed, not sent) -> sending (committed just before the partner call) -> pending (partner accepted, unconfirmed) -> paid | failed;
-            paid -> reversed (a confirmed payout that the bank later returned). Ledger transfers are paid at once."""
+            paid -> reversed (a confirmed payout that the bank later returned);
+            cancelled (never sent: the buyer's bank gave the money back first). Ledger transfers are paid at once."""
 
     __tablename__ = "escrow_payouts"
 

@@ -47,11 +47,10 @@ def get_milestone(db: Session, deal: EscrowDeal, milestone_id: str) -> EscrowMil
 def _is_group_admin(db: Session, group_id: str | None, user_id: str) -> bool:
     if not group_id:
         return False
-    from agora.core.models import GroupMember
+    from agora.core.groups import membership
 
-    row = db.execute(select(GroupMember).where(GroupMember.group_id == group_id,
-                                               GroupMember.user_id == user_id)).scalar_one_or_none()
-    return row is not None and getattr(row, "role", "") in ("admin", "owner")
+    row = membership(db, group_id, user_id)  # today's membership: a past one stays in the table with `left_at` set
+    return row is not None and row.role in ("admin", "owner")
 
 
 def role_of(db: Session, deal: EscrowDeal, user_id: str) -> str | None:
@@ -89,11 +88,12 @@ def require_people(db: Session, deal: EscrowDeal) -> None:
         raise Conflict("one side of this deal cannot take part in paid deals any more; cancel it")
 
 
-def _group_admins(db: Session, group_id: str) -> list[str]:
+def _group_admins(db: Session, group_id: str, former: bool = False) -> list[str]:
+    """Today's admins. `former`: also those who left (only to name who acted in an old entry of the history)."""
     from agora.core.models import GroupMember
 
-    return list(db.execute(select(GroupMember.user_id).where(GroupMember.group_id == group_id,
-                                                             GroupMember.role.in_(("admin", "owner")))).scalars())
+    q = select(GroupMember.user_id).where(GroupMember.group_id == group_id, GroupMember.role.in_(("admin", "owner")))
+    return list(db.scalars(q if former else q.where(GroupMember.left_at.is_(None))))
 
 
 def _group_has_admin(db: Session, group_id: str) -> bool:

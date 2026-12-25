@@ -139,7 +139,7 @@ def audit(db: Session, deal: EscrowDeal, viewer_id: str) -> list[dict[str, Any]]
     """The history as the people of the deal may see it: who acted by role, staff without name or internal note."""
     arb = (deal.meta or {}).get("arbiter") or {}
     known = {deal.seller_id: "seller", arb.get("user_id"): "arbiter", (deal.meta or {}).get("initiated_by_agent"): "agent"}
-    buyers = set(_group_admins(db, deal.buyer_group_id)) if deal.buyer_group_id else set()
+    buyers = set(_group_admins(db, deal.buyer_group_id, former=True)) if deal.buyer_group_id else set()
     out = []
     for e in db.scalars(select(EscrowEvent).where(EscrowEvent.deal_id == deal.id)
                         .order_by(EscrowEvent.created_at, EscrowEvent.id)):
@@ -189,7 +189,8 @@ def deals_of(db: Session, user_id: str, limit: int = 200, offset: int = 0) -> li
 
     from .base import arbiter_deal_ids
 
-    groups = select(GroupMember.group_id).where(GroupMember.user_id == user_id, GroupMember.role.in_(("admin", "owner")))
+    groups = select(GroupMember.group_id).where(GroupMember.user_id == user_id, GroupMember.left_at.is_(None),
+                                                GroupMember.role.in_(("admin", "owner")))
     arb = arbiter_deal_ids(db, user_id)
     rows = db.scalars(select(EscrowDeal).where(
         or_(EscrowDeal.seller_id == user_id, EscrowDeal.buyer_id == user_id, EscrowDeal.id.in_(arb),

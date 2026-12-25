@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict, Forbidden
 from agora.core.ids import utcnow
 
-from . import compliance, holds, spends, terms
+from . import compliance, holds, spends, terms, titlemove
 from .base import (  # noqa: F401 - re-exported: callers use service.record, service.role_of, ...
     CONDITIONS,
     HEX64,
@@ -77,6 +77,8 @@ def sign(db: Session, deal_id: str, user_id: str, terms_digest: str | None = Non
         return deal
     _expect(deal, "proposed")
     require_people(db, deal)
+    if role == "seller":
+        titlemove.require_held(db, deal)
     terms.note_signature(db, deal, role, terms_digest)
     setattr(deal, f"{role}_signed_at", utcnow())
     record(db, deal, user_id, "signed", None, role=role)

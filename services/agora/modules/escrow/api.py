@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import compliance, service
+from . import compliance, service, titlemove
 from .models import EscrowDeal
 
 
@@ -41,7 +41,7 @@ def options() -> dict:
             "max_deal_minor": cfg.max_deal_minor, "identity_check_from_minor": cfg.kyc_threshold_minor,
             "max_milestones": MAX_MILESTONES, "purposes": list(PURPOSES), "conditions": list(CONDITIONS),
             "review_window_hours": cfg.default_review_window_hours, "grace_hours": cfg.default_grace_hours,
-            "arbiter_days": cfg.arbiter_days, "max_change_rounds": cfg.max_change_rounds}
+            "title_transfer": titlemove.available(), "arbiter_days": cfg.arbiter_days, "max_change_rounds": cfg.max_change_rounds}
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -145,7 +145,7 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
 
 def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str = "check_failed") -> dict:
     """System refund of an unreleased milestone (e.g. an orchestrator's failed check). Buyer gets it all back."""
-    from . import payout, rules
+    from . import chargebacks, payout, rules
     from .settlement import SETTLED
 
     deal = payout.lock_deal(db, service.get_deal(db, deal_id).id)
@@ -155,6 +155,7 @@ def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str =
             from agora.core.errors import Conflict
 
             raise Conflict(f"deal is {deal.state}")
+        chargebacks.require_uncontested(deal)
         rules._settle(db, deal, ms, None, "timeout_refund")
         service.record(db, deal, None, "refund_reason", None, milestone_id=ms.id, reason=reason[:64])
     return deal_status(db, deal_id)

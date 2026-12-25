@@ -28,13 +28,9 @@ _register_funding_vote()
 def on_dispute_resolved(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("subject_kind") != "escrow_deal":
         return
-    from .settlement import apply_resolution, note_unsplit_resolution, parse_resolution
+    from . import rulings
 
-    split = parse_resolution(payload.get("resolution"))
-    if split is None or payload.get("resolved") is False:
-        note_unsplit_resolution(db, payload["dispute_id"], payload)
-        return
-    apply_resolution(db, payload["dispute_id"], split, actor=None)
+    rulings.on_ruling(db, payload["dispute_id"], payload)
 
 
 @subscribe("user.deleted")
