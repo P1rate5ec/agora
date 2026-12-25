@@ -246,11 +246,10 @@ def test_a_data_conversation_is_not_opened_with_someone_who_blocked_the_member(w
     r = DataRequest(hit_id="h", searcher_id=world.new.id, card_id="c", group_id=world.g.id, message="hi")
     db.add_all([r, Block(blocker_id=world.new.id, blocked_id=world.admin.id)])
     db.commit()
-    with pytest.raises(HTTPException) as e:
-        df.decide(db, r.id, world.admin.id, True)
-    assert e.value.status_code == 403
-    db.rollback()
-    assert db.get(DataRequest, r.id).status == "pending"
+    df.decide(db, r.id, world.admin.id, True)  # no refusal that would hint at a block: the request just closes
+    db.commit()
+    row = db.get(DataRequest, r.id)
+    assert row.status == "closed" and row.conversation_group_id is None
 
 
 def test_an_old_invite_does_not_bring_back_someone_removed_later(world, db):
