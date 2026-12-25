@@ -5658,6 +5658,23 @@
     "title": "PoolDecisionIn",
     "type": "object"
    },
+   "PracticeIn": {
+    "properties": {
+     "outcome": {
+      "enum": [
+       "paid",
+       "failed"
+      ],
+      "title": "Outcome",
+      "type": "string"
+     }
+    },
+    "required": [
+     "outcome"
+    ],
+    "title": "PracticeIn",
+    "type": "object"
+   },
    "PreferencesIn": {
     "properties": {
      "home_default": {
@@ -6267,6 +6284,30 @@
      "user_id"
     ],
     "title": "ReferIn",
+    "type": "object"
+   },
+   "RefundDecisionIn": {
+    "properties": {
+     "action": {
+      "enum": [
+       "again",
+       "by_hand"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "note": {
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "note"
+    ],
+    "title": "RefundDecisionIn",
     "type": "object"
    },
    "RejectIn": {
@@ -12587,7 +12628,9 @@
      "action": {
       "enum": [
        "credit_reported",
-       "dismiss"
+       "dismiss",
+       "retry",
+       "paid_by_hand"
       ],
       "title": "Action",
       "type": "string"
@@ -14130,6 +14173,17 @@
     "title": "AnswerIn",
     "type": "object"
    },
+   "agora__modules__settleit__router__ApproveIn": {
+    "properties": {
+     "know_them": {
+      "default": false,
+      "title": "Know Them",
+      "type": "boolean"
+     }
+    },
+    "title": "ApproveIn",
+    "type": "object"
+   },
    "agora__modules__settleit__router__ClaimIn": {
     "properties": {
      "claim": {
@@ -14237,6 +14291,11 @@
       "maxLength": 64,
       "title": "Currency",
       "type": "string"
+     },
+     "from_circle": {
+      "default": false,
+      "title": "From Circle",
+      "type": "boolean"
      },
      "lab_user_id": {
       "maxLength": 128,
@@ -31386,6 +31445,136 @@
     ]
    }
   },
+  "/v1/escrow/deals/{deal_id}/practice-payment": {
+   "get": {
+    "description": "Dev and test only (404 elsewhere): what the stand-in partner's page shows to the buyer or the seller.",
+    "operationId": "practice_page_v1_escrow_deals__deal_id__practice_payment_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deal_id",
+      "required": true,
+      "schema": {
+       "title": "Deal Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Practice Page V1 Escrow Deals  Deal Id  Practice Payment Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Practice Page",
+    "tags": [
+     "escrow"
+    ]
+   },
+   "post": {
+    "description": "Dev and test only (404 elsewhere): the buyer pretends to pay, or lets the payment fail. No money moves.",
+    "operationId": "practice_pay_v1_escrow_deals__deal_id__practice_payment_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deal_id",
+      "required": true,
+      "schema": {
+       "title": "Deal Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PracticeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Practice Pay V1 Escrow Deals  Deal Id  Practice Payment Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Practice Pay",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
   "/v1/escrow/deals/{deal_id}/propose": {
    "post": {
     "operationId": "propose_v1_escrow_deals__deal_id__propose_post",
@@ -32920,7 +33109,7 @@
   },
   "/v1/escrow/staff/queue": {
    "get": {
-    "description": "Staff: held fundings, open disputes and stopped payouts (ids, states and amounts; no member text).",
+    "description": "Staff: held fundings, open disputes, stopped payouts and refunds (ids, states and amounts; no member text).",
     "operationId": "staff_queue_v1_escrow_staff_queue_get",
     "parameters": [
      {
@@ -32965,6 +33154,77 @@
      }
     },
     "summary": "Staff Queue",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/refunds/{refund_id}": {
+   "post": {
+    "description": "Admins: a buyer's payment that could not be sent back: send it again, or record that it was returned by hand.",
+    "operationId": "staff_refund_v1_escrow_staff_refunds__refund_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "refund_id",
+      "required": true,
+      "schema": {
+       "title": "Refund Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefundDecisionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Refund V1 Escrow Staff Refunds  Refund Id  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Refund",
     "tags": [
      "escrow"
     ]
@@ -86526,6 +86786,81 @@
     ]
    }
   },
+  "/v1/settleit/disputes/{did}/lab-circle": {
+   "get": {
+    "description": "People the caller can offer as the runner: their own connections and members of their groups.",
+    "operationId": "lab_circle_v1_settleit_disputes__did__lab_circle_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Lab Circle V1 Settleit Disputes  Did  Lab Circle Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lab Circle",
+    "tags": [
+     "settleit"
+    ]
+   }
+  },
   "/v1/settleit/disputes/{did}/lab/answer": {
    "post": {
     "operationId": "lab_answer_v1_settleit_disputes__did__lab_answer_post",
@@ -86626,6 +86961,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__settleit__router__ApproveIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
