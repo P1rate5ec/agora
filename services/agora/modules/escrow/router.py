@@ -82,6 +82,10 @@ def create(body: DealIn, p: Adult, db: DB) -> dict | JSONResponse:
         # still refused; returning (not raising) keeps the owner's pending approval and notification
         return JSONResponse(status_code=403, content={"detail": exc.detail, "needs_human": True,
                                                       "approval_id": exc.approval_id})
+    if not p.is_agent:  # written by hand: the other side's list shows it once it is proposed
+        deal = service.get_deal(db, out["id"])
+        deal.meta = {**(deal.meta or {}), "own_draft": True}
+        db.flush()
     return _view(db, out["id"], p.user_id)
 
 

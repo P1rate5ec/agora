@@ -33,6 +33,12 @@ from .providers import (
 log = logging.getLogger("agora.escrow")
 
 
+def awaits(row: EscrowSpend, role: str) -> bool:
+    """Is this role's signature still missing on a pending payment?"""
+    need = required_cosigners(row.outcome, "arbiter")
+    return role in need and role not in ((row.data or {}).get("sigs") or {})
+
+
 def of_deal(db: Session, deal: EscrowDeal, *status: str) -> list[EscrowSpend]:
     q = select(EscrowSpend).where(EscrowSpend.deal_id == deal.id).order_by(EscrowSpend.created_at)
     return list(db.scalars(q.where(EscrowSpend.status.in_(status)) if status else q))

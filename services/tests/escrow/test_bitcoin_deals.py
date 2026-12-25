@@ -169,6 +169,8 @@ def test_a_refused_payment_can_be_prepared_again(client, db, make_user):
         mid, base = flow.steps(db, did)[0].id, f"/deals/{did}"
         call(client, "post", f"{base}/milestones/{mid}/approve", who["buyer"])
         pid = call(client, "get", base, who["buyer"])["spends"][0]["psbt_id"]
+        turn = {r: call(client, "get", "/deals", who[r])[0]["your_turn"] for r in ("buyer", "seller", "arbiter")}
+        assert turn == {"buyer": True, "seller": True, "arbiter": False}  # both still have to sign
         stranger = make_user()
         call(client, "get", f"{base}/spends/{pid}", stranger, 404)
         for role in ("buyer", "seller"):

@@ -7,6 +7,7 @@ from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.groups import add_member, create_group
 from agora.modules.escrow import api, arbiterdraw, dealcard, service, settlement, terms, views
 from agora.modules.escrow.models import EscrowDisputeNote
+from tests.conftest import auth
 from tests.escrow import flow
 from tests.escrow.flow import call, cfg, delivered, funded, signed
 
@@ -252,3 +253,25 @@ def test_a_group_vote_is_shown_reused_and_bound_to_the_terms(client, db, make_us
     db.commit()
     assert not call(client, "get", f"/deals/{did}", a)["funding_vote"]["fits"]
     assert call(client, "post", f"/deals/{did}/funding-vote", a, 201)["id"] != first["id"]
+
+
+def test_a_draft_written_by_hand_is_listed_for_the_other_side_only_once_proposed(client, db, make_user):
+    a, b = make_user(), make_user()
+    body = {"seller_id": b.id, "title": "Quiet draft", "milestones": [{"amount_minor": 500, "description": "x"}]}
+    deal = client.post("/v1/escrow/deals", json=body, headers=auth(a)).json()
+
+    def listed(u):
+        return [d["id"] for d in client.get("/v1/escrow/deals", headers=auth(u)).json()]
+
+    assert listed(a) == [deal["id"]] and listed(b) == []
+    assert client.post(f"/v1/escrow/deals/{deal['id']}/propose", headers=auth(a)).status_code == 200
+    assert listed(b) == [deal["id"]]
+
+
+def test_a_draft_made_by_another_feature_is_listed_for_both(client, db, make_user):
+    from agora.modules.escrow import api
+
+    a, b = make_user(), make_user()
+    made = api.create_deal(db, a.id, b.id, "From a feature", [{"amount_minor": 500, "description": "x"}])
+    db.commit()
+    assert [d["id"] for d in client.get("/v1/escrow/deals", headers=auth(b)).json()] == [made["id"]]

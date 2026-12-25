@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Forbidden, NotFound
 
-from . import disputes, divide, payout, service
+from . import disputes, divide, payout, service, views
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone
 
 LIMIT = 100
@@ -43,7 +43,8 @@ def _last(db: Session, deal_id: str, action: str) -> EscrowEvent | None:
 def _head(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
     part = service.role_of(db, deal, viewer_id) is not None or viewer_id in (deal.created_by, deal.arbiter_id)
     return {"deal_id": deal.id, "rail": deal.rail, "currency": deal.currency, "total_minor": deal.total_minor,
-            "fee_bps": deal.fee_bps, "buyer_id": deal.buyer_id, "seller_id": deal.seller_id, "you_are_part": part}
+            "fee_bps": deal.fee_bps, "buyer_id": deal.buyer_id, "seller_id": deal.seller_id, "you_are_part": part,
+            "people": views.people(db, deal)}
 
 
 def _held(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
@@ -67,7 +68,8 @@ def _dispute(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
             "via": via or ("local" if local else "governance"), "local": local is not None,
             "mediator_id": local.mediator_id if local else None, "needs_split": needs,
             "undecided_minor": divide.open_minor(db, deal), "arbiter_waits": waits,
-            "decide_by": _iso(disputes.decide_by(db, deal)) if via == "arbiter" else None, "opened_at": _iso(opened.created_at) if opened else None}
+            "decide_by": _iso(disputes.decide_by(db, deal)) if via == "arbiter" else None,
+            "opened_at": _iso(opened.created_at) if opened else None}
 
 
 def _payouts(db: Session, viewer_id: str) -> list[dict[str, Any]]:

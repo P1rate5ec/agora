@@ -183,7 +183,8 @@ def receipts(db: Session, deal: EscrowDeal) -> list[dict[str, Any]]:
 
 def deals_of(db: Session, user_id: str, limit: int = 200, offset: int = 0) -> list[dict[str, Any]]:
     """The caller's deals, newest activity first: buyer (also as admin of a buying group), seller, named arbiter.
-    Someone else's draft is not listed: nobody has proposed it to you yet."""
+    A draft someone wrote by hand is not listed for
+    the other side until it is proposed; a draft made by a feature both used is."""
     from agora.core.models import GroupMember
 
     from .base import arbiter_deal_ids
@@ -199,8 +200,8 @@ def deals_of(db: Session, user_id: str, limit: int = 200, offset: int = 0) -> li
         role = role_of(db, d, user_id) or ("arbiter" if d.id in arb else None)
         if role is None:
             continue
-        mine = d.created_by == user_id or bool((d.meta or {}).get("initiated_by_agent"))
-        if d.state == "draft" and not mine and role != "arbiter" and not (d.buyer_group_id and role == "buyer"):
+        hidden = d.state == "draft" and (d.meta or {}).get("own_draft") and d.created_by != user_id
+        if hidden and role != "arbiter" and not (d.buyer_group_id and role == "buyer"):
             continue
         other = d.seller_id if role == "buyer" else d.buyer_id
         out.append({"id": d.id, "title": d.title, "state": d.state, "total_minor": d.total_minor, "currency": d.currency,
@@ -223,6 +224,8 @@ def your_turn(db: Session, deal: EscrowDeal, role: str) -> bool:
     """Does the deal wait for this person right now?"""
     arb = (deal.meta or {}).get("arbiter") or {}
     if role == "arbiter":
+        if deal.rail == "crypto" and any(spends.awaits(s, role) for s in spends.of_deal(db, deal, "pending")):
+            return True
         return arb.get("status") == "nominated" and deal.state in terms.PRE_FUNDING or deal.state == "disputed" \
             and arb.get("status") == "accepted" and not deal.outcome
     if deal.state == "draft":
@@ -234,5 +237,9 @@ def your_turn(db: Session, deal: EscrowDeal, role: str) -> bool:
     offer = agreement.offer_of(deal)
     if offer and offer["by_role"] != role and deal.state in agreement.STATES:
         return True
+    if deal.rail == "crypto" and any(spends.awaits(s, role) for s in spends.of_deal(db, deal, "pending")):
+        return True
     states = {m.state for m in milestones(db, deal.id)} if deal.state in ("funded", "in_progress") else set()
+    if "payout_failed" in states:
+        return True
     return ("pending" in states) if role == "seller" else ("delivered" in states)
