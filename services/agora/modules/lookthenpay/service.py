@@ -173,7 +173,11 @@ def deposit(db: Session, purchase_id: str, seller_id: str, key_b64: str, ciphert
     seal = _seal().seal_payload(db, owner, key, "lookthenpay_key", {"purchase_id": p.id}, store_ciphertext=True,
                                 release_policy={"type": "all_of", "approvers": [owner]})
     held.wipe(p.ground_session_id)
-    p.key_seal_id, p.ground_session_id, p.arbiter_id = seal["seal_id"], held.open_dir(), arbiter_id
+    try:
+        folder = held.open_dir()
+    except held.HeldError as exc:
+        raise Conflict(str(exc)) from exc
+    p.key_seal_id, p.ground_session_id, p.arbiter_id = seal["seal_id"], folder, arbiter_id
     db.flush()
     return p
 

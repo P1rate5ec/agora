@@ -5,7 +5,7 @@ import base64
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -214,7 +214,8 @@ def abandon(purchase_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.get("/purchases/{purchase_id}/key")
-def key(purchase_id: str, p: Human, db: DB) -> dict:
+def key(purchase_id: str, p: Human, db: DB, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
     return {"key_b64": base64.b64encode(service.key_for_buyer(db, purchase_id, p.user_id)).decode()}
 
 

@@ -30,8 +30,12 @@ disk. `views.py` what the two sides see.
 - **The file on disk** is AES-256-GCM ciphertext only (`AGORA_LTP_HELD_DIR`, up to `AGORA_LTP_MAX_MB`, 200 at most). It is
   removed in every ending, when an account is deleted, and by `sweep` when no purchase owns it. With several API or
   worker hosts the folder must be on storage they share.
-- The script limits its own CPU, reads tables as a stream, never follows links or archives, and writes only
+- The default folder is in the computer's shared temporary directory: a link or somebody else's folder waiting there is refused, and
+  it is opened to this user only. Set `AGORA_LTP_HELD_DIR` to a private folder on a real server.
+- The script limits its own CPU and memory, a row to 8 MiB and 10,000 cells, reads tables as a stream, never follows links or archives, and writes only
   `{claim id: true|false}`. Anything else counts as every claim failing.
+  A claim about a column whose name appears twice fails, an object with the same name twice is unreadable, and a formula in the
+  first line counts. Binary file types are judged by their first bytes only, and the claim says so.
 
 ## Routes (`/v1/lookthenpay`)
 | Route | Who |

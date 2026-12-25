@@ -58,5 +58,5 @@ def test_vault_share_and_ideamarket_fail_closed(db, make_user, no_moderation):
         im.create_idea(db, a.id, "t", "teaser", "full text", ["physics"], None)
     assert e.value.status_code == 503
     with pytest.raises(HTTPException) as e:
-        sv._check_text("hello")
+        sv.check_text("hello")
     assert e.value.status_code == 503

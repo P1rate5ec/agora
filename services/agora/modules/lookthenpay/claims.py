@@ -176,7 +176,8 @@ def describe(a: dict) -> str:
         if k == "unique_values":
             return f"No repeated values in “{p['column']}”"
         if k == "format_is":
-            return f"The file is a {FORMATS[p['format']]}"
+            read = p["format"] in ("csv", "tsv", "json", "jsonl")
+            return f"The file is a {FORMATS[p['format']]}" + ("" if read else ", judged by its first bytes only")
         if k == "sha256_equals":
             return f"The file's checksum is {p['sha256'][:12]}…"
         if k in ("metric_at_least", "metric_at_most"):
