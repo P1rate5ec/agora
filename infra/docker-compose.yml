@@ -636,7 +636,7 @@ services:
 
   mastodon-streaming:
     <<: *restart
-    image: ghcr.io/mastodon/mastodon-streaming:v4.7.3@sha256:770f2e1f734fd0ed69628292638211f909eb87769f73db026c36f484ad3c6bd6 # [verified] same release; image name per Mastodon docs, [UNVERIFIED] for 4.7
+    image: ghcr.io/mastodon/mastodon-streaming:v5.0.1@sha256:4ee8f1712231d2d84a720684d5656c4e536e18283fcfc4c775d5c17ac26a5bd5 # [verified] same release; image name per Mastodon docs, [UNVERIFIED] for 4.7
     profiles: [social, all]
     command: node ./streaming/index.js
     env_file: [./mastodon/mastodon.env]
