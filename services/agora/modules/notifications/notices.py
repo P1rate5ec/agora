@@ -27,7 +27,10 @@ from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPref
 
 KIND = "notice"  # EmailOutbox.kind of these mails
 EMAIL_KINDS = ("connect_request", "request_accepted", "group_invite", "group_join_approved", "group_interview",
-               "group_interview_decision", "matching.new_fit")
+               "group_interview_decision", "matching.new_fit",
+               # If We Vanish: a missed one of these can lead to a release (or a release nobody uses).
+               "ifwevanish.check_in", "ifwevanish.release_started", "ifwevanish.decide", "ifwevanish.released",
+               "ifwevanish.needs_care")
 HOLD = timedelta(minutes=10)
 GAP = timedelta(hours=3)
 STALE = timedelta(days=3)  # older than this it is no longer news (a long relay outage, a long quiet time)
@@ -43,6 +46,11 @@ _LINES: dict[str, dict[str, str]] = {
         "group_interview": "A group interview is open for you.",
         "group_interview_decision": "There is an answer about your group interview.",
         "matching.new_fit": "{n} new people fit your work. Open Discover to see your suggestions.",
+        "ifwevanish.check_in": "A group you are in needs to check in, or its safekeeping deposit may be released.",
+        "ifwevanish.release_started": "The release of a safekeeping deposit has started. Open Agora to stop it or follow it.",
+        "ifwevanish.decide": "Your decision is needed on a safekeeping deposit.",
+        "ifwevanish.released": "A safekeeping deposit you are named in has been released.",
+        "ifwevanish.needs_care": "A safekeeping deposit needs attention: its set-up no longer works as planned.",
     },
     "fr": {
         "connect_request": "{who} aimerait entrer en contact avec vous.",
@@ -52,6 +60,11 @@ _LINES: dict[str, dict[str, str]] = {
         "group_interview": "Une entrevue de groupe est ouverte pour vous.",
         "group_interview_decision": "Il y a une réponse au sujet de votre entrevue de groupe.",
         "matching.new_fit": "{n} nouvelles personnes correspondent à vos travaux. Ouvrez Découvrir pour voir vos suggestions.",
+        "ifwevanish.check_in": "Un de vos groupes doit confirmer sa présence, sinon son dépôt de sauvegarde pourrait être libéré.",
+        "ifwevanish.release_started": "La libération d’un dépôt de sauvegarde a commencé. Ouvrez Agora pour l’arrêter ou la suivre.",
+        "ifwevanish.decide": "Votre décision est attendue pour un dépôt de sauvegarde.",
+        "ifwevanish.released": "Un dépôt de sauvegarde où vous êtes nommé a été libéré.",
+        "ifwevanish.needs_care": "Un dépôt de sauvegarde demande votre attention : il ne fonctionne plus comme prévu.",
     },
 }
 _SUBJECTS: dict[str, dict[str, str]] = {
@@ -63,6 +76,11 @@ _SUBJECTS: dict[str, dict[str, str]] = {
         "group_interview": "A group interview is open for you on Agora",
         "group_interview_decision": "News about your group interview on Agora",
         "matching.new_fit": "New people on Agora fit your work",
+        "ifwevanish.check_in": "A check-in is due on Agora",
+        "ifwevanish.release_started": "A deposit release has started on Agora",
+        "ifwevanish.decide": "Your decision is needed on Agora",
+        "ifwevanish.released": "A deposit was released on Agora",
+        "ifwevanish.needs_care": "A deposit needs attention on Agora",
         "many": "{n} new things for you on Agora",
     },
     "fr": {
@@ -73,6 +91,11 @@ _SUBJECTS: dict[str, dict[str, str]] = {
         "group_interview": "Une entrevue de groupe est ouverte pour vous sur Agora",
         "group_interview_decision": "Des nouvelles de votre entrevue de groupe sur Agora",
         "matching.new_fit": "De nouvelles personnes sur Agora correspondent à vos travaux",
+        "ifwevanish.check_in": "Une confirmation de présence est attendue sur Agora",
+        "ifwevanish.release_started": "La libération d’un dépôt a commencé sur Agora",
+        "ifwevanish.decide": "Votre décision est attendue sur Agora",
+        "ifwevanish.released": "Un dépôt a été libéré sur Agora",
+        "ifwevanish.needs_care": "Un dépôt demande votre attention sur Agora",
         "many": "{n} nouveautés pour vous sur Agora",
     },
 }
@@ -220,6 +243,11 @@ def shown_name(name: str | None) -> str:
 
 # When only the mail is on, no stored notification holds the number.
 _UNCOUNTED = {"en": "New people fit your work. Open Discover to see your suggestions.",
+        "ifwevanish.check_in": "A group you are in needs to check in, or its safekeeping deposit may be released.",
+        "ifwevanish.release_started": "The release of a safekeeping deposit has started. Open Agora to stop it or follow it.",
+        "ifwevanish.decide": "Your decision is needed on a safekeeping deposit.",
+        "ifwevanish.released": "A safekeeping deposit you are named in has been released.",
+        "ifwevanish.needs_care": "A safekeeping deposit needs attention: its set-up no longer works as planned.",
               "fr": "De nouvelles personnes correspondent à vos travaux. Ouvrez Découvrir pour voir vos suggestions."}
 
 

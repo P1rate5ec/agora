@@ -24,6 +24,7 @@ export const en = {
   "shell.viewProfile": "View profile",
   "shell.toasts": "Status messages",
   "shell.dismiss": "Dismiss",
+  "shell.featuresFailed": "Could not reach Agora just now. Nothing is lost; try again in a moment.",
   "shell.shortcuts": "Keyboard shortcuts",
   "shell.back": "Back to {label}",
   "shell.legal": "Help and legal",

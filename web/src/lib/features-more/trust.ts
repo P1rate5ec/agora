@@ -8,31 +8,11 @@ import type { Field, Section } from "../features";
 export const TRUST: Record<string, Extension> = {
 };
 
-const V = "/ifwevanish/deposits/{pid}";
 const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
-const N = "/neutralground/sessions/{pid}";
 const S = "/settleit/disputes/{pid}";
-const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
 Object.assign(TRUST, {
-  "if-we-vanish": {
-    patch: { "New deposit": { showCreate: true, hint: "Keep the deposit id from the answer: you open the deposit with it." } },
-    sections: [{
-      title: "Open a deposit", lookup: { label: "Deposit id" },
-      detail: [
-        view("Deposit", V),
-        act("Still here", "Send heartbeat", `${V}/heartbeat`, [text("note", "Note")], { hint: "While heartbeats arrive on time, nothing is released." }),
-        act("Add a beneficiary", "Add beneficiary", `${V}/beneficiaries`, [req(person("user_id", "Member")), text("licence_ref", "Licence reference"), date("active_until", "Licence ends", { example: "2028-01-31T00:00:00Z" })]),
-        act("End a beneficiary's licence", "End licence", `${V}/beneficiaries/{user_id}`, [{ ...person("user_id", "Member"), required: true, inPath: true }], { method: "DELETE" }),
-        act("Beneficiary: report a breach", "Report breach", `${V}/breach`, [req(area("evidence", "What happened"))], { hint: "Starts the challenge period; the depositor can answer before anything is released." }),
-        act("Withdraw a breach report", "Withdraw report", `${V}/breach/withdraw`),
-        act("Beneficiary: report that the depositor is gone", "Report dissolution", `${V}/dissolution`, [req(area("evidence", "What you know"))]),
-        act("Release agent: approve the release", "Approve release", `${V}/approve-release`, [], { show: true }),
-        view("Released key", `${V}/key`, "Only after a release, and only for beneficiaries."),
-      ],
-    }],
-  },
   "look-then-pay": {
     patch: { "List a dataset": { showCreate: true, hint: "Keep the listing id from the answer and share it with buyers." } },
     sections: [{
@@ -84,43 +64,6 @@ Object.assign(TRUST, {
           act("Seal the record", "Seal", `${H}/seal`, [], { show: true, hint: "A sealed record can no longer be edited; its timestamp proves when it existed." }),
           view("Export: inventorship summary", `${H}/export/inventorship`),
           view("Export: journal AI-use statement", `${H}/export/journal`),
-        ],
-      },
-    },
-  },
-  rulebooks: {
-    sections: [
-      act("Preview how the rules split credit", "Preview", "/rulebooks/groups/{group_id}/preview", [text("subject_id", "Ledger subject (optional)")], { method: "GET", show: true }),
-      act("Propose a rulebook", "Put to a vote", "/rulebooks/groups/{group_id}/propose", [
-        req(text("template", "Template key", { hint: "A key from the templates above.", example: "equal" })), json("params", "Settings", { initial: "{}" }),
-      ], { show: true, hint: "The group votes; nothing changes until the vote passes." }),
-      act("Object to the defaults on a title", "Object", "/rulebooks/titles/{title_id}/object", [idInPath("title_id", "IP registry title id"), req(area("reason", "Why"))]),
-    ],
-  },
-  "neutral-ground": {
-    patch: {
-      Sessions: {
-        hint: "Open a session to stage data, run the agreed job and sign what may leave the room.",
-        detail: [
-          view("Session", N),
-          act("List what we will bring", "Save manifest", `${N}/manifest`, [
-            req(myGroup("group_id", "Your group")),
-            req(json("items", "Files", { initial: "[{\"name\": \"\", \"sha256\": \"\", \"size\": 0}]", example: [{ name: "data.csv", sha256: "a".repeat(64), size: 10 }] })),
-          ]),
-          act("Stage a file in the room", "Upload", `${N}/inputs`, [
-            req(myGroup("group_id", "Your group")), req(text("name", "File name, as in your manifest", { example: "data.csv" })),
-            { name: "file", label: "File", type: "upload-raw", required: true },
-          ], { show: true, hint: "The file goes into the sealed room. The other group never sees it." }),
-          { ...list("Runs", `${N}/runs`, { titleKeys: ["summary", "id"], metaKeys: ["status", "exit_code", "created_at"] }), create: { label: "Run a job", path: `${N}/runs`, fields: [
-            req(tags("command", "Command", { hint: "Program and arguments, separated by commas.", example: ["python", "compare.py"] })), text("summary", "What it does"), num("timeout_s", "Time limit (seconds)", { initial: "600" }),
-          ] } },
-          act("Ask to take a result out", "Request export", `${N}/exports`, [req(text("artifact_name", "File name in the room")), SHA("sha256", "Its SHA-256"), area("summary", "What it contains")],
-            { show: true, hint: "Both groups must sign before anything leaves." }),
-          act("Sign an export", "Sign", "/neutralground/exports/{export_id}/sign", [idInPath("export_id", "Export id")], { show: true }),
-          act("See an export request", "Open request", "/neutralground/exports/{export_id}", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
-          act("Read a signed export", "Open export", "/neutralground/exports/{export_id}/content", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
-          view("Audit trail", `${N}/audit`),
-          act("Wipe the room", "Wipe now", `${N}/wipe`, [], { hint: "Erases everything staged in the room. Rooms are also wiped when they expire." }),
         ],
       },
     },

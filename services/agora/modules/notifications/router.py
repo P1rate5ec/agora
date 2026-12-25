@@ -12,6 +12,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from agora.core import release
 from agora.core.auth import Principal, get_principal
 from agora.core.db import get_db
 from agora.core.ids import utcnow
@@ -45,7 +46,7 @@ def _prefs(p) -> dict:
     until = service.paused_until(p, utcnow())
     forever = bool(until and until >= service.PAUSED_FOREVER)
     return {"kinds": p.kinds or {}, "defaults": service.default_flags(),
-            "email_kinds": list(notices.EMAIL_KINDS), "language": p.language, "quiet_start": p.quiet_start,
+            "email_kinds": [k for k in notices.EMAIL_KINDS if "." not in k or release.is_running(k.split(".")[0])], "language": p.language, "quiet_start": p.quiet_start,
             "quiet_end": p.quiet_end, "timezone": p.timezone, "push_include_body": p.push_include_body,
             "paused_until": None if until is None or forever else until.isoformat(), "paused_indefinitely": forever,
             "email_include_body": bool(p.email_include_body), "email_opt_out": bool(p.email_opt_out)}

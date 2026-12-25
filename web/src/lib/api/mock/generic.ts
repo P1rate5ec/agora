@@ -32,7 +32,6 @@ function seeds(): Record<string, unknown> {
       ],
       tools: { ripgrep: { name: "ripgrep", tier: "open" }, uv: { name: "uv", tier: "open" }, btop: { name: "btop", tier: "open" }, samtools: { name: "samtools", tier: "open" },
         salmon: { name: "Salmon", tier: "open" }, fiji: { name: "Fiji", tier: "open" }, napari: { name: "napari", tier: "open" }, lean4: { name: "Lean 4", tier: "open" } } } },
-    "/assists/received": [{ id: "as_1", text: "Spotted the bug in my bootstrap code", giver_id: "u_grace", status: "pending", created_at: t }],
     "/tally/questions": [],
     "/overmyshoulder/pings": [{ id: "oms_1", instrument: "Confocal microscope", problem: "Laser line drops out at 488 nm", urgency: "high", ping_status: "accepted" }],
   };

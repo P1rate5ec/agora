@@ -120,3 +120,96 @@ def test_image_pinned_by_digest(tmp_path):
         work_dir=str(tmp_path / "ng2"), image_digest="sha256:" + "0" * 64, pull_missing=False))
     with pytest.raises(Exception):  # noqa: B017 - any failure is fine: a wrong pin must not provision
         wrong.provision("bad-pin", ["ga", "gb"], 1)
+
+
+def test_what_a_job_prints_reaches_no_log(ground):
+    """Its own output is thrown away, and PID 1's output (which the job may write to) is not kept by Docker."""
+    p, ref = ground
+    code = ("import os\nprint('SECRET-PRINTED')\n"
+            "try:\n    open('/proc/1/fd/1', 'w').write('SECRET-PID1\\n'); r = 'written'\nexcept OSError as e:\n    r = str(e)\n"
+            "open('/out/r', 'w').write(r)\n")
+    seen = {}
+    real = p.client.remove
+
+    def before_removal(name):
+        out = p.client._run(["logs", name], check=False)
+        seen["logs"] = out.stdout + out.stderr
+        real(name)
+
+    p.client.remove = before_removal
+    try:
+        res = p.run(ref, "logs", ["python", "-c", code], 30)
+    finally:
+        del p.client.remove
+    assert res["status"] == "succeeded", res
+    assert b"SECRET" not in seen["logs"], (p.read_output(ref, "logs", "r"), seen)
+
+
+def test_links_devices_and_huge_output_stay_inside(ground):
+    p, ref = ground
+    code = ("import os\nos.symlink('/etc/passwd', '/out/link')\nos.mkfifo('/out/pipe')\n"
+            "open('/out/ok', 'w').write('1')\nos.link('/out/ok', '/out/hard')\n")
+    res = p.run(ref, "links", ["python", "-c", code], 30)
+    names = {o["name"] for o in res["outputs"]}
+    assert res["status"] == "succeeded" and names <= {"ok", "hard"} and len(names) == 1, res
+    res = p.run(ref, "big", ["python", "-c", "open('/out/big','wb').write(b'x' * 60_000_000)"], 60)
+    assert res["status"] in ("failed", "oom") and all(o["size"] <= 50 * 1024 * 1024 for o in res["outputs"]), res
+    sparse = "f = open('/out/s', 'wb'); f.truncate(10**12)"
+    with pytest.raises(Exception):  # noqa: B017 - refused either by tar or by the size cap; never read into memory
+        p.run(ref, "sparse", ["python", "-c", sparse], 60)
+
+
+def test_wipe_stops_a_running_job(tmp_path):
+    import threading
+    import time
+
+    os.chmod(tmp_path, 0o755)
+    p = ContainerGroundProvider(DockerCLIClient(), NgSettings(work_dir=str(tmp_path / "ng"), memory_mb=128))
+    ref = p.provision("wipe", ["ga", "gb"], 1)["ref"]
+    out: list[str] = []
+
+    def go():
+        try:
+            out.append(p.run(ref, "long", ["sleep", "120"], 100)["status"])
+        except Exception as exc:  # noqa: BLE001
+            out.append(type(exc).__name__)
+
+    t = threading.Thread(target=go)
+    t.start()
+    for _ in range(100):
+        ps = p.client._run(["ps", "--filter", f"label=agora.ng.ref={ref}", "--format", "{{.Names}}"]).stdout
+        if ps.strip():
+            break
+        time.sleep(0.2)
+    t0 = time.monotonic()
+    ev = p.destroy(ref)
+    t.join(60)
+    assert ev["destroyed"] and ev["evidence"]["containers_removed"] >= 1 and time.monotonic() - t0 < 60
+    assert not t.is_alive() and out and out[0] != "succeeded" and list((tmp_path / "ng").iterdir()) == []
+
+
+def test_two_groups_from_proposal_to_result(client, db, make_user, tmp_path):
+    """The whole flow over HTTP with a real container: both approve, both sign, then the bytes."""
+    from agora.modules.neutralground import provider
+    from tests.neutralground.support import Http, two_groups
+
+    os.chmod(tmp_path, 0o755)
+    provider.set_provider(ContainerGroundProvider(DockerCLIClient(), NgSettings(work_dir=str(tmp_path / "ng"))))
+    try:
+        w, h = two_groups(db, make_user), Http(client)
+        sid = h.room(w)
+        h.bring(w.a, w.ga, sid, "x.csv", b"1\n2\n")
+        h.bring(w.b, w.gb, sid, "y.csv", b"10\n")
+        prog = ("import sys\nn = sum(int(l) for p in sys.argv[1:] for l in open(p))\n"
+                "open('/out/sum.txt', 'w').write(str(n))\nprint('private', n)\n")
+        rid = h.propose(w.a, sid, program=prog, args=["/in/a/x.csv", "/in/b/y.csv"])["run_id"]
+        h.ok(w.b, f"/runs/{rid}/approve")
+        run = h.runs(w.a, sid)[0]
+        assert run["status"] == "succeeded", run
+        eid = run["outputs"][0]["export_id"]
+        h.ok(w.a, f"/exports/{eid}/sign")
+        h.ok(w.b, f"/exports/{eid}/sign")
+        assert h.call("GET", w.b, f"/exports/{eid}/content").content == b"13"
+        assert h.ok(w.a, f"/sessions/{sid}/wipe")["status"] == "wiped" and list((tmp_path / "ng").iterdir()) == []
+    finally:
+        provider.set_provider(None)

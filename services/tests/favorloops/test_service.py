@@ -50,6 +50,10 @@ def test_full_loop_lifecycle_creates_assists(db, trio):
         service.confirm_leg(db, giver_leg["id"], a.id, "done", T)
     v = service.confirm_leg(db, mine["id"], a.id, "done", T)
     assert next(lg for lg in v["legs"] if lg["id"] == mine["id"])["assist_id"]
+    from agora.modules.assists import api as assists
+
+    given = assists.export_user_data(db, a.id)["assists_given"]
+    assert [g["context_kind"] for g in given] == ["favorloops"]  # reads "Favor Loops", not "Other help"
     service.confirm_leg(db, giver_leg["id"], b.id if giver_leg["receiver_id"] == b.id else c.id, "failed", "no show")
     third = next(lg for lg in legs if not lg["you_give"] and not lg["you_get"])
     service.confirm_leg(db, third["id"], third["receiver_id"], "done", T)
@@ -60,7 +64,8 @@ def test_decline_releases_items(db, trio):
     a, _b, _c = trio
     lid = api.find_loops(db)[0]
     service.respond(db, lid, a.id, False)
-    assert len(api.find_loops(db)) == 1  # items free again
+    assert {i["status"] for i in service.my_items(db, a.id)} == {"open"}  # free again
+    assert api.find_loops(db) == []  # and the same swap is not put to them again
 
 
 def test_routes_ownership_and_agent_draft(client, db, make_user):

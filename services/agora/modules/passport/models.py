@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -29,13 +29,17 @@ class PassportPrefs(Base, IdMixin, TimestampMixin):
     agent_id: Mapped[str] = mapped_column(String(64), unique=True)
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     owner_display: Mapped[str] = mapped_column(String(16), default="name")  # name | pen_name
+    # Set while the owner has withdrawn the passport: the public page is gone and every copy fails the check.
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Copies issued before this moment no longer count (the owner withdrew, or changed the name shown on it).
+    valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class StandingTerms(Base, IdMixin, TimestampMixin):
     __tablename__ = "passport_terms"
     __table_args__ = (UniqueConstraint("subject_kind", "subject_id"),)
 
-    subject_kind: Mapped[str] = mapped_column(String(8))  # user | group
+    subject_kind: Mapped[str] = mapped_column(String(8))  # user | group | agent
     subject_id: Mapped[str] = mapped_column(String(64), index=True)
     offers: Mapped[list] = mapped_column(JSONType, default=list)
     published_by: Mapped[str] = mapped_column(String(64))
@@ -48,9 +52,9 @@ class Allowance(Base, IdMixin, TimestampMixin):
     agent_id: Mapped[str] = mapped_column(String(64), unique=True)
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     currency: Mapped[str] = mapped_column(String(8), default="CAD")
-    per_tx_minor: Mapped[int] = mapped_column(Integer, default=0)
-    per_day_minor: Mapped[int] = mapped_column(Integer, default=0)
-    per_month_minor: Mapped[int] = mapped_column(Integer, default=0)
+    per_tx_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    per_day_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    per_month_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     purposes: Mapped[list] = mapped_column(JSONType, default=list)  # empty = nothing allowed
     counterparties: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # None = any counterparty
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -63,9 +67,11 @@ class SpendRecord(Base, IdMixin):
 
     agent_id: Mapped[str] = mapped_column(String(64), index=True)
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
-    amount_minor: Mapped[int] = mapped_column(Integer)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(8), default="", server_default="")  # "" = the caller did not say
     purpose: Mapped[str] = mapped_column(String(64))
     counterparty_id: Mapped[str] = mapped_column(String(64), default="")
     approval_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     released: Mapped[bool] = mapped_column(Boolean, default=False)
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

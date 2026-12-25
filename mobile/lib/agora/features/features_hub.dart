@@ -6,6 +6,8 @@ import '../services.dart';
 import '../widgets/loader.dart';
 import 'cold_read.dart';
 import 'data_finder.dart';
+import 'assists_client.dart' show assistKindLabel;
+import 'assists_screen.dart';
 import 'features_client.dart';
 import 'front_desk.dart';
 import 'launch_features.dart';
@@ -51,6 +53,8 @@ class FeaturesHub extends StatelessWidget {
           'Talk about one paper, and the journal clubs of your groups', () => const PaperRoomsScreen()),
         if (on.isOn(Feature.dataFinder)) tile(Feature.dataFinder, 'resources', 'Who Has This Data',
           'Find a group that holds the data you need', () => const DataFinderScreen()),
+        if (on.isOn(Feature.assists)) tile(Feature.assists, 'aid', 'Assists',
+          'Thank someone who got you unstuck', () => const AssistsScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
         if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
@@ -208,8 +212,10 @@ class AssistsBadge extends StatelessWidget {
       if (s == null || s.count == 0) return const SizedBox.shrink();
       return ListTile(
         leading: const AgoraGlyph('aid'),
-        title: Text('${s.count} recognised assists'),
+        title: Text('${s.count} recognised assist${s.count == 1 ? '' : 's'}'),
         subtitle: s.byKind.isEmpty ? null
-          : Text([for (final e in s.byKind.entries) '${e.key} ${e.value}'].join(' · ')));
+          : Text([for (final e in s.byKind.entries) '${assistKindLabel(e.key)} ${e.value}'].join(' · ')),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ShownAssistsScreen(userId: userId))));
     });
 }

@@ -1,0 +1,10 @@
+.chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.step { border: 1px solid var(--line-1); border-radius: var(--radius); padding: var(--space-3) var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.mine { border-color: color-mix(in srgb, var(--primary) 60%, transparent); }
+.arrow { align-self: center; color: var(--muted); line-height: 1; padding: var(--space-1) 0; }
+.back { margin: var(--space-2) 0 0; text-align: center; }
+.title { overflow-wrap: anywhere; min-width: 0; }
+.head { justify-content: space-between; }
+.plain { list-style: none; margin: 0; padding: 0; }
+.note { border-top: 1px solid var(--line-1); padding: var(--space-2) 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.wide { width: 100%; min-width: 0; }

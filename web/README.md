@@ -137,7 +137,7 @@ route group (`AppShell`: auth guard, nav).
 | Blind Spot Report | Discover | `/rosetta` | `rosetta` | wired (generic screen) |
 | Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (dedicated screen), behind feature flag |
 | Signed Skills | AI | `/signed-skills` | `signedskills` | wired (generic screen), behind feature flag |
-| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (generic screen), behind feature flag |
+| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (own screen), behind feature flag |
 | Front Desk | Publishing | `/front-desk` | `frontdesk` | wired (generic screen) |
 | Second Opinion | AI | `/second-opinion` | `secondopinion` | wired (generic screen) |
 | Cold Read | Publishing | `/cold-read` | `coldread` | wired (dedicated: submit, volunteer, open once with 60-second timer, answer from memory) |
@@ -163,14 +163,14 @@ route group (`AppShell`: auth guard, nav).
 | Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
 | Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
 | Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | dedicated screens |
-| Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (generic screen), behind feature flag |
+| Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (dedicated screen), behind feature flag |
 | Near-Miss Exchange | AI | `/near-miss` | `nearmiss` | wired (generic screen) |
 | Outside Testers | AI | `/outside-testers` | `outsidetesters` | wired (generic screen), behind feature flag |
 | Publishing | Publishing | `/publishing` | `publishing` | wired (generic screen), behind feature flag |
 | The Making Of | Publishing | `/making-of` | `makingof` | wired (generic screen) |
 | Look Then Pay | Trust and deals | `/look-then-pay` | `lookthenpay` | wired (generic screen), behind feature flag |
 | Blind Validation | Trust and deals | `/blind-validation` | `blindvalidation` | wired (generic screen), behind feature flag |
-| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (generic screen), behind feature flag |
+| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (own screen), behind feature flag |
 | Clean Title | Trust and deals | `/clean-title` | `cleantitle` | wired (generic screen), behind feature flag |
 | Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | wired (generic screen), behind feature flag |
 | Rulebooks | Groups | `/rulebooks` | `rulebooks` | wired (generic screen), behind feature flag |

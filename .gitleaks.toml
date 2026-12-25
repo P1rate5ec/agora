@@ -29,6 +29,8 @@ paths = [
   # Throwaway local test harness (containers on the build machine only, never deployed)
   '''infra/live-local/compose\.yml''',
   # Reviewed 2026-12-12 (repository made public): a dummy chat token in a web test
+  # Reviewed 2026-12-25: the public example recipient from the age documentation (a public key) in a web test
+  '''web/src/components/collab/workspaces/workspaces\.test\.tsx''',
   '''web/src/components/__tests__/chats-screens\.test\.tsx''',
 ]
 regexTarget = "match"

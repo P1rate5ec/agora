@@ -85,6 +85,11 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
       const current = (await myRegisteredKey()).key;
       setRegistered(current);
       if (current && !ack) throw new Error("You already have a vault key. Read the note above, then tick the box if you want to replace it.");
+      if (registered === undefined) {  // the first look-up failed or is slow: never risk replacing a key unasked
+        const known = (await myRegisteredKey()).key;
+        setRegistered(known);
+        if (known) throw new Error("You already have a vault key. Read the note above before you replace it.");
+      }
       const fresh = await generateIdentity();
       const w = await exportIdentity(fresh, p1);
       const id = await toNonExtractable(fresh);

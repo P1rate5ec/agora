@@ -83,6 +83,9 @@ class RemoteGroundProvider:
         return self._call("stage", {"ref": ref, "slot": slot, "name": name, "sha256": jobspec.sha256_hex(data),
                                     "data_b64": base64.b64encode(data).decode()})
 
+    def unstage(self, ref: str, slot: str, name: str) -> dict:
+        return self._call("unstage", {"ref": ref, "slot": slot, "name": name})
+
     def run(self, ref: str, run_id: str, command: list[str], timeout_s: int | None = None, *,
             inputs: dict[str, list[str]] | None = None, inputs_exact: bool = False,
             output_schema: dict | None = None) -> dict:

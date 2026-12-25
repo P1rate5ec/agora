@@ -7,7 +7,8 @@ import type { Field } from "@/lib/features";
 import { account, groups, requests } from "@/lib/api";
 import { tools } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
-import { download, encryptFile, sha256Hex, x25519KeyPair } from "@/lib/browserCrypto";
+import { download, encryptFile, sha256Hex } from "@/lib/browserCrypto";
+import { newAgeKey } from "@/components/collab/workspaces/agekey";
 import { InstallsPicker } from "./WorkspaceInstalls";
 import { OtherGroupInput } from "./GroupFinder";
 
@@ -83,9 +84,9 @@ function AdminKeyInput({ f, id }: { f: Field; id: string }) {
   const [err, setErr] = useState<string | null>(null);
   async function generate() {
     try {
-      const k = await x25519KeyPair();
-      setPub(k.publicB64);
-      setPriv(k.privatePkcs8B64);
+      const k = await newAgeKey();
+      setPub(k.publicKey);
+      setPriv(k.privateKey);
       setErr(null);
     } catch {
       setErr("This browser cannot make X25519 keys; paste a public key made with age-keygen instead.");
@@ -100,7 +101,7 @@ function AdminKeyInput({ f, id }: { f: Field; id: string }) {
       </div>
       {priv && (
         <p className="notice" role="note">
-          Save your private key now (PKCS#8, base64). Agora never sees it and cannot recover it:{" "}
+          Save your private key now (for the age program). Agora never sees it and cannot recover it:{" "}
           <code style={{ wordBreak: "break-all" }}>{priv}</code>
         </p>
       )}
