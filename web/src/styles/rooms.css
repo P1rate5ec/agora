@@ -32,3 +32,5 @@
 .lr-scale { display: grid; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px dotted var(--line-2); }
 .lr-msg { max-width: 85%; border: 1px solid var(--line-2); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); }
 .lr-msg.is-mine { margin-left: auto; border-color: var(--primary); }
+:is(.pr-people, .pr-links) a, a.pr-link { text-decoration: underline; text-underline-offset: 3px; }
+.pr-people .pr-grow { flex-basis: 0; }

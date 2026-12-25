@@ -39,7 +39,7 @@ function AskAbout({ lab }: { lab: Lab }) {
         <li>Agora asks people it knows worked with this lab. You are not told how many, or who said no.</li>
         <li>They answer five ready-made questions about mentoring, hours, authorship and funding.</li>
         <li>You and they appear under one-off names. Do not try to find out who they are, and do not pass on what you read.</li>
-        <li>It is one person&rsquo;s experience, not a verdict. Answers arrive after a delay of a day or more, or not at all.</li>
+        <li>It is one person&rsquo;s experience, not a verdict. Answers arrive after a delay, or not at all.</li>
       </ul>
       <Async state={may} skeletonCount={1}>
         {(m) => m.inquiry_allowed ? (

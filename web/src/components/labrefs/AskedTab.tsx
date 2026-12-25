@@ -71,7 +71,7 @@ function BeforeYouAnswer({ ask }: { ask: Ask }) {
     <div className="stack">
       <ul className="lr-steps">
         <li>You get a one-off name. The asker sees that name and that Agora checked you worked with the lab, nothing else.</li>
-        <li>Agora waits a day or more before passing your answers on, so nobody can tell when you wrote them.</li>
+        <li>Agora passes your answers on later, at set times, so nobody can tell when you wrote them.</li>
         <li>What you say can still give you away. Leave out years, projects, places and anything only you would know. How you write is recognisable too.</li>
         <li>Say what you lived through yourself, truthfully. Do not repeat rumours.</li>
         <li>You can leave questions out, end the conversation, and take your answers back later. The asker may have read them by then.</li>

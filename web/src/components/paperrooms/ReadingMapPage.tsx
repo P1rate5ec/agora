@@ -32,7 +32,7 @@ function TheMap({ m }: { m: ReadingMap }) {
   const at = place(nodes);
   const no = new Map(nodes.map((n, i) => [n.id, i + 1]));
   const cites = (id: string) => m.edges.filter((x) => x.from === id).map((x) => no.get(x.to)).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
-  const who = (ids: string[]) => ids.filter((u) => u in m.members || u === m.me).map((u, i) => <span key={u}>{i > 0 && ", "}<PersonName id={u} name={m.members[u] ?? ""} me={u === m.me} /></span>);
+  const who = (ids: string[]) => ids.filter((u) => u in m.members || u === m.me).map((u, i) => <span key={u}>{i > 0 && ", "}{u === m.me ? "you" : <PersonName id={u} name={m.members[u] ?? ""} />}</span>);
   return (
     <div className="stack pr-gap">
       {nodes.length > 1 && nodes.length <= 40 && (
