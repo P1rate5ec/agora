@@ -5,6 +5,7 @@
 library;
 
 import '../api/json_http.dart';
+import '../vault/vault_api.dart';
 
 // ---------------------------------------------------------------- models
 
@@ -154,31 +155,6 @@ class SecondOpinionItem {
   final bool confidential;
 }
 
-/// Vault entry without content (`vault/service.py entry_dict`).
-class VaultEntry {
-  const VaultEntry({required this.id, this.kind = 'idea', this.sha256 = '', this.commitAlg = 'sha256', this.timestamp,
-    this.encryptedMeta, this.ciphertext, this.nonce, this.ownerWrappedKey});
-
-  factory VaultEntry.fromJson(Json j) => VaultEntry(id: str(j['id']), kind: str(j['kind'], 'idea'),
-    sha256: str(j['sha256']), commitAlg: str(j['commit_alg'], 'sha256'), timestamp: strOrNull(j['timestamp']),
-    encryptedMeta: j['encrypted_meta'] is Map ? obj(j['encrypted_meta']) : null,
-    ciphertext: strOrNull(j['ciphertext']), nonce: strOrNull(j['nonce']),
-    ownerWrappedKey: j['owner_wrapped_key'] is Map ? obj(j['owner_wrapped_key']) : null);
-
-  final String id;
-  final String kind;
-  /// The content commitment (field name kept from the API); see [commitAlg].
-  final String sha256;
-
-  /// `hmac-sha256-salted/v2`, or `sha256` for entries from older app versions.
-  final String commitAlg;
-  final String? timestamp;
-  final Json? encryptedMeta;
-  final String? ciphertext;
-  final String? nonce;
-  final Json? ownerWrappedKey;
-}
-
 // ---------------------------------------------------------------- client
 
 class FeaturesClient {
@@ -268,20 +244,6 @@ class FeaturesClient {
     http.post('$_v/coldread/reads/$assignmentId/answer',
       body: {'about': about, 'found': found, 'matters': matters, 'confused': confused});
 
-  // Idea Vault (ciphertext only; see vault/vault_crypto.dart)
-  /// `PUT /vault/keys/me`. Replacing an existing key needs [expectedFingerprint]
-  /// (the fingerprint of the key being replaced; 409 `key_exists` otherwise,
-  /// with `current_fingerprint`) and a recent sign-in (401 `reauth_required`).
-  Future<void> putVaultKey(String publicKeyB64, {String? expectedFingerprint}) =>
-    http.put('$_v/vault/keys/me', body: {'public_key': publicKeyB64,
-      'expected_fingerprint': ?expectedFingerprint});
-
-  Future<VaultEntry> createVaultEntry(Map<String, Object?> body) async =>
-    VaultEntry.fromJson(obj(await http.post('$_v/vault/entries', body: body)));
-
-  Future<List<VaultEntry>> vaultEntries() async =>
-    [for (final e in objList(await http.get('$_v/vault/entries'))) VaultEntry.fromJson(e)];
-
-  Future<VaultEntry> vaultEntry(String id) async =>
-    VaultEntry.fromJson(obj(await http.get('$_v/vault/entries/$id')));
+  // Idea Vault (ciphertext only; see vault/vault_api.dart)
+  late final VaultClient vault = VaultClient(http);
 }
