@@ -124,3 +124,59 @@ def test_same_reviewer_twice_at_once_leaves_one_answer(db, make_user):
     eid, bid = e.id, b.id
     out = _race(5, lambda s, i: co.review(s, eid, bid, "confirm") and "ok")
     assert out.count("ok") == 1 and db.query(LedgerReview).count() == 1
+
+
+def test_simultaneous_cosignatures_all_count(db, make_user):
+    from agora.modules.ipregistry import api as ip
+
+    people = [make_user() for _ in range(5)]
+    t = ip.create_title(db, people[0].id, "code", "C", "a" * 64, [{"user_id": p.id, "share_bps": 2000} for p in people])
+    db.commit()
+    ids = [p.id for p in people]
+    _ok(_race(5, lambda s, i: ip.cosign_title(s, t["id"], ids[i])["status"]))
+    db.expire_all()
+    assert ip.get_title(db, t["id"])["status"] == "confirmed"
+
+
+def test_a_deal_moves_a_share_once_and_one_offer_is_taken_once(db, make_user):
+    from agora.modules.ipregistry import api as ip
+    from agora.modules.ipregistry import changes
+    from agora.modules.ipregistry.models import IPEvent, IPTitle
+
+    a, b, c = make_user(), make_user(), make_user()
+    t = ip.create_title(db, a.id, "code", "C", "a" * 64)
+    db.commit()
+    tid, aid, bid = t["id"], a.id, b.id
+    _ok(_race(5, lambda s, i: ip.record_transfer(s, tid, aid, bid, "deal", None)["event_id"]))
+    db.expire_all()
+    assert db.query(IPEvent).filter_by(title_id=tid, kind="transfer").count() == 1
+    ch = changes.propose(db, db.get(IPTitle, tid), bid, "transfer", {"to_user_id": c.id, "share_bps": 3000})
+    db.commit()
+    chid, cid = ch.id, c.id
+    out = _race(4, lambda s, i: changes.agree(s, chid, cid).status)
+    assert out.count("done") == 1
+    db.expire_all()
+    assert {o["user_id"]: o["share_bps"] for o in ip.get_title(db, tid)["owners"]} == {bid: 7000, cid: 3000}
+
+
+def test_contributors_answering_at_once_are_both_kept(client, db, make_user):
+    from agora.modules.ipregistry.models import IPRecord
+    from tests.conftest import auth
+
+    people = [make_user() for _ in range(5)]
+    r = client.post("/v1/ipregistry/records", headers=auth(people[0]), json={
+        "kind": "code", "title": "S", "sha256": "a" * 64, "license": "MIT", "contributors": [{"user_id": p.id} for p in people[1:]]})
+    rid = r.json()["id"]
+    barrier, codes = threading.Barrier(4), []
+
+    def go(u):
+        barrier.wait()
+        codes.append(client.post(f"/v1/ipregistry/records/{rid}/confirm", headers=auth(u)).status_code)
+
+    threads = [threading.Thread(target=go, args=(p.id,)) for p in people[1:]]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    db.expire_all()
+    assert codes == [200] * 4 and [c["state"] for c in db.get(IPRecord, rid).contributors] == ["confirmed"] * 4
