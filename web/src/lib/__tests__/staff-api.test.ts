@@ -7,6 +7,7 @@ import { resetMock } from "@/lib/api/mock/router";
 import { resetFeatures, setMockFeatures } from "@/lib/api/mock/features";
 import { escrow } from "@/lib/api/escrow";
 import { staffOps } from "@/lib/api/staffOps";
+import { staffSafety } from "@/lib/api/staffSafety";
 import { staffEscrow } from "@/lib/api/staffEscrow";
 import { QUEUE_MODULES, runStaffJob, STAFF_JOBS, staffQueues } from "@/lib/api/staffQueues";
 
@@ -49,8 +50,12 @@ const QUEUES: Calls<typeof staffQueues> = {
   labs: () => staffQueues.labs(), createLab: () => staffQueues.createLab({ name: "New lab", field: "Ecology", capacity: 2 }), addLabStaff: () => staffQueues.addLabStaff("lab_1", "u_lin", "expert"),
   budget: () => staffQueues.budget("owner", "u_lin"), setBudget: () => staffQueues.setBudget("system", "system", { daily_tokens: 5, monthly_tokens: 5, daily_usd: 1.5, monthly_usd: 2 }),
 };
+const SAFETY: Calls<typeof staffSafety> = {
+  freezeStatus: () => staffSafety.freezeStatus(), freeze: () => staffSafety.freeze("u_lin", WHY), unfreeze: async () => { await staffSafety.freeze("u_lin", WHY); return staffSafety.unfreeze("u_lin", WHY); }, keepCopy: () => staffSafety.keepCopy("rep_1", WHY),
+  evidence: () => staffSafety.evidence(), readEvidence: () => staffSafety.readEvidence("ev_1", WHY), extendEvidence: () => staffSafety.extendEvidence("ev_1", 30, WHY),
+};
 const ALL: [string, () => Promise<unknown>][] = [
-  ...Object.entries(OPS), ...Object.entries(ESCROW), ...Object.entries(QUEUES), ["mediatorCases", () => escrow.mediatorCases()],
+  ...Object.entries(OPS), ...Object.entries(SAFETY), ...Object.entries(ESCROW), ...Object.entries(QUEUES), ["mediatorCases", () => escrow.mediatorCases()],
   ...STAFF_JOBS.map((j): [string, () => Promise<unknown>] => [j.path, () => runStaffJob(j.path)]),
 ];
 
