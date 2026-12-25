@@ -8,6 +8,7 @@ Revises: d7a4c2e9b613
 """
 from __future__ import annotations
 
+import agora.core.db
 import sqlalchemy as sa
 from alembic import op
 
@@ -37,10 +38,10 @@ def upgrade() -> None:
 
     op.add_column("signedskills_versions", sa.Column("published_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("signedskills_versions", sa.Column("test_runs", sa.Integer(), nullable=False, server_default="0"))
-    op.add_column("signedskills_versions", sa.Column("recheck_results", sa.JSON(), nullable=True))
+    op.add_column("signedskills_versions", sa.Column("recheck_results", agora.core.db.JSONType(), nullable=True))
 
     op.add_column("signedskills_signatures", sa.Column("key_id", sa.String(64), nullable=False, server_default=""))
-    op.add_column("signedskills_signatures", sa.Column("statement", sa.JSON(), nullable=True))
+    op.add_column("signedskills_signatures", sa.Column("statement", agora.core.db.JSONType(), nullable=True))
     op.create_index("ix_signedskills_signatures_key_id", "signedskills_signatures", ["key_id"])
 
     with op.batch_alter_table("signedskills_installs") as b:

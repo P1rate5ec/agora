@@ -77,3 +77,7 @@ While the module is off these handlers do not run; the join checks do not depend
 An AI first look at a photo and photo upload; posting overnight; detecting that a helper actually entered the call
 (opening the call is what is recorded); Missing Piece conversion returns the payload only; quiet hours delay the push
 (notifications does that) but dispatch does not yet skip a helper who is inside them.
+
+## Retention
+Finished requests, their pings and ratings are deleted 90 days after their last change (`overmyshoulder.purge_expired`,
+also while the module is off). Account deletion replaces the member's id everywhere with a nameless marker.

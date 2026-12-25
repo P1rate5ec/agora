@@ -301,3 +301,26 @@ def test_helpers_who_were_only_too_late_are_asked_again(db, make_user, how):
     assert db.query(Ping).filter_by(helper_id=h.id).one().status in ("no_show", "declined")
     service.decline(db, req.id, other.id)
     assert req.state == "unanswered"  # nobody is asked twice after saying no
+
+
+def test_no_id_of_a_deleted_member_stays(db, make_user):
+    asker, h, _, req = _matched(db, make_user)
+    helper = h.id
+    service.complete(db, req.id, asker.id)
+    api.delete_user_data(db, asker.id)
+    api.delete_user_data(db, helper)
+    db.commit()
+    for model in (HelpRequest, Ping, Rating, Helper):
+        for row in db.query(model):
+            text = str({c.name: getattr(row, c.name) for c in model.__table__.columns})
+            assert asker.id not in text and helper not in text
+
+
+def test_finished_requests_go_after_the_retention_time(db, make_user):
+    asker, _, _, req = _matched(db, make_user)
+    later = utcnow() + timedelta(days=api.KEEP_DAYS + 1)
+    assert api.purge_expired(db, later) == 0  # still open
+    service.complete(db, req.id, asker.id)
+    db.commit()
+    assert api.purge_expired(db) == 0 and api.purge_expired(db, later) == 1
+    assert not db.query(HelpRequest).count() and not db.query(Ping).count()

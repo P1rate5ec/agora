@@ -65,7 +65,7 @@ ALWAYS_HANDLERS = frozenset({
 # A name whose module does not define that job (yet) is ignored. Such a job must only delete or expire that module's
 # own rows and must not call another gated module.
 ALWAYS_JOBS = frozenset({"agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
-                         "securemsg.purge_expired"})
+                         "overmyshoulder.purge_expired", "securemsg.purge_expired"})
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
 
