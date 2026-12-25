@@ -3,6 +3,8 @@
 # Usage, as a user who can run docker:   infra/deploy/small-server/install.sh <domain>
 #   <domain>: Agora's base name, e.g. agora.example.com. Members use app.<domain>; the phone app and the website talk
 #   to api.<domain>, id.<domain> (sign-in), chat.<domain>, social.<domain> (feed) and media.<domain>.
+#   AGORA_HOST_PREFIX=agora- with <domain> example.com gives agora-app.example.com, agora-api.example.com, ... instead:
+#   every name one level under the zone (what a free Cloudflare certificate covers). The bare domain is then not served.
 # Ingress (set before the first run, kept in infra/.env):
 #   AGORA_INGRESS=direct (default): the server has a public address; DNS for <domain> and *.<domain> points at it,
 #       ports 80 and 443 (tcp) are open, and Caddy gets the certificates itself.
@@ -41,9 +43,14 @@ set_kv() { local f="$1" k="$2" v="$3" tmp; touch "$f"; tmp="$(mktemp)"
 ingress="${AGORA_INGRESS:-$(get AGORA_INGRESS)}"; ingress="${ingress:-direct}"
 [[ "$ingress" =~ ^(direct|tunnel)$ ]] || { echo "AGORA_INGRESS must be direct or tunnel" >&2; exit 1; }
 signup="${AGORA_SIGNUP:-$(get AGORA_SIGNUP)}"; signup="${signup:-open}"
+prefix="${AGORA_HOST_PREFIX-$(get AGORA_HOST_PREFIX)}"
+[[ "$prefix" =~ ^([a-z0-9][a-z0-9-]*-)?$ ]] || { echo "AGORA_HOST_PREFIX: letters, digits and -, ending in - (e.g. agora-)" >&2; exit 1; }
+# Mail domain for the engines' own service accounts and the default sender: never the bare zone when a prefix is set
+# (that zone may have real mailboxes).
+maildom="$domain"; [ -n "$prefix" ] && maildom="${prefix}app.$domain"
 [[ "$signup" =~ ^(open|invite)$ ]] || { echo "AGORA_SIGNUP must be open or invite" >&2; exit 1; }
-for kv in "DOMAIN=$domain" PUBLIC_SCHEME=https "AGORA_INGRESS=$ingress" "AGORA_SIGNUP=$signup" \
-          AGORA_EMBEDDING_MODEL= AGORA_MIN_AGE=18 "ZULIP_ADMIN_EMAIL=admin@$domain" \
+for kv in "DOMAIN=$domain" "AGORA_HOST_PREFIX=$prefix" "AGORA_MAIL_DOMAIN=$maildom" PUBLIC_SCHEME=https "AGORA_INGRESS=$ingress" "AGORA_SIGNUP=$signup" \
+          AGORA_EMBEDDING_MODEL= AGORA_MIN_AGE=18 "ZULIP_ADMIN_EMAIL=admin@$maildom" \
           "AGORA_ADMISSION_MODE=$([ "$signup" = open ] && echo open || echo invite)" \
           "AGORA_ALLOW_FAKE_PROVIDERS=llm,embeddings,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters,workspace_storage,workspace_mesh,integrations,rosetta"; do
   set_kv .env "${kv%%=*}" "${kv#*=}"
@@ -53,7 +60,7 @@ done
 # Mail: keep a real relay once it is set; otherwise everything goes to the on-server catcher.
 smtp="$(get SMTP_HOST)"
 if [ -z "$smtp" ] || [ "$smtp" = mailpit ] || [ "$smtp" = "$(get SMTP_HOST .env.example)" ]; then
-  for kv in SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USER= SMTP_PASSWORD= SMTP_AUTH=false "SMTP_FROM=no-reply@$domain"; do
+  for kv in SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USER= SMTP_PASSWORD= SMTP_AUTH=false "SMTP_FROM=no-reply@$maildom"; do
     set_kv .env "${kv%%=*}" "${kv#*=}"; done
 fi
 mkdir -p env
@@ -64,10 +71,10 @@ for f in env/api-transitional.env env/worker-transitional.env; do
 done
 tls=True; { [ "$(get SMTP_HOST)" = mailpit ] || [ "$(get SMTP_PORT)" = 465 ]; } && tls=False
 set_kv .env AGORA_ZULIP_EMAIL_USE_TLS "$tls"
-echo "domain $domain, ingress $ingress, sign-up $signup, mail $( [ "$(get SMTP_HOST)" = mailpit ] && echo 'caught on this server' || echo 'real relay')"
+echo "names ${prefix}app.$domain, ${prefix}api.$domain, ...; ingress $ingress, sign-up $signup, mail $( [ "$(get SMTP_HOST)" = mailpit ] && echo 'caught on this server' || echo 'real relay')"
 
 say "files the proxies read"
-python3 "$HERE/make-caddyfile.py" caddy/Caddyfile "$HERE/Caddyfile.small" $([ "$ingress" = tunnel ] && echo --tunnel)
+python3 "$HERE/make-caddyfile.py" caddy/Caddyfile "$HERE/Caddyfile.small" $([ "$ingress" = tunnel ] && echo --tunnel) $([ -n "$prefix" ] && echo --prefixed)
 bash branding/scripts/build-edge.sh >/dev/null
 
 say "images"
@@ -121,4 +128,4 @@ wait_healthy 300 || true
 say "health"
 "$HERE/health.sh" "$domain" || true
 echo
-echo "Done. Test logins: $HERE/accounts.txt (this server only). Members sign up at https://app.$domain"
+echo "Done. Test logins: $HERE/accounts.txt (this server only). Members sign up at https://${prefix}app.$domain"

@@ -4,7 +4,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../.."
 DC=("$HERE/dc")  # shared compose file + the small-server overlay
-domain="$(sed -n 's/^DOMAIN=//p' .env)"
+domain="$(sed -n 's/^DOMAIN=//p' .env)"; prefix="$(sed -n 's/^AGORA_HOST_PREFIX=//p' .env | tail -1)"
+maildom="$(sed -n 's/^AGORA_MAIL_DOMAIN=//p' .env | tail -1)"; maildom="${maildom:-$domain}"
 set_kv() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >>.env; fi; }
 apply() { while IFS='=' read -r k v; do [[ "$k" =~ ^[A-Z_]+$ ]] && set_kv "$k" "$v"; done; }
 
@@ -24,7 +25,7 @@ for i in $(seq 30); do "${DC[@]}" exec -T minio curl -fsS -o /dev/null http://12
   "$(env_of MINIO_MASTODON_BUCKET)" "$(env_of MINIO_ZULIP_BUCKET)" "$(env_of MINIO_APP_ACCESS_KEY)" "$(env_of MINIO_APP_SECRET_KEY)"
 
 echo "== feed engine"
-"${DC[@]}" exec -T -e AGORA_DOMAIN="$domain" mastodon-web bin/rails runner - <"$HERE/../test-server/mastodon-bootstrap.rb" 2>/dev/null \
+"${DC[@]}" exec -T -e AGORA_DOMAIN="$maildom" -e AGORA_API_HOST="${prefix}api.$domain" mastodon-web bin/rails runner - <"$HERE/../test-server/mastodon-bootstrap.rb" 2>/dev/null \
   | grep -E '^[A-Z_]+=' | apply
 
 echo "== chat engine"
@@ -33,20 +34,20 @@ for i in $(seq 60); do "${Z[@]}" /home/zulip/deployments/current/manage.py list_
 if ! "${Z[@]}" /home/zulip/deployments/current/manage.py list_realms 2>/dev/null | grep -q Agora; then
   "${Z[@]}" sh -c 'head -c 24 /dev/urandom | base64 > /tmp/owner-pw'
   "${Z[@]}" /home/zulip/deployments/current/manage.py create_realm --string-id "" --password-file /tmp/owner-pw \
-    --automated "Agora" "chat-owner@$domain" "Agora Owner" >/dev/null
+    --automated "Agora" "chat-owner@$maildom" "Agora Owner" >/dev/null
   "${Z[@]}" rm -f /tmp/owner-pw
 fi
-"${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$domain" zulip /home/zulip/deployments/current/manage.py shell \
+"${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$maildom" zulip /home/zulip/deployments/current/manage.py shell \
   <"$HERE/../test-server/zulip-bootstrap.py" 2>/dev/null | grep -E '^[A-Z_]+=' | apply
 
 echo "== Agora branding on both engines"
-cred="$("${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$domain" zulip /home/zulip/deployments/current/manage.py shell -c '
+cred="$("${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$maildom" zulip /home/zulip/deployments/current/manage.py shell -c '
 import os
 from zerver.models import UserProfile
 u = UserProfile.objects.get(delivery_email="chat-owner@" + os.environ["AGORA_DOMAIN"], realm__string_id="")
 print("CRED", u.delivery_email, u.api_key)' 2>/dev/null | grep '^CRED' || true)"
 ZULIP_EMAIL="$(cut -d' ' -f2 <<<"$cred")" ZULIP_API_KEY="$(cut -d' ' -f3 <<<"$cred")" \
-  ZULIP_URL="https://chat.$domain" ZULIP_HOST="" ZULIP_CONTAINER=agora-zulip-1 MASTODON_CONTAINER=agora-mastodon-web-1 \
+  ZULIP_URL="https://${prefix}chat.$domain" ZULIP_HOST="" ZULIP_CONTAINER=agora-zulip-1 MASTODON_CONTAINER=agora-mastodon-web-1 \
   bash engine-brand/apply.sh >/tmp/agora-brand.log 2>&1 || echo "WARN: branding had errors, see /tmp/agora-brand.log"
 
 "${DC[@]}" up -d --force-recreate api worker

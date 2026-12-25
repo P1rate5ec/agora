@@ -107,6 +107,6 @@ from cryptography.hazmat.primitives import serialization as s
 k=ec.generate_private_key(ec.SECP256R1()); b=lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
 print(b(k.private_numbers().private_value.to_bytes(32,"big")), b(k.public_key().public_bytes(s.Encoding.X962, s.PublicFormat.UncompressedPoint)))')"
   envset AGORA_WEBPUSH_VAPID_PRIVATE_KEY "${keys% *}"; envset AGORA_WEBPUSH_VAPID_PUBLIC_KEY "${keys#* }"
-  envset AGORA_WEBPUSH_SUBJECT "https://app.$(sudo sed -n 's/^DOMAIN=//p' .env)"
+  envset AGORA_WEBPUSH_SUBJECT "https://$(sudo sed -n 's/^AGORA_HOST_PREFIX=//p' .env | tail -1)app.$(sudo sed -n 's/^DOMAIN=//p' .env)"
 fi
 echo "security realm steps applied; API env set (values not shown)"

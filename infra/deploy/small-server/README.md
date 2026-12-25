@@ -14,6 +14,7 @@ Needs Docker Engine with Compose v2, `openssl`, `python3`, `curl`; 8 GB memory; 
 # from the unpacked server zip (or a clone of the repository)
 AGORA_INGRESS=tunnel infra/deploy/small-server/install.sh <domain>     # behind a Cloudflare tunnel
 AGORA_INGRESS=direct infra/deploy/small-server/install.sh <domain>     # public ports 80/443, free certificates
+AGORA_HOST_PREFIX=agora- AGORA_INGRESS=tunnel infra/deploy/small-server/install.sh example.com   # agora-app.example.com, ...
 ```
 
 `install.sh` is safe to run again (upgrades, repairs). It makes `infra/.env` with random secrets, loads
@@ -26,25 +27,30 @@ Options (environment variables for `install.sh`, kept in `infra/.env`):
 - `AGORA_INGRESS` `direct` (default) or `tunnel`. `AGORA_TUNNEL_PORT` (default 8480).
 - `AGORA_SIGNUP` `open` (default: anyone can sign up with e-mail and password) or `invite` (only logins made with
   `accounts.sh`). Opening the real service to the public is the owner's decision, after his pen test and lawyer.
+- `AGORA_HOST_PREFIX` (default empty): see Addresses.
+- `AGORA_TEST_LOGINS`: usernames for the test logins (default `owner tester1 tester2`).
 - `AGORA_OPS_ALLOW_IP`: the one address allowed to open the sign-in admin pages (default: none from outside).
 
 ## Addresses
 
 With domain `D` the services answer at `app.D` (web app), `api.D`, `id.D` (sign-in), `chat.D`, `social.D`, `media.D`.
-`D` itself redirects to `app.D`. A landing page on another name is separate and not served here.
+`D` itself redirects to `app.D`. With `AGORA_HOST_PREFIX=agora-` they are `agora-app.D`, `agora-api.D`, `agora-id.D`,
+`agora-chat.D`, `agora-social.D`, `agora-media.D` instead, and the bare `D` is not served (use this when `D` is a zone
+with other sites on it). Below, `P` stands for the prefix (empty or `agora-`). A landing page is separate.
 
-The iPhone build calls exactly: `https://api.D`, `https://id.D/realms/agora` (OpenID Connect, client `agora-mobile`,
-PKCE S256, redirect `org.agora.app:/oauth2redirect`), `https://chat.D`, `https://social.D`, `https://media.D`,
-`https://app.D` (links). No pinned certificate.
+The iPhone build calls exactly: `https://Papi.D`, `https://Pid.D/realms/agora` (OpenID Connect, client `agora-mobile`,
+PKCE S256, redirect `org.agora.app:/oauth2redirect`), `https://Pchat.D`, `https://Psocial.D`, `https://Pmedia.D`,
+`https://Papp.D` (links). No pinned certificate. Set the same names in `mobile/ios-testflight/agora-ios.env`.
 
-Certificates: if `D` is itself a subdomain (`agora-api.example.com`), names like `app.D` are two levels under the zone. Cloudflare's free Universal
-SSL covers only one level, so in tunnel mode (proxied) they need Advanced Certificate Manager, or use a domain where
-the names are one level deep. In direct mode Caddy gets free Let's Encrypt certificates (DNS-only records).
+Certificates: Cloudflare's free Universal SSL covers names one level under the zone. With the prefix layout on the
+zone itself every name is one level deep; with `D` a subdomain (`app.agora.example.com`) a proxied tunnel needs
+Advanced Certificate Manager. In direct mode Caddy gets free Let's Encrypt certificates (DNS-only records).
 
 DNS:
-- direct: `A D` and `A *.D` -> server IP, DNS-only (grey cloud). Open tcp 80, tcp 443, udp 443.
-- tunnel: a Cloudflare tunnel with public hostnames `D`, `app.D`, `api.D`, `id.D`, `chat.D`, `social.D`, `media.D`, all
-  to `http://127.0.0.1:8480`. The containers reach those names through public DNS (out through Cloudflare and back),
+- direct: `A D` and `A *.D` -> server IP (or one `A` record per name with a prefix), DNS-only (grey cloud). Open tcp 80,
+  tcp 443, udp 443.
+- tunnel: a Cloudflare tunnel with public hostnames `Papp.D`, `Papi.D`, `Pid.D`, `Pchat.D`, `Psocial.D`, `Pmedia.D`
+  (and `D` without a prefix), all to `http://127.0.0.1:8480`. The containers reach those names through public DNS (out through Cloudflare and back),
   so the server needs outbound HTTPS.
 
 ## Ports
@@ -123,7 +129,7 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
 ## Health, logs, migrations
 
 - `infra/deploy/small-server/health.sh` checks every public name end to end and prints memory per container.
-- Web path for an uptime check: `https://api.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
+- Web path for an uptime check: `https://Papi.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
   the compose files (`dc ps` shows them).
 - Database migrations: `infra/deploy/small-server/dc run --rm migrate` (Alembic `upgrade head`; `install.sh` runs it).
   Rollback: restore the `pg_dump` taken before the upgrade, or one step back with
@@ -143,7 +149,7 @@ adds more. Never paste these passwords into a chat.
 
 ## What was tested (2026-12-25, on a 4-core Linux test machine, not on the target server)
 
-`install.sh agora.test` in tunnel mode behind a stand-in for Cloudflare (Caddy with its own certificate on the host),
+`install.sh agora.test`, and again `AGORA_HOST_PREFIX=agora- install.sh kubotest.test`, in tunnel mode behind a stand-in for Cloudflare (Caddy with its own certificate on the host),
 then `health.sh`: all six checks ok. Through it, with a phone-sized browser using the iPhone app's exact sign-in
 settings: sign-up with e-mail and password, authenticator setup, code returned to `org.agora.app:/oauth2redirect`,
 token exchange; password sign-in; age check (18+, a 17-year-old refused with a neutral message); connect request and
@@ -155,5 +161,5 @@ onboarding. Not tried: a real iPhone or an Xcode archive, direct mode with real 
 Proof request for the phone journey (needs a member's access token from the `agora-mobile` client):
 
 ```sh
-curl -s -X POST https://api.D/v1/chat/session -H "Authorization: Bearer $TOKEN"   # 200 with the chat login
+curl -s -X POST https://Papi.D/v1/chat/session -H "Authorization: Bearer $TOKEN"   # 200 with the chat login
 ```

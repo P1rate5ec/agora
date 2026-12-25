@@ -5,7 +5,7 @@
 # Usage: infra/deploy/small-server/accounts.sh [extra usernames...]   (default: AGORA_TEST_LOGINS in infra/.env, else owner tester1 tester2)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../.."
-domain="$(sed -n 's/^DOMAIN=//p' .env)"
+domain="$(sed -n 's/^DOMAIN=//p' .env)"; maildom="$(sed -n 's/^AGORA_MAIL_DOMAIN=//p' .env | tail -1)"; maildom="${maildom:-$domain}"
 out="$HERE/accounts.txt"; touch "$out"; chmod 600 "$out"
 C="$(docker ps --format '{{.Names}}' | grep -m1 '^agora-keycloak-1$')" || { echo "sign-in service not running" >&2; exit 1; }
 kc() { docker exec -i "$C" /opt/keycloak/bin/kcadm.sh "$@"; }
@@ -58,7 +58,7 @@ for u in "${users[@]}"; do
     echo "kept    $u"; continue
   fi
   pw="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
-  if kc create users -r agora -s "username=$u" -s "email=$u@$domain" -s emailVerified=true -s enabled=true \
+  if kc create users -r agora -s "username=$u" -s "email=$u@$maildom" -s emailVerified=true -s enabled=true \
        -s "firstName=$u" -s 'lastName=Test' >/dev/null 2>&1; then
     kc set-password -r agora --username "$u" --new-password "$pw" >/dev/null
     # Plain password sign-in for these test logins (no authenticator-app setup at first sign-in), as asked for the

@@ -4,6 +4,7 @@
 # pass means only DNS / the tunnel stands between members and Agora. Prints status lines only, never a secret.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../.."
+prefix="$(sed -n 's/^AGORA_HOST_PREFIX=//p' .env | tail -1)"
 domain="${1:-$(sed -n 's/^DOMAIN=//p' .env)}"; ingress="$(sed -n 's/^AGORA_INGRESS=//p' .env)"
 port="$(sed -n 's/^AGORA_TUNNEL_PORT=//p' .env)"; port="${port:-8480}"
 fail=0
@@ -15,12 +16,12 @@ check() {  # check <label> <host> <path> <expected text>
   local out code; out="$(fetch "$2" "$3")"; code="${out##*$'\n'}"
   if [ "$code" = 200 ] && grep -q -- "$4" <<<"${out%$'\n'*}"; then echo "ok    $1"; else echo "FAIL  $1 (HTTP $code)"; fail=1; fi
 }
-check "API"             "api.$domain"    /healthz ok
-check "sign-in service" "id.$domain"     /realms/agora/.well-known/openid-configuration "\"issuer\":\"https://id.$domain/realms/agora\""
-check "website"         "app.$domain"    /signin '<html'
-check "chat engine"     "chat.$domain"   /api/v1/server_settings '"result":"success"'
-check "feed engine"     "social.$domain" /health OK
-code="$(fetch "id.$domain" /admin/master/console/ | tail -1)"
+check "API"             "${prefix}api.$domain"    /healthz ok
+check "sign-in service" "${prefix}id.$domain"     /realms/agora/.well-known/openid-configuration "\"issuer\":\"https://${prefix}id.$domain/realms/agora\""
+check "website"         "${prefix}app.$domain"    /signin '<html'
+check "chat engine"     "${prefix}chat.$domain"   /api/v1/server_settings '"result":"success"'
+check "feed engine"     "${prefix}social.$domain" /health OK
+code="$(fetch "${prefix}id.$domain" /admin/master/console/ | tail -1)"
 if [ "$code" = 404 ]; then echo "ok    sign-in admin pages closed to visitors"; else echo "FAIL  sign-in admin pages answer $code"; fail=1; fi
 "$HERE/dc" ps --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2!="running" && $1!="migrate" || ($3!="" && $3!="healthy") {print "FAIL  container " $1 ": " $2 " " $3; bad=1} END {exit bad}' || fail=1
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps -q --filter label=com.docker.compose.project=agora) 2>/dev/null | sed 's/^/mem   /'

@@ -7,7 +7,9 @@ Direct (default): the shared file without the ACME e-mail line (optional for Let
 - tells each backend the visitor's scheme is https (header_up X-Forwarded-Proto https), so the sign-in service
   sets secure cookies and builds https links. Without it a browser drops the sign-in cookies and sign-in loops.
 Everything else (security headers, the operator-only rule for the sign-in admin pages, logs) stays as it is.
-Usage: make-caddyfile.py <infra/caddy/Caddyfile> <output> [--tunnel]
+--prefixed: names are <prefix><service>.<DOMAIN> (AGORA_HOST_PREFIX, e.g. agora-app.example.com with DOMAIN example.com),
+  so the site for the bare DOMAIN and www.DOMAIN (a redirect to the web app) is left out: that zone is not Agora's.
+Usage: make-caddyfile.py <infra/caddy/Caddyfile> <output> [--tunnel] [--prefixed]
 """
 import re
 import sys
@@ -15,13 +17,20 @@ import sys
 src, out = sys.argv[1], sys.argv[2]
 tunnel = "--tunnel" in sys.argv[3:]
 lines = open(src, encoding="utf-8").read().splitlines()
+if "--prefixed" in sys.argv[3:]:
+    bare = [i for i, ln in enumerate(lines) if ln.strip().startswith("{$DOMAIN}") and ln.rstrip().endswith("{")]
+    if len(bare) != 1:
+        sys.exit("expected one site block for the bare {$DOMAIN}")
+    end = next(j for j in range(bare[0] + 1, len(lines)) if lines[j] == "}")
+    lines = lines[:bare[0]] + lines[end + 1:]
 if not tunnel:
     keep = [ln for ln in lines if not ln.strip().startswith("email {$ACME_EMAIL}")]
     open(out, "w", encoding="utf-8").write("\n".join(keep) + "\n")
     print(f"wrote {out} (direct)")
     sys.exit(0)
 res: list[str] = []
-site = re.compile(r"^((?:[a-z.]*\{\$DOMAIN\})(?:,\s*[a-z.]*\{\$DOMAIN\})*)\s*\{\s*$")
+name = r"(?:\{\$AGORA_HOST_PREFIX\})?[a-z.]*\{\$DOMAIN\}"
+site = re.compile(rf"^({name}(?:,\s*{name})*)\s*\{{\s*$")
 proxy = re.compile(r"^(\s*)reverse_proxy\s+(.+?)\s*(\{)?\s*$")
 global_done = False
 for line in lines:
