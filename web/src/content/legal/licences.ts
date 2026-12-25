@@ -5,8 +5,8 @@
  * only see "Agora" (the founder's branding rule); the help/terms/privacy texts keep their "no engine names" test.
  * The exact release must match infra/docker-compose.yml (a vitest compares them).
  */
-export const FEED_ENGINE = { name: "Mastodon", version: "v4.7.3", licence: "GNU Affero General Public License v3.0 (AGPL-3.0)",
-  upstream: "https://github.com/mastodon/mastodon/tree/v4.7.3" } as const;
+export const FEED_ENGINE = { name: "Mastodon", version: "v4.7.7", licence: "GNU Affero General Public License v3.0 (AGPL-3.0)",
+  upstream: "https://github.com/mastodon/mastodon/tree/v4.7.7" } as const;
 
 export const OTHER_COMPONENTS = [
   { name: "Zulip", role: "chat", licence: "Apache License 2.0", url: "https://github.com/zulip/zulip" },

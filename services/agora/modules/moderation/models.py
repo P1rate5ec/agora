@@ -46,7 +46,7 @@ class Report(Base, IdMixin, TimestampMixin):
 
 
 class ModAction(Base, IdMixin, TimestampMixin):
-    """An enforcement action against a user (warn, remove_content, suspend, ban). Appealable once."""
+    """An enforcement action against a user (warn, remove_content, freeze, suspend, ban). Appealable once."""
 
     __tablename__ = "moderation_actions"
 
@@ -57,6 +57,28 @@ class ModAction(Base, IdMixin, TimestampMixin):
     actor_id: Mapped[str] = mapped_column(String(64))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     lifted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When a freeze ends by itself; the account status to go back to; whether an admin acted (freeze.py).
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    prior_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    actor_is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+
+
+class Evidence(Base, IdMixin, TimestampMixin):
+    """A copy kept before a deletion for a serious report (evidence.py). `sealed` is encrypted; the rest is what is
+    needed to list it and to delete it on time."""
+
+    __tablename__ = "moderation_evidence"
+
+    report_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    target_kind: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[str] = mapped_column(String(128))
+    user_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    trigger: Mapped[str] = mapped_column(String(24))  # content_removed | account_erased | member_deleted | moderator | image_match
+    item_state: Mapped[str] = mapped_column(String(16))  # kept | gone | unreachable | not_supported
+    digest: Mapped[str | None] = mapped_column(String(64), index=True)  # of a held picture: one record per member
+    sealed: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    extended: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Appeal(Base, IdMixin, TimestampMixin):

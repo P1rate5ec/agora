@@ -147,7 +147,9 @@
 	redir / https://{$AGORA_HOST_PREFIX}app.{$DOMAIN}/ 302
 	# Through the sign-in edge (nginx, infra/engine-brand/edge/identity.conf.template), which limits sign-in, sign-up,
 	# reset and token calls per visitor address and then proxies to keycloak:8080. Stock Caddy has no rate limit. It takes
-	# the address from the X-Forwarded-For set here: never add trusted_proxies without changing that file too.
+	# the address from the X-Forwarded-For set here, which must hold the visitor's address and nothing else: never add
+	# trusted_proxies here. The small server's tunnel copy does (deploy/small-server/make-caddyfile.py) and therefore sets
+	# that header itself on every proxied request.
 	reverse_proxy engine-edge:8083
 }
 

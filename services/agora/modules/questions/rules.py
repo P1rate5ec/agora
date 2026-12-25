@@ -278,6 +278,17 @@ def may_reach(db: Session, a: str, b: str | None) -> bool:
     return bool(mod.may_reach(db, a, b))
 
 
+def anonymous_standing(db: Session, q: Question, user_id: str) -> str | None:
+    """Is this member already unnamed on this thread: "asker" (they asked it anonymously), "replied" (they posted in it
+    anonymously) or None. A new post then stays anonymous unless the request says otherwise, so a quick "thanks" does
+    not put their name next to what they wrote without it."""
+    if q.anonymous and q.author_id == user_id:
+        return "asker"
+    mine = db.scalar(select(QuestionPost.id).where(QuestionPost.question_id == q.id, QuestionPost.author_id == user_id,
+                                                   QuestionPost.anonymous.is_(True)).limit(1))
+    return "replied" if mine else None
+
+
 def shadow_for(db: Session, user_id: str, q: Question, parent: QuestionPost | None, anonymous: bool) -> list[str]:
     """Who this new post must never reach (rules.py, audit P2-2/P2-10). Answers and replies notify the question's
     author and the parent's author: that is contact. A NAMED author the writer may not reach refuses the post (403).

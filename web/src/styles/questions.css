@@ -225,6 +225,7 @@
 .q-composer-meta { display: flex; justify-content: space-between; gap: var(--space-2); }
 .q-composer-acts, .q-ask-acts { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .q-warn { color: var(--warning); }
+.q-anon-choice { margin: 0 auto 0 0; align-self: center; flex: 1 1 14em; }
 .q-field-err { color: var(--danger) !important; }
 
 /* ---------- ask flow ---------- */

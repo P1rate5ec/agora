@@ -321,11 +321,12 @@ job_compose() {
 }
 
 # Sign-in limits per visitor address, the forwarded-address trust chain and log retention, on the pinned Caddy and nginx
-# images with a stub in Keycloak's place (infra/caddy/test/), about three minutes; needs a Docker daemon.
+# images with a stub in Keycloak's place (infra/caddy/test/), about five minutes; needs a Docker daemon.
 job_edge() {
   "$ROOT/infra/caddy/test/log-cleanup-test.sh" || return 1
   docker info >/dev/null 2>&1 || { echo "no Docker daemon: the edge test needs one"; return 1; }
-  "$ROOT/infra/caddy/test/edge-test.sh"
+  "$ROOT/infra/caddy/test/edge-test.sh" || return 1
+  "$ROOT/infra/caddy/test/visitor-test.sh"  # whose address the services see on the small server, tunnel and direct
 }
 
 # Developer scripts stay runnable on a stock Mac (bash 3.2, BSD tools) as well as on Linux.

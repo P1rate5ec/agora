@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__SCRIPT_HASH__'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Who would you talk to?</title>
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+<main>
+<section id="blocked" class="box">
+  <h1>This preview cannot run the page</h1>
+  <p>Save the file, then open it in a web browser such as Chrome, Firefox, Edge or Safari. A computer works best:
+  the file preview on some phones shows the page but cannot run it.</p>
+</section>
+<p id="nosave" class="box warn" role="alert" hidden>This browser cannot save your progress. Please finish in one
+sitting and save the results file before closing.</p>
+
+<section id="intro" hidden>
+__CONSENT__
+  <label class="check"><input type="checkbox" id="agree"> <span>I have read this and agree to take part</span></label>
+  <button type="button" id="start" class="primary" disabled>Start</button>
+</section>
+
+<section id="rate" hidden>
+  <div class="top">
+    <p id="count" aria-live="polite"></p>
+    <progress id="bar" max="1" value="0" aria-label="Answered so far"></progress>
+  </div>
+  <article id="card" aria-labelledby="name"></article>
+  <fieldset id="scale">
+    <legend>Would you want to talk to this person about your work?</legend>
+    <label><input type="radio" name="rating" value="1"><kbd>1</kbd><span>No</span></label>
+    <label><input type="radio" name="rating" value="2"><kbd>2</kbd><span>Probably not</span></label>
+    <label><input type="radio" name="rating" value="3"><kbd>3</kbd><span>Not sure</span></label>
+    <label><input type="radio" name="rating" value="4"><kbd>4</kbd><span>Probably yes</span></label>
+    <label><input type="radio" name="rating" value="5"><kbd>5</kbd><span>Yes, definitely</span></label>
+    <label class="none"><input type="radio" name="rating" value="0"><kbd>0</kbd><span>Can't tell from this</span></label>
+  </fieldset>
+  <label class="check"><input type="checkbox" id="known"> <span>I already know them <kbd>K</kbd></span></label>
+  <label class="reason" for="reason">Why? (optional, no names please)</label>
+  <textarea id="reason" rows="2" maxlength="500"></textarea>
+  <div class="nav">
+    <button type="button" id="back">Back</button>
+    <button type="button" id="next" class="primary">Next</button>
+  </div>
+  <p class="hint">Keys: 1 to 5 to answer, 0 for can't tell, K for already known, Enter for next, B for back.</p>
+  <p><button type="button" id="finish" class="link">Stop here and save my results</button></p>
+</section>
+
+<section id="done" hidden>
+  <h1 id="donetitle" tabindex="-1">Save your results</h1>
+  <p id="summary"></p>
+  <p>Save the file and send it to the person who invited you.</p>
+  <button type="button" id="download" class="primary">Save results file</button>
+  <button type="button" id="resume">Back to the list</button>
+  <details>
+    <summary>Saving did not work?</summary>
+    <p>Copy all of the text below and send it instead.</p>
+    <textarea id="raw" rows="8" readonly aria-label="Results as text"></textarea>
+    <p><button type="button" id="copy">Copy the text</button> <span id="copied" role="status"></span></p>
+  </details>
+</section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>

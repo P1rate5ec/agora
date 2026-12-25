@@ -18,7 +18,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
   s: Suggestion;
   onSave: (s: Suggestion) => void;
   onSkip: (s: Suggestion) => void;
-  onConnect: (s: Suggestion, note: string) => void;
+  onConnect: (s: Suggestion, note: string, proposedTime?: string) => void;
   swipe?: boolean;
   leaving?: LeaveDir | null;
   /** A card waiting under the top one in the stack: shown, but not reachable until it comes to the front. */
@@ -89,7 +89,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
         </button>
       </div>
       <ConnectSheet open={composing} name={s.display_name} userId={s.user_id} onClose={() => setComposing(false)}
-        onSend={(note) => { setComposing(false); onConnect(s, note); }} />
+        onSend={(note, when) => { setComposing(false); if (when) onConnect(s, note, when); else onConnect(s, note); }} />
     </article>
   );
 }

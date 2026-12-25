@@ -1,0 +1,19 @@
+# Overlay for visitor-test.sh: the real caddy and engine-edge services with the small server's files; one stub answers
+# for every backend and says which address it was told; `inside` is any other container on the edge network.
+services:
+  caddy:
+    restart: "no"
+    volumes: !override ["${TEST_CADDYFILE}:/etc/caddy/Caddyfile:ro"]
+  engine-edge:
+    restart: "no"
+  stub:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    entrypoint: ["caddy", "run", "--adapter", "caddyfile", "--config", "/stub"]
+    volumes: ["./caddy/test/visitor-stub.Caddyfile:/stub:ro"]
+    networks:
+      edge: {aliases: [api, web, keycloak, zulip, mastodon-web, mastodon-streaming, minio]}
+  inside:
+    image: nginx:1-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    entrypoint: ["sleep", "3600"]
+    networks:
+      edge: {ipv4_address: "${TEST_INSIDE_IP}"}

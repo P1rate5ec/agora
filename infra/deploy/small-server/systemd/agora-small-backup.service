@@ -1,0 +1,22 @@
+# Installed by deploy/small-server/backup.sh setup, which fills in @INFRA@. One job: databases, files, settings, old
+# copies removed. A failure shows in health.sh and in `systemctl status agora-small-backup`.
+[Unit]
+Description=Agora: nightly encrypted backup of the small server
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@INFRA@/deploy/small-server/backup.sh run
+User=root
+# Members come first: lowest CPU and disk priority, and never more memory than this.
+Nice=19
+CPUWeight=10
+IOSchedulingClass=idle
+MemoryMax=768M
+TimeoutStartSec=6h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

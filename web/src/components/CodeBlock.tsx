@@ -1,5 +1,6 @@
 "use client";
-import { Fragment, useEffect, useState } from "react";
+import { LinkedText } from "@/components/LinkedText";
+import { useEffect, useState } from "react";
 import type { HLJSApi } from "highlight.js";
 import { codeThemeAttrs, useCodePrefs } from "@/lib/codePrefs";
 import "@/styles/code-themes.css";
@@ -106,7 +107,7 @@ function withInline(text: string) {
   return text.split(/(`[^`\n]+`)/g).map((seg, i) =>
     seg.length > 2 && seg.startsWith("`") && seg.endsWith("`")
       ? <InlineCode key={i}>{seg.slice(1, -1)}</InlineCode>
-      : <Fragment key={i}>{seg}</Fragment>);
+      : <LinkedText key={i} text={seg} />);
 }
 
 /** Plain text (a post, a message) with fenced code blocks and `inline code` shown as code. Never renders HTML. */

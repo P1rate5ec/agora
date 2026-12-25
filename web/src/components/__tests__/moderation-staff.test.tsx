@@ -80,4 +80,18 @@ describe("moderation page", () => {
     await user.click(await screen.findByRole("button", { name: "Warn" }));
     expect(await screen.findByRole("button", { name: "Sign in again" })).toBeInTheDocument();
   });
+
+  it("when the evidence copy fails, removing without one is a separate, confirmed step", async () => {
+    setSession(devSession("u_mod:moderator"));
+    queue.mockResolvedValue([{ ...chatReport, kind: "feed_status", target_user_id: "u_x", reason: "violence" }]);
+    resolve.mockRejectedValueOnce(new ApiError(409, "the reported content could not be copied for the evidence record, so nothing was removed"));
+    const user = userEvent.setup();
+    render(<ModerationPage />);
+    await user.click(await screen.findByRole("button", { name: "Remove content" }));
+    resolve.mockResolvedValue({ ...chatReport, status: "resolved" });
+    await user.click(await screen.findByRole("button", { name: "Remove without a copy" }));
+    expect(resolve).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(resolve).toHaveBeenLastCalledWith("r1", "remove_content", "", undefined, true);
+  });
 });

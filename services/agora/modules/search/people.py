@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
@@ -21,7 +21,19 @@ from .deps import (
     may_find_many,
     safety,
 )
-from .text import contains, like_pattern, result, snippet, title_score
+from .keyword import Query, as_text, joined
+from .text import (
+    contains,
+    doc_score,
+    fold,
+    like_pattern,
+    plain,
+    query_words,
+    result,
+    snippet,
+    title_score,
+    word_in,
+)
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 CANDIDATES = 200
@@ -67,16 +79,17 @@ def _active_humans(db: Session, ids: set[str]) -> dict[str, User]:
     return {k: u for k, u in users.items() if k in live}
 
 
-def _profile_candidates(db: Session, q: str) -> set[str]:
-    """Ids whose profile mentions `q` in any field (read-only prefilter; visibility is checked afterwards)."""
+def _profile_candidates(db: Session, query: Query) -> set[str]:
+    """Ids whose profile mentions the query's words in any field (read-only prefilter; visibility is checked
+    afterwards)."""
     models = lazy("profile.models")
     profile = getattr(models, "Profile", None) if models else None
     if profile is None:
         return set()
-    pat = like_pattern(q)
-    cols = [profile.display_name, profile.bio, cast(profile.topics, String), cast(profile.fields, String),
-            cast(profile.methods, String), cast(profile.open_questions, String), cast(profile.goals, String)]
-    stmt = select(profile.user_id).where(or_(*[func.lower(c).like(pat.lower(), escape="\\") for c in cols])).limit(CANDIDATES)
+    doc = joined(profile.display_name, profile.bio, as_text(profile.topics), as_text(profile.fields),
+                 as_text(profile.methods), as_text(profile.open_questions), as_text(profile.goals))
+    stmt = (select(profile.user_id).where(query.matches(doc))
+            .order_by(query.rank(profile.display_name, doc).desc(), profile.user_id).limit(CANDIDATES))
     return set(db.execute(stmt).scalars().all())
 
 
@@ -96,6 +109,7 @@ def _semantic(db: Session, viewer_id: str, q: str, exclude: set[str], limit: int
 def _person(vis: dict[str, Any], q: str, score: float) -> dict[str, Any]:
     name = vis.get("display_name") or "Member"
     field = next((f for f in SNIPPET_FIELDS if contains(vis.get(f), q)), None)
+    field = field or next((f for f in SNIPPET_FIELDS if any(contains(vis.get(f), w) for w in query_words(q))), None)
     field = field or next((f for f in SNIPPET_FIELDS if vis.get(f)), None)
     snip = snippet(vis.get(field), q) if field else ""
     return result("people", vis["user_id"], name, snip, f"/profile/{vis['user_id']}", score)
@@ -106,9 +120,9 @@ def discoverable(vis: dict[str, Any]) -> bool:
 
 
 def whole_word_name(name: str, q: str) -> bool:
-    """Every word of the query is a whole word of the name (case-insensitive)."""
-    words = set(re.findall(r"\w+", name.lower()))
-    qwords = re.findall(r"\w+", q.lower())
+    """Every word of the query is a whole word of the name (ignoring case and accents)."""
+    words = set(re.findall(r"\w+", fold(name)))
+    qwords = re.findall(r"\w+", fold(q))
     return bool(qwords) and all(w in words for w in qwords)
 
 
@@ -119,6 +133,24 @@ def name_score(vis: dict[str, Any], q: str) -> float:
     if score and not discoverable(vis) and not whole_word_name(name, q):
         return 0.0
     return score
+
+
+def words_score(vis: dict[str, Any], q: str) -> float:
+    """Every word of the query is in what the viewer may see: 0.5, or 0.4 when a typo had to be forgiven, else 0.
+    For a profile the viewer may not discover, a name counts by whole words only and nothing is forgiven, so neither
+    prefixes nor near spellings can be used to walk names."""
+    name = fold(vis.get("display_name") or "")
+    fields = fold(" ".join(plain(vis.get(f)) for f in SNIPPET_FIELDS))
+    open_profile = discoverable(vis)
+    name_words = set(re.findall(r"\w+", name))
+    words = [fold(w) for w in query_words(q)]
+    exact = [w in fields or (w in name if open_profile else w in name_words) for w in words]
+    if all(exact):
+        return 0.5
+    if not open_profile:
+        return 0.0
+    near = f"{name} {fields}"
+    return 0.4 if all(ok or word_in(w, near, typos=True) for ok, w in zip(exact, words, strict=True)) else 0.0
 
 
 def _by_email(db: Session, viewer_id: str, q: str, hidden: set[str]) -> list[dict[str, Any]]:
@@ -139,17 +171,18 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int, whole_word_on
     hidden = blocked(db, viewer_id)
     if EMAIL.match(q):  # an address is looked up exactly, and only for members who opted in
         return _by_email(db, viewer_id, q, hidden)
-    pat = like_pattern(q).lower()
-    name = func.lower(User.display_name)
+    query = Query(db, q)
     if whole_word_only:  # the word itself, at the start, the end or between spaces (no substring walk)
-        w = like_pattern(q).lower()[1:-1]
-        cond = or_(name == q.lower(), name.like(f"{w} %", escape="\\"), name.like(f"% {w}", escape="\\"),
-                   name.like(f"% {w} %", escape="\\"))
+        name = query.folded(User.display_name)
+        w = like_pattern(query.phrase)[1:-1]
+        stmt = select(User.id).where(or_(name == query.phrase, name.like(f"{w} %", escape="\\"),
+                                         name.like(f"% {w}", escape="\\"), name.like(f"% {w} %", escape="\\")))
     else:
-        cond = name.like(pat, escape="\\")
-    by_name = set(db.execute(select(User.id).where(cond).limit(CANDIDATES)).scalars().all())
+        stmt = select(User.id).where(query.matches(User.display_name)).order_by(
+            query.rank(User.display_name, User.display_name).desc(), User.id)
+    by_name = set(db.execute(stmt.limit(CANDIDATES)).scalars().all())
     sem = {} if whole_word_only else _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
-    ids = (by_name | (set() if whole_word_only else _profile_candidates(db, q)) | set(sem)) - hidden - {viewer_id}
+    ids = (by_name | (set() if whole_word_only else _profile_candidates(db, query)) | set(sem)) - hidden - {viewer_id}
     # One batch for every candidate (no query per person): who may be shown, what of them, who may be found.
     users = _active_humans(db, ids)
     cards = _visible_many(db, users, viewer_id)
@@ -163,14 +196,12 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int, whole_word_on
             if whole_word_name(vis.get("display_name") or "", q):
                 out.append(_person(vis, q, title_score(vis.get("display_name") or "", q) or 0.5))
             continue
-        text = name_score(vis, q)
-        if not text and any(contains(vis.get(f), q) for f in SNIPPET_FIELDS):
-            text = 0.5
+        text = name_score(vis, q) or words_score(vis, q)
         score = max(text, 0.6 * sem.get(uid, 0.0))
         if score <= 0:  # a hidden field alone never makes a hit
             continue
         out.append(_person(vis, q, score))
-    out.sort(key=lambda r: -r["score"])
+    out.sort(key=lambda r: (-r["score"], fold(r["title"]), r["id"]))
     return out[:limit]
 
 
@@ -181,10 +212,10 @@ def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
     gapi = lazy("groups.api")
     if gapi is None or not hasattr(gapi, "is_listed"):
         raise Unavailable("Group search is not available right now.")
-    pat = like_pattern(q).lower()
-    rows = db.execute(select(Group).where(Group.status != "archived", or_(
-        func.lower(Group.name).like(pat, escape="\\"), func.lower(Group.description).like(pat, escape="\\")))
-        .limit(CANDIDATES)).scalars().all()
+    query = Query(db, q)
+    doc = joined(Group.name, Group.description)
+    rows = db.execute(select(Group).where(Group.status != "archived", query.matches(doc))
+                      .order_by(query.rank(Group.name, doc).desc(), Group.id).limit(CANDIDATES)).scalars().all()
     hidden = blocked(db, viewer_id, strict=True)
     off = gapi.off_kinds() if hasattr(gapi, "off_kinds") else set()  # groups of a switched-off feature
     out = []
@@ -197,7 +228,7 @@ def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
         state = "member" if member else gapi.membership_state(db, g.id, viewer_id)
         if state == "banned":
             continue
-        score = title_score(g.name, q) or 0.5
+        score = doc_score(g.name, g.description, q)
         url = f"/chats/{g.id}" if member else f"/join/{g.id}"
         out.append(result("groups", g.id, g.name, snippet(g.description, q), url,
                           min(1.0, score + (0.05 if member else 0)), member=member, state=state))

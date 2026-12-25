@@ -421,3 +421,27 @@ class ChatSession {
   final int userId;
   final String apiKey;
 }
+
+/// A row of `GET /v1/chat/conversations`: a group's channel or a private chat.
+class ChatConversation {
+  const ChatConversation({required this.id, this.title = '', this.groupId, this.userIds = const []});
+
+  factory ChatConversation.fromJson(Json j) => ChatConversation(id: str(j['conversation_id']),
+    title: str(j['title']), groupId: strOrNull(j['group_id']), userIds: strList(j['user_ids']));
+
+  /// The channel's number, or `dm:<every member's id in the chat app>`.
+  final String id;
+
+  /// The group's name, or the names of the other members.
+  final String title;
+  final String? groupId;
+
+  /// The other members of a private chat, as Agora ids; accounts Agora does not know are left out.
+  final List<String> userIds;
+
+  bool get isDirect => id.startsWith('dm:');
+
+  /// Ids in the chat app of everyone in a private chat, this member included.
+  List<int> get memberIds => isDirect
+    ? [for (final p in id.substring(3).split(',')) ?int.tryParse(p.trim())] : const [];
+}

@@ -11,6 +11,7 @@ import { communityLabel, questions, type Audience, type QuestionFull, type Simil
 import { useQuery } from "@/lib/useApi";
 import { Body, errText } from "./parts";
 import { CommunityPicker } from "./CommunityPicker";
+import { IDENTIFYING_HINT, mayIdentify } from "./Composer";
 
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -196,6 +197,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
             hint={audience === "connections" ? "Not available for questions to your connections only: who your connections are could give you away." : ASK_ANON_HINT}
             checked={anonymous && audience !== "connections"} disabled={audience === "connections"}
             onChange={(e) => setAnonymous(e.target.checked)} />
+          {anonymous && audience === "group" && <p className="small muted">In a small group, others may be able to guess who asked.</p>}
+          {anonymous && audience !== "connections" && mayIdentify(`${title} ${body}`) && <p className="q-warn small" role="status">{IDENTIFYING_HINT}</p>}
         </>
       )}
       {err && <p role="alert" className="alert alert-error">{err}</p>}

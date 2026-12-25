@@ -1,0 +1,13 @@
+# Chat inside the Agora web app: which page may show the chat engine in a frame. The nginx image's entrypoint fills in
+# AGORA_CHAT_EMBED and AGORA_APP_ORIGIN (infra/docker-compose.yml) and writes conf.d/embed.conf; chat-engine.conf uses the
+# variables. Recreate the container after a change (`up -d --force-recreate engine-edge`).
+#   AGORA_CHAT_EMBED=1  the engine's own "never in a frame" header is replaced by "only inside AGORA_APP_ORIGIN", one
+#                       exact origin, and static/embed.js is linked into the chat pages.
+#   anything else       every frame is refused, as the engine itself does; chat opens in its own tab.
+map "${AGORA_CHAT_EMBED}" $agora_chat_embed { default 0; "1" 1; }
+map $agora_chat_embed $agora_chat_frame_options { default DENY; 1 ""; }  # an empty header is not sent
+map $agora_chat_embed $agora_chat_frame_csp { default "frame-ancestors 'none'"; 1 "frame-ancestors ${AGORA_APP_ORIGIN}"; }
+map $agora_chat_embed $agora_chat_embed_tag {
+  default "";
+  1 '<script src="/agora-engine/embed.js" data-app="${AGORA_APP_ORIGIN}"></script>';
+}

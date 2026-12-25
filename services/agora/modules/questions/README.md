@@ -124,7 +124,7 @@ bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` 
 {approve, note}`, `POST /staff/communities/{slug}/review-edit {approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
 `GET /topics` (older shape) · `GET /similar?title=` -> `{items: [{id, title, answer_count, answered}]}` ·
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
-`POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
+`POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous?} -> full + `post_id` (`anonymous` left out: anonymous when the member asked the question anonymously or already posted in the thread that way; the full question carries `reply_anonymous`: `asker`|`replied`|null for the viewer) · `PATCH /posts/{id}` {body} ·
 `DELETE /posts/{id}` · `PUT /{id}/vote` and `PUT /posts/{id}/vote` {value: -1|0|1} -> {target_id, score, my_vote} ·
 `PUT /{id}/accept` {post_id|null} · `PUT /{id}/follow` {on} · `PUT /{id}/save` {on} -> `{question_id, saved}` · `POST /{id}/report`, `POST /posts/{id}/report`
 {reason, details} · staff: `GET|POST /staff/{question|post}/{id}`.

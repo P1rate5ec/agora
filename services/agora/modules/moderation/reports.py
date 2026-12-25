@@ -7,7 +7,7 @@
   The id a reporter names is kept as `claimed_user_id`: shown to staff as unverified, never acted on.
 - A staff member cannot act (other than dismiss) on a report they filed, or on a report about themselves.
 - Suspend and ban take two people: the first staff member proposes (status `awaiting_second`), a different staff member
-  confirms. Neither may be the reporter or the subject. Only an admin can confirm a suspension or ban of an admin.
+  confirms the same action (choosing the other one is a new proposal). Neither may be the reporter or the subject. Only an admin can confirm a suspension or ban of an admin.
 - Every step is written to the moderation audit log (and the routes add the staff audit log).
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ def _is_admin(db: Session, user_id: str | None) -> bool:
 
 
 def resolve(db: Session, rep: Report, actor_id: str, action: str, note: str = "", actor_is_admin: bool = False,
-            target_user_id: str | None = None) -> Report:
+            target_user_id: str | None = None, without_copy: bool = False) -> Report:
     from . import service
 
     if rep.status == "resolved":
@@ -83,11 +83,11 @@ def resolve(db: Session, rep: Report, actor_id: str, action: str, note: str = ""
     if action in TWO_PERSON:
         if _is_admin(db, rep.target_user_id) and not actor_is_admin:
             raise Forbidden("only an admin can suspend or ban an admin")
-        if rep.proposed_action is None or rep.status != AWAITING:
+        if rep.status != AWAITING or rep.proposed_action != action:  # another action is a proposal of its own
             rep.proposed_action, rep.proposed_by, rep.proposed_at, rep.status = action, actor_id, utcnow(), AWAITING
             service.audit(db, actor_id, f"report.propose.{action}", "report", rep.id, {"target_user_id": rep.target_user_id})
             db.flush()
             return rep
         if actor_id == rep.proposed_by:
             raise Forbidden("a second moderator or an admin must confirm this")
-    return service.apply_resolution(db, rep, actor_id, action, note)
+    return service.apply_resolution(db, rep, actor_id, action, note, without_copy)

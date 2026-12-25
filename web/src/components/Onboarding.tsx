@@ -3,6 +3,7 @@
  * saved on the server when the member moves on, so a reload, closing the tab or signing out and back in resumes at
  * the first part not saved yet. "I'll finish this later" keeps what is saved and lets the member into the app. The
  * last part previews what other people see and offers an optional, verified-only works import. */
+import { CAREER_STAGES } from "@/lib/careerStages";
 import { Select } from "@/components/kit/Select";
 import { useEffect, useState, type ReactNode } from "react";
 import { FeedLinkCard } from "./FeedLink";
@@ -23,7 +24,6 @@ import { RecognitionCard } from "./privacy/RecognitionCard";
 import { useT, type MessageKey } from "@/lib/i18n";
 import "@/styles/profile.css";
 
-const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
 const VIS_FIELDS: ProfileField[] = ["bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "availability"];
 
@@ -212,7 +212,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                 <Q>
                   <div className="field">
                     <label htmlFor="career">{t("field.career_stage")}</label>
-                    <Select id="career" value={draft.career_stage} onChange={(v) => set({ career_stage: v })} options={[{ value: "", label: t("ob.choose") }, ...CAREER.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as MessageKey) }))]} />
+                    <Select id="career" value={draft.career_stage} onChange={(v) => set({ career_stage: v })} options={[{ value: "", label: t("ob.choose") }, ...CAREER_STAGES.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as MessageKey) }))]} />
                   </div>
                 </Q>
               </>

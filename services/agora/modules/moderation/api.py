@@ -179,3 +179,39 @@ def staff_action(db: Session, actor_id: str, actor_is_admin: bool, user_id: str,
     from . import staff_actions
 
     return staff_actions.act(db, actor_id, actor_is_admin, user_id, action, reason)
+
+
+# ---- before an upload or a deletion
+def check_image(user_id: str, data: bytes, surface: str) -> None:
+    """Known-image check (imagescan.py; off unless the operator turns it on). Call it on every path that takes a picture,
+    with the bytes as uploaded, before storing them or sending them on. Returns None when the picture may be used; raises
+    400 (refused) or 503 (cannot be checked now). `surface`: "feed", "avatar", "figure", ... Blocking and without the
+    caller's session: in an async route use `await run_in_threadpool(check_image, ...)`."""
+    from . import imagescan
+
+    imagescan.check_image(user_id, data, surface)
+
+
+def before_delete(db: Session, kind: str, target_id: str) -> int:
+    """Call before a member's own content is deleted for good (kinds as in `report`): keeps a copy when a serious report
+    about it is open (evidence.py), else does nothing. Never refuses the deletion."""
+    from . import evidence
+
+    return evidence.before_delete(db, kind, target_id)
+
+
+def expire_freezes(db: Session, now: Any = None) -> dict[str, int]:
+    """Job: end the emergency freezes whose time is up (freeze.py)."""
+    from . import freeze
+
+    return freeze.expire_due(db, now=now)
+
+
+def purge_evidence(db: Session, now: Any = None) -> dict[str, int]:
+    """Job: delete the evidence whose time is up (evidence.py)."""
+    from . import evidence
+
+    return evidence.purge(db, now=now)
+
+
+PERIODIC_JOBS = [("moderation.expire_freezes", expire_freezes, 300), ("moderation.purge_evidence", purge_evidence, 3600)]

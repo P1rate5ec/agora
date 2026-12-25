@@ -9,16 +9,18 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 need docker; need restic; need age; need tar
 require_var RESTIC_REPOSITORY; require_var BACKUP_VOLUMES
 
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+stamp="$(backup_stamp)"
 ensure_repo  # the volumes timer may be the first job ever to reach a new repository
 for vol in $BACKUP_VOLUMES; do
   mp="$(docker volume inspect -f '{{ .Mountpoint }}' "$vol")"
   [ -d "$mp" ] || { echo "volume $vol not found" >&2; exit 1; }
   log "volume $vol"
   # Caddy's access logs stay out: they are deleted within 14 days, and an append-only backup would keep them for months.
-  skip=(); case "$vol" in *caddy-data) skip=(--exclude=./logs) ;; esac
+  # The chat engine's own nightly dumps (unencrypted, on the same volume) stay out too: backup-postgres.sh has the data.
+  skip=(); case "$vol" in *caddy-data) skip=(--exclude=./logs) ;; *zulip-data) skip=(--exclude=./backups) ;; esac
   # --numeric-owner keeps ids for a faithful restore; the mountpoint is root-readable only.
-  tar --numeric-owner -C "$mp" ${skip[@]+"${skip[@]}"} -cf - . | stream_to_restic "vol-$vol" "$vol-$stamp.tar.age"
+  # The services keep running: tar's exit 1 ("file changed" / "removed before we read it") is normal, 2 is an error.
+  { tar --numeric-owner -C "$mp" ${skip[@]+"${skip[@]}"} -cf - . || [ $? = 1 ]; } | stream_to_restic "vol-$vol" "$vol-$stamp.tar.age"
 done
 
 write_metric volumes
