@@ -1,7 +1,7 @@
 """secondopinion: weekly cap and stored vector for experts. datafinder: per-card detail sharing, vector origin and quiet requests.
 
 Revision ID: c5a9e2d7f104
-Revises: c3f7a1d9e5b2
+Revises: c3f7a1d9e5c4
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from alembic import op
 from agora.core.db import EmbeddingType
 
 revision = "c5a9e2d7f104"
-down_revision = "c3f7a1d9e5b2"
+down_revision = "c3f7a1d9e5c4"
 branch_labels = None
 depends_on = None
 

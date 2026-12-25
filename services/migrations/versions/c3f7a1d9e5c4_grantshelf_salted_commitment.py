@@ -2,7 +2,7 @@
 private thank-you note, requests that are held back, the borrower's card as it was when asking. vault: which vault key
 a backup opens, earlier backups, which key a recovery piece was made for. Expand-only: every column is nullable or has a server default.
 
-Revision ID: c3f7a1d9e5b2
+Revision ID: c3f7a1d9e5c4
 Revises: c3a7f1d5e9b2
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from alembic import op
 
 import agora.core.db
 
-revision = "c3f7a1d9e5b2"
+revision = "c3f7a1d9e5c4"
 down_revision = "c3a7f1d5e9b2"
 branch_labels = None
 depends_on = None
