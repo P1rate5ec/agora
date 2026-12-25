@@ -142,6 +142,12 @@ describe("Owner view", () => {
     render(<SurveyManage survey={draft} onChange={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "Pay and publish" }));
     await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
+    // A card payment goes straight to its page; from the wallet, the member is first told how much is missing.
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/payments/practice/fake_1"));
+    push.mockClear();
+    await userEvent.click(screen.getByText("My wallet"));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay and publish" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
     await userEvent.click(await screen.findByRole("button", { name: "Top up the wallet" }));
     expect(push).toHaveBeenCalledWith("/payments/practice/fake_1");
   });
