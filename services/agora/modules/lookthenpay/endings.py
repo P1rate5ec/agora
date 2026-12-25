@@ -206,6 +206,28 @@ def sweep(db: Session, now: datetime | None = None) -> dict[str, int]:
     return {"purchases": len(ids), "folders": held.sweep(live)}
 
 
+def purge_held(db: Session, now: datetime | None = None) -> dict[str, int]:
+    """Job: removes files and keys whose time is over, and nothing else. It never reads or moves money, tells nobody and
+    needs no other feature, so it is safe to run while this feature is switched off. Purchases that have a deal and are
+    still open wait for `sweep`; so does a paid file its buyer has not downloaded, because they cannot fetch it now."""
+    from agora.jobs import each_item
+
+    now, s, P, n = _aware(now) or utcnow(), _s(), LtpPurchase, 0
+    over = P.expires_at.is_not(None) & (P.expires_at <= now)
+    ids = list(db.scalars(select(P.id).where(P.wiped_at.is_(None), or_(
+        P.state.in_(ENDED), (P.state == "exchanged") & over, P.state.in_(s.OPEN) & P.deal_id.is_(None) & over))))
+    for pid in ids:
+        with each_item(db, "lookthenpay held file"):
+            p = s.lock(db, pid, nowait=True)
+            if p.state in s.OPEN and p.deal_id is None:
+                _end(db, p, "expired", "expired")
+            elif p.state in ENDED or (p.state == "exchanged" and "downloaded" in {h["step"] for h in p.history or []}):
+                clean(db, p)
+            n += int(p.wiped_at is not None)
+    live = set(db.scalars(select(P.ground_session_id).where(P.wiped_at.is_(None), P.ground_session_id.is_not(None))))
+    return {"purchases": n, "folders": held.sweep(live)}
+
+
 # --- account deletion --------------------------------------------------------------------------------
 def delete_user_data(db: Session, user_id: str) -> None:
     """Open purchases end (refunded if paid), the member's listings are blanked. A file somebody else already paid for
