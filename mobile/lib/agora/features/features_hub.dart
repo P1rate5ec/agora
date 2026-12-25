@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/approvals_screen.dart';
+import '../ai/connected_ai_screen.dart';
+import '../ai/my_ai_screen.dart';
+import '../ai/rooms_screen.dart';
+import '../ai/skills_screen.dart';
 import '../screens/profile.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
@@ -34,6 +39,18 @@ class FeaturesHub extends StatelessWidget {
           onTap: () => _go(context, screen()));
       }
       final tiles = <Widget>[
+        if (on.isOn(Feature.agents)) ...[
+          tile(Feature.agents, 'proxy', 'My AI', 'Your own assistant: briefs, drafts and usage',
+            () => const MyAiScreen()),
+          tile(Feature.agents, 'write', 'AI drafts', 'Read, change and approve what an AI wrote for you',
+            () => const ApprovalsScreen()),
+          tile(Feature.agents, 'group', 'AI study rooms', 'Assistants working on one question',
+            () => const RoomsScreen()),
+        ],
+        if (on.isOn(Feature.byoagent)) tile(Feature.byoagent, 'machine', 'Connected AIs',
+          'Use Agora from the AI app you already have', () => const ConnectedAiScreen()),
+        if (on.isOn(Feature.signedSkills)) tile(Feature.signedSkills, 'skill', 'Signed Skills',
+          'Instructions for AI assistants, signed by experts', () => const SignedSkillsScreen()),
         if (on.isOn(Feature.overMyShoulder)) tile(Feature.overMyShoulder, 'shoulder', 'Over My Shoulder',
           'Live help on an instrument or setup, by video', () => const OverMyShoulderScreen()),
         if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',

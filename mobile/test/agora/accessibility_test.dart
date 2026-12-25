@@ -1,6 +1,17 @@
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zulip/agora/ai/ai_client.dart';
+import 'package:zulip/agora/ai/approvals_screen.dart';
+import 'package:zulip/agora/ai/bot_screens.dart';
+import 'package:zulip/agora/ai/connected_ai_screen.dart';
+import 'package:zulip/agora/ai/connected_app_screens.dart';
+import 'package:zulip/agora/ai/my_ai_screen.dart';
+import 'package:zulip/agora/ai/prescreen_screen.dart';
+import 'package:zulip/agora/ai/room_screen.dart';
+import 'package:zulip/agora/ai/rooms_screen.dart';
+import 'package:zulip/agora/ai/skill_screen.dart';
+import 'package:zulip/agora/ai/skills_screen.dart';
 import 'package:zulip/agora/api/agora_models.dart';
 import 'package:zulip/agora/api/matching.dart';
 import 'package:zulip/agora/api/mvp_models.dart' show NotificationPrefs;
@@ -50,6 +61,7 @@ import 'package:zulip/agora/shell.dart';
 import 'package:zulip/agora/theme.dart';
 import 'package:zulip/agora/widgets/post_list.dart';
 
+import 'ai/shapes.dart';
 import 'everything.dart';
 import 'fake_http.dart';
 import 'screen_helpers.dart';
@@ -111,7 +123,25 @@ final Map<String, Widget Function()> _screens = {
   'share an update': () => ShareUpdateScreen(group: _group),
   'group assistant': () => const GroupAssistantScreen(groupId: 'g1', groupName: 'Bayes club'),
   'settings': () => const SettingsScreen(),
-  'AI settings': () => const AiSettingsScreen(),
+  'my AI': () => const MyAiScreen(),
+  'my AI, a brief': () => const MyAiScreen(briefId: 'br1'),
+  'AI drafts': () => const ApprovalsScreen(),
+  'study rooms': () => const RoomsScreen(),
+  'study room': () => RoomScreen(roomId: roomId),
+  'compare notes': () => const PrescreenScreen(id: 'ps1'),
+  'connected AIs': () => const ConnectedAiScreen(),
+  'app permissions': () => PermissionsScreen(app: Connection.fromJson((shape('connections') as List).first
+    as Map<String, Object?>)),
+  'app groups': () => AppGroupsScreen(app: Connection.fromJson((shape('connections') as List).first
+    as Map<String, Object?>)),
+  'app activity': () => AppActivityScreen(app: Connection.fromJson((shape('connections') as List).first
+    as Map<String, Object?>)),
+  'signed skills': () => const SignedSkillsScreen(webBase: _web),
+  'installed skills': () => const SignedSkillsScreen(initialTab: 1),
+  'my skills': () => const SignedSkillsScreen(initialTab: 2, webBase: _web),
+  'skill': () => SkillScreen(versionId: skillVersionId),
+  'bot': () => BotScreen(groupId: 'g1', botId: botId, admin: true),
+  'add a bot': () => const AddBotScreen(groupId: 'g1', installed: {}),
   'privacy': () => const PrivacyScreen(),
   'visibility': () => const VisibilityScreen(),
   'notification settings': () => const NotificationPrefsScreen(),

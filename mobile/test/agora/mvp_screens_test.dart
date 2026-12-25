@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zulip/agora/ai/my_ai_screen.dart';
 import 'package:zulip/agora/screens/about.dart';
 import 'package:zulip/agora/screens/groups.dart';
 import 'package:zulip/agora/screens/policy.dart';
@@ -92,11 +93,14 @@ void main() {
 
   testWidgets('settings: AI opt-in toggles and visibility changes are sent', (tester) async {
     final fake = FakeBackend()
+      ..on('GET /v1/features', {'features': ['agents']})
       ..on('GET /v1/agents/settings', {'ai_opt_in': false})
       ..on('PUT /v1/agents/settings', {'ai_opt_in': true})
       ..on('GET /v1/profile/me', {'user_id': 'me', 'visibility': {'bio': 'public'}})
       ..on('PATCH /v1/profile/me', {'user_id': 'me'});
-    await tester.pumpWidget(host(fake.services(), const AiSettingsScreen()));
+    final services = fake.services();
+    await services.launchFeatures.refresh();
+    await tester.pumpWidget(host(services, const MyAiScreen()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ai-opt-in')));
     await tester.pumpAndSettle();
