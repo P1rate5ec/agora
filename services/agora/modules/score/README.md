@@ -51,3 +51,7 @@ Models that live only behind a paid API cannot enter. The `GroundScorer` runs re
 (verified with real Docker, `tests/score/test_score_ground.py` with `AGORA_LIVE_DOCKER=1`); the scoring entrypoint
 is standard-library Python only (python:3.12-alpine, no pip, no GPU), and one admin starts the run. Bounded precision and run caps reduce, but do not eliminate,
 leakage of private data through scores. Payment is sandbox only; Agora never holds funds.
+
+## Web
+`web/src/app/(app)/score/` (list, new, `[id]`), components in `web/src/components/score/` and `trustchecks/`, client `web/src/lib/api/score.ts`.
+`?with=group:<id>` fills in a private group that no list shows; it gives no access.

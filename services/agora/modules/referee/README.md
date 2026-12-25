@@ -109,3 +109,7 @@ Published: `referee.proposed` {session_id}, `referee.answered` {session_id, orig
 
 ## Stubbed
 Attestation, per-party encryption to an enclave key, an open-weight LLM inside the sealed ground. No feature flag.
+
+## Web
+`web/src/app/(app)/forgetful-referee/` (list, new, `[id]`), components in `web/src/components/referee/` and `trustchecks/`, client `web/src/lib/api/referee.ts`.
+`?with=group:<id>` fills in a private group that no list shows; it gives no access.

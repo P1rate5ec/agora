@@ -76,3 +76,7 @@ seal_id}. Consumed: `user.deleted`, `user.banned`, `group.archived`.
 
 ## Stubbed
 Job pickup agent on the owner's own workspace (the container runner runs on the Agora host), R/Julia images.
+
+## Web
+`web/src/app/(app)/traveling-analysis/` (list, new, `[id]`), components in `web/src/components/traveling/` and `trustchecks/`, client `web/src/lib/api/traveling.ts`.
+`?with=group:<id>` fills in a private group that no list shows; it gives no access.
