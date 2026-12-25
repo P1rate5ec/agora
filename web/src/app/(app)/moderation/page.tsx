@@ -15,9 +15,12 @@ import { Appeals } from "@/components/staff/Appeals";
 import { ModerationLog } from "@/components/staff/ModerationLog";
 import { MemberTools } from "@/components/staff/MemberTools";
 import { ReportedText } from "@/components/staff/ReportedText";
+import { EvidenceHeld } from "@/components/staff/EvidenceHeld";
+import { StaffAction } from "@/components/staff/staffKit";
+import { staffSafety } from "@/lib/api/staffSafety";
 import { TabPanel, Tabs } from "@/components/kit";
 
-const TABS = [{ id: "reports", label: "Reports" }, { id: "appeals", label: "Appeals" }, { id: "member", label: "Member" }, { id: "log", label: "Log" }];
+const TABS = [{ id: "reports", label: "Reports" }, { id: "appeals", label: "Appeals" }, { id: "member", label: "Member" }, { id: "evidence", label: "Evidence" }, { id: "log", label: "Log" }];
 
 /** Kinds whose author the server cannot bind from the report itself (third-pass N11): a moderator names them. */
 const UNBOUND_KINDS = new Set(["chat_message", "group", "other"]);
@@ -64,6 +67,7 @@ export default function ModerationPage() {
       </TabPanel>}
       {tab === "appeals" && <TabPanel base="mod" id="appeals"><Appeals /></TabPanel>}
       {tab === "member" && <TabPanel base="mod" id="member"><MemberTools /></TabPanel>}
+      {tab === "evidence" && <TabPanel base="mod" id="evidence"><EvidenceHeld /></TabPanel>}
       {tab === "log" && <TabPanel base="mod" id="log"><ModerationLog /></TabPanel>}
     </>
   );
@@ -76,8 +80,9 @@ function ReportCard({ report: r, onDone, onAssigned }: {
   const [author, setAuthor] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [stepUp, setStepUp] = useState(false);
+  const [noCopy, setNoCopy] = useState(false); // the evidence copy failed: offer removing without one
 
-  async function resolve(action: ResolveAction) {
+  async function resolve(action: ResolveAction, withoutCopy = false) {
     setError(null);
     const target = action !== "dismiss" && needsAuthor ? author.trim() : "";
     if (action !== "dismiss" && needsAuthor && !target) {
@@ -85,8 +90,10 @@ function ReportCard({ report: r, onDone, onAssigned }: {
       return;
     }
     try {
-      onDone(await moderation.resolve(r.id, action, "", target || undefined));
+      onDone(withoutCopy ? await moderation.resolve(r.id, action, "", target || undefined, true)
+        : await moderation.resolve(r.id, action, "", target || undefined));
     } catch (e) {
+      if (action === "remove_content" && e instanceof ApiError && e.status === 409 && /could not be copied/.test(e.message)) setNoCopy(true);
       if (needsStaffStepUp(e)) setStepUp(true);
       else setError(e instanceof ApiError ? e.message : "Could not resolve this report. Try again.");
     }
@@ -130,6 +137,10 @@ function ReportCard({ report: r, onDone, onAssigned }: {
       {stepUp && <StaffStepUp />}
       {error && <p role="alert" className="alert alert-error" style={{ margin: 0 }}>{error}</p>}
       {r.assigned_to && <p className="small muted" style={{ margin: 0 }}>Taken by <code>{r.assigned_to}</code></p>}
+      {noCopy && (
+        <div className="row"><ConfirmButton label="Remove without a copy" yesLabel="Remove" question="Remove it now and keep no evidence of the content?"
+          onConfirm={() => resolve("remove_content", true)} /></div>
+      )}
       <div className="row">
         {!r.assigned_to && <button className="btn btn-sm btn-ghost" onClick={() => void take()}>Take it</button>}
         <button className="btn btn-sm" onClick={() => resolve("dismiss")}>Dismiss</button>
@@ -139,6 +150,11 @@ function ReportCard({ report: r, onDone, onAssigned }: {
           {r.status === "awaiting_second" && r.proposed_action === "suspend" ? "Confirm suspension" : "Suspend"}</button>
         <ConfirmButton label={r.status === "awaiting_second" && r.proposed_action === "ban" ? "Confirm ban" : "Ban"}
           yesLabel="Ban" question="Ban this account on Agora, chat and feed?" onConfirm={() => resolve("ban")} />
+        {r.source !== "staff" && (
+          <StaffAction label="Keep a copy" title="Keep a copy as evidence?" confirm="Keep it" reason maxReason={500}
+            effect={<p>For something serious the reporter did not mark that way. An encrypted copy is kept for a limited time, even if the content or the account is deleted. Only an admin can open it.</p>}
+            run={async (v) => { await staffSafety.keepCopy(r.id, v.reason!); return "A copy is kept."; }} />
+        )}
       </div>
     </article>
   );
