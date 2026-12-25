@@ -88,6 +88,8 @@ def withdraw(db: Session, d: SIDispute, user_id: str) -> SIDispute:
         return d
     runner = d.lab_user_id if d.status in ("lab_pending", "running") and not c.party_runs(d) else None
     d.status, d.deadline_at, d.cancel_requested_by = "withdrawn", None, None
+    if not c.end_payment(db, d):
+        d.escrow_note = "the runner was already paid for: settle that payment in the deals screen"
     db.flush()
     if not c.blocked(db, user_id, them):
         c.tell(db, d, them, "settleit.withdrawn", "A disagreement was withdrawn")

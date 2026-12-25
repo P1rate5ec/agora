@@ -17,10 +17,6 @@ from .models import LtpListing, LtpPurchase
 
 log = logging.getLogger("agora.lookthenpay")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-# The card currencies and the per-deal cap of escrow's Deal Card (escrow.api exposes neither): a listing outside them
-# could never be paid for, so it is refused when it is written instead of after a buyer has waited.
-CURRENCIES = ("USD", "EUR", "GBP")
-MAX_PRICE_MINOR = 1_000_000
 MAX_ACTIVE = 50
 KINDS = ("dataset", "model", "code", "document", "other")
 DESCRIPTOR = {"description": 4000, "kind": 24, "licence": 2000, "file_name": 200, "format": 40}
@@ -32,6 +28,15 @@ def moderation() -> Any:
     except ImportError as exc:  # the block and content checks cannot run: refuse rather than skip them
         raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     return api
+
+
+def limits() -> tuple[list[str], int]:
+    """The currencies and the most a deal can cost: a listing outside them could never be paid for, so it is refused
+    when it is written instead of after a buyer has waited."""
+    from agora.modules.escrow import api as escrow
+
+    out = escrow.card_limits()
+    return out["currencies"], out["max_deal_minor"]
 
 
 def _descriptor(raw: dict | None) -> dict:
@@ -64,10 +69,11 @@ def _fill(row: LtpListing, title: str, descriptor: dict | None, assertions: list
     sha = (artifact_sha256 or "").lower()
     if not HEX64.match(sha):
         raise BadRequest("artifact_sha256 must be a SHA-256 hex digest")
-    if not 0 < price_minor <= MAX_PRICE_MINOR:
-        raise BadRequest(f"the price must be above zero and at most {MAX_PRICE_MINOR // 100:,}.00")
-    if currency.upper() not in CURRENCIES:
-        raise BadRequest("the currency must be one of: " + ", ".join(CURRENCIES))
+    currencies, most = limits()
+    if not 0 < price_minor <= most:
+        raise BadRequest(f"the price must be above zero and at most {most // 100:,}.00")
+    if currency.upper() not in currencies:
+        raise BadRequest("the currency must be one of: " + ", ".join(currencies))
     if not title.strip():
         raise BadRequest("a title is required")
     clean = _descriptor(descriptor)

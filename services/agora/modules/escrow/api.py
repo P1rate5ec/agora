@@ -112,8 +112,22 @@ def sign(db: Session, deal_id: str, user_id: str) -> dict:
     return deal_status(db, deal_id)
 
 
-def fund(db: Session, deal_id: str, user_id: str, idem_key: str | None = None) -> dict:
-    return service.fund(db, deal_id, user_id, idem_key=idem_key)
+def fund(db: Session, deal_id: str, user_id: str, idem_key: str | None = None, client: str | None = None) -> dict:
+    """Start paying, or go on: while the payment is open every call returns the same payment page (`checkout_url`)."""
+    return service.fund(db, deal_id, user_id, client=client, idem_key=idem_key)
+
+
+def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> dict:
+    """End a deal nobody paid for yet. Conflict once money is in: then the two sides agree or open a dispute.
+    `user_id`: the side that ends it, or None when the calling feature's own flow is over."""
+    service.cancel(db, deal_id, user_id, reason)
+    return deal_status(db, deal_id)
+
+
+def card_limits() -> dict:
+    """Currencies and the most one card deal can cost, for features that ask for a price before they make the deal."""
+    cfg = compliance.get_config()
+    return {"currencies": [c for c in cfg.currencies if c != "BTC"], "max_deal_minor": cfg.max_deal_minor}
 
 
 def mark_funded(db: Session, deal_id: str, source: str = "card") -> dict:

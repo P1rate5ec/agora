@@ -359,3 +359,53 @@ def test_lists_are_paged_and_outsiders_get_404(client, trio, make_user):
     out = make_user("Out")
     for method, path in (("get", ""), ("get", "/lab-candidates"), ("post", "/withdraw"), ("post", "/lab/approve")):
         assert client.request(method, f"{BASE}/{ids[0]}{path}", headers=auth(out)).status_code == 404
+
+
+def _hired(client, db, a, b, lab):
+    from agora.modules.settleit.models import SIDispute
+
+    did = sealed(client, a, b)
+    post(client, did, "lab", a, {"lab_user_id": lab.id, "amount_minor": 5000, "currency": "cad"})
+    post(client, did, "lab/approve", b)
+    assert post(client, did, "lab/answer", lab, {"accept": True}).status_code == 200
+    db.expire_all()
+    deal_id = db.get(SIDispute, did).escrow_deal_id
+    assert deal_id, db.get(SIDispute, did).escrow_note
+    return did, deal_id
+
+
+def _deal_state(db, deal_id):
+    from agora.modules.escrow import api as escrow
+
+    db.expire_all()
+    return escrow.deal_status(db, deal_id)["state"]
+
+
+def test_calling_the_test_off_cancels_its_unpaid_deal(client, trio, db):
+    a, b, lab = trio
+    did, deal_id = _hired(client, db, a, b, lab)
+    post(client, did, "withdraw", a)
+    assert post(client, did, "withdraw", b).json()["status"] == "withdrawn"
+    assert _deal_state(db, deal_id) == "cancelled"
+
+
+def test_a_runner_who_steps_down_leaves_no_deal_behind(client, trio, db):
+    a, b, lab = trio
+    did, deal_id = _hired(client, db, a, b, lab)
+    assert post(client, did, "lab/step-down", lab).status_code == 200
+    assert _deal_state(db, deal_id) == "cancelled" and see(client, did, a)["escrow_deal_id"] is None
+
+
+def test_a_paid_runner_deal_is_not_cancelled_behind_their_back(client, trio, db):
+    from agora.modules.escrow import service as escrow
+
+    a, b, lab = trio
+    did, deal_id = _hired(client, db, a, b, lab)
+    escrow.propose(db, deal_id, a.id)
+    escrow.sign(db, deal_id, a.id)
+    escrow.sign(db, deal_id, lab.id)
+    escrow.mark_funded(db, escrow.get_deal(db, deal_id), "card")
+    db.commit()
+    post(client, did, "withdraw", a)
+    post(client, did, "withdraw", b)
+    assert _deal_state(db, deal_id) == "funded" and "already paid" in see(client, did, a)["escrow_note"]

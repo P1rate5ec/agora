@@ -5,7 +5,7 @@ import base64
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -73,8 +73,9 @@ class ReportIn(BaseModel):
 @router.get("/claims")
 def claim_catalogue(p: Anyone) -> dict:
     """The claims a listing can make, with what each needs."""
-    return {**claims.catalogue(), "kinds": list(listings.KINDS), "currencies": list(listings.CURRENCIES),
-            "max_price_minor": listings.MAX_PRICE_MINOR, "notice": NOTICE}
+    currencies, most = listings.limits()
+    return {**claims.catalogue(), "kinds": list(listings.KINDS), "currencies": currencies, "max_price_minor": most,
+            "notice": NOTICE}
 
 
 @router.post("/listings")
@@ -197,8 +198,9 @@ async def place_artifact(purchase_id: str, request: Request, p: AdultHuman, db: 
 
 
 @router.post("/purchases/{purchase_id}/fund")
-def fund(purchase_id: str, p: AdultHuman, db: DB) -> dict:
-    return service.fund(db, purchase_id, p.user_id)
+def fund(purchase_id: str, p: AdultHuman, db: DB, x_agora_client: Annotated[str | None, Header()] = None) -> dict:
+    """Buyer: sign and pay on the website. Asked again while the payment is open, it answers with the same page."""
+    return service.fund(db, purchase_id, p.user_id, x_agora_client)
 
 
 @router.post("/purchases/{purchase_id}/check")

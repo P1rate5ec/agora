@@ -273,4 +273,4 @@ def test_payment_paused_leaves_key_sealed_then_retry_works(client, db, make_user
 
 def test_claim_catalogue(client, make_user):
     c = ok(client.get(f"{L}/claims", headers=auth(make_user())))
-    assert len(c["claims"]) == 14 and c["currencies"] == ["USD", "EUR", "GBP"] and "never sees" not in c["notice"]
+    assert len(c["claims"]) == 14 and c["currencies"] == ["USD", "CAD", "EUR", "GBP"] and "never sees" not in c["notice"]

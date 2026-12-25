@@ -44,7 +44,7 @@ function ThirdParty({ d, reload }: { d: Dispute; reload: () => void }) {
           <legend>Fee for the runner (optional)</legend>
           <div className="row">
             <input aria-label="Fee amount" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 120 }} />
-            <Select aria-label="Currency" value={currency} onChange={setCurrency} options={["USD", "CAD", "EUR"].map((c) => ({ value: c, label: c }))} />
+            <Select aria-label="Currency" value={currency} onChange={setCurrency} options={["USD", "CAD", "EUR", "GBP"].map((c) => ({ value: c, label: c }))} />
           </div>
           <span className="hint">Whoever proposes the runner pays. When they accept, a draft payment opens in your deals; nothing is charged until you agree it there.</span>
           {badFee && <span role="alert" className="small alert-error-text">Enter an amount up to 100,000.00.</span>}

@@ -22,7 +22,7 @@ class EscrowConfig:
     max_open_per_user_minor: int = 2_500_000
     kyc_threshold_minor: int = 300_000  # partner identity checks above this
     web_only_checkout: bool = True  # app-store rules: checkout happens on the web
-    currencies: tuple[str, ...] = ("USD", "EUR", "GBP", "BTC")
+    currencies: tuple[str, ...] = ("USD", "CAD", "EUR", "GBP", "BTC")
     networks: tuple[str, ...] = ("mainnet", "testnet", "regtest")
     default_network: str = "regtest"
     # Agora's escrow key: a KMS/HSM reference plus the PUBLIC key it controls. Placeholder values.

@@ -11,9 +11,6 @@ from agora.core.errors import BadRequest, Conflict, NotFound
 from . import common as c
 from .models import SIDispute
 
-CURRENCIES = ("USD", "CAD", "EUR")
-MAX_FEE_MINOR = 10_000_000
-
 
 def _tie(db: Session, lab_id: str, who: str, label: str) -> str | None:
     """One tie between a would-be runner and one party, or None."""
@@ -97,11 +94,14 @@ def propose(db: Session, d: SIDispute, user_id: str, lab_id: str, fee: dict[str,
     if fee:
         if by_party:
             raise BadRequest("no fee when one of you runs the test")
-        currency = str(fee.get("currency", "USD")).upper()
-        if currency not in CURRENCIES or not 0 < int(fee["amount_minor"]) <= MAX_FEE_MINOR:
-            raise BadRequest("unsupported currency or amount")
         if not release.is_running("escrow"):
             raise BadRequest("paid tests are not available yet; propose without a fee")
+        from agora.modules.escrow import api as escrow
+
+        limits, currency = escrow.card_limits(), str(fee.get("currency", "USD")).upper()
+        if currency not in limits["currencies"] or not 0 < int(fee["amount_minor"]) <= limits["max_deal_minor"]:
+            raise BadRequest(f"the fee must be above zero, at most {limits['max_deal_minor'] // 100:,}.00, in "
+                             + " or ".join(limits["currencies"]))
     if not by_party and (why := _refusal(db, d, lab_id, user_id)):
         raise Conflict(why)
     if d.lab_user_id == lab_id:
@@ -144,7 +144,7 @@ def reject(db: Session, d: SIDispute, user_id: str) -> SIDispute:
     if not d.lab_user_id or not (d.status in ("sealed", "lab_pending") or c.overdue(d)):
         raise Conflict("there is no runner to turn down")
     was, asked = d.lab_user_id, d.status != "sealed"
-    c.clear_runner(d)
+    c.clear_runner(db, d)
     db.flush()
     if asked and was not in c.parties(d):
         c.tell(db, d, was, "settleit.runner_released", "You are no longer asked to run a test")
@@ -156,7 +156,7 @@ def answer(db: Session, d: SIDispute, user_id: str, accept: bool) -> SIDispute:
     if user_id != d.lab_user_id or d.status != "lab_pending":
         raise NotFound("dispute not found")
     if not accept:
-        c.clear_runner(d)
+        c.clear_runner(db, d)
         db.flush()
         for uid in c.parties(d):
             c.tell(db, d, uid, "settleit.lab_declined", "The proposed runner declined; choose someone else")
@@ -178,7 +178,7 @@ def step_down(db: Session, d: SIDispute, user_id: str) -> None:
     """A third-party runner who took the job can give it back; the two choose again."""
     if user_id != d.lab_user_id or d.status != "running" or c.party_runs(d):
         raise NotFound("dispute not found")
-    c.clear_runner(d)
+    c.clear_runner(db, d)
     db.flush()
     for uid in c.parties(d):
         c.tell(db, d, uid, "settleit.lab_declined", "The person running your test stepped down")
@@ -189,10 +189,12 @@ def _open_escrow(db: Session, d: SIDispute) -> None:
     try:
         from agora.modules.escrow import api as escrow
 
-        deal = escrow.create_deal(db, d.lab_proposed_by or d.party_a_id, d.lab_user_id or "", f"Settle It: {d.topic}"[:200],
-                                  [{"amount_minor": d.fee_minor, "description": "Run the sealed test and submit the sealed result",
-                                    "condition": "both_sign_off"}],
-                                  buyer_id=d.lab_proposed_by, purpose="other", currency=d.fee_currency or "USD")
+        with db.begin_nested():  # a refused deal must not undo that the runner accepted
+            deal = escrow.create_deal(
+                db, d.lab_proposed_by or d.party_a_id, d.lab_user_id or "", f"Settle It: {d.topic}"[:200],
+                [{"amount_minor": d.fee_minor, "description": "Run the sealed test and submit the sealed result",
+                  "condition": "both_sign_off"}],
+                buyer_id=d.lab_proposed_by, purpose="other", currency=d.fee_currency or "USD")
         d.escrow_deal_id, d.escrow_note = deal["id"], "draft payment created; it is agreed and paid in the deals screen"
     except Exception as exc:  # noqa: BLE001 - the test goes on without the payment
         d.escrow_note = f"payment not set up: {getattr(exc, 'detail', type(exc).__name__)}"[:300]

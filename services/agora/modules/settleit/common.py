@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -17,6 +18,7 @@ from agora.core.notify import notify
 
 from .models import SIClaim, SIDispute, SIResult, SITest
 
+log = logging.getLogger("agora.settleit")
 OPEN_STATES = ("invited", "negotiating", "sealed", "lab_pending", "running")
 RUNNER_VISIBLE = ("lab_pending", "running", "resulted")
 WINDOW_DAYS = {"invited": 14, "negotiating": 30, "sealed": 30, "lab_pending": 14, "running": 90}
@@ -96,7 +98,24 @@ def touch(d: SIDispute, now: datetime | None = None) -> None:
     d.deadline_at = (now or utcnow()) + timedelta(days=days) if days else None
 
 
-def clear_runner(d: SIDispute) -> None:
+def end_payment(db: Session, d: SIDispute) -> bool:
+    """The runner's deal is no longer needed: cancel it while nobody paid. False: money is in, so the deal stays for
+    the payer and the runner to settle there (agree on a refund, or a dispute)."""
+    if not d.escrow_deal_id:
+        return True
+    try:
+        from agora.modules.escrow import api as escrow
+
+        with db.begin_nested():
+            escrow.cancel(db, d.escrow_deal_id, None, "the test it paid for was called off")
+    except Exception as exc:  # noqa: BLE001 - already paid, or escrow is switched off: the disagreement still ends
+        log.warning("the deal of dispute %s stays open: %s", d.id, type(exc).__name__)
+        return False
+    return True
+
+
+def clear_runner(db: Session, d: SIDispute) -> None:
+    d.escrow_deal_id = None if end_payment(db, d) else d.escrow_deal_id
     d.lab_user_id, d.lab_proposed_by, d.lab_approved_by, d.lab_accepted = None, None, [], False
     d.fee_minor, d.fee_currency, d.escrow_note, d.cancel_requested_by = None, "", "", None
     d.status = "sealed"
@@ -111,7 +130,7 @@ def expire(db: Session, d: SIDispute, now: datetime | None = None) -> bool:
     if d.status in ("invited", "negotiating", "sealed"):
         d.status, d.deadline_at = "expired", None
     elif d.status == "lab_pending":
-        clear_runner(d)
+        clear_runner(db, d)
     else:
         return False  # a running test is never dropped automatically; the parties decide
     db.flush()

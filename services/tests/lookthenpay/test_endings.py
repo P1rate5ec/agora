@@ -65,22 +65,31 @@ def test_time_runs_out(client, db, make_user, tmp_path, step):
 
 
 def test_checkout_that_finishes_after_the_end_is_refunded(client, db, make_user, tmp_path):
-    from agora.modules.escrow import api as escrow
+    """Walking away cancels the deal; a card page that was paid a moment earlier is refunded in full, once."""
+    from tests.escrow.flow import hook
 
     seller, buyer = make_user(), make_user()
     pid = ask(client, new_listing(client, seller)["id"], buyer)["id"]
     ok(hand_over(client, pid, seller)[0])
-    ok(client.post(f"{L}/purchases/{pid}/fund", headers=auth(buyer)))
+    page = ok(client.post(f"{L}/purchases/{pid}/fund", headers=auth(buyer)))["checkout_url"]
+    assert page and ok(client.post(f"{L}/purchases/{pid}/fund", headers=auth(buyer)))["checkout_url"] == page
+    paid_on = next(c[1]["ref"] for c in providers.get_card_provider().calls if c[0] == "create_hold")
     ok(client.post(f"{L}/purchases/{pid}/abandon", headers=auth(buyer)))
-    deal_id = see(client, pid, buyer)["deal_id"]
-    if escrow.deal_status(db, deal_id)["state"] == "cancelled":
-        pytest.skip("escrow cancels the deal itself")
-    escrow.mark_funded(db, deal_id)
-    api.sweep(db)
-    sideeffects.drain(db)
+    db.expire_all()
+    assert deal_of(db, pid)["state"] == "cancelled"
+    for _ in range(2):
+        hook(db, "funded", paid_on, event_id="late")
+        sideeffects.drain(db)
     db.commit()
-    assert _refunded_total() == 25_000 and deal_of(db, pid)["milestones"][0]["state"] == "refunded"
-    assert see(client, pid, buyer)["state"] == "cancelled"
+    assert _refunded_total() == 25_000 and see(client, pid, buyer)["state"] == "cancelled"
+
+
+def test_paying_from_the_phone_app_is_refused(client, db, make_user):
+    seller, buyer = make_user(), make_user()
+    pid = ask(client, new_listing(client, seller)["id"], buyer)["id"]
+    ok(hand_over(client, pid, seller)[0])
+    r = client.post(f"{L}/purchases/{pid}/fund", headers={**auth(buyer), "X-Agora-Client": "ios"})
+    assert r.status_code == 403
 
 
 def test_decision_on_the_deal_card_reaches_the_purchase(client, db, make_user, tmp_path):
