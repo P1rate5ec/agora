@@ -40,7 +40,7 @@ function split(total: number, basis: string): Obj[] {
 }
 
 function owners(template: string, p: Obj, subject: unknown): Obj {
-  const notes = (template === "by_contribution" || template === "funder_first") && !subject ? ["no project chosen, so no ledger entries were counted"] : [];
+  const notes = (template === "by_contribution" || template === "funder_first") && !subject ? ["no project chosen, so no logged work was counted"] : [];
   if (template === "lab_owned") return { owners: [{ user_id: null, name: p.lab_name, share_bps: 10000 }], contributors: PEOPLE.map(([user_id, name]) => ({ user_id, name })), notes };
   const funder = template === "funder_first" ? Number(p.funder_bps) : 0;
   return { owners: [...(funder ? [{ user_id: null, name: p.funder_name, share_bps: funder }] : []), ...split(10000 - funder, template)], contributors: [], notes };

@@ -35,7 +35,7 @@ def record(db: Session, title_id: str) -> None:
         if uid != t["created_by"]:
             notify(db, uid, "rulebooks.title_registered", "Check the shares on a new title",
                    "Your group's rulebook set them. You can object for a limited time.",
-                   {"title_id": title_id, "group_id": t["group_id"]})
+                   service.link(t["group_id"], title_id=title_id))
 
 
 def _title_for_member(db: Session, title_id: str, user_id: str) -> dict:
@@ -98,7 +98,7 @@ def object_to(db: Session, title_id: str, user_id: str, reason: str, now: dateti
     for uid in (listed | set(admins)) - {user_id}:
         if groups.is_member(db, t["group_id"], uid):
             notify(db, uid, "rulebooks.objection", "Someone objected to a title's default shares", "",
-                   {"title_id": title_id, "group_id": t["group_id"]})
+                   service.link(t["group_id"], title_id=title_id))
     return {**t, "dispute_opened": opened}
 
 

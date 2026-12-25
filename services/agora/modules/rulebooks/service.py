@@ -131,6 +131,11 @@ def aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+def link(group_id: str, **ids: str) -> dict:
+    """The data of a notification: opens this group's rulebook, not the empty "choose a group" screen."""
+    return {**ids, "group_id": group_id, "link": f"/rulebooks?group={group_id}"}
+
+
 def to_dict(rb: Rulebook) -> dict:
     return {"id": rb.id, "group_id": rb.group_id, "template": rb.template, "template_name": TEMPLATES[rb.template]["name"],
             "summary": TEMPLATES[rb.template]["summary"], "params": rb.params, "version": rb.version,

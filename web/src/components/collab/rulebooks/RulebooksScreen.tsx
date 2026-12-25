@@ -12,8 +12,9 @@ import { Titles } from "./Titles";
 export const NOT_ADVICE = "Not legal advice. A rulebook is an agreement between your group\u2019s members about default shares. It is not law, "
   + "and it cannot override the rights of a university, employer or funder, such as an employment contract or a grant agreement.";
 
-export function RulebooksScreen() {
-  const [groupId, setGroupId] = useState("");
+/** `group` comes from the address, so a notification opens the right group. */
+export function RulebooksScreen({ group = "" }: { group?: string }) {
+  const [groupId, setGroupId] = useState(group);
   return (
     <div className="stack">
       <p className="notice" role="note">{NOT_ADVICE}</p>

@@ -73,7 +73,7 @@ def withdraw(db: Session, group_id: str, rulebook_id: str, user_id: str) -> Rule
 
 def _tell_members(db: Session, rb: Rulebook, kind: str, title: str) -> None:
     for uid in groups.member_ids(db, rb.group_id, humans_only=True):
-        notify(db, uid, kind, title, "", {"group_id": rb.group_id, "rulebook_id": rb.id})
+        notify(db, uid, kind, title, "", service.link(rb.group_id, rulebook_id=rb.id))
 
 
 def on_vote_passed(db: Session, proposal: dict) -> dict:

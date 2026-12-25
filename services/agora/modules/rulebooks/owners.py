@@ -53,7 +53,7 @@ def _human_owner(db: Session, user_id: str, cache: dict[str, str | None]) -> str
 def contribution_weights(db: Session, group_id: str, subject_id: str | None, kind_weights: dict | None,
                          notes: list[str]) -> dict[str, int]:
     if not subject_id:
-        notes.append("no project chosen, so no ledger entries were counted")
+        notes.append("no project chosen, so no logged work was counted")
         return {}
     try:
         from agora.modules.ledger import api as ledger_api
@@ -77,7 +77,7 @@ def contribution_weights(db: Session, group_id: str, subject_id: str | None, kin
             continue
         w[uid] = w.get(uid, 0) + int(kw.get(e.get("kind"), 1))
     if disputed:
-        notes.append(f"disputed ledger entries not counted: {disputed}")
+        notes.append(f"disputed work in the contribution ledger that was not counted: {disputed}")
     return {k: v for k, v in w.items() if v > 0}
 
 
@@ -101,7 +101,7 @@ def compute(db: Session, rb: Rulebook, group_id: str, subject_id: str | None = N
     elif rb.template in ("by_contribution", "funder_first"):
         w = contribution_weights(db, group_id, subject_id, p.get("kind_weights"), notes)
         if not w:
-            notes.append("no counted ledger entries: fell back to equal shares among current members")
+            notes.append("no logged work to count, so current members get equal shares")
             w = equal
         funder = p.get("funder_bps", 0) if rb.template == "funder_first" else 0
         if funder:

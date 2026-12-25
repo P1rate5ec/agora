@@ -208,7 +208,7 @@ def test_disputed_entries_are_left_out_and_said_so(client, db, lab, monkeypatch)
         {"group_id": g.id, "user_id": b.id, "kind": "code", "status": "disputed"}])
     d = api.default_owners(db, g.id, "p")
     assert [o["user_id"] for o in d["owners"]] == [a.id]
-    assert "disputed ledger entries not counted: 1" in d["notes"]
+    assert "disputed work in the contribution ledger that was not counted: 1" in d["notes"]
 
 
 def test_a_ledger_failure_is_not_turned_into_equal_shares(client, db, lab, monkeypatch):
@@ -356,3 +356,5 @@ def test_adoption_notifies_members(client, db, lab):
     adopt(client, g, [a, b, c])
     r = client.get("/v1/notifications", headers=auth(b))
     assert "new rulebook" in r.text
+    item = next(i for i in r.json()["items"] if i["kind"] == "rulebooks.adopted")
+    assert item["data"]["link"] == f"/rulebooks?group={g.id}"  # not the empty "choose a group" screen

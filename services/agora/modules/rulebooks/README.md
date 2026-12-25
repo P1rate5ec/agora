@@ -7,7 +7,7 @@ realistic form of the "regulation systems" idea (docs/spec/locked-ideas.md, The 
 
 Two switches, both off: release channel `rulebooks` in `release_manifest.json` (off: routes 404, handlers do not
 run, `api.py` calls raise `FeatureUnavailable` except export and deletion) and the flag `AGORA_FLAG_RULEBOOKS=1`
-(off: routes 404; it needs legal review). The web screen is `/rulebooks`.
+(off: routes 404; it needs legal review). The web screen is `/rulebooks` (`?group=<id>` opens one group; notices link there).
 
 ## Templates
 - `equal`: every current human member gets an equal share.
@@ -30,7 +30,8 @@ ledger entries still count; `existing_only` keeps existing shares and leaves the
 lifts the exclusion. Neither rule changes a title that already exists.
 
 ## Flow
-1. A member proposes. One vote can be open per group. The proposer or a group admin can withdraw it.
+1. A member proposes. One vote can be open per group. The proposer or a group admin can withdraw it,
+   which also cancels its vote in governance.
 2. The group votes under its charter (governance). Passing activates it and supersedes the previous version. Failing
    or missing quorum marks it `rejected`. Only the vote this module opened can adopt it; an older version never
    replaces a newer one; an archived group adopts nothing (`not_applied`).
@@ -70,5 +71,7 @@ Publishes `rulebooks.adopted` {group_id, rulebook_id, template, version}. Consum
 ## Not done
 Template texts are not lawyer-drafted. An acknowledgement is a note, not a research-office signature or approval
 workflow. Exit rules do not change existing titles (that would need the leaver's signature); buy-outs are not
-modelled. Titles registered before this module recorded them are not listed. A withdrawn proposal's governance vote
-stays open there until it closes (it can adopt nothing).
+modelled. Titles registered before this module recorded them are not listed. A vote notice ("Vote opened") comes from
+governance and opens its page, not `/rulebooks`.
+
+Live walk with real members: `web/e2e/collab/rulebooks.live.mjs`.
