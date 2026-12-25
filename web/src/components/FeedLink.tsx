@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FEED_LINK_REASONS, feedLink } from "@/lib/api/account";
+import { rememberLinkStart, type FeedLinkResult } from "@/lib/feed/linkReturn";
 import { useApi } from "@/lib/useApi";
 import { setFeedReconnectAsked, useFeedPaused, useFeedReconnectAsked } from "@/lib/feed/reconnect";
 import { Glyph } from "@/components/Glyph";
@@ -8,7 +9,7 @@ import { BottomSheet, EmptyState, Skeleton } from "@/components/kit";
 
 /** The connect step's state. `unavailable`: the feed just answered "not linked" (`feed_linked: false`); if the account
  * still counts as connected, the feed refused its stored sign-in, so this becomes a calm "reconnect" step rather than
- * an error. `connect` sends the browser to the address the API returns, then back to the web root. */
+ * an error. `connect` sends the browser to the address the API returns, then back to the web root, which returns to this screen (lib/feed/linkReturn.ts). */
 function useFeedConnect(unavailable: boolean) {
   const status = useApi(() => feedLink.status());
   const asked = useFeedPaused();
@@ -22,6 +23,7 @@ function useFeedConnect(unavailable: boolean) {
     setErr(null);
     try {
       const { authorize_url } = await feedLink.start();
+      rememberLinkStart();
       window.location.assign(authorize_url);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not start connecting your feed");
@@ -31,9 +33,11 @@ function useFeedConnect(unavailable: boolean) {
   return { status, linked, reconnect, err, busy, connect };
 }
 
+const whyNotLinked = (r: FeedLinkResult) => FEED_LINK_REASONS[r.reason ?? ""] ?? "We could not connect your feed. Please try again.";
+
 /** Home without a feed: the ONE empty state of the screen, inside the feed column, with the connect step as its only
  * action (no card above it saying the same). */
-export function FeedLinkEmpty() {
+export function FeedLinkEmpty({ result }: { result?: FeedLinkResult | null }) {
   const { status, reconnect, err, busy, connect } = useFeedConnect(true);
   if (status.loading) return <Skeleton variant="post" count={2} label="Checking your feed" />;
   return (
@@ -41,6 +45,7 @@ export function FeedLinkEmpty() {
       text={reconnect ? "Its sign-in expired or was turned off, so Agora paused it. Your posts, follows and saved posts are all still there."
         : "This is where you post, and where posts from the researchers you follow show up. Connecting takes one step."}
       actions={[{ label: busy ? "Opening…" : reconnect ? "Reconnect your feed" : "Connect your feed", onClick: () => { if (!busy) void connect(); } }]}>
+      {result?.feed === "error" && !err && <p role="alert" className="alert alert-error">{whyNotLinked(result)}</p>}
       {(err ?? status.error) && <p role="alert" className="alert alert-error">{err ?? `Could not check your feed: ${status.error}`}</p>}
     </EmptyState>
   );
@@ -48,7 +53,7 @@ export function FeedLinkEmpty() {
 
 /** Connects the member's Agora feed (Settings, onboarding, the reconnect sheet): a card with the state in words. */
 export function FeedLinkCard({ result, unavailable = false, headingLevel = 2 }: {
-  result?: { feed: string; reason?: string } | null; unavailable?: boolean; headingLevel?: 2 | 3;
+  result?: FeedLinkResult | null; unavailable?: boolean; headingLevel?: 2 | 3;
 }) {
   const { status, linked, reconnect, err, busy, connect } = useFeedConnect(unavailable);
   const H = headingLevel === 3 ? "h3" : "h2";
@@ -63,7 +68,7 @@ export function FeedLinkCard({ result, unavailable = false, headingLevel = 2 }: 
       )}
       {result?.feed === "linked" && <p role="status" className="alert">Your feed is connected.</p>}
       {result?.feed === "error" && (
-        <p role="alert" className="alert alert-error">{FEED_LINK_REASONS[result.reason ?? ""] ?? "We could not connect your feed. Please try again."}</p>
+        <p role="alert" className="alert alert-error">{whyNotLinked(result)}</p>
       )}
       {status.error ? <p role="alert" className="alert alert-error">Could not check your feed: {status.error}</p>
         : status.loading ? <Skeleton variant="line" count={1} label="Checking your feed" />

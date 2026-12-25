@@ -23,7 +23,7 @@ export function TokenAction({ kind }: { kind: Kind }) {
   const resultRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    token.current = tokenFromLocation(window.location);
+    token.current = tokenFromLocation(window.location) || token.current;  // kept when React runs this twice (dev)
     if (window.location.hash || window.location.search) {
       window.history.replaceState(null, "", window.location.pathname);  // drop the token from the address bar
     }

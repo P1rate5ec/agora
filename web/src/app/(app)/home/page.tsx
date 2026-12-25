@@ -6,11 +6,12 @@ import { feed } from "@/lib/api";
 import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
-import { EmptyState, IconButton, PullToRefresh, TabPanel, Tabs } from "@/components/kit";
+import { EmptyState, IconButton, PullToRefresh, TabPanel, Tabs, toast } from "@/components/kit";
 import { FeedList, OfflineNote } from "@/components/feed/FeedList";
 import { HomeComposer } from "@/components/feed/HomeComposer";
 import { Suggestions } from "@/components/feed/Suggestions";
 import { useReloadPromise } from "@/components/feed/hooks";
+import { useFeedLinkResult } from "@/lib/feed/linkReturn";
 import { usePagedFeed } from "@/lib/feed/paging";
 import { FeedLinkEmpty } from "@/components/FeedLink";
 import { useT } from "@/lib/i18n";
@@ -59,6 +60,10 @@ export default function HomePage() {
   const saved = usePagedFeed((c) => feed.bookmarks(PAGE, c), [], { enabled: tab === "saved" });
   const firstVisit = useFirstVisit();
   const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
+  const linkResult = useFeedLinkResult();
+  useEffect(() => {
+    if (linkResult?.feed === "linked") toast({ message: t("home.feedLinked"), tone: "success" });
+  }, [linkResult, t]);
   const refresh = useReloadPromise(current);
   // Posting needs a linked feed: no composer until it is connected (a post could only fail); the feed column's one
   // empty state is the connect step.
@@ -107,7 +112,7 @@ export default function HomePage() {
             <p className={`feed-note${note ? "" : " is-empty"}`} aria-hidden={note ? undefined : true}>{note}</p>
             <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
               {current.data?.feed_linked === false
-                ? <FeedLinkEmpty />
+                ? <FeedLinkEmpty result={linkResult} />
                 : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} emptyState={empty}
                     trackSeen={tab === "foryou" && forYou.data?.ranker === "personal"}
                     onReplied={tab === "following" ? timeline.reload : undefined} onRefresh={() => void refresh()} />}

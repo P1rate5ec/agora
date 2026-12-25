@@ -279,6 +279,7 @@ export const en = {
   "home.settingsLink": "Settings",
   "home.posting": "Posting…",
   "home.post": "Post",
+  "home.feedLinked": "Your feed is connected. You can post now.",
   "home.posted": "Posted to your feed.",
   "home.postFailed": "Could not post",
   "post.actions": "Post actions",

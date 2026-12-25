@@ -42,10 +42,15 @@ function decodeJwtSub(token: string): string {
   }
 }
 
+/** A sign-in was started in this tab and has not come back yet. */
+export function signInPending(): boolean {
+  return window.sessionStorage.getItem(PENDING) !== null;
+}
+
 export async function completeLogin(search: URLSearchParams, fetchImpl: typeof fetch = fetch): Promise<Session> {
   const raw = window.sessionStorage.getItem(PENDING);
   window.sessionStorage.removeItem(PENDING);
-  if (!raw) throw new Error("No sign-in in progress.");
+  if (!raw) throw new Error("This sign-in was already used or ran out. Sign in again.");
   const pending = JSON.parse(raw) as { verifier: string; state: string };
   const err = search.get("error");
   if (err) throw new Error(search.get("error_description") ?? err);
@@ -63,7 +68,7 @@ export async function completeLogin(search: URLSearchParams, fetchImpl: typeof f
       code_verifier: pending.verifier,
     }).toString(),
   });
-  if (!res.ok) throw new Error("Token exchange failed.");
+  if (!res.ok) throw new Error("Sign-in did not finish. Try again.");
   const tok = (await res.json()) as {
     access_token: string; expires_in?: number; id_token?: string; refresh_token?: string; refresh_expires_in?: number;
   };

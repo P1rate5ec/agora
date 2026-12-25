@@ -281,6 +281,7 @@ export const fr: Record<MessageKey, string> = {
   "home.settingsLink": "Paramètres",
   "home.posting": "Publication…",
   "home.post": "Publier",
+  "home.feedLinked": "Votre fil est connecté. Vous pouvez publier.",
   "home.posted": "Publié dans votre fil.",
   "home.postFailed": "La publication n'a pas fonctionné",
   "post.actions": "Actions sur la publication",

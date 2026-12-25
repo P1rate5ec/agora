@@ -1,11 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { completeLogin } from "@/lib/auth/oidc";
+import { completeLogin, signInPending } from "@/lib/auth/oidc";
+import { getSession } from "@/lib/auth/session";
 
 export default function Callback() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    // Back, or a reload, on this address after the sign-in was finished: go on as the member who is signed in.
+    if (!signInPending() && getSession()) {
+      window.location.replace("/signin?step=age");
+      return;
+    }
     completeLogin(new URLSearchParams(window.location.search))
       .then(() => window.location.replace("/signin?step=age"))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Sign-in failed"));
