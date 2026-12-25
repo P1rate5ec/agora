@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import jobs, privacy, service, views
+from . import feedback, jobs, privacy, service, views
 from .models import Escalation
 
 
@@ -68,7 +68,7 @@ def claim(db: Session, escalation_id: str, user_id: str, agree_confidentiality: 
 
 def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bool, note: str = "") -> dict[str, Any]:
     """Rate the answer; helpful=True gives the responder an assist (assists.api.give when that module exists)."""
-    return service.mark_helpful(db, escalation_id, requester_id, helpful, note)
+    return feedback.mark_helpful(db, escalation_id, requester_id, helpful, note)
 
 
 def advance_due(db: Session, now: datetime | None = None) -> int:

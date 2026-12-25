@@ -23,7 +23,7 @@ from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
 from agora.modules.moderation import api as moderation
 
-from . import jobs, ladder, payment, service, views
+from . import feedback, jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
 
 router = APIRouter(prefix="/secondopinion", tags=["secondopinion"])
@@ -189,7 +189,7 @@ def accept(escalation_id: str, body: AcceptIn, p: Principal = Depends(require_me
 @router.post("/escalations/{escalation_id}/helpful")
 def helpful(escalation_id: str, body: HelpfulIn, p: Principal = Depends(require_member_human),
             db: Session = Depends(get_db)) -> dict:
-    return service.mark_helpful(db, escalation_id, p.user_id, body.helpful, body.note)
+    return feedback.mark_helpful(db, escalation_id, p.user_id, body.helpful, body.note)
 
 
 @router.post("/escalations/{escalation_id}/approve-spend")
@@ -209,7 +209,7 @@ def report(escalation_id: str, body: ReportIn, p: Principal = Depends(require_me
            db: Session = Depends(get_db)) -> dict:
     """Abuse report by anyone who can see the escalation (requester, asked helper, claimer)."""
     _visible(db, escalation_id, p.user_id)
-    return {"report_id": service.report(db, escalation_id, p.user_id, body.reason, body.details)}
+    return {"report_id": feedback.report(db, escalation_id, p.user_id, body.reason, body.details)}
 
 
 @router.get("/escalations/{escalation_id}/audit")
