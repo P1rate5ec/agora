@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api/agora_models.dart';
+import 'money/money_links.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -36,6 +37,7 @@ AppLink? linkFor(AgoraNotification n) {
     return conversation == null ? const AppLink(tab: AgoraTab.chats) : AppLink(tab: AgoraTab.chats,
       conversationId: conversation, topic: _id(d['topic']), messageId: int.tryParse('${d['message_id']}'));
   }
+  if (moneyLink(n) case final AppLink money) return money;
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {

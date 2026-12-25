@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../money/deals_screen.dart';
+import '../money/ideamarket_screen.dart';
+import '../money/lookthenpay_screen.dart';
+import '../money/wallet_screen.dart';
 import '../screens/requests.dart' show openJitsi;
 import '../screens/profile.dart';
 import '../services.dart';
@@ -45,9 +49,17 @@ class FeaturesHub extends StatelessWidget {
           'Answer questions about your papers', () => const FrontDeskScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
-        if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
-          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
-            subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
+        if (on.isOn(Feature.payments)) tile(Feature.payments, 'pay', 'Wallet',
+          'Your balance, movements and what you owe', () => const WalletScreen()),
+        if (on.isOn(Feature.escrow)) tile(Feature.escrow, 'promise', 'Deals',
+          'Terms, deliveries and decisions', () => const DealsScreen()),
+        if (on.isOn(Feature.lookThenPay)) tile(Feature.lookThenPay, 'verify', 'Look Then Pay',
+          'Files that are checked before the seller is paid', () => const LookThenPayScreen()),
+        if (on.isOn(Feature.ideaMarket)) tile(Feature.ideaMarket, 'imagine', 'Idea Market',
+          'Sealed ideas looking for someone to build them', () => const IdeaMarketScreen()),
+        if (on.isOn(Feature.workspaces))
+          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces'),
+            subtitle: Text('Opened and managed on the Agora website.')),
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('Tools')),
