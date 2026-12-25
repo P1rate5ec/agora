@@ -1,6 +1,7 @@
 "use client";
 // Propose a room: your group, the other side (a public group, or a person you are connected with), what it is for, how
 // long it lives, and whether both groups approve every program.
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { groups, type Group } from "@/lib/api/groups";
 import { requests } from "@/lib/api/requests";
@@ -83,7 +84,7 @@ function GroupPick({ value, onChange, mineIds }: { value: string; onChange: (v: 
   const list = (found.data?.groups ?? []).filter((g) => !mineIds.includes(g.id));
   return (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend>The other group</legend>
+      <legend style={{ padding: 0, marginBottom: 6 }}>The other group</legend>
       <input type="search" aria-label="Search public groups" placeholder="Search public groups" value={text}
         onChange={(e) => { setText(e.target.value); onChange(""); }} />
       {found.error ? <ErrorState compact message={found.error} onRetry={found.reload} />
@@ -103,7 +104,7 @@ function PersonPick({ value, onChange }: { value: string; onChange: (v: string) 
   const people = useApi(() => requests.connections(), []);
   if (people.error) return <ErrorState compact message={people.error} onRetry={people.reload} />;
   if (!people.data) return <Skeleton variant="field" label="Loading your connections" />;
-  if (!people.data.length) return <p className="notice">You have no connections yet. <a href="/discover">Find people</a> and connect first.</p>;
+  if (!people.data.length) return <p className="notice">You have no connections yet. <Link href="/discover">Find people</Link> and connect first.</p>;
   return (
     <div className="field"><label htmlFor="ng-person">The person</label>
       <Select id="ng-person" value={value} onChange={onChange}

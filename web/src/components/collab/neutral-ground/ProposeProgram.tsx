@@ -101,7 +101,7 @@ export function ProposeProgram({ room, from, onDone, onClose, poll }: { room: Ro
         </div>
       )}
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend>Result files it writes</legend>
+        <legend style={{ padding: 0, marginBottom: 6 }}>Result files it writes</legend>
         {outputs.map((o, i) => (
           <div key={i} className="row" style={{ flexWrap: "nowrap" }}>
             <input aria-label={`Result file ${i + 1}`} value={o} style={{ flex: 1, minWidth: 0 }} onChange={(e) => setOutputs(outputs.map((x, j) => (j === i ? e.target.value : x)))} />

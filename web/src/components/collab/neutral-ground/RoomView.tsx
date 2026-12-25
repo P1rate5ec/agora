@@ -45,11 +45,11 @@ export function RoomView({ id, onGone }: { id: string; onGone: () => void }) {
       <section className="card stack" aria-labelledby="ng-room">
         <div className="spread"><h2 id="ng-room" style={{ margin: 0 }}>{between(room)}</h2><StatusTag status={room.status} label={ROOM_WORD[room.status]} /></div>
         <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{room.purpose || <span className="muted">No purpose given.</span>}</p>
-        <p className="small muted">
+        {(started || room.managed) && <p className="small muted">
           {room.status === "open" && room.expires_at && <>Everything in the room is wiped on <strong>{formatDay(room.expires_at)}</strong>. Download signed results before. </>}
           {room.status === "wiped" && room.wiped_at && <>Wiped <When at={room.wiped_at} />{room.wipe_reason === "expired" ? " because it reached its end date" : ""}. </>}
           {room.managed && "Another Agora tool opened this room and runs its own agreed program in it."}
-        </p>
+        </p>}
         <div className={next.mine ? "alert" : "notice"} role="status" style={next.mine ? { borderColor: "var(--primary)" } : undefined}>
           <strong>{next.mine ? "Next, you: " : ""}{next.title}</strong><br />{next.text}
         </div>
@@ -80,7 +80,7 @@ function Answer({ room, reload, onGone }: { room: Room; reload: () => void; onGo
   return (
     <div className="stack">
       <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
-        {room.opened_by_name && <li>Proposed by {room.opened_by_name}{room.created_at && <> <When at={room.created_at} /></>}</li>}
+        {room.opened_by_name && <li>Proposed by {room.opened_by_name}{room.created_at && <>, <When at={room.created_at} /></>}</li>}
         <li>The room is wiped {room.ttl_days} days after it opens, or earlier if either group wipes it.</li>
         <li>{room.run_approval ? "A program runs only after an admin of each group has approved it." : <strong>Programs run without the other group’s approval: one admin of either group can run any program on both groups’ files. Accept only if you want that.</strong>}</li>
         <li>A result leaves only when an admin of each group has signed it.</li>

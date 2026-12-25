@@ -38,7 +38,6 @@ const H = "/humanhand/records/{pid}";
 const R = "/referee/sessions/{pid}";
 const T = "/travelinganalysis/packages/{pid}";
 const S = "/settleit/disputes/{pid}";
-const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
 Object.assign(TRUST, {
   "if-we-vanish": {
