@@ -1,0 +1,37 @@
+{
+ "written_by": "services/agora/modules/seal (salted_commitment)",
+ "vectors": [
+  {
+   "name": "empty",
+   "size": 0,
+   "text": "",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "salt": "0000000000000000000000000000000000000000000000000000000000000000",
+   "blinded": "fda7f00d888371eef68d5ddc04c319a1ee94a07d70a414f6d3cd22b1c37d4902"
+  },
+  {
+   "name": "text",
+   "size": 19,
+   "text": "soil core protocol\n",
+   "sha256": "a18705787d8716cf0c21de23718aed20ade183d7e0b74c2282c1652278923929",
+   "salt": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+   "blinded": "e62dd4c8902105a16671723b0d7b179f3d3ea8d74ca6b89f99a1d5cdc3f72243"
+  },
+  {
+   "name": "unicode",
+   "size": 14,
+   "text": "Grüße 🌱\r\n",
+   "sha256": "bcc574401dfbcddb649197ea23240cd7c245d3c63f421e228c01d493258af588",
+   "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "blinded": "901cf7276c79b399d8a40589a499b50481743995de7d0f897ef23316501cc77b"
+  },
+  {
+   "name": "big",
+   "size": 3000001,
+   "text": null,
+   "sha256": "88f6072481ae464b10be82bfdae476ef79e6c58e7535044dbb5d93488aa8ff98",
+   "salt": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "blinded": "6d678b0d9433d8b08e2ba0883ac501266d7cce1a7383983b4cd569beef93d63a"
+  }
+ ]
+}

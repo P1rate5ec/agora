@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/requests.dart' show openJitsi;
+import '../ip/ip.dart' show ipTiles;
 import '../screens/profile.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
@@ -45,6 +46,7 @@ class FeaturesHub extends StatelessWidget {
           'Answer questions about your papers', () => const FrontDeskScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
+        ...ipTiles(context, on),
         if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
           const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
             subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
