@@ -385,14 +385,12 @@
      "audience": {
       "anyOf": [
        {
-        "additionalProperties": true,
-        "type": "object"
+        "$ref": "#/components/schemas/Audience"
        },
        {
         "type": "null"
        }
-      ],
-      "title": "Audience"
+      ]
      },
      "field": {
       "maxLength": 200,
@@ -432,6 +430,15 @@
       ],
       "title": "Score Band"
      },
+     "show_lender": {
+      "default": "anonymous",
+      "enum": [
+       "anonymous",
+       "pen_name"
+      ],
+      "title": "Show Lender",
+      "type": "string"
+     },
      "year": {
       "maximum": 2100.0,
       "minimum": 1990.0,
@@ -447,6 +454,49 @@
      "outcome"
     ],
     "title": "AppIn",
+    "type": "object"
+   },
+   "AppPatch": {
+    "properties": {
+     "audience": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Audience"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "score_band": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score Band"
+     },
+     "show_lender": {
+      "anyOf": [
+       {
+        "enum": [
+         "anonymous",
+         "pen_name"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Show Lender"
+     }
+    },
+    "title": "AppPatch",
     "type": "object"
    },
    "AppealIn": {
@@ -582,6 +632,42 @@
      "deal_id"
     ],
     "title": "AttachIn",
+    "type": "object"
+   },
+   "Audience": {
+    "additionalProperties": false,
+    "properties": {
+     "career_stages": {
+      "items": {
+       "maxLength": 300,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Career Stages",
+      "type": "array"
+     },
+     "fields": {
+      "items": {
+       "maxLength": 300,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Fields",
+      "type": "array"
+     },
+     "scope": {
+      "default": "everyone",
+      "enum": [
+       "everyone",
+       "connections",
+       "field",
+       "career_stage"
+      ],
+      "title": "Scope",
+      "type": "string"
+     }
+    },
+    "title": "Audience",
     "type": "object"
    },
    "AuthorsIn": {
@@ -1470,6 +1556,8 @@
       "type": "array"
      },
      "threshold": {
+      "maximum": 5.0,
+      "minimum": 2.0,
       "title": "Threshold",
       "type": "integer"
      }
@@ -2040,6 +2128,17 @@
       "title": "Ciphertext",
       "type": "string"
      },
+     "commit_alg": {
+      "const": "hmac-sha256-salted/v2",
+      "default": "hmac-sha256-salted/v2",
+      "title": "Commit Alg",
+      "type": "string"
+     },
+     "encrypted_meta": {
+      "additionalProperties": true,
+      "title": "Encrypted Meta",
+      "type": "object"
+     },
      "nonce": {
       "maxLength": 32,
       "title": "Nonce",
@@ -2066,7 +2165,8 @@
      "ciphertext",
      "nonce",
      "owner_wrapped_key",
-     "sha256"
+     "sha256",
+     "encrypted_meta"
     ],
     "title": "DocIn",
     "type": "object"
@@ -5603,6 +5703,20 @@
      }
     },
     "title": "RevokeIn",
+    "type": "object"
+   },
+   "RewrapIn": {
+    "properties": {
+     "owner_wrapped_key": {
+      "additionalProperties": true,
+      "title": "Owner Wrapped Key",
+      "type": "object"
+     }
+    },
+    "required": [
+     "owner_wrapped_key"
+    ],
+    "title": "RewrapIn",
     "type": "object"
    },
    "RoleIn": {
@@ -9164,12 +9278,41 @@
    },
    "agora__modules__grantshelf__router__ApproveIn": {
     "properties": {
+     "acknowledge_key_change": {
+      "default": false,
+      "title": "Acknowledge Key Change",
+      "type": "boolean"
+     },
+     "doc_sha256": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Doc Sha256"
+     },
      "expires_in_hours": {
       "default": 72,
       "maximum": 720.0,
       "minimum": 1.0,
       "title": "Expires In Hours",
       "type": "integer"
+     },
+     "recipient_fingerprint": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipient Fingerprint"
      },
      "wrapped_key": {
       "additionalProperties": true,
@@ -9192,7 +9335,11 @@
       "type": "string"
      },
      "part": {
-      "maxLength": 20000,
+      "enum": [
+       "full_text",
+       "aims_page",
+       "reviewer_summary"
+      ],
       "title": "Part",
       "type": "string"
      }
@@ -9208,6 +9355,7 @@
      "text": {
       "default": "Thank you for lending your application.",
       "maxLength": 500,
+      "minLength": 1,
       "title": "Text",
       "type": "string"
      }
@@ -36765,10 +36913,147 @@
     "tags": [
      "grantshelf"
     ]
+   },
+   "patch": {
+    "description": "Who may find it, whether my pen name shows, and the score band.",
+    "operationId": "change_application_v1_grantshelf_applications__app_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "app_id",
+      "required": true,
+      "schema": {
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AppPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Change Application V1 Grantshelf Applications  App Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Application",
+    "tags": [
+     "grantshelf"
+    ]
    }
   },
   "/v1/grantshelf/applications/{app_id}/docs/{part}": {
+   "delete": {
+    "operationId": "remove_doc_v1_grantshelf_applications__app_id__docs__part__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "app_id",
+      "required": true,
+      "schema": {
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "part",
+      "required": true,
+      "schema": {
+       "title": "Part",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Doc V1 Grantshelf Applications  App Id  Docs  Part  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Doc",
+    "tags": [
+     "grantshelf"
+    ]
+   },
    "get": {
+    "description": "My own encrypted part. `content=false` leaves the ciphertext out (enough to wrap its key for a borrower).",
     "operationId": "own_doc_v1_grantshelf_applications__app_id__docs__part__get",
     "parameters": [
      {
@@ -36787,6 +37072,16 @@
       "schema": {
        "title": "Part",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "content",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Content",
+       "type": "boolean"
       }
      },
      {
@@ -37378,11 +37673,7 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {
-         "additionalProperties": true,
-         "title": "Response Content V1 Grantshelf Loans  Loan Id  Content Get",
-         "type": "object"
-        }
+        "schema": {}
        }
       },
       "description": "Successful Response"
@@ -37459,6 +37750,67 @@
      }
     },
     "summary": "Decline",
+    "tags": [
+     "grantshelf"
+    ]
+   }
+  },
+  "/v1/grantshelf/loans/{loan_id}/return": {
+   "post": {
+    "description": "The borrower takes back a waiting request, or returns a loan early.",
+    "operationId": "give_back_v1_grantshelf_loans__loan_id__return_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "loan_id",
+      "required": true,
+      "schema": {
+       "title": "Loan Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Give Back V1 Grantshelf Loans  Loan Id  Return Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Give Back",
     "tags": [
      "grantshelf"
     ]
@@ -37655,6 +38007,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Funder",
        "type": "string"
       }
@@ -37665,6 +38018,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Scheme",
        "type": "string"
       }
@@ -37675,6 +38029,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Field",
        "type": "string"
       }
@@ -37686,6 +38041,8 @@
       "schema": {
        "anyOf": [
         {
+         "maximum": 2100,
+         "minimum": 1900,
          "type": "integer"
         },
         {
@@ -37740,6 +38097,70 @@
      }
     },
     "summary": "Search",
+    "tags": [
+     "grantshelf"
+    ]
+   }
+  },
+  "/v1/grantshelf/stats": {
+   "get": {
+    "description": "Counts only (staff).",
+    "operationId": "usage_v1_grantshelf_stats_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 365,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Usage V1 Grantshelf Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage",
     "tags": [
      "grantshelf"
     ]
@@ -83309,6 +83730,30 @@
     "operationId": "list_entries_v1_vault_entries_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -83593,6 +84038,77 @@
      }
     },
     "summary": "Access Log",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
+  "/v1/vault/entries/{entry_id}/owner-key": {
+   "put": {
+    "description": "After replacing my vault key: my client opened the entry key with the old key and wrapped it to the new one.",
+    "operationId": "rewrap_entry_v1_vault_entries__entry_id__owner_key_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "entry_id",
+      "required": true,
+      "schema": {
+       "title": "Entry Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RewrapIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Rewrap Entry V1 Vault Entries  Entry Id  Owner Key Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rewrap Entry",
     "tags": [
      "vault"
     ]
@@ -84373,6 +84889,58 @@
     ]
    }
   },
+  "/v1/vault/limits": {
+   "get": {
+    "description": "What fits in one entry, so a client can say so before it encrypts and uploads.",
+    "operationId": "limits_v1_vault_limits_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Limits V1 Vault Limits Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Limits",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
   "/v1/vault/recovery/contacts": {
    "delete": {
     "operationId": "delete_contacts_v1_vault_recovery_contacts_delete",
@@ -84581,6 +85149,66 @@
      }
     },
     "summary": "Held",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
+  "/v1/vault/recovery/held/{owner_id}": {
+   "delete": {
+    "operationId": "stop_holding_v1_vault_recovery_held__owner_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "owner_id",
+      "required": true,
+      "schema": {
+       "title": "Owner Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stop Holding V1 Vault Recovery Held  Owner Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop Holding",
     "tags": [
      "vault"
     ]
@@ -85234,6 +85862,70 @@
      }
     },
     "summary": "Revoke",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
+  "/v1/vault/stats": {
+   "get": {
+    "description": "Counts only (staff): is the vault used, shared and recoverable?",
+    "operationId": "usage_v1_vault_stats_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 365,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Usage V1 Vault Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage",
     "tags": [
      "vault"
     ]

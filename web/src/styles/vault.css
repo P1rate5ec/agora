@@ -11,3 +11,4 @@
 .vault-rows > li:last-child { padding-bottom: 0; }
 .vault-row-title { font-weight: 600; overflow-wrap: anywhere; }
 .vault-panel { border-left: 2px solid var(--line-1); padding-left: var(--space-4); margin-top: var(--space-3); }
+.grant-fields { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }

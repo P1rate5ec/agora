@@ -86,10 +86,10 @@ export const RESEARCH: Record<string, Extension> = {
         actions: [button("Remove", "/grantshelf/applications/{id}", { method: "DELETE", danger: true })],
       },
       "Search the shelf": {
-        actions: [button("Ask to borrow", "/grantshelf/applications/{id}/loans", { fields: [req(text("part", "Which part", { hint: "For example: summary, case for support, budget.", example: "summary" })), area("message", "Message to the owner")] })],
+        actions: [button("Ask to borrow", "/grantshelf/applications/{id}/loans", { fields: [choice("part", "Which part", ["aims_page", "full_text", "reviewer_summary"], { required: true }), area("message", "Message to the owner")] })],
       },
       "Loan requests to me": {
-        actions: [button("Decline", "/grantshelf/loans/{id}/decline"), button("Revoke", "/grantshelf/loans/{id}/revoke", { danger: true }), button("Who opened it", "/grantshelf/loans/{id}/access-log", { method: "GET", show: true })],
+        actions: [button("Decline", "/grantshelf/loans/{id}/decline", { showIf: { key: "state", values: ["requested"] } }), button("Revoke", "/grantshelf/loans/{id}/revoke", { danger: true }), button("Who opened it", "/grantshelf/loans/{id}/access-log", { method: "GET", show: true })],
       },
     },
     sections: [

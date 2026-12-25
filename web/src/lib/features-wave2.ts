@@ -99,7 +99,7 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", flagged: true,
+    slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", custom: true, flagged: true,
     description: "Lend redacted past grant applications (funded or not) to people applying to the same scheme.",
     sections: [
       { title: "Search the shelf", list: "/grantshelf/search", titleKeys: ["funder", "scheme"], metaKeys: ["year", "field", "outcome"] },
