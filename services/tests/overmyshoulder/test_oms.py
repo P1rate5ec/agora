@@ -57,6 +57,7 @@ def test_dispatch_waves_accept_and_session(db, make_user, monkeypatch):
     other = next(p for p in req_pings(db, req) if p.status == "closed")
     with pytest.raises(HTTPException):
         service.accept(db, req.id, other.helper_id)
+    service.acknowledge_camera(db, req.id, req_user.id)
     s = service.session_for(db, req.id, req_user.id)
     assert s["url"].startswith("https://meet.jit.si/oms-") and s["jwt"] is None and s["camera_hint"] == "rear"
     assert s["recording_allowed"] is False and "patient" in s["notices"]["privacy"]
@@ -147,9 +148,11 @@ def test_routes_and_privacy(client, db, make_user):
     assert client.get(f"/v1/overmyshoulder/requests/{rid}", headers=auth(eve)).status_code == 404
     assert client.get("/v1/overmyshoulder/pings", headers=auth(h)).json()[0]["id"] == rid
     assert client.post(f"/v1/overmyshoulder/requests/{rid}/accept", headers=auth(eve)).status_code == 404
-    acc = client.post(f"/v1/overmyshoulder/requests/{rid}/accept", headers=auth(h)).json()
+    acc = client.post(f"/v1/overmyshoulder/requests/{rid}/accept", headers=auth(h),
+                      json={"camera_notice": True}).json()
     assert acc["session"]["role"] == "helper"
     assert client.get(f"/v1/overmyshoulder/requests/{rid}/session", headers=auth(eve)).status_code == 404
+    assert client.post(f"/v1/overmyshoulder/requests/{rid}/camera-notice", headers=auth(r)).status_code == 200
     assert client.get(f"/v1/overmyshoulder/requests/{rid}/session", headers=auth(r)).json()["role"] == "requester"
     assert client.post(f"/v1/overmyshoulder/requests/{rid}/complete", headers=auth(r)).json()["state"] == "completed"
     assert client.post(f"/v1/overmyshoulder/requests/{rid}/rate", headers=auth(r), json={"stars": 5}).status_code == 200
