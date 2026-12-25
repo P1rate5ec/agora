@@ -45,13 +45,17 @@ is "count_lines" "$(printf 'a\nb\n' | count_lines)" 2
 printf 12345 >"$work/five"; chmod 000 "$work/five"  # as Caddy keeps its log: size yes, content no
 is "file_size" "$(file_size "$work/five")" 5
 if command -v python3 >/dev/null 2>&1; then
-  port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-  python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1 & pid=$!
+  # A bare socket, not http.server: that one looks up the machine's name first, which can take minutes on a Mac.
+  python3 -c 'import socket, sys, time
+s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(5); print(s.getsockname()[1], flush=True); time.sleep(60)' >"$work/port" &
+  pid=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s "$work/port" ] && break; sleep 0.5; done
+  port="$(cat "$work/port")"
   up() { python3 -c 'import socket, sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1)' "$port" 2>/dev/null; }
-  for _ in 1 2 3 4 5 6 7 8 9 10; do up && break; sleep 0.5; done
   up || bad "kill_port: the test server did not start"
-  kill_port "$port"; wait "$pid" 2>/dev/null
+  kill_port "$port"; sleep 1
   if up; then bad "kill_port leaves the server running"; else echo "ok    kill_port"; fi
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
 fi
 
 # ---- 3. syntax

@@ -153,6 +153,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: helper scripts on this Mac's own bash and tools
+        timeout-minutes: 10
         run: /bin/bash scripts/ci_local.sh portable && /bin/bash infra/caddy/test/log-cleanup-test.sh
       - name: install (hashed lock, then the package without resolving)
         working-directory: services
