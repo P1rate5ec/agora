@@ -1,5 +1,5 @@
-// surveys: a free group poll whose totals stay closed below three answers, one with three answers, an Agora-wide survey
-// paid from the wallet with its results threshold, withdrawing, a sponsored one that staff refuses and refunds.
+// surveys: a free group poll whose totals stay closed below five answers, one with five answers, an Agora-wide survey
+// paid by card with its results threshold, withdrawing, a sponsored one that staff refuses and refunds.
 import { check, choose, confirm, download, expectStatus, fits, helper, must, open, outsiderSees, press, sees, settle, step, tab, text } from "./lib.mjs";
 
 const POLL = "Where shall we dig next", STUDY = "How labs share soil samples";
@@ -38,10 +38,17 @@ export default async function surveys(w) {
     await press(m, "Send answers", f);
     await sees(m, "Thank you. Your answers were recorded anonymously.");
   };
-  const payFromSurvey = async () => {
-    await press(ada, "Top up wallet");
+  const join = async (m) => {
+    const j = await must(m, "POST", `/groups/${group.id}/join-requests`, {});
+    await must(ada, "POST", `/groups/${group.id}/join-requests/${j.id}/approve`, {});
+  };
+  /** By card: exactly the price, on the payment page, then back to the survey. */
+  const payByCard = async (id) => {
+    expectStatus(ada, 402, `/surveys/${id}/publish`);
+    await confirm(ada, "Pay and publish", /^Pay CAD/);
     await press(ada, "Pretend to pay");
-    await sees(ada, "The money is in the wallet.");
+    await sees(ada, /The payment arrived/);
+    await open(ada, `/surveys/${id}`);
   };
   await step("surveys: a free group poll; with two answers no totals are shown, ever", async () => {
     st.small = await poll(POLL);
@@ -50,12 +57,11 @@ export default async function surveys(w) {
     await open(ada, `/surveys/${st.small}`);
     await sees(ada, "Group poll results appear when the poll closes");
     await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Fewer than 3 people answered/);
+    await sees(ada, /Fewer than 5 people answered/);
     check(!/North field.{0,20}\b1\b/.test(await text(ada)), "a single answer is shown");
   });
   await step("surveys: a member cannot answer twice, can withdraw and answer again", async () => {
-    const j = await must(cyrus, "POST", `/groups/${group.id}/join-requests`, {});
-    await must(ada, "POST", `/groups/${group.id}/join-requests/${j.id}/approve`, {});
+    await join(cyrus);
     st.poll = await poll("Which day suits the lab");
     await take(bea, "Which day suits the lab", ["North field"]);
     expectStatus(bea, 409, `/surveys/${st.poll}`);
@@ -66,17 +72,18 @@ export default async function surveys(w) {
     await confirm(bea, "Withdraw my answers", "Withdraw", undefined, bea.page.getByRole("listitem").filter({ hasText: "Which day suits the lab" }));
     await sees(bea, "Your answers were withdrawn and deleted.");
   });
-  await step("surveys: with three answers the closed poll shows totals, small counts hidden, and exports", async () => {
-    for (const m of [bea, dana, cyrus]) await take(m, "Which day suits the lab", ["South field"]);
-    await open(ada, `/surveys/${st.poll}`);
-    await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Totals from 3 answers/);
-    const d = await download(ada, () => press(ada, "Download summary (JSON)"));
-    const body = d.bytes.toString();
-    check(JSON.parse(body) && ![bea.id, dana.id, cyrus.id, bea.name].some((x) => body.includes(x)), "the export names who answered");
-  });
   await step("surveys: an outsider sees no group poll", () =>
     outsiderSees(oskar, ["/surveys", `/surveys/${st.poll}`, `/surveys/${st.poll}/take`, `/surveys/${st.small}/take`], [POLL, "Which day suits the lab", "North field"], [st.poll, st.small]));
+  await step("surveys: with five answers the closed poll shows totals, small counts hidden, and exports", async () => {
+    for (const m of [stella, oskar]) await join(m);
+    for (const m of everyone) await take(m, "Which day suits the lab", ["South field"]);
+    await open(ada, `/surveys/${st.poll}`);
+    await confirm(ada, "Close now", "Close it");
+    await sees(ada, /Totals from 5 people/);
+    const d = await download(ada, () => press(ada, "Download summary (JSON)"));
+    const body = d.bytes.toString();
+    check(JSON.parse(body) && !everyone.flatMap((m) => [m.id, m.name]).some((x) => body.includes(x)), "the export names who answered");
+  });
   await step("surveys: an Agora-wide survey without money in the wallet offers a top-up and stays a draft", async () => {
     await open(ada, "/surveys");
     await tab(ada, "New survey");
@@ -85,22 +92,21 @@ export default async function surveys(w) {
     await question(1, "Do you share samples?", ["Yes", "No"]);
     await form().getByLabel(/^Consent text/).fill("For a paper on sharing. We see totals only. You can withdraw while it is open.");
     await form().getByLabel("Fields (comma separated)").fill("Ecology");
-    await form().getByLabel(/^Minimum answers/).fill("5");
+    await form().getByLabel(/^People counted at a time/).fill("5");
     await press(ada, "Save draft", form());
     await ada.page.waitForURL(/\/surveys\/[^/]+$/);
     st.study = new URL(ada.page.url()).pathname.split("/").pop();
-    const mine = await must(ada, "GET", "/payments/wallet?currency=CAD").catch(() => null);
     expectStatus(ada, 402, `/surveys/${st.study}/publish`);
+    const mine = await must(ada, "GET", "/payments/wallet?currency=CAD").catch(() => null);
+    check(!mine || mine.balance_minor < 500, "the wallet already holds the price");
+    await ada.page.getByRole("radio", { name: "My wallet" }).or(ada.page.getByRole("button", { name: "My wallet" })).first().click();
     await confirm(ada, "Pay and publish", /^Pay CAD/);
-    st.short = await ada.page.getByRole("button", { name: "Top up wallet" }).count();
-    check(st.short || (mine && mine.balance_minor > 0), "no money, but it was published");
+    await sees(ada, /Your wallet is short by/);
+    await ada.page.getByRole("button", { name: "Top up the wallet" }).waitFor();
   });
-  await step("surveys: ada tops up, pays once and it goes live", async () => {
-    if (st.short) {
-      await payFromSurvey();
-      await open(ada, `/surveys/${st.study}`);
-      await confirm(ada, "Pay and publish", /^Pay CAD/);
-    }
+  await step("surveys: ada pays once by card and it goes live", async () => {
+    await open(ada, `/surveys/${st.study}`);
+    await payByCard(st.study);
     await sees(ada, /Members can answer/);
     await sees(ada, /Paid CAD 5\.00/);
   });
@@ -116,7 +122,7 @@ export default async function surveys(w) {
       await take(m, STUDY, ["Yes"], true);
     }
     await open(ada, `/surveys/${st.study}`);
-    await sees(ada, /Results appear in groups of 5/);  // the newest five are held back while it is open
+    await sees(ada, /Results appear 5 answers at a time/);  // the newest five are held back while it is open
   });
   await step("surveys: comments carry pen names; closed, the totals of five answers show and name nobody", async () => {
     const f = bea.page.getByRole("form", { name: "Add a comment" });
@@ -125,7 +131,7 @@ export default async function surveys(w) {
     await open(ada, `/surveys/${st.study}`);
     await sees(ada, "We post samples in padded bags.");
     await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Totals from 5 answers/);
+    await sees(ada, /Totals from 5 people/);
     const totals = await ada.page.getByRole("region", { name: "Results" }).innerText();
     for (const m of everyone) check(!totals.includes(m.name) && !totals.includes(m.id), `the totals name ${m.name}`);
   });
@@ -141,13 +147,7 @@ export default async function surveys(w) {
     await press(ada, "Save draft", form());
     await ada.page.waitForURL(/\/surveys\/[^/]+$/);
     st.ad = new URL(ada.page.url()).pathname.split("/").pop();
-    expectStatus(ada, 402, `/surveys/${st.ad}/publish`);
-    await confirm(ada, "Pay and publish", /^Pay CAD/);
-    if (await ada.page.getByRole("button", { name: "Top up wallet" }).count()) {
-      await payFromSurvey();
-      await open(ada, `/surveys/${st.ad}`);
-      await confirm(ada, "Pay and publish", /^Pay CAD/);
-    }
+    await payByCard(st.ad);
     await sees(ada, /staff are reviewing it/);
     await open(stella, "/surveys");
     await tab(stella, "Ad review");
