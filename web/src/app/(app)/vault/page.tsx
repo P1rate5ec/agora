@@ -1,30 +1,35 @@
 "use client";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
+import { TabPanel, Tabs } from "@/components/kit";
 import { VaultKeyPanel } from "@/components/vault/VaultKeyPanel";
 import { VaultEntries } from "@/components/vault/VaultEntries";
 import { SharedWithMe } from "@/components/vault/SharedWithMe";
 import { featureBySlug } from "@/lib/features";
 import type { Identity } from "@/lib/vault/crypto";
+import "@/styles/vault.css";
 
 export default function VaultPage() {
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [tab, setTab] = useState<"mine" | "shared">("mine");
+  // Notifications about something shared with me open /vault?tab=shared.
+  const asked = useSearchParams()?.get("tab") === "shared" ? "shared" : "mine";
+  const [chosen, setChosen] = useState<string | null>(null);
+  const tab = chosen ?? asked;
   const f = featureBySlug("vault")!;
   return (
     <>
-      <PageHeader title="Idea Vault" subtitle={f.description} actions={<PreviewTag />} />
-      <Notices items={[...(f.notices ?? []), "Encrypted on your device: only ciphertext leaves this browser. The encryption has not been independently reviewed yet. If you lose your key and its backup, nobody (including Agora) can recover your entries."]} />
+      <PageHeader title="Idea Vault" subtitle="Keep unpublished ideas and files private, with proof of when you had them." actions={<PreviewTag />} />
+      <Notices items={[...(f.notices ?? []), "Encrypted on your device; not independently reviewed yet. Agora cannot read your vault or reset your passphrase."]} />
       <VaultKeyPanel identity={identity} onIdentity={setIdentity} />
       {identity && (
-        <>
-          <div className="tabs" role="tablist" style={{ marginTop: 16 }}>
-            <button role="tab" aria-selected={tab === "mine"} onClick={() => setTab("mine")}>My entries</button>
-            <button role="tab" aria-selected={tab === "shared"} onClick={() => setTab("shared")}>Shared with me</button>
-          </div>
-          {tab === "mine" ? <VaultEntries identity={identity} /> : <SharedWithMe identity={identity} />}
-        </>
+        <div style={{ marginTop: 16 }}>
+          <Tabs base="vault" label="Idea Vault" value={tab} onChange={setChosen} items={[{ id: "mine", label: "My entries" }, { id: "shared", label: "Shared with me" }]} />
+          <TabPanel base="vault" id={tab}>
+            {tab === "mine" ? <VaultEntries identity={identity} /> : <SharedWithMe identity={identity} />}
+          </TabPanel>
+        </div>
       )}
     </>
   );

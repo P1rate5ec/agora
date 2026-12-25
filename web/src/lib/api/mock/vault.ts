@@ -10,13 +10,43 @@ let history: Record<string, Hist[]> = {};
 let verified: Record<string, string> = {};
 let entries: Obj[] = [];
 let shares: Obj[] = [];
+let log: Obj[] = [];
 export function resetVault(): void {
   keys = {};
   history = {};
   verified = {};
   entries = [];
   shares = [];
+  log = [];
 }
+/** Display names of the fixture people; anyone else shows their id. */
+export const mockName = (id: unknown): string => ({ u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofia Almeida", u_kwame: "Kwame Mensah" })[String(id)] ?? String(id);
+export const mockVaultKey = (uid: string): string | null => keys[uid]?.pub ?? null;
+
+/** Only in a browser demo with features switched on (see ./features): a connection who has a vault and shares something. */
+export const demoMode = (): boolean => {
+  try { return typeof window !== "undefined" && !!window.localStorage.getItem("agora.mockFeatures"); } catch { return false; }
+};
+async function seedDemo(me: string, myPub: string): Promise<void> {
+  if (keys.u_lin || !demoMode()) return;
+  const { encryptEntry, generateIdentity, wrapKey } = await import("@/lib/vault/crypto");
+  const lin = await generateIdentity();
+  keys.u_lin = { pub: lin.publicKeyB64, changed_at: null };
+  const { body, key } = await encryptEntry("Try the split-step scheme on the growing domain first. If the front speed scales with the square root of the growth rate, the noise term is not the cause.",
+    lin.publicKeyB64, { title: "Front speed on growing domains", kind: "method" });
+  const e = { ...body, id: id("ve"), owner_id: "u_lin", seal_id: id("seal"), created_at: new Date().toISOString(), timestamp: stamp() };
+  entries.push(e);
+  shares.push(newShare(e, "u_lin", me, await wrapKey(key, myPub), 72));
+}
+const stamp = () => ({ at: new Date().toISOString(), methods: { local_chain: "complete", opentimestamps: "pending" }, chain_seq: entries.length + 1, chain_entry_hash: "0".repeat(64) });
+const newShare = (e: Obj, owner: string, to: string, wrapped: unknown, hours: number): Obj => ({ id: id("vs"), entry_id: e.id, owner_id: owner, recipient_id: to, wrapped_key: wrapped,
+  recipient_fingerprint: keys[to] ? fingerprint(keys[to]!.pub) : null, recipient_key_changed: false, created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + hours * 3600_000).toISOString(), revoked_at: null, state: "active", view_only: true, watermark_id: id("wm") });
+const shareOut = ({ wrapped_key: _w, ...s }: Obj): Obj => {
+  void _w;
+  const seen = log.filter((l) => l.share_id === s.id && l.action === "view");
+  return { ...s, recipient_name: mockName(s.recipient_id), owner_name: mockName(s.owner_id), views: seen.length, last_viewed_at: seen.at(-1)?.at ?? null };
+};
 const recent = (k: Key) => !!k.changed_at && Date.now() - Date.parse(k.changed_at) < WARN_MS;
 const keyOut = (uid: string, k: Key) => ({ user_id: uid, public_key: k.pub, alg: "x25519-hkdf-sha256-aes256gcm", fingerprint: fingerprint(k.pub),
   changed_at: k.changed_at, recently_changed: recent(k) });
@@ -28,9 +58,10 @@ function fpOut(me: string, uid: string, k: Key): Obj {
 }
 const id = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`;
 const strip = (e: Obj) => {
-  const { ciphertext: _c, nonce: _n, owner_wrapped_key: _w, owner_id: _o, ...rest } = e;
-  void _c; void _n; void _w; void _o;
-  return rest;
+  const { ciphertext: _c, nonce: _n, owner_id: _o, ...rest } = e;
+  void _c; void _n; void _o;
+  return { ...rest, commitment_legacy: rest.commit_alg !== "hmac-sha256-salted/v2",
+    active_shares: shares.filter((s) => s.entry_id === e.id && s.state === "active").length };
 };
 
 export function vaultMock(method: string, path: string, body: unknown, me: string): { hit: boolean; out?: unknown; status?: number; error?: string } {
@@ -50,6 +81,7 @@ export function vaultMock(method: string, path: string, body: unknown, me: strin
       return { hit: true, out: { ...keyOut(me, keys[me]!), replaced: true } };
     }
     if (!cur) {
+      void seedDemo(me, pub);
       keys[me] = { pub, changed_at: null };
       history[me] = [{ fingerprint: fingerprint(pub), public_key: pub, created_at: now, retired_at: null }];
     }
@@ -72,10 +104,11 @@ export function vaultMock(method: string, path: string, body: unknown, me: strin
     if (method === "GET" && sub === "/safety-number") return { hit: true, status: 404, error: "computed on the device in the mock" };
   }
   if (method === "POST" && path === "/vault/entries") {
-    const e = { ...b, id: id("ve"), owner_id: me, seal_id: id("seal"), created_at: new Date().toISOString(), timestamp: new Date().toISOString() };
+    const e = { ...b, id: id("ve"), owner_id: me, seal_id: id("seal"), created_at: new Date().toISOString(), timestamp: stamp() };
     entries.unshift(e);
     return { hit: true, out: strip(e) };
   }
+  if (method === "GET" && path === "/vault/limits") return { hit: true, out: { max_content_bytes: 750_000, max_share_days: 90 } };
   if (method === "GET" && path === "/vault/entries") return { hit: true, out: entries.filter((e) => e.owner_id === me).map(strip) };
   if ((m = /^\/vault\/entries\/([^/]+)(\/.*)?$/.exec(path))) {
     const e = entries.find((x) => x.id === m![1] && x.owner_id === me);
@@ -87,21 +120,19 @@ export function vaultMock(method: string, path: string, body: unknown, me: strin
       shares = shares.filter((s) => s.entry_id !== e.id);
       return { hit: true, out: { deleted: true } };
     }
-    if (method === "GET" && sub === "/proof") return { hit: true, out: { seal_id: e.seal_id, sha256: e.sha256, timestamp: e.timestamp, anchors: [], mock: true } };
-    if (method === "GET" && sub === "/shares") return { hit: true, out: shares.filter((s) => s.entry_id === e.id) };
-    if (method === "GET" && sub === "/access-log") return { hit: true, out: [] };
+    if (method === "GET" && sub === "/proof") return { hit: true, out: { seal_id: e.seal_id, sha256: e.sha256, sealed_at: (e.timestamp as Obj).at, proofs: [], mock: true } };
+    if (method === "PUT" && sub === "/owner-key") { e.owner_wrapped_key = b.owner_wrapped_key; return { hit: true, out: strip(e) }; }
+    if (method === "GET" && sub === "/shares") return { hit: true, out: shares.filter((s) => s.entry_id === e.id).map(shareOut).reverse() };
+    if (method === "GET" && sub === "/access-log") return { hit: true, out: log.filter((l) => l.entry_id === e.id) };
     if (method === "POST" && sub === "/shares") {
       const rk = keys[String(b.recipient_id)];
       if (rk && b.recipient_fingerprint && b.recipient_fingerprint !== fingerprint(rk.pub)) return { hit: true, status: 409, error: "the recipient's vault key changed after you loaded it" };
       if (rk && recent(rk) && !b.acknowledge_key_change) return { hit: true, status: 409, error: "the recipient's vault key changed recently; compare safety numbers, then confirm" };
       const hours = Number(b.expires_in_hours ?? 72);
-      const s = { id: id("vs"), entry_id: e.id, owner_id: me, recipient_id: b.recipient_id, wrapped_key: b.wrapped_key,
-        recipient_fingerprint: rk ? fingerprint(rk.pub) : null, recipient_key_changed: false,
-        expires_at: new Date(Date.now() + hours * 3600_000).toISOString(), revoked_at: null, state: "active", view_only: true, watermark_id: id("wm") };
+      for (const old of shares) if (old.entry_id === e.id && old.recipient_id === b.recipient_id && old.state === "active") Object.assign(old, { state: "revoked", revoked_at: new Date().toISOString() });
+      const s = newShare(e, me, String(b.recipient_id), b.wrapped_key, hours);
       shares.push(s);
-      const { wrapped_key: _w, ...pub } = s;
-      void _w;
-      return { hit: true, out: pub };
+      return { hit: true, out: shareOut(s) };
     }
   }
   if (method === "POST" && (m = /^\/vault\/shares\/([^/]+)\/revoke$/.exec(path))) {
@@ -110,13 +141,14 @@ export function vaultMock(method: string, path: string, body: unknown, me: strin
     Object.assign(s, { revoked_at: new Date().toISOString(), state: "revoked" });
     return { hit: true, out: s };
   }
-  if (method === "GET" && path === "/vault/shared-with-me") return { hit: true, out: shares.filter((s) => s.recipient_id === me && s.state === "active") };
+  if (method === "GET" && path === "/vault/shared-with-me") return { hit: true, out: shares.filter((s) => s.recipient_id === me && s.state === "active").map(shareOut) };
   if (method === "GET" && (m = /^\/vault\/shares\/([^/]+)\/content$/.exec(path))) {
     const s = shares.find((x) => x.id === m![1] && x.recipient_id === me);
     if (!s) return { hit: true, status: 404, error: "share not found" };
+    log.push({ entry_id: s.entry_id, share_id: s.id, user_id: me, name: mockName(me), action: s.state === "active" ? "view" : `denied_${String(s.state)}`, at: new Date().toISOString() });
     if (s.state !== "active") return { hit: true, status: 410, error: `share is ${String(s.state)}` };
     const e = entries.find((x) => x.id === s.entry_id)!;
-    return { hit: true, out: { share_id: s.id, entry_id: e.id, kind: e.kind, sha256: e.sha256, seal_id: e.seal_id, ciphertext: e.ciphertext, nonce: e.nonce,
+    return { hit: true, out: { share_id: s.id, entry_id: e.id, kind: e.kind, sha256: e.sha256, commit_alg: e.commit_alg, recipient_key_changed: s.recipient_key_changed, seal_id: e.seal_id, ciphertext: e.ciphertext, nonce: e.nonce,
       encrypted_meta: e.encrypted_meta ?? null, wrapped_key: s.wrapped_key, view_only: true, watermark_id: s.watermark_id, expires_at: s.expires_at,
       notice: "View-only, watermarked and expiring. Show the watermark id on every rendered page." } };
   }
