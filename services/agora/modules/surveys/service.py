@@ -105,7 +105,11 @@ def update(db: Session, survey_id: str, owner_id: str, data: dict) -> Survey:
     s = owned(db, survey_id, owner_id, lock=True)
     if s.status != "draft":
         raise Conflict("only drafts can be edited; duplicate this survey to change it")
+    was = s.sponsored
     _apply(s, data)
+    if s.sponsored != was and s.price_minor > 0:  # another price list: a card payment for the old kind goes back
+        s.price_minor = 0
+        billing.return_unused(db, s)
     db.flush()
     return s
 
@@ -173,7 +177,10 @@ def _validate_for_publish(s: Survey) -> None:
             raise BadRequest("a sponsored survey must name its sponsor")
 
 
-def publish(db: Session, survey_id: str, owner_id: str) -> dict:
+def publish(db: Session, survey_id: str, owner_id: str, pay: str = "wallet", client: str | None = None,
+            user_agent: str | None = None) -> dict:
+    """`pay`: "wallet" (balance, or a top-up when it is short) | "card" (this price, once). Money already paid by card for
+    this survey is always used first."""
     db.execute(select(User.id).where(User.id == owner_id).with_for_update())  # the live limit, one publish at a time
     s = owned(db, survey_id, owner_id, lock=True)
     if s.status != "draft":
@@ -188,7 +195,7 @@ def publish(db: Session, survey_id: str, owner_id: str) -> dict:
     if live >= MAX_LIVE_PER_OWNER:
         raise Conflict(f"at most {MAX_LIVE_PER_OWNER} open surveys at a time; close one first")
     if s.audience == "agora" and not s.paid:
-        pending = billing.take_payment(db, s, owner_id)
+        pending = billing.take_payment(db, s, owner_id, pay, client, user_agent)
         if pending:
             return pending  # route answers 402; the checkout row is committed so the webhook can find it
     if s.sponsored:
@@ -243,6 +250,7 @@ def delete(db: Session, survey_id: str, owner_id: str) -> None:
     s = owned(db, survey_id, owner_id, lock=True)
     if s.status == "in_review":
         billing.refund(db, s, "deleted before review")
+    billing.return_unused(db, s)
     erase(db, s)
 
 

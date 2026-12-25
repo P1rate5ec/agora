@@ -90,6 +90,8 @@ def test_paying_from_the_phone_app_is_refused(client, db, make_user):
     ok(hand_over(client, pid, seller)[0])
     r = client.post(f"{L}/purchases/{pid}/fund", headers={**auth(buyer), "X-Agora-Client": "ios"})
     assert r.status_code == 403
+    r = client.post(f"{L}/purchases/{pid}/fund", headers={**auth(buyer), "User-Agent": "ZulipFlutter/1.0 (iOS 18)"})
+    assert r.status_code == 403
 
 
 def test_decision_on_the_deal_card_reaches_the_purchase(client, db, make_user, tmp_path):

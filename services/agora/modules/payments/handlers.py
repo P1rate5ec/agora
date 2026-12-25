@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import inbox, lifecycle, splits  # noqa: F401  (inbox registers the payments.reconcile_checkout side effect)
+from . import inbox, lifecycle, orders, splits  # noqa: F401  (inbox and orders register side effects)
 from .schemas import PlanIn, PlanPatch
 
 log = logging.getLogger("agora.payments")

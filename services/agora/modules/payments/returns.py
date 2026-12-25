@@ -17,7 +17,7 @@ from agora.core.notify import notify
 
 from . import ledger
 from .currencies import format_minor
-from .models import Checkout, WebhookInbox
+from .models import Checkout, Wallet, WebhookInbox
 
 CHARGEBACK = "chargeback"
 DISPUTE_KINDS = ("dispute_open", "dispute_debit", "dispute_credit", "dispute_closed")
@@ -113,6 +113,9 @@ def _after_debit(db: Session, c: Checkout, amount: int, kind: str, title: str, w
 
     if kept_minor(c) <= 0:
         reopen_from_checkout(db, c)
+    w = db.get(Wallet, c.wallet_id)
+    if w is not None and w.owner_kind == "pool" and w.owner_id.startswith("order:"):  # a one-off payment (orders.py)
+        title = title.replace("A top-up", "A payment")
     notify(db, c.payer_user_id, kind, title, f"{format_minor(amount, c.currency)} {what}",
            {"checkout_id": c.id, "wallet_id": c.wallet_id})
     check_wallet(db, c.wallet_id)

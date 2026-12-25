@@ -39,7 +39,7 @@ PARTNER_DOWN = "The payment partner could not open the payment page. Nothing was
 
 
 def create_checkout(db: Session, wallet_id: str, payer_user_id: str, amount_minor: int, method: str = "card",
-                    contribution_id: str | None = None) -> dict:
+                    contribution_id: str | None = None, description: str = "Agora wallet top-up") -> dict:
     """An amount below the partner's smallest payment is rounded up to it; the difference stays in the wallet."""
     from .killswitch import require_payments_open
 
@@ -65,7 +65,7 @@ def create_checkout(db: Session, wallet_id: str, payer_user_id: str, amount_mino
     s = payments_settings()
     try:
         res = provider.create_checkout(
-            checkout_id=c.id, amount_minor=amount_minor, currency=w.currency, description="Agora wallet top-up",
+            checkout_id=c.id, amount_minor=amount_minor, currency=w.currency, description=description,
             success_url=base + _with_checkout(s.success_path, c.id), cancel_url=base + _with_checkout(s.cancel_path, c.id),
             metadata={"agora_checkout_id": c.id, "agora_wallet_id": w.id},
         )
@@ -182,7 +182,9 @@ def _mark_paid(db: Session, c: Checkout, ev: WebhookInbox) -> str:
         settle_from_checkout(db, c)
         events.publish(db, "payments.topup_paid", {"wallet_id": c.wallet_id, "checkout_id": c.id,
                                                    "amount_minor": amount, "payer_user_id": c.payer_user_id})
+        from .orders import order_paid
         from .service import check_wallet
 
         check_wallet(db, c.wallet_id)
+        order_paid(db, c)
     return "paid"

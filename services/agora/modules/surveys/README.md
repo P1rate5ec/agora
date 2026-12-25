@@ -14,7 +14,13 @@ Anyone who can see a survey can like, dislike or comment on it.
 State: switched off in the release manifest until the owner turns it on. Paid posting also needs payments to be on:
 otherwise publishing a paid survey answers 503 and keeps the draft (`GET /pricing` returns `paid_available`).
 Publishing needs an adult (route rule), including group polls. A paid survey is charged once (idempotency key per
-survey) and refunded if an ad is refused, withdrawn or deleted before it ran.
+survey) and refunded if an ad is refused, withdrawn, removed by a moderator or deleted before it ran.
+
+Two ways to pay (`billing.py`): **by card for exactly this survey** (`pay: "card"`; no balance is kept: the payment sits in the
+survey's own order, `payments/orders.py`, and the survey is published as soon as the partner confirms it) or **from a wallet**
+(`pay: "wallet"`, also what an empty body means). A card payment goes back to the card when the survey cannot be published
+any more, was paid another way, is refused or never ran. The price shown when the page was opened stands. Payments start on
+the website: a priced publish from the phone app is refused (403); free polls are not affected.
 
 ## Privacy model
 - Respondents must opt in (`PUT /prefs {opted_in: true}`, off by default). Sponsored surveys can be hidden (`show_sponsored`).
@@ -46,11 +52,12 @@ AI agents cannot create, publish, answer, react or comment. 3 reports pause a su
 All text passes `moderation.api.check_text` (threats and scams wordlist, link/contact spam).
 
 ## Routes (`/v1/surveys`)
-- `GET /pricing`
+- `GET /pricing` (prices, `paid_available`, `card_available`)
 - `POST ""` {audience, group_id, title, description, questions, targeting, consent_text, ethics, raw_export,
   retention_days, min_k, sponsored, sponsor_name} -> 201 draft. `GET /mine`. `GET|PATCH /{id}` (owner; PATCH drafts only).
-- `GET /{id}/reach` (owner) coarse bucket. `POST /{id}/publish` (owner) -> 200 live / in_review, or **402** with a
-  hosted checkout to top up the wallet (team surveys pay from the group wallet, group admins only). Publish again after paying.
+- `GET /{id}/reach` (owner) coarse bucket. `POST /{id}/publish` `{pay?: "card"|"wallet"}` (owner) -> 200 live / in_review, or
+  **402** with a hosted checkout: the survey's price by card, or a top-up of the wallet that is short (team surveys pay from
+  the group wallet, group admins only; publish again after that one). `GET /{id}` has `payment`: the owner's open card page.
 - `POST /{id}/close`, `DELETE /{id}` (owner). `GET /{id}/results` (owner). `GET /{id}/export?format=json|csv` (owner, closed).
 - `GET /available` surveys I can answer. `GET /{id}/take` (starts the timer). `POST /{id}/answers` {consent, answers}.
   `DELETE /{id}/answers/mine` withdraw. `GET /answered` surveys I answered. `POST /{id}/report` {reason}.
@@ -69,7 +76,8 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
 
 ## Events
 Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `notify` kinds `surveys.group_poll`, `surveys.closed`,
-`surveys.paused`, `surveys.ad_approved`, `surveys.ad_rejected`. Consumes `user.deleted`.
+`surveys.paused`, `surveys.ad_approved`, `surveys.ad_rejected`, `surveys.published`, `surveys.payment_returned`. Consumes
+`user.deleted`, `payments.order_paid`.
 
 ## Known limits
 - Price via env `AGORA_SURVEYS_PRICE_MINOR` (500) / `AGORA_SURVEYS_AD_PRICE_MINOR` (defaults to the same) / `AGORA_SURVEYS_CURRENCY` (CAD).

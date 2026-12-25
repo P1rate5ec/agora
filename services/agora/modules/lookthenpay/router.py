@@ -16,6 +16,7 @@ from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, TEXT
 from agora.modules.account.api import AdultHuman
+from agora.modules.escrow import api as escrow
 
 from . import claims, endings, listings, service
 
@@ -198,9 +199,10 @@ async def place_artifact(purchase_id: str, request: Request, p: AdultHuman, db: 
 
 
 @router.post("/purchases/{purchase_id}/fund")
-def fund(purchase_id: str, p: AdultHuman, db: DB, x_agora_client: Annotated[str | None, Header()] = None) -> dict:
+def fund(purchase_id: str, p: AdultHuman, db: DB, x_agora_client: Annotated[str | None, Header()] = None,
+         user_agent: Annotated[str | None, Header(include_in_schema=False)] = None) -> dict:
     """Buyer: sign and pay on the website. Asked again while the payment is open, it answers with the same page."""
-    return service.fund(db, purchase_id, p.user_id, x_agora_client)
+    return service.fund(db, purchase_id, p.user_id, escrow.client_of(x_agora_client, user_agent))
 
 
 @router.post("/purchases/{purchase_id}/check")

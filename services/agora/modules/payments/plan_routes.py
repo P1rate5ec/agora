@@ -21,6 +21,7 @@ from . import currencies, ledger, plans, splits, staffwork
 from .access import admin_plan, member_contribution
 from .models import Checkout, SplitPlan
 from .schemas import ContributionCheckoutIn, PlanIn, PlanPatch
+from .webonly import web_only
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 REUSE_CHECKOUT = timedelta(minutes=30)
@@ -152,7 +153,7 @@ def open_contributions(group_id: str, period: str | None = Query(None, max_lengt
     return {"opened": opened, "period": period}
 
 
-@router.post("/contributions/{contribution_id}/checkout")
+@router.post("/contributions/{contribution_id}/checkout", dependencies=[Depends(web_only)])
 def contribution_checkout(contribution_id: str, body: ContributionCheckoutIn, db: Session = Depends(get_db),
                           p: Principal = Depends(require_adult_human)) -> dict:
     """The member themselves, or any member of the group as a sponsor ("anyone may pay someone else's share")."""

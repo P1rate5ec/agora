@@ -41,6 +41,11 @@ charge_wallet_result(db, wallet_id, amount_minor, memo, idempotency_key, operati
 credit_wallet(db, wallet_id, amount_minor, memo, idempotency_key, source="manual", operation=None) -> None
 transfer_between_wallets(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation=None) -> bool
 create_checkout(db, wallet_id, payer_user_id, amount_minor, method="card"|"crypto") -> dict  # {"checkout_id","url","status",...}
+pay_once(db, purpose, payer_user_id, amount_minor, currency, description) -> dict   # one-off card payment, see "One-off payments"
+order_available(db, purpose, currency) -> dict | None   # {"wallet_id","available_minor"}: paid and not used yet
+order_pending(db, purpose, payer_user_id) -> dict | None
+refund_order(db, purpose) -> int; close_order_pages(db, purpose) -> None; card_available() -> bool
+require_web(client, user_agent=None) -> None   # 403 for the phone app
 set_low_balance(db, wallet_id, threshold_minor, grace_days=7) -> None
 export_user_data(db, user_id) -> dict
 ```
@@ -152,9 +157,23 @@ calls `governance.api.propose(db, group_id, user_id, "payments_split_plan", payl
 group admins decide directly. Note: governance's default ("standard") rules say spending needs a vote, so by
 default plan changes are voted on.
 
+## One-off payments (`orders.py`)
+Paying an exact price for one thing without keeping a balance. `purpose` is `"<module>:<id>"`; each purpose has its own
+transit wallet (pool `order:<purpose>`), which nobody can top up or spend from by hand. `pay_once` opens the page (asking
+again finds the same one). The confirmed payment credits the transit wallet once and `payments.order_paid` is published
+after commit, possibly more than once: the seller module charges `wallet_id` with its own key and delivers, or calls
+`refund_order`. Refunds go to the card, always the whole payment, and debit the ledger when the partner accepted them. The
+job `payments.settle_orders` (10 minutes) offers unused money again and sends it back after 24 hours; a refund that got
+stuck is asked for again once a day. Disputed payments are left to the card network. Stripe's refund call is
+tested against recorded requests only.
+
+## Phone app (`webonly.py`)
+Routes that open a payment page answer 403 to the phone app (`X-Agora-Client: ios|android|mobile`, or its User-Agent).
+
 ## Events
 Published: `payments.wallet_low`, `payments.wallet_grace_expired` (both `{wallet_id, owner_kind, owner_id}`,
 each once per low episode), `payments.topup_paid` `{wallet_id, checkout_id, amount_minor, payer_user_id}`,
+`payments.order_paid` `{purpose, wallet_id, checkout_id, payer_user_id, amount_minor}`,
 plus `notify` reminders (`payments.contribution_due`, `payments.wallet_low`, `payments.share_sponsored`).
 Also published: `payments.pool_requested` `{contribution_id, group_id}`. Notices also cover refunds, disputes, waived shares,
 the pool's answer and a plan that lost a payer.
@@ -170,8 +189,8 @@ shares always sum to the exact monthly amount; ties go to the lower user id. AI 
 - Pausing never needs a valid split, so a plan whose payer left can always be stopped. At most 20 plans per group.
 
 ## Jobs
-Every minute `payments.process_webhook_inbox`; every 10 minutes `payments.reconcile_checkouts`; daily
-`service.run_daily` (low balances, monthly shares, reminders, then the ledger check, which logs an error with ids and counts only).
+Every minute `payments.process_webhook_inbox`; every 10 minutes `payments.reconcile_checkouts` and `payments.settle_orders`; daily
+`service.run_daily` (low balances, monthly shares, reminders, then the ledger check, which logs an error with ids and counts only and tells the human admins).
 
 ## Kill switch and limits
 While payments are paused no checkout, top-up or spend starts; reading works and verified webhooks are still applied. A top-up

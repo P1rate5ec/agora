@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.models import Group, User
+from agora.core.notify import notify
 
 from .models import Checkout, LedgerEntry, LedgerTransaction, Wallet
 
@@ -78,10 +79,19 @@ def check(db: Session) -> dict:
     return {"ok": ok, "problems": problems, "currency_totals": totals, "notes": _notes(db)}
 
 
+def _tell_admins(db: Session) -> None:
+    """Human admins, once per failed daily check: no figures, only that the books need a look."""
+    for uid in db.execute(select(User.id).where(User.is_admin.is_(True), User.is_agent.is_(False),
+                                                User.status == "active")).scalars().all():
+        notify(db, uid, "payments.ledger_check_failed", "The daily check of the payment books found a problem",
+               "Open the payments page for staff to see which records do not add up.", {"link": "/staff/payments"})
+
+
 def run(db: Session) -> dict:
     """Worker job: only ids and counts reach the log."""
     out = check(db)
     if not out["ok"]:
         log.error("payments ledger check FAILED: %s totals=%s", {k: v[:5] for k, v in out["problems"].items() if v},
                   out["currency_totals"])
+        _tell_admins(db)
     return {"ok": out["ok"], **{k: len(v) for k, v in {**out["problems"], **out["notes"]}.items()}}

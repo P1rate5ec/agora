@@ -18,7 +18,7 @@ from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 
 from . import checkout as co
-from . import currencies, inbox, ledger, plan_routes, staff_routes, statement
+from . import currencies, inbox, ledger, orders, plan_routes, staff_routes, statement
 from .access import manageable, payable, viewable
 from .checkout import NOT_CUSTODY
 from .killswitch import payments_paused
@@ -26,6 +26,7 @@ from .ledger import POOL_OWNER_ID
 from .models import Checkout, Wallet
 from .providers import WebhookError, get_provider, method_mode
 from .schemas import CheckoutIn, LowBalanceIn, SimulateIn
+from .webonly import web_only
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 # The routes themselves, not a nested router: checks that walk every route (age gates, module switch) must see them all.
@@ -154,7 +155,7 @@ def low_balance(wallet_id: str, body: LowBalanceIn, db: Session = Depends(get_db
     return _view(db, w)
 
 
-@router.post("/wallets/{wallet_id}/checkout")
+@router.post("/wallets/{wallet_id}/checkout", dependencies=[Depends(web_only)])
 def wallet_checkout(wallet_id: str, body: CheckoutIn, db: Session = Depends(get_db),
                     p: Principal = Depends(require_adult_human)) -> dict:
     w = payable(db, wallet_id, p)
@@ -179,7 +180,8 @@ def _mine(db: Session, checkout_id: str, p: Principal, lock: bool = False) -> Ch
 def _checkout_view(db: Session, c: Checkout, p: Principal) -> dict:
     w = ledger.get_wallet(db, c.wallet_id)
     return {**statement.topup_dict(c, p.user_id, bool(statement.held_checkouts(db, [c.id]))), "owner_kind": w.owner_kind,
-            "group_id": w.owner_id if w.owner_kind == "group" else None, "mode": method_mode(c.method)}
+            "group_id": w.owner_id if w.owner_kind == "group" else None, "mode": method_mode(c.method),
+            "purpose": orders.purpose_of(w)}
 
 
 @router.get("/checkouts/{checkout_id}")
