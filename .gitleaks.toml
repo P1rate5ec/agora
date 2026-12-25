@@ -18,6 +18,8 @@ paths = [
   '''mobile/test/agora/group_manage_test\.dart''',
   '''mobile/test/agora/vault_keys_test\.dart''',
   '''web/src/lib/crypto/__tests__/recovery-vectors\.json''',
+  # Reviewed 2026-12-25: signature test vectors for Signed Skills (generated keys used only by tests)
+  '''web/src/lib/signedskills/__tests__/vectors\.json''',
   '''web/src/components/groups/__tests__/groupjoin\.test\.tsx''',
   '''services/tests/vault/test_recovery\.py''',
   # Upstream mobile app example data (fake API keys)
