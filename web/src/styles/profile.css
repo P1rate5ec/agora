@@ -252,14 +252,16 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 :root[data-motion="reduce"] :is(.ob-body, .ob-done-check) { animation: none; }
 :root[data-motion="reduce"] .ob-done-check path { animation: none; stroke-dashoffset: 0; }
 :root[data-motion="reduce"] :is(.ob-progress > div, .ob-steps button, .sw-track, .sw-thumb, .st-nav a, .pe-goal) { transition: none; }
-/* Onboarding reminder (in the shell) */
-.ob-remind { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--primary) 8%, transparent); }
+/* Onboarding reminder (in the shell, OnboardingReminder.tsx): a quiet strip, never wider than the reading column. The
+   terms notice shares its box. */
+.ob-remind { display: flex; align-items: center; gap: var(--space-2) var(--space-3); max-width: 640px; box-sizing: border-box;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); margin-bottom: var(--space-4); border: 1px solid var(--line-1);
+  border-radius: var(--radius-control); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .ob-remind-glyph { color: var(--primary); flex: none; }
 .ob-remind-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
 .ob-remind-x { font-size: 20px; line-height: 1; }
 .ob-remind .btn { flex: none; }
+@media (max-width: 480px) { .ob-remind:not(.terms-notice) { gap: var(--space-1); } .ob-remind:not(.terms-notice) .btn { padding: 4px 6px; } .ob-remind:not(.terms-notice) .ob-remind-glyph { display: none; } }
 .terms-notice { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
 .terms-notice .ob-remind-text { flex: 1 1 260px; }
 .terms-notice .flush { margin: 0; }
