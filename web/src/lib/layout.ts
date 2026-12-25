@@ -10,7 +10,7 @@ const RULES: [RegExp, ContentWidth][] = [
   [/^\/home$/, "rail"],
   [/^\/questions$/, "rail"],
   [/^\/settings(\/|$)/, "rail"],
-  [/^\/(account-status|connect-ai)(\/|$)/, "form"],
+  [/^\/(account-status|connect-ai|front-desk|cold-read)(\/|$)/, "form"],
   [/^\/questions\/(ask|communities\/new)$/, "form"],
   [/^\/(missing-piece|opportunities|replicate|pilot-match)(\/|$)/, "form"],
   [/^\/profile\/avatar$/, "wide"],

@@ -30,12 +30,12 @@ EXPECTED_NON_2XX: dict[str, tuple[int, str]] = {
     "POST clean-title / Run a check": (404, "title not found"),  # needs an IP title id
     "POST field-verdict / My questions": (403, "practitioners verified"),
     "POST folklore / My statements": (403, "verified insiders"),
-    "POST front-desk / My desks": (400, "could not resolve that paper"),  # fake paper resolver knows no DOI in tests
+    "POST front-desk / My desks": (400, "could not find that paper"),  # fake paper resolver knows no DOI in tests
     "POST outside-ear / My requests": (400, "pen name"),
     "POST over-my-shoulder / Go on call": (404, "register as a helper"),  # the "Be a helper" form comes first
     "PUT payments / Split plans [mode=single]": (400, "payer"),  # needs the optional payer input
     "POST payments / Split plans [mode=single]": (400, "payer"),
-    "POST cold-read / Submit an abstract [target=field]": (400, "invalid target"),  # needs the optional field input
+    "POST cold-read / Submit an abstract [target=field]": (400, "name the field your reader should come from"),  # needs the optional field input
     "PUT payments / Split plans [mode=custom]": (400, "shares_bps"),  # needs the optional shares input
     "POST payments / Split plans [mode=custom]": (400, "shares_bps"),
 }

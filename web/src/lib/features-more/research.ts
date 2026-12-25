@@ -1,10 +1,9 @@
-// Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
+// Research tools, Discover and AI features: fine-tuning labs, Grant Shelf loans, Unfinished
 // Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
 // Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
-const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
@@ -14,40 +13,6 @@ const C = "/coopmodel/coops/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
-  "front-desk": {
-    patch: {
-      "My desks": {
-        hint: "Open a desk to write the notes it may answer from, answer what it could not, and see how it is used.",
-        detail: [
-          { ...view("Desk", F), create: { label: "Away settings", method: "PATCH", path: F, fields: [
-            check("away", "I am away", { initial: "off" }), text("away_message", "Away message"), choice("digest", "When to tell me about new questions", ["instant", "daily"]),
-          ] } },
-          { ...list("Notes the desk may answer from", `${F}/notes`, { titleKeys: ["title"], metaKeys: ["kind", "quotable"], actions: [
-            button("Edit", `${F}/notes/{id}`, { method: "PATCH", fields: [text("title", "Title"), area("body", "Text"), check("quotable", "The desk may quote this word for word", { initial: "off" })] }),
-            button("Delete", `${F}/notes/{id}`, { method: "DELETE", danger: true }),
-          ] }), create: { label: "Add a note", path: `${F}/notes`, fields: [
-            req(text("title", "Title")), req(area("body", "Text")), choice("kind", "Kind", ["other", "protocol", "reagent", "instrument", "parameter", "pitfall", "code_data", "faq"]), check("quotable", "The desk may quote this word for word", { initial: "off" }),
-          ] }, hint: "The desk answers only from these notes and the paper. Notes that are not quotable are never shown to askers." },
-          list("Questions waiting for you", `${F}/questions?status=open`, { titleKeys: ["text", "question"], metaKeys: ["status", "created_at"], actions: [
-            button("Answer", `${F}/questions/{id}/answer`, { fields: [
-              req(area("text", "Your answer")), check("publish", "Show this question and answer on the desk", { initial: "off" }),
-              check("save_as_note", "Keep the answer as a note for next time", { initial: "off" }), text("note_title", "Note title"),
-            ] }),
-            button("Publish", `${F}/questions/{id}/publish`, { body: { published: true } }),
-            button("Keep as a note", `${F}/questions/{id}/save-note`),
-            button("Hide", `${F}/questions/{id}/hide`),
-            button("Dismiss", `${F}/questions/{id}/dismiss`, { danger: true }),
-          ] }),
-          act("Try the desk", "Ask", `${F}/ask`, [req(area("text", "Question"))], { show: true, hint: "See what a visitor would get." }),
-          view("Usage", `${F}/stats`),
-          act("Send me the digest now", "Send digest", `${F}/digest/send`),
-          act("Let a co-author help", "Add helper", `${F}/staff`, [req(person("user_id", "Member"))]),
-          act("Remove a helper", "Remove helper", `${F}/staff/{user_id}`, [{ ...person("user_id", "Member"), required: true, inPath: true }], { method: "DELETE" }),
-          act("Prove you are an author", "Verify", `${F}/verify`, [], { show: true }),
-        ],
-      },
-    },
-  },
   "fine-tuning-labs": {
     patch: {
       Labs: {

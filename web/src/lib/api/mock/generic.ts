@@ -36,8 +36,6 @@ function seeds(): Record<string, unknown> {
     "/assists/received": [{ id: "as_1", text: "Spotted the bug in my bootstrap code", giver_id: "u_grace", status: "pending", created_at: t }],
     "/tally/questions": [],
     "/overmyshoulder/pings": [{ id: "oms_1", instrument: "Confocal microscope", problem: "Laser line drops out at 488 nm", urgency: "high", ping_status: "accepted" }],
-    "/coldread/invitations": [{ assignment_id: "cra_1", status: "invited", window_seconds: 60 }],
-    "/frontdesk/desks/mine": [{ id: "desk_1", slug: "soil-fungi-2026", title: "Soil fungi route nitrogen to seedlings", status: "active", away: false }],
   };
 }
 
@@ -54,13 +52,6 @@ export function genericMock(method: string, path: string, body: unknown, me: str
   // Every section at any depth (the per-item flows of src/lib/features-more) and the hand-built item pages.
   const deep = (list: Section[]): Section[] => list.flatMap((x) => [x, ...deep(x.detail ?? [])]);
   const sections = [...deep(FEATURES.flatMap((f) => f.sections)), ...deep(Object.values(ITEM_PAGES).flat())];
-  const cr = /^\/coldread\/reads\/([^/]+)\/(open|answer)$/.exec(path);
-  if (method === "POST" && cr) {
-    store["/coldread/invitations"] = ((store["/coldread/invitations"] as Obj[]) ?? []).map((a) => (a.assignment_id === cr[1] ? { ...a, status: cr[2] === "open" ? "opened" : "answered" } : a));
-    return { hit: true, out: cr[2] === "open"
-      ? { assignment_id: cr[1], title: "Mycorrhizal routing of nitrogen", text: "We show that fungal networks preferentially route nitrogen to shaded seedlings under drought.", window_seconds: 60, questions: { about: "What is this about?", found: "What did they find?", matters: "Why does it matter?", confused: "What confused you?" }, notice: "Confidential. Shown once." }
-      : { status: "answered" } };
-  }
   if (method === "GET") {
     if (path in store) return { hit: true, out: store[path] };
     const s = sections.find((x) => x.list && patternOf(x.list).test(path));

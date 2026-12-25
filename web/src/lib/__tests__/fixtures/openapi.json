@@ -558,6 +558,26 @@
     "title": "ArbitrateIn",
     "type": "object"
    },
+   "AskerReportIn": {
+    "properties": {
+     "details": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Details",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 100,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "AskerReportIn",
+    "type": "object"
+   },
    "AssistantIn": {
     "properties": {
      "enabled": {
@@ -3283,6 +3303,17 @@
     "title": "IdeaIn",
     "type": "object"
    },
+   "IgnoreIn": {
+    "properties": {
+     "ignore": {
+      "default": true,
+      "title": "Ignore",
+      "type": "boolean"
+     }
+    },
+    "title": "IgnoreIn",
+    "type": "object"
+   },
    "IngestIn": {
     "properties": {
      "canary_leak": {
@@ -5455,6 +5486,17 @@
      "value"
     ],
     "title": "ReactIn",
+    "type": "object"
+   },
+   "ReadDeclineIn": {
+    "properties": {
+     "never_again": {
+      "default": false,
+      "title": "Never Again",
+      "type": "boolean"
+     }
+    },
+    "title": "ReadDeclineIn",
     "type": "object"
    },
    "ReadIn": {
@@ -8000,6 +8042,11 @@
       "maxLength": 2500,
       "title": "Matters",
       "type": "string"
+     },
+     "thanks_ok": {
+      "default": false,
+      "title": "Thanks Ok",
+      "type": "boolean"
      }
     },
     "required": [
@@ -8019,7 +8066,7 @@
      },
      "note": {
       "default": "",
-      "maxLength": 1500,
+      "maxLength": 1300,
       "title": "Note",
       "type": "string"
      }
@@ -8039,6 +8086,26 @@
      }
     },
     "title": "OpenIn",
+    "type": "object"
+   },
+   "agora__modules__coldread__router__ReportIn": {
+    "properties": {
+     "details": {
+      "default": "",
+      "maxLength": 400,
+      "title": "Details",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 64,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReportIn",
     "type": "object"
    },
    "agora__modules__coldread__router__SubmitIn": {
@@ -8769,6 +8836,11 @@
       "title": "Quotable",
       "type": "boolean"
      },
+     "replace": {
+      "default": false,
+      "title": "Replace",
+      "type": "boolean"
+     },
      "save_as_note": {
       "default": false,
       "title": "Save As Note",
@@ -8784,6 +8856,17 @@
      "text"
     ],
     "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__frontdesk__router__ApproveIn": {
+    "properties": {
+     "publish": {
+      "default": false,
+      "title": "Publish",
+      "type": "boolean"
+     }
+    },
+    "title": "ApproveIn",
     "type": "object"
    },
    "agora__modules__frontdesk__router__AskIn": {
@@ -8814,8 +8897,14 @@
    },
    "agora__modules__frontdesk__router__CreateIn": {
     "properties": {
+     "ai_answers": {
+      "default": false,
+      "title": "Ai Answers",
+      "type": "boolean"
+     },
      "identifier": {
       "maxLength": 400,
+      "minLength": 1,
       "title": "Identifier",
       "type": "string"
      }
@@ -8891,6 +8980,41 @@
    },
    "agora__modules__frontdesk__router__SettingsIn": {
     "properties": {
+     "ai_answers": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Answers"
+     },
+     "allow_anonymous": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Allow Anonymous"
+     },
+     "approve_first": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approve First"
+     },
      "away": {
       "anyOf": [
        {
@@ -24278,6 +24402,58 @@
     ]
    }
   },
+  "/v1/coldread/me": {
+   "get": {
+    "description": "Do I volunteer, how much have I read, how many readers will I get, may I read more today, is there an AI reader.",
+    "operationId": "me_v1_coldread_me_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Me V1 Coldread Me Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
   "/v1/coldread/readings/{reading_id}/helpful": {
    "post": {
     "operationId": "helpful_v1_coldread_readings__reading_id__helpful_post",
@@ -24343,6 +24519,137 @@
      }
     },
     "summary": "Helpful",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
+  "/v1/coldread/readings/{reading_id}/report": {
+   "post": {
+    "operationId": "report_reading_v1_coldread_readings__reading_id__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "reading_id",
+      "required": true,
+      "schema": {
+       "title": "Reading Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coldread__router__ReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Report Reading V1 Coldread Readings  Reading Id  Report Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Report Reading",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
+  "/v1/coldread/reads/{assignment_id}": {
+   "get": {
+    "description": "The read I opened: its text while my 60 seconds run, then only the questions.",
+    "operationId": "current_read_v1_coldread_reads__assignment_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assignment_id",
+      "required": true,
+      "schema": {
+       "title": "Assignment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Current Read V1 Coldread Reads  Assignment Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Current Read",
     "tags": [
      "coldread"
     ]
@@ -24418,6 +24725,76 @@
     ]
    }
   },
+  "/v1/coldread/reads/{assignment_id}/decline": {
+   "post": {
+    "operationId": "decline_v1_coldread_reads__assignment_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assignment_id",
+      "required": true,
+      "schema": {
+       "title": "Assignment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadDeclineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decline V1 Coldread Reads  Assignment Id  Decline Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
   "/v1/coldread/reads/{assignment_id}/open": {
    "post": {
     "operationId": "open_read_v1_coldread_reads__assignment_id__open_post",
@@ -24488,7 +24865,202 @@
     ]
    }
   },
+  "/v1/coldread/reads/{assignment_id}/report": {
+   "post": {
+    "operationId": "report_abstract_v1_coldread_reads__assignment_id__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assignment_id",
+      "required": true,
+      "schema": {
+       "title": "Assignment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coldread__router__ReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Report Abstract V1 Coldread Reads  Assignment Id  Report Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Report Abstract",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
+  "/v1/coldread/staff/outcomes": {
+   "get": {
+    "description": "Staff: the last 30 days in counts (no ids, no content).",
+    "operationId": "staff_outcomes_v1_coldread_staff_outcomes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Outcomes V1 Coldread Staff Outcomes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Outcomes",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
   "/v1/coldread/submissions": {
+   "get": {
+    "operationId": "my_submissions_v1_coldread_submissions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response My Submissions V1 Coldread Submissions Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Submissions",
+    "tags": [
+     "coldread"
+    ]
+   },
    "post": {
     "operationId": "submit_v1_coldread_submissions_post",
     "parameters": [
@@ -24722,6 +25294,66 @@
      }
     },
     "summary": "Ai Reader",
+    "tags": [
+     "coldread"
+    ]
+   }
+  },
+  "/v1/coldread/submissions/{sub_id}/close": {
+   "post": {
+    "operationId": "close_v1_coldread_submissions__sub_id__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sub_id",
+      "required": true,
+      "schema": {
+       "title": "Sub Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Close V1 Coldread Submissions  Sub Id  Close Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close",
     "tags": [
      "coldread"
     ]
@@ -32907,6 +33539,82 @@
     ]
    }
   },
+  "/v1/frontdesk/asked": {
+   "get": {
+    "description": "The questions I asked at desks, with their answers.",
+    "operationId": "asked_v1_frontdesk_asked_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Asked V1 Frontdesk Asked Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asked",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
   "/v1/frontdesk/desks": {
    "post": {
     "operationId": "create_desk_v1_frontdesk_desks_post",
@@ -33023,6 +33731,65 @@
    }
   },
   "/v1/frontdesk/desks/{desk_id}": {
+   "delete": {
+    "description": "Close the desk for good: its page, notes and questions are deleted.",
+    "operationId": "close_desk_v1_frontdesk_desks__desk_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Close Desk V1 Frontdesk Desks  Desk Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close Desk",
+    "tags": [
+     "frontdesk"
+    ]
+   },
    "get": {
     "operationId": "get_desk_v1_frontdesk_desks__desk_id__get",
     "parameters": [
@@ -33557,6 +34324,77 @@
     ]
    }
   },
+  "/v1/frontdesk/desks/{desk_id}/preview": {
+   "post": {
+    "description": "What a reader would get for this question. Nothing is stored.",
+    "operationId": "preview_v1_frontdesk_desks__desk_id__preview_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__frontdesk__router__AskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Preview V1 Frontdesk Desks  Desk Id  Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
   "/v1/frontdesk/desks/{desk_id}/questions": {
    "get": {
     "operationId": "questions_v1_frontdesk_desks__desk_id__questions_get",
@@ -33577,6 +34415,7 @@
       "schema": {
        "anyOf": [
         {
+         "maxLength": 64,
          "type": "string"
         },
         {
@@ -33584,6 +34423,30 @@
         }
        ],
        "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -33631,6 +34494,75 @@
      }
     },
     "summary": "Questions",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/desks/{desk_id}/questions/{qid}": {
+   "get": {
+    "operationId": "one_question_v1_frontdesk_desks__desk_id__questions__qid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response One Question V1 Frontdesk Desks  Desk Id  Questions  Qid  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One Question",
     "tags": [
      "frontdesk"
     ]
@@ -33715,6 +34647,85 @@
     ]
    }
   },
+  "/v1/frontdesk/desks/{desk_id}/questions/{qid}/approve": {
+   "post": {
+    "operationId": "approve_v1_frontdesk_desks__desk_id__questions__qid__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__frontdesk__router__ApproveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Approve V1 Frontdesk Desks  Desk Id  Questions  Qid  Approve Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
   "/v1/frontdesk/desks/{desk_id}/questions/{qid}/dismiss": {
    "post": {
     "operationId": "dismiss_v1_frontdesk_desks__desk_id__questions__qid__dismiss_post",
@@ -33784,6 +34795,76 @@
     ]
    }
   },
+  "/v1/frontdesk/desks/{desk_id}/questions/{qid}/draft": {
+   "post": {
+    "description": "Ask the AI to draft an answer from all of the desk's notes. Staff only; nothing is sent to the reader.",
+    "operationId": "write_draft_v1_frontdesk_desks__desk_id__questions__qid__draft_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Write Draft V1 Frontdesk Desks  Desk Id  Questions  Qid  Draft Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Write Draft",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
   "/v1/frontdesk/desks/{desk_id}/questions/{qid}/hide": {
    "post": {
     "operationId": "hide_v1_frontdesk_desks__desk_id__questions__qid__hide_post",
@@ -33848,6 +34929,86 @@
      }
     },
     "summary": "Hide",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/desks/{desk_id}/questions/{qid}/ignore-asker": {
+   "post": {
+    "description": "Take no more questions from this reader (or take them again). Who they are is not shown.",
+    "operationId": "ignore_asker_v1_frontdesk_desks__desk_id__questions__qid__ignore_asker_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IgnoreIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Ignore Asker V1 Frontdesk Desks  Desk Id  Questions  Qid  Ignore Asker Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ignore Asker",
     "tags": [
      "frontdesk"
     ]
@@ -33927,6 +35088,85 @@
      }
     },
     "summary": "Publish",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/desks/{desk_id}/questions/{qid}/report": {
+   "post": {
+    "operationId": "report_asker_v1_frontdesk_desks__desk_id__questions__qid__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskerReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Report Asker V1 Frontdesk Desks  Desk Id  Questions  Qid  Report Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Report Asker",
     "tags": [
      "frontdesk"
     ]
@@ -34141,8 +35381,69 @@
     ]
    }
   },
+  "/v1/frontdesk/desks/{desk_id}/staff/accept": {
+   "post": {
+    "operationId": "accept_staff_v1_frontdesk_desks__desk_id__staff_accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "desk_id",
+      "required": true,
+      "schema": {
+       "title": "Desk Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Accept Staff V1 Frontdesk Desks  Desk Id  Staff Accept Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Staff",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
   "/v1/frontdesk/desks/{desk_id}/staff/{user_id}": {
    "delete": {
+    "description": "The owner removes a helper; a helper leaves (or declines the invitation) by naming themselves.",
     "operationId": "remove_staff_v1_frontdesk_desks__desk_id__staff__user_id__delete",
     "parameters": [
      {
@@ -34534,6 +35835,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "X-Asker-Token",
        "type": "string"
       }
@@ -34652,6 +35954,82 @@
      }
     },
     "summary": "Check Question",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/public/{slug}/questions/{qid}/withdraw": {
+   "post": {
+    "description": "The reader takes back a question that is still waiting: it is deleted.",
+    "operationId": "withdraw_question_v1_frontdesk_public__slug__questions__qid__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__frontdesk__router__CheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Question",
     "tags": [
      "frontdesk"
     ]
@@ -34792,6 +36170,58 @@
      }
     },
     "summary": "Staff Desks",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/staff/outcomes": {
+   "get": {
+    "description": "Staff: the last 30 days in counts (no ids, no content).",
+    "operationId": "staff_outcomes_v1_frontdesk_staff_outcomes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Outcomes V1 Frontdesk Staff Outcomes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Outcomes",
     "tags": [
      "frontdesk"
     ]

@@ -24,7 +24,7 @@ def paper_lookup(monkeypatch):
 
     owner: dict[str, str] = {}
     monkeypatch.setattr(integ, "resolve_paper", lambda ident: dict(PAPER) if "abc" in ident else None)
-    monkeypatch.setattr(integ, "works_for", lambda db, uid: [{"doi": DOI}] if owner.get("id") == uid else [])
+    monkeypatch.setattr(integ, "works_for", lambda db, uid: [{"doi": DOI, "unverified": False}] if owner.get("id") == uid else [])
     return owner
 
 

@@ -1,42 +1,53 @@
 # frontdesk (The Front Desk)
 
-One AI desk per paper, run by its author and loaded with the notes the paper left out. Anyone can ask; what the notes
-do not cover goes to the author, whose answer is sent back and can be saved as a note with one tap. Public page per paper.
+One public desk per paper, run by its author with the notes the paper left out. Anyone can ask. By default the author
+answers; an author may let an AI answer from their quotable notes. An answer can be published on the page and kept as a note.
 
-## Flow
-- Create: `POST /v1/frontdesk/desks {identifier}` resolves the paper (`integrations.api.resolve_paper`). Authorship =
-  DOI in the user's `works_for` or the user's ORCID among the paper's authors. Otherwise the desk is
-  `pending_verification` and is not public or askable until a moderator calls `POST /desks/{id}/verify`.
-- Notes: `GET/POST /desks/{id}/notes`, `PATCH/DELETE .../notes/{nid}`. `quotable=false` (default) = private: it never
-  reaches a reader unreviewed. An answer is sent straight to the asker only when it was written from quotable sources
-  alone; when private notes matched and those were not enough, a signed-in asker's question is queued with a draft
-  (written from all notes) for the author to approve (`escalation_reason="private_sources"`), and an anonymous
-  asker's question is queued with no model call on private text. A 7-word verbatim-overlap check stays as a second guard.
-- Ask: `POST /desks/{id}/ask` (signed-in human) and `POST /public/{slug}/ask` (anonymous allowed; anonymous gets an
-  `asker_token`, poll `GET /public/{slug}/questions/{qid}` with header `X-Asker-Token`, or `POST /public/{slug}/questions/{qid}/check {asker_token}` from a browser, since CORS does not allow the custom header). Retrieval = abstract + top notes
-  above `AGORA_FRONTDESK_MIN_SIM` (default 0.18). Nothing retrieved: no LLM call, straight to the author. The LLM
-  (`agents.api.ask_llm`, charged to the owner; the gateway is the only model path) must output
-  `CONFIDENCE: high|medium|low|none` and cite `[N1]`/`[A]`; no valid citation, low or none, owner budget exhausted, or a
-  private-note leak all escalate. Question and notes travel only in `messages`, wrapped as untrusted.
-- Rate limits (`moderation.api.allow_action`): signed-in 20/h per user; anonymous 8/h per IP hash and 40/h per desk;
-  200/h per desk overall. Text goes through `check_text`.
-- Queue: `GET /desks/{id}/questions?status=`, `POST .../questions/{qid}/answer {text, save_as_note, note_title, quotable,
-  publish}`, `.../save-note`, `.../publish`, `.../dismiss`. States: escalated, resolved, answered, dismissed, hidden.
-  Notifies owner + staff with kind `frontdesk.question` (answers to members: `frontdesk.answer`). Settings
-  `PATCH /desks/{id} {away, away_message, digest: instant|daily}`; `POST /desks/{id}/digest/send`; leaving away mode flushes
-  one digest. `queue.send_due_digests(db)` is the scheduler hook (no scheduler wired).
-- Staff (co-authors): `POST/DELETE /desks/{id}/staff`; staff manage notes and the queue; only the owner changes settings.
-- Public: `GET /public/{slug}` (no auth; `Cache-Control: public, max-age=60, s-maxage=300`; 404 is `no-store`). Shows
-  paper metadata, owner name, AI label, published top questions, join call. Slug = `doi-10-1234-abc` / `arxiv-2101-00001`.
-- Stats: `GET /desks/{id}/stats`. Abuse: `POST /public/{slug}/report` (signed-in; goes to `moderation.api.report`, kind
-  other, target `frontdesk:desk:<id>` or `frontdesk:question:<id>`); moderators: `/desks/{id}/takedown|restore|verify`,
-  `/desks/{id}/questions/{qid}/hide`; lists: `GET /staff/desks?show=unverified|reported|taken_down`, `GET /staff/questions`.
-- Every desk answer carries `label` (AI) and `desk_owner.display_name`.
+Files: `service.py` desks, settings, helpers; `notes.py`; `asking.py` the reader's side; `answering.py` the AI; `queue.py`
+the author's side; `staffside.py` reports, moderators, outcomes.
 
-## api.py
-`desk_for_paper(db, identifier) -> dict | None`, `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`.
-Handler: `user.deleted` deletes the user's desks, notes and questions and detaches them elsewhere.
+## How it works
+- **Open** `POST /v1/frontdesk/desks {identifier, ai_answers=false}`. Authorship is proven by a DOI among the member's works
+  that is NOT `unverified` (tied to their signed-in ORCID iD), or their ORCID iD among the paper's authors. Otherwise the desk
+  is `pending_verification` (no page, no questions) until a moderator verifies it. A proven author replaces an unproven claim
+  (`superseded`; the claimant keeps their notes, the author never sees them). Calling it again re-checks a pending desk.
+- **Notes** are private by default. A private note is seen by the desk's staff only. No reader-facing path loads, ranks,
+  counts or compares against private notes, so answers, status, messages, citations and model calls are the same with and
+  without them (tests/frontdesk/test_private_notes.py).
+- **Ask** `POST /public/{slug}/ask` (visitors get an `asker_token`) or `POST /desks/{id}/ask`. The question is stored as waiting
+  and committed before any model call: a slow or failing model cannot lose it. With AI on, the model sees the abstract and
+  quotable notes, must state its confidence and cite; anything else goes to the author. The reply carries `similar` published answers.
+- **People-only mode** (the default, and whenever `agents` is off or production has no model key): every question goes to
+  the author, no model call. `ai_answers` in the page says which mode a reader is in.
+- **Approval**: with AI on, the first `approve_first` (0-50, default 5) confident answers wait as drafts
+  (`escalation_reason="needs_approval"`); `POST .../approve` sends one as it stands. After that many the AI answers directly.
+- **Drafts on request** `POST .../questions/{qid}/draft`: staff ask the AI to draft from all notes. Private notes are sent as
+  `confidential` (refused unless the operator confirmed a zero-retention provider; then only quotable notes are used).
+  `repeats_private_note` warns about word-for-word overlap. Only a person sends it.
+- **Answer** `.../answer {text, save_as_note, note_title, quotable, publish, replace}`; `replace` corrects an earlier answer, the
+  AI's too. `.../publish`, `.../save-note`, `.../dismiss`, `.../ignore-asker` (no more questions from this member, without
+  learning who), `.../report` (moderators get the text and the account). States: escalated, answered, resolved, dismissed, hidden.
+- **Labels**: "AI answer...", "Written by AI..., checked by the author.", "Answered by the author". Staff never see who asked.
+- **Helpers** `POST/DELETE /desks/{id}/staff`, `POST .../staff/accept`: invited, see nothing but the paper until they accept, and may leave.
+- **Settings** `PATCH /desks/{id}`: away, away_message, digest (instant|daily), ai_answers, approve_first, allow_anonymous. `DELETE` closes the desk.
+- **Readers** `GET /asked` (mine, on all desks), `GET|POST /public/{slug}/questions/{qid}[/check]`, `POST .../withdraw`, `POST /public/{slug}/report`.
+- **Others for staff of the desk** `GET /desks/mine`, `/desks/{id}`, `/questions?status=&limit=&offset=`, `/questions/{qid}`, `/stats`, `POST /preview`, `/digest/send`.
+- **Moderators** `GET /staff/desks`, `/staff/questions`, `/staff/outcomes` (counts only); `POST /desks/{id}/verify|takedown|restore`,
+  `/questions/{qid}/hide`. Not for a desk they run.
+
+## Limits and privacy
+Signed-in 20 questions/h; visitors 8/h per address and 40/h per desk; 200/h per desk; 150 AI tries/day per desk; 60 drafts/h; 20 new
+desks, 20 invitations and 20 reports a day. An address is only a rate-limit key: keyed, changed daily, IPv6 by /64, purged with
+the rate-limit rows, never stored with a question. Blocks, the younger-member rule and "ignored" give a reader one same answer. A desk
+whose owner is banned, deactivated or deleted has no page. The page is cached for 60 s, everything else is `no-store`.
+Alerts name the paper, never the question.
+
+## Events, jobs, api.py
+Notifies `frontdesk.question`, `.answer`, `.helper`, `.desk`. Job `frontdesk.send_due_digests` (hourly): daily digests, and
+questions no alert announced (at most 6 instant alerts an hour per desk). Consumes `user.deleted`.
+`desk_for_paper(db, identifier) -> dict | None`, `export_user_data`, `delete_user_data` (questions a member asked are deleted;
+published ones stay without a link to them). Setting: `AGORA_FRONTDESK_MIN_SIM` (default 0.18, above the model's floor for unrelated texts).
 
 ## Not built
-Voice interview of the author, "author approves the first N answers", per-note embeddings refresh job, web/mobile UI.
-Anonymous askers cannot be notified (poll with token only).
+A voice interview of the author. Visitors without an account cannot be notified (they check back in the same browser).
+Answer quality and MIN_SIM are untested with a real model.
