@@ -1,6 +1,6 @@
 // Favor Loops live walk: three members whose offers and needs close a circle, the nightly search, accept by all,
 // notes, every part confirmed, thank-yous in Assists; then a decline and a step-out. See lib.mjs for env.
-import { DESK, PHONE, RUN, fits, start } from "./lib.mjs";
+import { PHONE, RUN, fits, start } from "./lib.mjs";
 
 const { member, step, finish } = await start("favor-loops");
 const SHOTS = process.env.AGORA_LIVE_WEB_SHOTS;
@@ -12,7 +12,6 @@ const all = [ada, bea, cy];
 const names = {};
 const shot = async (m, label) => { if (SHOTS) await m.page.screenshot({ path: `${SHOTS}/fl-${label}.png`, fullPage: true }); };
 const check = (ok, why) => { if (!ok) throw new Error(why); };
-const main = (m) => m.page.locator("main");
 const mark = (round, i) => `favor-loops ${RUN} r${round}-${i}`;
 const KINDS = ["Code review", "Proofreading", "Computing time"];
 const HELP = ["Python script review", "Grant abstract proofreading", "Cluster hours for a simulation"];
