@@ -232,6 +232,6 @@ def download(purchase_id: str, p: Human, db: DB) -> FileResponse:
 
 
 @router.post("/purchases/{purchase_id}/received")
-def received(purchase_id: str, p: Human, db: DB) -> dict:
+def received(purchase_id: str, p: AdultHuman, db: DB) -> dict:
     """Buyer: the file opened and its checksum matched on their device."""
     return service.to_dict(db, service.mark_received(db, purchase_id, p.user_id), p.user_id)

@@ -47,14 +47,14 @@ def test_a_broken_block_check_is_an_error_not_a_pass(db, make_user, monkeypatch)
     from agora.modules.agents import approvals, personal
     from agora.modules.assists import service as assists
     from agora.modules.moderation import api as moderation
-    from agora.modules.tickles import service as tickles
+    from agora.modules.tickles import access as tickles
 
     a, b = make_user("A"), make_user("B")
     monkeypatch.setattr(moderation, "is_blocked", _boom)
     monkeypatch.setattr(moderation, "check_text", _boom)
     for call in (lambda: personal._blocked(db, a.id, b.id), lambda: approvals._blocked(db, a.id, b.id),
                  lambda: assists._blocked(db, a.id, b.id), lambda: approvals.screen_text("hello there"),
-                 lambda: tickles._check_text("hello there")):
+                 lambda: tickles.check_text("hello there")):
         with pytest.raises(RuntimeError):
             call()
-    assert tickles._blocked(db, a.id, b.id) is True  # this one answers "blocked" instead of raising: also closed
+    assert tickles.blocked(db, a.id, b.id) is True  # this one answers "blocked" instead of raising: also closed
