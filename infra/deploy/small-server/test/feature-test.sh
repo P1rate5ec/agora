@@ -134,6 +134,10 @@ check "  not empty" grep -q '^AGORA_VAULT_KEY=.\{40,\}' "$envs/api-transitional.
 key="$(grep '^AGORA_VAULT_KEY=' "$envs/api-transitional.env")"; feature keys vault
 check "  and never replaces it" test "$key" = "$(grep '^AGORA_VAULT_KEY=' "$envs/api-transitional.env")"
 
+mkdir -p "$work/new/env"; cp -r "$src/../../scripts" "$work/new/"; cp "$src/../../.env.example" "$work/new/"; cp "$src"/../../env/*.example "$work/new/env/"
+(cd "$work/new" && ./scripts/gen-secrets.sh >"$work/out" 2>&1)
+check "a new server: one value for a key that several files have" test "$(cat "$work/new"/env/*.env | grep '^AGORA_HOUSEEXAM_MASTER_KEY=..' | sort -u | wc -l)" -eq 1
+
 renew
 check "unknown feature: refuses" refused on nosuch
 check "  nothing changed" untouched
