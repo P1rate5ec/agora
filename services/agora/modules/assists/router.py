@@ -31,7 +31,7 @@ class GiveIn(BaseModel):
     link: str | None = Field(default=None, max_length=500)
 
 
-class EditIn(BaseModel):
+class AssistEditIn(BaseModel):
     text: str = Field(max_length=2000)
     context_kind: str | None = Field(None, max_length=CODE)
     link: str | None = Field(default=None, max_length=500)
@@ -47,7 +47,7 @@ class VisibleIn(BaseModel):
     visible: bool
 
 
-class CheckIn(BaseModel):
+class AssistCheckIn(BaseModel):
     text: str = Field(max_length=2000)
 
 
@@ -90,7 +90,7 @@ def profile_summary(user_id: str, limit: Limit = views.RECENT, offset: Offset = 
 
 
 @router.patch("/{assist_id}")
-def edit(assist_id: str, body: EditIn, p: Principal = Depends(require_member_human),
+def edit(assist_id: str, body: AssistEditIn, p: Principal = Depends(require_member_human),
          db: Session = Depends(get_db)) -> dict:
     return views.one(db, svc.edit(db, assist_id, p.user_id, body.text, body.context_kind, body.link), p.user_id)
 
@@ -122,6 +122,6 @@ def verify(assist_id: str, p: Principal = Depends(get_principal), db: Session = 
 
 
 @router.post("/{assist_id}/check")
-def check(assist_id: str, body: CheckIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+def check(assist_id: str, body: AssistCheckIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     """Is a pasted copy of the thank-you the same as the sealed one?"""
     return {"matches": proof.matches(svc.readable(db, assist_id, p.user_id), body.text)}

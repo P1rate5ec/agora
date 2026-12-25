@@ -212,6 +212,7 @@ def readable(db: Session, assist_id: str, viewer_id: str) -> Assist:
             return a
         if a.context_kind not in rules.PRIVATE_KINDS \
                 and any(r.id == a.id for r in views.shown_on_profile(db, a.receiver_id, viewer_id)) \
+                and a.receiver_id in safety.reachable(db, {a.receiver_id}) \
                 and not safety.is_blocked(db, viewer_id, a.receiver_id):
             return a
     raise NotFound("assist not found")

@@ -255,3 +255,13 @@ def test_lists_are_paged(client, db, make_user):
     rest = client.get("/v1/assists/received?limit=2&offset=2", headers=auth(b)).json()
     assert len(first) == 2 and len(rest) == 1 and rest[0]["id"] not in {r["id"] for r in first}
     assert client.get("/v1/assists/received?limit=1000", headers=auth(b)).status_code == 422
+
+
+def test_proof_of_a_gone_receiver_is_closed_to_others(client, db, make_user):
+    a, b, c = make_user(), make_user(), make_user()
+    aid = post(client, a, b).json()["id"]
+    accept(client, aid, b)
+    b.status = "banned"
+    db.commit()
+    assert client.get(f"/v1/assists/{aid}/verify", headers=auth(c)).status_code == 404
+    assert client.get(f"/v1/assists/{aid}/verify", headers=auth(a)).status_code == 200

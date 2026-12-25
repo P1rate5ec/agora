@@ -62,4 +62,5 @@ def test_accept_and_withdraw_at_once_only_one_wins(db, make_user):
         db.commit()
         codes = together([lambda s, i=aid, u=b.id: service.respond(s, i, u, True),
                           lambda s, i=aid, u=a.id: service.withdraw(s, i, u)])
-        assert sorted(codes)[0] == 200 and sorted(codes)[1] in (404, 409)
+        won, lost = sorted(codes)
+        assert won == 200 and lost in (404, 409)
