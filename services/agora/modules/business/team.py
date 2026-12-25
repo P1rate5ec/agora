@@ -89,7 +89,7 @@ def invite_link(db: Session, slug: str, by: str, role: str = "member") -> tuple[
 
 def _by_code(db: Session, code: str) -> tuple[BusinessSeat, BusinessOrg]:
     seat = db.execute(select(BusinessSeat).where(BusinessSeat.code_hash == _hash(code))
-                      .with_for_update()).scalar_one_or_none() if code else None
+                      .execution_options(populate_existing=True)).scalar_one_or_none() if code else None
     org = db.get(BusinessOrg, seat.org_id) if seat else None
     if seat is None or seat.user_id or _expired(seat) or org is None or org.status != "active":
         raise NotFound("this invite link is not valid any more; ask for a new one")
@@ -124,8 +124,9 @@ def _within_plan(db: Session, org: BusinessOrg) -> None:
 
 
 def redeem(db: Session, code: str, user_id: str) -> dict[str, Any]:
-    seat, org = _by_code(db, code)
-    org = lock_org(db, org.id) or org
+    _seat, org = _by_code(db, code)
+    lock_org(db, org.id)  # always the organisation first: whoever changes the team holds this same lock
+    seat, org = _by_code(db, code)  # used or cancelled while we waited
     _within_plan(db, org)
     if db.scalar(select(BusinessSeat.id).where(BusinessSeat.org_id == org.id, BusinessSeat.user_id == user_id)):
         raise Conflict("you already have a seat or an invite in this organisation")
@@ -142,6 +143,9 @@ def answer(db: Session, seat_id: str, user_id: str, accept: bool) -> dict[str, A
     if accept:
         org = S.get_org(db, seat.org_id)
         org = lock_org(db, org.id) or org
+        seat = db.get(BusinessSeat, seat_id, populate_existing=True)  # taken back while we waited
+        if seat is None:
+            raise NotFound("invite not found")
         if not seat.accepted:
             _within_plan(db, org)
         _joined(db, seat)
@@ -150,6 +154,7 @@ def answer(db: Session, seat_id: str, user_id: str, accept: bool) -> dict[str, A
     if seat.role == "owner":
         raise BadRequest("owners transfer ownership before leaving")
     if seat.role == "admin" and seat.accepted:
+        lock_org(db, seat.org_id)
         _cancel_links(db, seat.org_id)
     db.delete(seat)
     db.flush()
@@ -179,6 +184,7 @@ def _seat(db: Session, org: BusinessOrg, seat_id: str) -> BusinessSeat:
 
 def set_role(db: Session, slug: str, by: str, seat_id: str, role: str) -> BusinessSeat:
     org = S.seat_org(db, slug, by)
+    lock_org(db, org.id)
     if S.require_seat(db, org.id, by).role != "owner":
         raise Forbidden("only the owner can change roles")
     seat = _seat(db, org, seat_id)
@@ -194,6 +200,7 @@ def set_role(db: Session, slug: str, by: str, seat_id: str, role: str) -> Busine
 def remove(db: Session, slug: str, by: str, seat_id: str) -> None:
     """Remove a colleague or an unused invite, or leave. Access ends at once."""
     org = S.seat_org(db, slug, by, active=False)
+    lock_org(db, org.id)
     mine = S.require_seat(db, org.id, by)
     seat = _seat(db, org, seat_id)
     if seat.role == "owner":

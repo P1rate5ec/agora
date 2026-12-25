@@ -115,7 +115,7 @@ def _respondents(db, make_user, sid: str, n: int) -> list[str]:
     for i in range(n):
         u = make_user(f"r{i}", created_at=utcnow() - timedelta(days=30))
         surveys.set_prefs(db, u.id, True, [])
-        db.add(SurveyStart(survey_id=sid, respondent_tag=surveys.tag_for(survey, u.id),
+        db.add(SurveyStart(survey_id=sid, respondent_tag=surveys.tag_for(survey, u.id, "start"),
                            started_at=utcnow() - timedelta(minutes=5)))
         ids.append(u.id)
     db.commit()
