@@ -52,10 +52,12 @@ export async function start(name) {
       }
     };
     m.api = async (method, path, body) => {
-      const r = await fetch(`${API}/v1${path}`, {
+      const ask = () => fetch(`${API}/v1${path}`, {
         method, headers: { authorization: `Bearer dev:${id}`, "content-type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
       });
+      let r = await ask();
+      for (let n = 0; r.status === 429 && n < 4; n += 1) { await page.waitForTimeout(20000); r = await ask(); }
       return { status: r.status, body: await r.json().catch(() => null) };
     };
     return m;
@@ -95,4 +97,13 @@ export async function pick(scope, label, option) {
   const page = scope.page?.() ?? scope;
   await scope.getByRole("combobox", { name: label }).click();
   await page.getByRole("option", { name: option }).first().click();
+}
+
+/** The test payment provider says that this checkout (the answer of POST .../checkout) was paid. Dev servers only. */
+export async function payTest(checkout) {
+  const { createHmac } = await import("node:crypto");
+  const ref = `fake_cs_${checkout.checkout_id}`;
+  const body = JSON.stringify({ id: `evt_paid_${ref}`, kind: "paid", ref, checkout_id: checkout.checkout_id, amount_minor: checkout.amount_minor, currency: checkout.currency });
+  const r = await fetch(`${API}/v1/payments/webhooks/fake`, { method: "POST", body, headers: { "x-fake-signature": createHmac("sha256", "fake-webhook-secret").update(body).digest("hex") } });
+  if (!r.ok) throw new Error(`test payment refused: ${r.status} ${await r.text()}`);
 }
