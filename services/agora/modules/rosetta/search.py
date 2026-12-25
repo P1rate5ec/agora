@@ -5,11 +5,35 @@ Field exclusion is also applied client-side in `service`, so a wrong server filt
 """
 from __future__ import annotations
 
+import os
+import re
 from typing import Any, Protocol
 
 import httpx
 
-UA = "Agora/0.1 (research collaboration app; mailto:ops@agora.invalid)"
+_EMAIL = re.compile(r"^[^@\s<>\"']+@[^@\s<>\"']+\.[A-Za-z]{2,}$")
+_PLACEHOLDER_DOMAINS = (".invalid", ".example", ".test", ".localhost", "@example.com", "@example.org", "@example.net")
+
+
+def _contact() -> str:
+    """The operator's contact address (the same setting the integrations module uses). Placeholders are never sent."""
+    v = os.environ.get("AGORA_INTEGRATIONS_CONTACT_EMAIL", "").strip()
+    return v if _EMAIL.match(v) and not v.lower().endswith(_PLACEHOLDER_DOMAINS) else ""
+
+
+def user_agent() -> str:
+    c = _contact()
+    return "Agora/0.1 (research collaboration app" + (f"; mailto:{c})" if c else ")")
+
+
+def _auth_params() -> dict[str, str]:
+    out = {}
+    key = os.environ.get("AGORA_INTEGRATIONS_OPENALEX_API_KEY", "").strip()
+    if key:
+        out["api_key"] = key
+    if _contact():
+        out["mailto"] = _contact()
+    return out
 
 
 class WorksSearch(Protocol):
@@ -28,11 +52,12 @@ def _abstract(inv: dict[str, list[int]] | None) -> str:
 
 class OpenAlexSearch:
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
-        self._http = httpx.Client(base_url="https://api.openalex.org", transport=transport, timeout=15.0,
-                                  headers={"User-Agent": UA})
+        self._http = httpx.Client(base_url="https://api.openalex.org", transport=transport, timeout=8.0,
+                                  headers={"User-Agent": user_agent()})
 
     def search(self, query: str, exclude_fields: list[str], limit: int = 10) -> list[dict[str, Any]]:
-        r = self._http.get("/works", params={"search": query[:300], "per-page": min(limit * 2, 50)})
+        r = self._http.get("/works", params={**_auth_params(), "search": query[:300],
+                                             "per-page": min(limit * 2, 50)})
         r.raise_for_status()
         out = []
         for w in r.json().get("results", []):
@@ -50,6 +75,8 @@ class OpenAlexSearch:
 
 class FakeSearch:
     """Returns canned works for any query (or per-query via `by_query`); records the calls."""
+
+    offline = False  # True only for the stand-in used when no real search is configured
 
     def __init__(self, works: list[dict[str, Any]] | None = None, by_query: dict[str, list[dict[str, Any]]] | None = None):
         self.works = works or []
@@ -74,7 +101,9 @@ def client_from_settings() -> WorksSearch:
     if name == "openalex" or (name == "auto" and s.integrations_live.strip() == "1"):
         return OpenAlexSearch()
     if name in ("auto", "fake"):
-        return FakeSearch()
+        fake = FakeSearch()
+        fake.offline = name == "auto"
+        return fake
     raise LookupError(f"unknown AGORA_ROSETTA_SEARCH {name!r} (auto | openalex | fake)")
 
 
@@ -83,6 +112,11 @@ def get_client() -> WorksSearch:
     if _client is None:
         _client = client_from_settings()
     return _client
+
+
+def available() -> bool:
+    """False when no literature search is configured: the member is told, never shown an empty report as a result."""
+    return not getattr(get_client(), "offline", False)
 
 
 def set_client(client: WorksSearch | None) -> None:

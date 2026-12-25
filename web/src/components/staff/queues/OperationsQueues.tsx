@@ -1,6 +1,7 @@
 "use client";
 // Staff queues that keep a feature running: payment messages, journals, labs, model comparisons, AI limits, servers for
 // workspaces, and jobs that can be started by hand. Mostly for admins; the server refuses everyone else.
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
 import { money } from "@/components/escrow/DealCard";
@@ -47,11 +48,11 @@ export function JournalQueue() {
       {(d) => (
         <StaffRows label="Journals">
           {d.map((j) => (
-            <StaffRow key={j.id} label={j.name} title={<strong>{j.name}</strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
+            <StaffRow key={j.id} label={j.name} title={<strong><Link href={`/publishing/journals/${encodeURIComponent(j.id)}`}>{j.name}</Link></strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
               actions={<>
-                <StaffAction label="Add to board" name={`Add to board of ${j.name}`} title={`Add someone to the board of ${j.name}?`} confirm="Add" effect={<p>Their membership shows on the journal&apos;s page. Ask them first.</p>}
+                <StaffAction label="Invite to board" name={`Invite to board of ${j.name}`} title={`Invite someone to the board of ${j.name}?`} confirm="Invite" effect={<p>They get a message and are listed on the journal&apos;s page only after they say yes.</p>}
                   fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "role", label: "Role", options: BOARD, required: true }]}
-                  run={async (v) => { await staffQueues.addBoard(j.id, v.user!, v.role!); return "Added to the board."; }} onDone={q.reload} />
+                  run={async (v) => { await staffQueues.addBoard(j.id, v.user!, v.role!); return "Invitation sent."; }} onDone={q.reload} />
                 {j.status !== "active" && <StaffAction label="Activate" name={`Activate ${j.name}`} title={`Activate ${j.name}?`} confirm="Activate" primary disabled={j.activation_problems.length > 0} effect={<p>The journal opens to submissions. This cannot be undone here.</p>}
                   fields={[{ name: "issn", label: "ISSN", maxLength: 9, hint: "Leave empty until one is assigned." }]} run={async (v) => { await staffQueues.activateJournal(j.id, v.issn ?? ""); return "The journal is open."; }} onDone={q.reload} />}
               </>}>
@@ -85,28 +86,60 @@ export function LabQueue() {
   );
 }
 
+const KEEPS = { name: "keeps", label: "Does the maker keep or train on questions?", required: true, options: [{ value: "yes", label: "Yes, or not sure (it will get no questions)" }, { value: "no", label: "No, their terms say so" }] };
+const NAMES = [{ name: "label", label: "Name", required: true, maxLength: 120 }, { name: "vendor", label: "Maker", required: true, maxLength: 120 },
+  { name: "domains", label: "The maker's e-mail domains", maxLength: 500, hint: "Separate with commas. People with such an address never judge this model." }];
+const domainsOf = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const COLLECTION = { queued: "collecting", done: "done", failed: "no answers" } as const;
+
 export function VerdictQueue() {
   const q = useStaffList(staffQueues.verdictModels);
   return (
     <>
       <StaffPanel title="Models compared" role="admin" state={q} isEmpty={(d) => d.models.length === 0} empty="No model takes part yet." note="Questions go only to models whose maker keeps nothing and trains on nothing."
         actions={<>
-          <StaffAction label="Add a model" title="Add a model?" confirm="Add" effect={<p>From the next collection on it answers every live question. Each answer uses paid AI calls.</p>}
-            fields={[{ name: "label", label: "Name", required: true, maxLength: 120 }, { name: "vendor", label: "Maker", required: true, maxLength: 120 },
-              { name: "provider", label: "Runs through", required: true, initial: "builtin:standard", hint: "builtin:<tier> or llm:<tier>." },
-              { name: "keeps", label: "Does the maker keep or train on questions?", required: true, options: [{ value: "yes", label: "Yes, or not sure (it will get no questions)" }, { value: "no", label: "No, their terms say so" }] }]}
-            run={async (v) => { await staffQueues.addVerdictModel({ label: v.label!, vendor: v.vendor!, provider: v.provider!, zero_retention: v.keeps === "no" }); return "Added."; }} onDone={q.reload} />
+          <StaffAction label="Add a model" title="Add a model?" confirm="Add" effect={<p>From the next collection on it answers every live question. Each answer uses paid AI calls. Name the model that Agora&rsquo;s own AI really uses at this level.</p>}
+            fields={[...NAMES, { name: "provider", label: "Runs through", required: true, initial: "builtin:standard", options: [{ value: "builtin:fast", label: "Agora's AI, fast" }, { value: "builtin:standard", label: "Agora's AI, standard" }, { value: "builtin:deep", label: "Agora's AI, most careful" }] }, KEEPS]}
+            run={async (v) => { await staffQueues.addVerdictModel({ label: v.label!, vendor: v.vendor!, vendor_domains: domainsOf(v.domains), provider: v.provider!, zero_retention: v.keeps === "no" }); return "Added."; }} onDone={q.reload} />
+          <StaffAction label="Connect a maker's API" title="Connect a model through its maker's API?" confirm="Connect" effect={<p>From the next collection on, live questions are sent to this address with your key. The maker bills that key.</p>}
+            fields={[...NAMES, { name: "base_url", label: "Web address", required: true, maxLength: 300, hint: "Starts with https://" }, { name: "model_name", label: "The maker's name for the model", required: true, maxLength: 120 },
+              { name: "api_style", label: "How it is called", required: true, options: [{ value: "openai", label: "OpenAI style (most makers)" }, { value: "anthropic", label: "Anthropic style" }] },
+              { name: "api_key", label: "Access key", required: true, maxLength: 200, secret: true, hint: "Stored encrypted and never shown again." }, KEEPS]}
+            run={async (v) => { await staffQueues.addVerdictModel({ label: v.label!, vendor: v.vendor!, vendor_domains: domainsOf(v.domains), provider: "endpoint", zero_retention: v.keeps === "no", base_url: v.base_url!, model_name: v.model_name!, api_style: v.api_style as "openai" | "anthropic", api_key: v.api_key! }); return "Connected."; }} onDone={q.reload} />
           <StaffAction label="Retire old questions" title="Retire questions past their date?" confirm="Retire" effect={<p>Questions past their end date leave the comparison. Votes already given stay counted.</p>}
             run={async () => `${(await staffQueues.rotateVerdicts()).retired} questions retired.`} onDone={q.reload} />
         </>}>
-        {(d) => <StaffRows label="Models compared">{d.models.map((m) => <StaffRow key={m.id} title={<strong>{m.label}</strong>} meta={<>{m.vendor} · {m.zero_retention ? "keeps nothing" : "gets no questions"}{!m.active && " · paused"}</>} />)}</StaffRows>}
+        {(d) => (
+          <StaffRows label="Models compared">
+            {d.models.map((m) => (
+              <StaffRow key={m.id} title={<strong>{m.label}</strong>} meta={<>{m.vendor} · {m.zero_retention ? "keeps nothing" : "gets no questions"}{!m.active && " · paused"}</>}
+                actions={<>
+                  <StaffAction label={m.active ? "Pause" : "Resume"} name={`${m.active ? "Pause" : "Resume"} ${m.label}`} title={`${m.active ? "Pause" : "Resume"} ${m.label}?`} confirm={m.active ? "Pause" : "Resume"}
+                    effect={<p>{m.active ? "It leaves the ranking at the next daily update and gets no more questions. Votes are kept." : "It takes part again, with the votes it already has."}</p>}
+                    run={async () => { await staffQueues.changeVerdictModel(m.id, { active: !m.active }); return m.active ? "Paused." : "Taking part again."; }} onDone={q.reload} />
+                  <StaffAction label="Correct terms" name={`Correct terms of ${m.label}`} title={`What do the maker's terms for ${m.label} say?`} confirm="Save" fields={[{ ...KEEPS, initial: m.zero_retention ? "no" : "yes" }]}
+                    effect={<p>Only a model whose maker keeps nothing and trains on nothing gets questions.</p>}
+                    run={async (v) => { await staffQueues.changeVerdictModel(m.id, { zero_retention: v.keeps === "no" }); return "Saved."; }} onDone={q.reload} />
+                </>}>
+                {m.problem && <p className="small staff-row-text">Cannot answer now: {m.problem}.</p>}
+              </StaffRow>
+            ))}
+          </StaffRows>
+        )}
       </StaffPanel>
       <StaffPanel title="Live questions by field" role="admin" state={q} isEmpty={(d) => d.fields.length === 0} empty="No live question.">
         {(d) => (
           <StaffRows label="Live questions by field">
-            {d.fields.map((f) => <StaffRow key={f.field} title={f.field} meta={<>{f.active_questions} live</>}
-              actions={<StaffAction label="Collect answers" name={`Collect answers for ${f.field}`} title={`Collect answers for ${f.field}?`} confirm="Collect" effect={<p>Every model that keeps nothing answers the questions of this field it has not answered yet. This uses paid AI calls.</p>}
-                run={async () => `${(await staffQueues.collectVerdicts(f.field)).answers_created} answers collected.`} onDone={q.reload} />} />)}
+            {d.fields.map((f) => {
+              const last = d.collections?.find((c) => c.field === f.field);
+              return (
+                <StaffRow key={f.field} title={f.field} meta={<>{f.active_questions} live{last && <> · last collection {timeAgo(last.created_at)}: {COLLECTION[last.status]}, {last.answers} answers</>}</>}
+                  actions={<StaffAction label="Collect answers" name={`Collect answers for ${f.field}`} title={`Collect answers for ${f.field}?`} confirm="Collect" effect={<p>Every model that keeps nothing answers the questions of this field it has not answered yet. This uses paid AI calls.</p>}
+                    run={async () => { const r = await staffQueues.collectVerdicts(f.field); return `${r.queued ? `${r.queued} answers are being collected in the background.` : `${r.answers_created} answers collected.`}${r.problems?.length ? ` Cannot answer: ${r.problems.join("; ")}.` : ""}`; }} onDone={q.reload} />}>
+                  {last?.note && <p className="small staff-row-text">{last.note}</p>}
+                </StaffRow>
+              );
+            })}
           </StaffRows>
         )}
       </StaffPanel>
