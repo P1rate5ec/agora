@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { errorText } from "@/components/settleit/parts";
 
 /** Run one button action: busy while it runs, the server's plain message if it fails, a note if it worked. */
 export function useAction() {
@@ -15,7 +16,7 @@ export function useAction() {
       if (done) setNote(done);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(errorText(e));
       return false;
     } finally {
       setBusy(false);

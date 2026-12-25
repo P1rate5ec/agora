@@ -67,7 +67,7 @@ describe("Answering", () => {
   it("needs opt-in, then consent; records anonymously and lets the member withdraw", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<AnswerTab />);
-    expect(await screen.findByText("No surveys for you right now.")).toBeInTheDocument();
+    expect(await screen.findByText(/Tick the first box above/)).toBeInTheDocument();
     await user.click(screen.getByLabelText(/Show me Agora-wide surveys/));
     await user.click(screen.getByRole("button", { name: "Save" }));
     const link = await screen.findByRole("link", { name: "How do you share negative results?" });
@@ -85,6 +85,7 @@ describe("Answering", () => {
     expect(await screen.findByText(/recorded anonymously/)).toBeInTheDocument();
     expect(answer).toHaveBeenCalledWith(s.id, true, { q1: "Tried, rejected", q2: 4 });
     await user.click(screen.getByRole("button", { name: "Withdraw my answers" }));
+    await user.click(screen.getByRole("button", { name: "Withdraw" }));
     expect(await screen.findByText(/withdrawn and deleted/)).toBeInTheDocument();
   });
 });
@@ -93,13 +94,24 @@ describe("Results", () => {
   it("shows nothing below the minimum and hides small cells", () => {
     const { rerender } = render(<ResultsView results={{ survey_id: "s", status: "live", min_k: 10, released: false, message: "Results appear once at least 10 people have answered" }} />);
     expect(screen.getByText(/at least 10 people/)).toBeInTheDocument();
-    rerender(<ResultsView results={{ survey_id: "s", status: "live", min_k: 10, released: true, responses: 10, updates_in_batches_of: 5, questions: [
+    rerender(<ResultsView results={{ survey_id: "s", status: "live", min_k: 10, released: true, responses: 10, updates_in_batches_of: 10, questions: [
       { id: "q1", type: "single", text: "Pick", answered: 10, options: [{ option: "A", count: 8 }, { option: "B", count: null, label: "fewer than 3" }, { option: "C", count: 0 }] },
       { id: "q2", type: "number", text: "Age", answered: 10, mean: 41.2, median: 40, q1: 33, q3: 50 },
     ] }} />);
     expect(screen.getAllByText("fewer than 3")[0]).toBeInTheDocument();
-    expect(screen.getByText(/batches of 5/)).toBeInTheDocument();
+    expect(screen.getByText(/join 10 or more at a time/)).toBeInTheDocument();
     expect(screen.getByText("33 to 50")).toBeInTheDocument();
+  });
+
+  it("shows near agreement as a filled bar with its own words, and never a number everyone gave", () => {
+    const { container } = render(<ResultsView results={{ survey_id: "s", status: "closed", min_k: 5, released: true, responses: 20, updates_in_batches_of: null, questions: [
+      { id: "q1", type: "single", text: "Pick", answered: 20, options: [{ option: "A", count: null, label: "18 or more" }, { option: "B", count: null, label: "fewer than 3" }] },
+      { id: "q2", type: "number", text: "Hours", answered: 20, agreed: true },
+      { id: "q3", type: "single", text: "Skipped", answered: 0, withheld: true, options: [{ option: "A", count: 0 }] },
+    ] }} />);
+    expect([...container.querySelectorAll<HTMLElement>(".progress > div")].map((d) => d.style.width)).toEqual(["90%", "0%"]);
+    expect(screen.getByText(/gave the same number/)).toBeInTheDocument();
+    expect(screen.getByText(/are held back: fewer than 5/)).toBeInTheDocument();
   });
 });
 

@@ -74,7 +74,8 @@ export type AnswerValue = string | number | string[];
 export interface Cell { option: string | number; count: number | null; label?: string }
 export interface QuestionResult {
   id: string; type: QuestionType; text: string; answered: number; options?: Cell[]; mean?: number | null;
-  median?: number | null; q1?: number | null; q3?: number | null; answers?: string[]; withheld?: boolean;
+  median?: number | null; q1?: number | null; q3?: number | null; answers?: string[]; /** Some answers are held back until more people have answered this question. */ withheld?: boolean;
+  /** Number questions: (nearly) everyone gave the same number, so it is not summarised. */ agreed?: boolean;
 }
 export type Results =
   | { survey_id: string; status: string; min_k: number; released: false; message: string }

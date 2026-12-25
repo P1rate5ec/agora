@@ -19,6 +19,8 @@ function EvidenceItem({ e, t, reload }: { e: Evidence; t: Tickle; reload: () => 
           <button key={v} type="button" className={e.my_verdict === v ? "btn btn-sm btn-primary" : "btn btn-sm"} aria-pressed={e.my_verdict === v}
             disabled={busy} onClick={() => void run(() => tickles.weigh(e.id, v))}>{v === "holds" ? "Holds up" : "Weak"}</button>
         ))}
+      </div>
+      <div className="row fx-quiet">
         {t.can_moderate && <ConfirmButton label="Remove" question="Remove this link?" yesLabel="Remove" onConfirm={async () => { await run(() => tickles.dropEvidence(e.id)); }} />}
         <Report target="evidence" id={e.id} what={`the link ${e.title}`} />
       </div>
@@ -63,11 +65,12 @@ export function Reality({ t, reload }: { t: Tickle; reload: () => void }) {
             <div className="field"><label htmlFor="ev-url">Web address</label><input id="ev-url" type="url" required maxLength={500} placeholder="https://" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} /></div>
             <div className="field"><label htmlFor="ev-title">What it shows</label><input id="ev-title" required minLength={3} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
             <div className="field"><label htmlFor="ev-note">Note (optional)</label><textarea id="ev-note" rows={2} maxLength={1000} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
+            <div className="field"><span aria-hidden="true" className="fx-label">Which way it points</span>
             <div role="radiogroup" aria-label="Which way it points" className="row">
               {(["toward", "against"] as const).map((v) => (
                 <label key={v} className="check"><input type="radio" name="ev-dir" checked={form.direction === v} onChange={() => setForm({ ...form, direction: v })} /> {v === "toward" ? "Towards" : "Against"}</label>
               ))}
-            </div>
+            </div></div>
             {add.problem}
             <div><button type="submit" className="btn btn-sm btn-primary" disabled={add.busy}>Add link</button></div>
           </form>

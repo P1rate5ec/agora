@@ -32,10 +32,10 @@ export function TickleCreate() {
       <form className="stack" onSubmit={(e) => void submit(e)} aria-label="New tickle">
         <GroupPicker value={groupId} onChange={setGroupId} />
         <div className="field"><label htmlFor="tk-title">Title</label><input id="tk-title" required minLength={3} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What if the Moon had oceans?" /></div>
-        <div className="field"><label htmlFor="tk-premise">Premise</label><textarea id="tk-premise" rows={3} maxLength={5000} value={premise} onChange={(e) => setPremise(e.target.value)} /></div>
+        <div className="field"><label htmlFor="tk-premise">Premise (optional)</label><textarea id="tk-premise" rows={3} maxLength={5000} value={premise} onChange={(e) => setPremise(e.target.value)} /></div>
         <div className="field"><label htmlFor="tk-kind">Kind</label>
           <Select id="tk-kind" value={kind} onChange={(v) => setKind(v as TickleKind)} options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))} /></div>
-        <div className="field"><span aria-hidden="true">Who can see it</span>
+        <div className="field"><span aria-hidden="true" className="fx-label">Who can see it</span>
           <SegmentedControl label="Who can see it" value={visibility} onChange={(v) => setVisibility(v as TickleVisibility)}
             options={[{ value: "private", label: "My group" }, { value: "public", label: "Everyone signed in" }]} />
           <span className="hint">{visibility === "public" ? "Anyone signed in can read and propose; only the group votes." : "Only the group can read, propose and vote."}</span></div>

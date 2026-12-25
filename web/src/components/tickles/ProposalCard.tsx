@@ -11,7 +11,7 @@ const CLOSED: Record<string, string> = { threshold: "Joined the canon", outvoted
   superseded: "Another change got there first", withdrawn: "Withdrawn" };
 
 export function proposalKind(p: Proposal, canon: CanonEntry[], branches: Branch[]): string {
-  const at = (id: string) => canon.find((c) => c.id === id)?.position;
+  const at = (id: string) => p.entry_position ?? canon.find((c) => c.id === id)?.position;
   if (p.replaces_canon_id) return `Rewrite of entry ${at(p.replaces_canon_id) ?? ""}`.trim();
   if (p.parent_canon_id) return `New branch after entry ${at(p.parent_canon_id) ?? ""}${p.branch_name ? `: ${p.branch_name}` : ""}`;
   if (p.branch_id) return `Continues the branch ${branches.find((b) => b.id === p.branch_id)?.name ?? ""}`.trim();
@@ -23,12 +23,12 @@ export function ProposalCard({ p, canon = [], branches = [], reload }: { p: Prop
   const [text, setText] = useState<string | null>(null);
   const vote = (v: "yes" | "no") => (
     <button className={p.my_vote === v ? "btn btn-sm btn-primary" : "btn btn-sm"} type="button" aria-pressed={p.my_vote === v} disabled={busy}
-      onClick={() => void run(() => tickles.vote(p.id, p.my_vote === v ? "clear" : v))}>{p.my_vote === v ? `You voted ${v}` : `Vote ${v}`}</button>
+      onClick={() => void run(() => tickles.vote(p.id, p.my_vote === v ? "clear" : v, p.version))}>{p.my_vote === v ? `You voted ${v}` : `Vote ${v}`}</button>
   );
   return (
     <li className="card stack">
       <span className="small muted">{proposalKind(p, canon, branches)} · {p.mine ? "You" : p.proposer_name || "A member"}{p.edited_at ? " · edited" : ""}</span>
-      {text === null ? <p className="settle-pre">{p.by_agent && <AiLabel />} {p.text}</p> : (
+      {text === null ? <p className="settle-pre">{p.by_agent && <><AiLabel />{" "}</>}{p.text}</p> : (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(() => tickles.editProposal(p.id, text.trim())).then((ok) => ok && setText(null)); }}>
           <textarea aria-label="Your proposal" rows={3} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} />
           <span className="small muted">Saving clears the votes already cast: they were for the old words.</span>
@@ -50,9 +50,11 @@ export function ProposalCard({ p, canon = [], branches = [], reload }: { p: Prop
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setText(p.text)}>Edit</button>
           <ConfirmButton label="Withdraw" question="Withdraw this proposal?" yesLabel="Withdraw" onConfirm={async () => { await run(() => tickles.withdraw(p.id)); }} />
         </>}
-        {p.can_remove && !p.mine && <ConfirmButton label="Remove" question="Remove this proposal?" yesLabel="Remove" onConfirm={async () => { await run(() => tickles.takeDown("proposal", p.id)); }} />}
-        {!p.mine && <Report target="proposal" id={p.id} what="this proposal" />}
       </div>
+      {!p.mine && <div className="row fx-quiet">
+        {p.can_remove && !p.mine && <ConfirmButton label="Remove" question="Remove this proposal?" yesLabel="Remove" onConfirm={async () => { await run(() => tickles.takeDown("proposal", p.id)); }} />}
+        <Report target="proposal" id={p.id} what="this proposal" />
+      </div>}
     </li>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import "@/styles/settle.css";
 import { money } from "@/lib/api/surveys";
 import { settleit, type Dispute } from "@/lib/api/settleit";
 import { useApi } from "@/lib/useApi";
@@ -87,11 +88,11 @@ export function DisputeView({ d, reload }: { d: Dispute; reload: () => void }) {
 export function SettleDetail({ id }: { id: string }) {
   const state = useApi(() => settleit.get(id), [id]);
   return (
-    <>
+    <div className="fx">
       <PageHeader title={state.data?.topic ?? "Settle It"} topBarTitle="Settle It" showTitleOnPhone back={{ href: "/settle-it", label: "Settle It" }} />
       {/* keep the screen in place while it refreshes after an action */}
       {state.data ? <DisputeView d={state.data} reload={state.reload} />
         : <Async state={state} skeleton="card">{() => null}</Async>}
-    </>
+    </div>
   );
 }

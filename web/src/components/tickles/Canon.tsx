@@ -21,12 +21,14 @@ export function lineOf(t: Pick<Tickle, "canon" | "branches">, branchId: string |
 
 export type Compose = { mode: "add" | "fork" | "rewrite"; branchId: string | null; entry?: CanonEntry };
 
-export function Canon({ t, branch, onBranch, onCompose, reload }: {
-  t: Tickle; branch: string | null; onBranch: (id: string | null) => void; onCompose: (c: Compose) => void; reload: () => void;
+export function Canon({ t, branch, onBranch, onCompose, onMore, reload }: {
+  t: Tickle; onMore?: () => Promise<void>; branch: string | null; onBranch: (id: string | null) => void; onCompose: (c: Compose) => void; reload: () => void;
 }) {
   const { run, problem } = useAction(reload);
+  const { run: page, busy, problem: pageProblem } = useAction(() => {});
   const [open, setOpen] = useState<string | null>(null);
   const line = lineOf(t, branch);
+  const left = (t.canon_total ?? 0) - (t.canon?.length ?? 0);
   return (
     <section aria-labelledby="canon-h" className="card stack">
       <h2 id="canon-h">Canon</h2>
@@ -34,7 +36,7 @@ export function Canon({ t, branch, onBranch, onCompose, reload }: {
         <Chips label="Version of the canon" value={branch ?? "main"} onChange={(v) => onBranch(v === "main" ? null : v)}
           items={[{ id: "main", label: "Main line" }, ...t.branches.map((b) => ({ id: b.id, label: b.name }))]} />
       )}
-      {problem}
+      {problem}{pageProblem}
       {line.length ? (
         <ol className="stack">
           {line.map((c) => (
@@ -42,7 +44,7 @@ export function Canon({ t, branch, onBranch, onCompose, reload }: {
               {c.removed ? <p className="muted">Removed by a group admin or moderator.</p>
                 : c.hidden ? <p className="muted">Hidden: written by someone you have blocked or who blocked you.</p> : (
                   <>
-                    <p className="settle-pre">{c.by_agent && <AiLabel />} {c.text}</p>
+                    <p className="settle-pre">{c.by_agent && <><AiLabel />{" "}</>}{c.text}</p>
                     <div className="row">
                       <span className="small muted">{c.author_id === "deleted" ? "Deleted account" : c.author_name || "A member"}{c.revision > 1 ? ` · version ${c.revision}` : ""}</span>
                       <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open === c.id} aria-label={`More for entry ${c.position}`} onClick={() => setOpen(open === c.id ? null : c.id)}>More</button>
@@ -65,7 +67,13 @@ export function Canon({ t, branch, onBranch, onCompose, reload }: {
             </li>
           ))}
         </ol>
-      ) : <p className="muted">Nothing accepted yet.</p>}
+      ) : <p className="muted">{left > 0 ? "No entry of this version is in the part shown so far." : "Nothing accepted yet."}</p>}
+      {left > 0 && onMore && (
+        <div className="row">
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void page(onMore)}>{busy ? "Loading…" : "Show more entries"}</button>
+          <span className="small muted">{t.canon!.length} of {t.canon_total} entries shown</span>
+        </div>
+      )}
       <p className="small muted">A proposal joins when {t.threshold} of the group&rsquo;s {t.member_count} members vote yes, with more yes than no. This is the group&rsquo;s shared fiction or speculation, not fact.</p>
     </section>
   );

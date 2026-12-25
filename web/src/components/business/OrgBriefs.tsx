@@ -85,8 +85,10 @@ export function OrgBriefs({ slug, role, onChange }: { slug: string; role: Role; 
       <Async state={st} empty={(d) => d.length === 0} emptyState={<p className="muted small">No briefs yet.</p>}>
         {(rows) => <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Your briefs">{rows.map((b) => <Row key={b.id} b={b} role={role} onChange={changed} />)}</ul>}
       </Async>
-      <h3 className="small muted">Post a new brief</h3>
-      <BriefForm idPrefix="brief" label="Post a brief" submitLabel="Post brief" onSubmit={async (v) => { await business.createBrief(slug, v); changed(); }} />
+      <details>
+        <summary>Post a new brief</summary>
+        <div style={{ marginTop: "var(--space-3)" }}><BriefForm idPrefix="brief" label="Post a brief" submitLabel="Post brief" onSubmit={async (v) => { await business.createBrief(slug, v); changed(); }} /></div>
+      </details>
     </div>
   );
 }

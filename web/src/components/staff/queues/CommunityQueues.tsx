@@ -1,6 +1,6 @@
 "use client";
 // Staff queues where a moderator judges what members made: business pages, favor loops, folklore, front desks,
-// research requests, surveys and skills. Lists never name who reported something.
+// research requests, surveys, tickles, published Settle It records and skills. Lists never name who reported something.
 import { useState } from "react";
 import { staffQueues, type StaffDesk } from "@/lib/api/staffQueues";
 import { timeAgo } from "@/components/ui";
@@ -55,12 +55,13 @@ function PlanRequests() {
       {(d) => (
         <StaffRows label="Plan changes">
           {d.map((r) => (
-            <StaffRow key={r.id} label={r.name} title={<><strong>{r.name}</strong>: {planName(r.current_plan)} to {planName(r.plan)}</>} meta={<>{r.cycle} billing · asked by <Id>{r.requested_by}</Id>{r.created_at && <> · {timeAgo(r.created_at)}</>}</>}
+            <StaffRow key={r.id} label={r.name} title={<><strong>{r.name}</strong>: {planName(r.current_plan)} to {planName(r.plan)}</>} meta={<>{r.cycle === "annual" ? "yearly" : "monthly"} billing · asked by <Id>{r.requested_by}</Id>{r.created_at && <> · {timeAgo(r.created_at)}</>}</>}
               actions={<>
-                <StaffAction label="Keep current" name={`Keep current plan of ${r.name}`} title="Turn down this plan change?" confirm="Keep current plan" reason
-                  effect={<p>{r.name} stays on {planName(r.current_plan)} and every waiting request of theirs is closed.</p>} run={async (v) => { await staffQueues.setPlan(r.slug, r.current_plan, v.reason!); return "Turned down."; }} onDone={q.reload} />
+                <StaffAction label="Keep current" name={`Keep current plan of ${r.name}`} title="Turn down this plan change?" confirm="Keep current plan" reason reasonLabel="Reason (sent to them and kept in the staff log)"
+                  effect={<p>{r.name} stays on {planName(r.current_plan)}. Whoever asked is told, with your reason.</p>} run={async (v) => { await staffQueues.rejectPlan(r.id, v.reason!); return "Turned down."; }} onDone={q.reload} />
                 <StaffAction label="Set plan" name={`Set plan of ${r.name}`} title={`Set ${r.name} to ${planName(r.plan)}?`} confirm="Set plan" primary reason reasonLabel="How it was paid (kept in the staff log)"
-                  effect={<p>The limits of {planName(r.plan)} apply at once. This does not charge anyone.</p>} run={async (v) => { await staffQueues.setPlan(r.slug, r.plan, v.reason!); return "The plan is set."; }} onDone={q.reload} />
+                  fields={[{ name: "cycle", label: "Paid for", required: true, initial: r.cycle, options: [{ value: "monthly", label: "One month" }, { value: "annual", label: "One year" }] }]}
+                  effect={(v) => <p>The limits of {planName(r.plan)} apply at once and run for {v.cycle === "annual" ? "a year" : "a month"}. This does not charge anyone.</p>} run={async (v) => { await staffQueues.setPlan(r.slug, r.plan, v.cycle!, v.reason!); return "The plan is set."; }} onDone={q.reload} />
               </>} />
           ))}
         </StaffRows>
@@ -201,6 +202,65 @@ export function SurveyQueue() {
                   run={async (v) => { await staffQueues.moderateSurvey(s.id, "restore", v.reason!); return "Open again."; }} onDone={q.reload} />}
               </>}>
               {s.description && <p className="small staff-row-text">{s.description}</p>}
+            </StaffRow>
+          ))}
+        </StaffRows>
+      )}
+    </StaffPanel>
+  );
+}
+
+const TICKLE_PART = { tickle: "Whole tickle", proposal: "Proposal", canon: "Canon entry", evidence: "Link" } as const;
+const TICKLE_GONE = {
+  tickle: "The tickle and everything in it is deleted for the whole group. This cannot be undone.",
+  proposal: "The proposal and its votes close and its words are erased. This cannot be undone.",
+  canon: "The entry shows as removed and its words, with every earlier version, are erased. This cannot be undone.",
+  evidence: "The link and what members said about it are deleted. This cannot be undone.",
+} as const;
+
+export function TickleQueue() {
+  const q = useStaffList(staffQueues.reportedTickles);
+  return (
+    <StaffPanel title="Reported in tickles" state={q} isEmpty={(d) => d.length === 0} empty="Nothing in a tickle was reported." note="Fiction can be dark without breaking a rule. You see only the reported words, not the rest of a private tickle.">
+      {(d) => (
+        <StaffRows label="Reported in tickles">
+          {d.map((x) => {
+            const part = TICKLE_PART[x.target];
+            const short = x.text.length > 40 ? `${x.text.slice(0, 40)}…` : x.text;
+            return (
+              <StaffRow key={`${x.target}${x.target_id}`} label={`${part}: ${short}`} title={<strong>{part}</strong>} tags={<><Reported n={x.reports} />{x.visibility === "private" && <span className="tag">group only</span>}</>}
+                meta={<>latest reason: {words(x.reason)} · written by <Id>{x.author_id}</Id> · {timeAgo(x.created_at)}</>}
+                actions={<>
+                  <StaffAction label="Keep" name={`Keep: ${short}`} title="Keep this as it is?" confirm="Keep it" reason effect={<p>It leaves this list. A new report brings it back.</p>}
+                    run={async (v) => { await staffQueues.moderateTickle(x.target, x.target_id, "keep", v.reason!); return "Kept."; }} onDone={q.reload} />
+                  <StaffAction label="Remove" name={`Remove: ${short}`} title={`Remove this ${part.toLowerCase()}?`} confirm="Remove" danger reason effect={<p>{TICKLE_GONE[x.target]} Its author is told.</p>}
+                    run={async (v) => { await staffQueues.moderateTickle(x.target, x.target_id, "remove", v.reason!); return "Removed."; }} onDone={q.reload} />
+                </>}>
+                <p className="small staff-row-text">{x.text}</p>
+              </StaffRow>
+            );
+          })}
+        </StaffRows>
+      )}
+    </StaffPanel>
+  );
+}
+
+export function RecordQueue() {
+  const q = useStaffList(staffQueues.reportedRecords);
+  return (
+    <StaffPanel title="Reported records" state={q} isEmpty={(d) => d.length === 0} empty="No published record was reported." note="Published Settle It records only. Look for names, private details or abuse, not for who was right.">
+      {(d) => (
+        <StaffRows label="Reported records">
+          {d.map((x) => (
+            <StaffRow key={x.id} label={x.topic} title={<strong>{x.topic}</strong>} tags={<Reported n={x.reports} />}
+              actions={<>
+                <StaffAction label="Keep" name={`Keep ${x.topic}`} title="Keep this record public?" confirm="Keep it" reason effect={<p>It leaves this list. A new report brings it back.</p>}
+                  run={async (v) => { await staffQueues.moderateRecord(x.id, "keep", v.reason!); return "Kept."; }} onDone={q.reload} />
+                <StaffAction label="Take down" name={`Take down ${x.topic}`} title="Take this record down?" confirm="Take down" danger reason effect={<p>Other members can no longer read it and it cannot be published again. The two people keep their own copy and are told.</p>}
+                  run={async (v) => { await staffQueues.moderateRecord(x.id, "take_down", v.reason!); return "Taken down."; }} onDone={q.reload} />
+              </>}>
+              <ul className="small staff-row-text">{x.words.map((w, i) => <li key={i}>{w}</li>)}</ul>
             </StaffRow>
           ))}
         </StaffRows>

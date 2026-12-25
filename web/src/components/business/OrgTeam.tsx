@@ -28,7 +28,7 @@ export function OrgTeam({ slug, role }: { slug: string; role: Role }) {
           <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Team">
             {seats.map((s) => (
               <li key={s.seat_id} className="spread">
-                <span>{s.name}{s.you && !s.link ? " (you)" : ""} <span className="small muted">{s.role}{s.accepted || s.link ? "" : ", invited"}</span></span>
+                <span>{s.name}{s.you && !s.link && s.name !== "You" ? " (you)" : ""} <span className="small muted">{s.role}{s.accepted || s.link ? "" : ", invited"}</span></span>
                 <span className="row">
                   {role === "owner" && !s.you && s.accepted && (
                     <>

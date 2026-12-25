@@ -1,4 +1,5 @@
 "use client";
+import "@/styles/settle.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { account } from "@/lib/api";
@@ -17,7 +18,7 @@ export default function SurveysPage() {
   const [tab, setTab] = useState<Tab>("answer");
   const tabs: [Tab, string][] = [["answer", "Answer"], ["answered", "Answered"], ["mine", "My surveys"], ["new", "New survey"], ...(isStaff ? [["review", "Ad review"] as [Tab, string]] : [])];
   return (
-    <>
+    <div className="fx">
       <PageHeader title="Surveys & polls" subtitle="Anonymous polls in your groups, and research surveys to members in a field. Answering is always free." actions={<PreviewTag />} />
       <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
@@ -27,6 +28,6 @@ export default function SurveysPage() {
       {tab === "mine" && <MySurveys />}
       {tab === "new" && <SurveyBuilder onCreated={(s) => router.push(`/surveys/${encodeURIComponent(s.id)}`)} />}
       {tab === "review" && isStaff && <ReviewQueue />}
-    </>
+    </div>
   );
 }

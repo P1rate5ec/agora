@@ -184,6 +184,40 @@ describe("Feature queues", () => {
     expect(screen.queryByRole("region", { name: "Plan changes" })).toBeNull();
   });
 
+  it("turns a plan request down with a reason, or sets the plan for the cycle that was paid", async () => {
+    setMockFeatures({ business: "ga" });
+    const reject = vi.spyOn(staffQueues, "rejectPlan");
+    const set = vi.spyOn(staffQueues, "setPlan");
+    render(<FeatureQueues />);
+    await press("Set plan of Mycelia Labs");
+    expect(sheet()).toHaveTextContent("run for a month");
+    await user.type(within(sheet()).getByLabelText(/How it was paid/), "Invoice 12 settled");
+    set.mockRejectedValueOnce(new Error("no"));
+    await user.click(within(sheet()).getByRole("button", { name: "Set plan" }));
+    expect(set).toHaveBeenCalledWith("mycelia-labs", "startup_plus", "monthly", "Invoice 12 settled");
+    await user.click(within(sheet()).getByRole("button", { name: "Cancel" }));
+    await press("Keep current plan of Mycelia Labs");
+    await user.type(within(sheet()).getByLabelText(/sent to them/), "The invoice was not paid");
+    await user.click(within(sheet()).getByRole("button", { name: "Keep current plan" }));
+    expect(reject).toHaveBeenCalledWith("pr_1", "The invoice was not paid");
+    expect(await screen.findByText("No organisation is waiting for a plan.")).toBeInTheDocument();
+  });
+
+  it("removes a reported canon entry and takes a published record down, each with a reason", async () => {
+    setMockFeatures({ tickles: "ga", settleit: "ga" });
+    render(<FeatureQueues />);
+    await press(/^Remove: The old mayor/);
+    expect(sheet()).toHaveTextContent("words, with every earlier version, are erased");
+    await user.type(within(sheet()).getByLabelText(/Reason/), "Accuses a real person");
+    await user.click(within(sheet()).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByText(/The old mayor/)).toBeNull());
+    await user.click(screen.getByRole("tab", { name: "Settle It" }));
+    await press(/^Take down Does the new buffer/);
+    await user.type(within(sheet()).getByLabelText(/Reason/), "Names a colleague");
+    await user.click(within(sheet()).getByRole("button", { name: "Take down" }));
+    expect(await screen.findByText("No published record was reported.")).toBeInTheDocument();
+  });
+
   it("warns that a new AI limit for all of Agora applies to everyone", async () => {
     setMockFeatures({ agents: "ga" });
     const put = vi.spyOn(staffQueues, "setBudget");

@@ -19,6 +19,7 @@ describe("Member side", () => {
   it("accepts an intro only after being told the chat shows their name, then can mute the organisation", async () => {
     const user = userEvent.setup();
     render(<BusinessPage />);
+    await user.click(await screen.findByRole("tab", { name: /My contacts/ }));
     const intro = await screen.findByRole("article", { name: "Intro from Northwind Bio" });
     await user.click(within(intro).getByRole("button", { name: "Accept" }));
     expect(within(intro).getByText(/see your name as it appears in chat/)).toBeInTheDocument();
@@ -34,6 +35,7 @@ describe("Member side", () => {
     await business.raiseHand("br_2", "me");
     const user = userEvent.setup();
     render(<BusinessPage />);
+    await user.click(await screen.findByRole("tab", { name: /My contacts/ }));
     const list = await screen.findByRole("list", { name: "Your raised hands" });
     await user.click(within(list).getByRole("button", { name: "Withdraw" }));
     await user.click(within(list).getByRole("button", { name: "Withdraw" }));
@@ -109,7 +111,7 @@ describe("Organisation tools", () => {
     await user.clear(web);
     await user.type(web, "javascript:alert(1)");
     await user.click(within(form).getByRole("button", { name: "Save page" }));
-    expect(await screen.findByText(/enter a website address/)).toBeInTheDocument();
+    expect(await screen.findByText(/Enter a website address/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close this organisation" }));
     await user.click(screen.getByRole("button", { name: "Close for good" }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/business"));
@@ -138,6 +140,6 @@ describe("Invites and profile intros", () => {
     await chooseOption(screen.getByLabelText("About"), "pilot", user);
     await user.type(screen.getByLabelText(/Message/), "Would you pilot our soil sensor this spring?");
     await user.click(screen.getByRole("button", { name: "Send intro request" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("this member is not taking intro requests for that");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This member is not taking intro requests for that");
   });
 });

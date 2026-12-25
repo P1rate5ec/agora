@@ -73,7 +73,7 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
   }
   const next = s.status === "draft" ? (needsPay ? "Check your questions, then pay and publish. Nobody can see a draft." : "Check your questions, then publish. Nobody can see a draft.")
     : s.status === "in_review" ? "Agora staff are reviewing it. You will be notified; if it is refused you get a refund."
-    : s.status === "live" ? (s.audience === "group" ? "Group members can answer. Totals appear after you close the poll." : "Members can answer. Totals update in groups of answers, a little behind.")
+    : s.status === "live" ? (s.audience === "group" ? "Group members can answer. Totals appear after you close the poll." : "Members can answer. Totals grow by whole groups of people, a little behind.")
     : s.status === "paused" ? "Paused while Agora staff look at reports from members."
     : s.status === "closed" ? "Closed. No more answers can be added or withdrawn."
     : "Agora took this down. It cannot be published again.";

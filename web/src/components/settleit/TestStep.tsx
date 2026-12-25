@@ -74,7 +74,7 @@ export function TestStep({ d, reload }: { d: Dispute; reload: () => void }) {
     return (
       <section className="card stack" aria-labelledby="si-test">
         <h2 id="si-test">The sealed test</h2>
-        <p className="notice">Both of you signed this version. It cannot be changed.</p>
+        <p className="notice">{d.you === "runner" ? "Both sides signed this version." : "You both signed this version."} It cannot be changed.</p>
         <TestText d={d} t={sealed} />
         {sealed.sealed_sha256 && <details><summary>Fingerprint of the sealed record</summary><p className="small muted settle-hash">{sealed.sealed_sha256}</p></details>}
       </section>
@@ -92,8 +92,8 @@ export function TestStep({ d, reload }: { d: Dispute; reload: () => void }) {
           <div className="row">
             {d.actions.includes("sign") && (
               <ConfirmButton label={`Sign version ${t.version}`} danger={false} className="btn-primary"
-                question={t.signed_by.length ? "Signing seals this test for good. Sign?" : "Sign exactly this version?"} yesLabel="Sign"
-                onConfirm={async () => { await run(() => settleit.sign(d.id, t.version)); }} />
+                question={t.signed_by.length ? "Signing seals this test and both claims for good. Sign?" : "Sign this version, with both claims as they are now?"} yesLabel="Sign"
+                onConfirm={async () => { await run(() => settleit.sign(d.id, t.version, t.agreement)); }} />
             )}
             {d.actions.includes("unsign") && <button type="button" className="btn" onClick={() => void run(() => settleit.unsign(d.id))}>Take back my signature</button>}
             {canPropose && <button type="button" className="btn" onClick={() => setEditing(true)}>Suggest changes</button>}
