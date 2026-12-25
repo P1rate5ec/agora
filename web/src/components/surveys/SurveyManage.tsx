@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, StatusTag } from "@/components/ui";
 import { ResultsView } from "./ResultsView";
 import { paymentLabel } from "./SurveyLists";
+import { useOpenCheckout } from "@/components/payments/bits";
 import { ConfirmButton } from "@/components/Confirm";
 import { SurveyBuilder } from "./SurveyBuilder";
 import { Discussion } from "./Discussion";
@@ -23,6 +24,7 @@ function downloadText(name: string, text: string, type: string) {
 /** Owner view: status, payment and review state, reach bucket, publish / close / delete / export, results. */
 export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChange: (s: OwnedSurvey) => void }) {
   const router = useRouter();
+  const openCheckout = useOpenCheckout();
   const s = survey;
   const reach = useApi(() => (s.audience === "agora" ? surveys.reach(s.id) : Promise.resolve(null)), [s.id, s.audience]);
   const results = useApi(() => (s.status === "draft" ? Promise.resolve(null) : surveys.results(s.id)), [s.id, s.status]);
@@ -96,8 +98,8 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
         {publishOut?.status === "payment_required" && (
           <div className="alert" role="status">
             <p>Posting costs {money(publishOut.price_minor, publishOut.currency)}. Your wallet is short by {money(publishOut.shortfall_minor, publishOut.currency)}.</p>
-            {publishOut.checkout.url && <p><a className="btn btn-sm btn-primary" href={publishOut.checkout.url} target="_blank" rel="noreferrer">Top up wallet</a></p>}
-            <p className="small muted">Publish again once the payment clears.</p>
+            {publishOut.checkout.url && <p><button type="button" className="btn btn-sm btn-primary" onClick={() => act(async () => openCheckout(publishOut.checkout.url!))}>Top up wallet</button></p>}
+            <p className="small muted">You come back to Agora after paying. Then open this survey again and publish it. Your draft is kept.</p>
           </div>
         )}
         {publishOut?.status === "in_review" && <p className="alert" role="status">Paid. Agora is reviewing your sponsored survey; you will be notified. If it is refused you get a refund.</p>}

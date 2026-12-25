@@ -118,7 +118,17 @@ describe("Owner view", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
     await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
     expect(await screen.findByText(/short by CAD 3\.00/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Top up wallet" })).toHaveAttribute("href", "https://pay.example/co_1");
+  });
+
+  it("opens the practice payment page inside Agora, in this tab, whatever address the server gives", async () => {
+    vi.spyOn(surveys, "reach").mockResolvedValue({ survey_id: "sv_x", reach: "25 to 100" });
+    vi.spyOn(surveys, "publish").mockRejectedValue(new ApiError(402, "Request failed (402)", { status: "payment_required", survey_id: "sv_x", message: "top up",
+      price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: { checkout_id: "co_1", url: "http://api.test/payments/practice/fake_1" } }));
+    render(<SurveyManage survey={draft} onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Top up wallet" }));
+    expect(push).toHaveBeenCalledWith("/payments/practice/fake_1");
   });
 });
 
