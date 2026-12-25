@@ -22,7 +22,8 @@ def resolve_webhook(db: Session, row_id: str, action: str, note: str) -> Webhook
     credit_reported: the partner took a different amount than the checkout asked for; credit exactly what it reported.
     dismiss: a person settled it at the partner (for example by refunding); nothing is posted here.
     A refund that did not arrive has its own choices (refundfail.py): retry, paid_by_hand, dismiss."""
-    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()).scalar_one_or_none()
+    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()
+                     .execution_options(populate_existing=True)).scalar_one_or_none()
     if row is None:
         raise NotFound("webhook not found")
     if row.status not in OPEN_ROWS:

@@ -101,13 +101,14 @@ def checkout_dict(c: Checkout) -> dict:
 def _find(db: Session, ev: WebhookInbox) -> Checkout | None:
     """The event's checkout, row-locked (Postgres) so concurrent events for one checkout apply one at a time."""
     if ev.checkout_id:
-        c = db.execute(select(Checkout).where(Checkout.id == ev.checkout_id).with_for_update()).scalar_one_or_none()
+        c = db.execute(select(Checkout).where(Checkout.id == ev.checkout_id).with_for_update()
+                       .execution_options(populate_existing=True)).scalar_one_or_none()
         if c is not None and c.provider == ev.provider:
             return c
     for col, value in ((Checkout.provider_ref, ev.provider_ref), (Checkout.payment_ref, ev.payment_ref)):
         if value:
             c = db.execute(select(Checkout).where(Checkout.provider == ev.provider, col == value).order_by(Checkout.id)
-                           .limit(1).with_for_update()).scalar_one_or_none()
+                           .limit(1).with_for_update().execution_options(populate_existing=True)).scalar_one_or_none()
             if c is not None:
                 return c
     return None
