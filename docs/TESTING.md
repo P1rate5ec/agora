@@ -32,9 +32,11 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 
 Chats inside Agora: `web/e2e/chat-embed.mock.mjs` is run by hand (its header has the two commands). It opens conversations
-in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine,
-`LIVE_LOCAL_CHAT_EMBED=1 LIVE_LOCAL_APP_ORIGIN=<web origin>` switches it on in the harness edge; run the web app with
-`NEXT_PUBLIC_CHAT_EMBED=1`. App, chat and sign-in must be on one site for the session cookies to reach the frame.
+in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine run
+`scripts/live_embed.sh`: the chat engine and Keycloak behind the production edge files, the API and a production build of the
+web app on `https://{app,api,chat,id}.agora.test` (app, chat and sign-in must be on one https site for the session cookies to
+reach the frame), then `web/e2e/chat-embed.live.mjs` on a desktop and two emulated phones. Run it after every chat engine
+upgrade. In the plain harness, `LIVE_LOCAL_CHAT_EMBED=1 LIVE_LOCAL_APP_ORIGIN=<web origin>` only switches the edge.
 
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 
