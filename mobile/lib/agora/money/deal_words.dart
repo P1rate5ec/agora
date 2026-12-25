@@ -38,8 +38,33 @@ String conditionWords(String c) => const {
 String railWords(Deal d) => d.buyerGroupId != null ? "From the group's wallet, after a group vote"
   : d.bitcoin ? 'Bitcoin: two of three keys sign every payment' : 'Card: payment on acceptance';
 
-/// The fee of a card deal is billed to the seller separately; otherwise it comes off the seller's part.
-bool feeBilled(Deal d) => !d.bitcoin && d.buyerGroupId == null;
+/// How Agora's fee is collected on this deal (web/src/components/escrow/Fees.tsx).
+String feeHow(Deal d) {
+  if (d.feeMode == 'application') {
+    return 'Taken out of the card payment by the payment partner; the fee on anything refunded goes back with it.';
+  }
+  return d.feeMode == 'taken' || d.bitcoin || d.buyerGroupId != null ? "Taken from the seller's part."
+    : 'Billed to the seller separately.';
+}
+
+/// True when the seller gets the fee as a bill, so it does not come off a payment.
+bool feeBilled(Deal d) => d.feeMode != 'application' && d.feeMode != 'taken' && !d.bitcoin && d.buyerGroupId == null;
+
+const feeStates = {'due': 'Not billed yet', 'invoiced': 'Billed', 'paid': 'Paid', 'waived': 'Not charged',
+  'void': 'Nothing owed', 'collected': 'Taken at payment', 'credit': 'To be given back', 'settled': 'Given back'};
+
+/// The seller's unpaid fees, one sum per currency; empty when there are none.
+String openFees(List<FeeLine> lines) => [for (final c in {for (final f in lines) if (f.open) f.currency})
+  moneyText(lines.where((f) => f.open && f.currency == c).fold(0, (s, f) => s + f.amount), c)].join(' and ');
+
+/// What the signed terms do to the ownership of the named [works].
+String ownershipWords(Deal d, List<String> works) {
+  final names = works.length < 2 ? works.join() : '${works.sublist(0, works.length - 1).join(', ')} and ${works.last}';
+  return switch (d.transferBps) {
+    final int bps => '${percentText(bps)} of $names passes from the seller to the buyer after the last payment.',
+    null => 'Stays as it is. The deal is about $names.',
+  };
+}
 
 /// Dividing the open money, step by step like the server: the buyer's part of each step is rounded down.
 ({int buyer, int seller, int fee}) splitOf(Deal d, int buyerBps) {
@@ -194,7 +219,12 @@ String changedValue(String field, Object? v, String currency) {
   if (field.endsWith('deadline')) return date(v) == null ? '$v' : timeWords(date(v));
   if (field.endsWith('condition')) return conditionWords('$v');
   if (v is Map) {
-    if (field == 'card.licence') return str(v['terms']).isEmpty ? 'nothing' : str(v['terms']);
+    if (field == 'card.licence') {
+      final share = v['transfer_share_bps'];
+      final words = [str(v['terms']), if (share != null) '${percentText(integer(share))} of the named work passes to the buyer']
+        .where((s) => s.isNotEmpty).join('. ');
+      return words.isEmpty ? 'nothing' : words;
+    }
     if (v['amount_minor'] != null) {
       return '${str(v['description'], 'a step')}, ${moneyText(integer(v['amount_minor']), currency)}';
     }

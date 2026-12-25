@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+
 import 'account_controls.dart';
 import 'agora_models.dart';
 import 'avatars.dart';
@@ -12,8 +14,15 @@ import 'questions.dart';
 /// Client for our FastAPI services, mounted under `/v1`.
 ///
 /// Routes mirror `services/agora/modules/<name>/router.py` as of 2026-12-05.
+/// What the server's store-rule guard reads (payments/webonly.py, escrow/compliance.py): a payment page is never
+/// opened for the phone app, which says so on every request.
+String get agoraClientName => switch (defaultTargetPlatform) {
+  TargetPlatform.iOS => 'ios', TargetPlatform.android => 'android', _ => 'mobile' };
+
 class AgoraClient {
-  AgoraClient(this.http);
+  AgoraClient(this.http) {
+    http.headers['X-Agora-Client'] = agoraClientName;
+  }
 
   final JsonHttp http;
 

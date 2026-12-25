@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/json_http.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/loader.dart';
@@ -34,8 +35,9 @@ class _CleanTitleScreenState extends State<CleanTitleScreen> {
       floatingActionButton: FloatingActionButton.extended(key: const Key('new-check'), icon: const Icon(Icons.add_rounded),
         label: const Text('New check'), onPressed: () => open(const NewCheckScreen())),
       body: AgoraLoader<List<Json>>(key: ValueKey(_version), load: api.reports, builder: (context, reports, _) => reports.isEmpty
-        ? emptyList('No checks yet. Check an item before you build on it, buy it or sell it.')
-        : Body([for (final r in reports) Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        ? emptyPage(glyph: 'clean', title: 'No checks yet',
+          text: 'Check an item before you build on it, buy it or sell it.')
+        : Body([for (final r in reports) Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: ListTile(leading: const AgoraGlyph('clean'), title: Text(str(r['item_title'])),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('For ${planLine(r)} · checked ${day(r['checked_at'])}'), reportState(r)]),
@@ -79,8 +81,9 @@ class NewCheckScreen extends StatelessWidget {
         return {for (final t in rows) str(t['id']): '${t['title']} (${boolean(t['is_creator']) ? 'yours' : t['created_by_name']})'};
       },
       builder: (context, items, _) => items.isEmpty
-        ? Body([padded(const Text('No title to check yet. Clean Title reads what a title in the IP registry says it was '
-              'built from. Register one first, or ask the owner to let you see theirs.')),
+        ? Body([const EmptyNote(glyph: 'clean', title: 'No title to check yet',
+              text: 'Clean Title reads what a title in the IP registry says it was built from. Register one first, or '
+                'ask the owner to let you see theirs.'),
             if (ipFeatureOn(context, 'ipregistry')) padded(OutlinedButton(
               onPressed: () => push<void>(context, const RegistryScreen()), child: const Text('Open the IP registry')))])
         : _CheckForm(api: api, items: items, wanted: wanted, again: again)));

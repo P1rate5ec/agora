@@ -4,6 +4,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../features/launch_features.dart';
 import '../widgets/parts.dart';
 import 'api/settleit_api.dart';
@@ -111,8 +112,8 @@ class _RunnerSearchScreenState extends State<RunnerSearchScreen> {
           builder: (context, people, _) => [
             const Muted('Only people with no detectable tie to either of you are listed: no connection, shared '
               'group or shared paper.'),
-            if (people.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('Nobody independent was '
-              'found. Try other words, or agree that one of you runs it.', textAlign: TextAlign.center)),
+            if (people.isEmpty) const EmptyNote(glyph: 'search', title: 'Nobody independent was found',
+              text: 'Try other words, or agree that one of you runs it.'),
             for (final (id, name, why) in people) OpenRow(title: name.isEmpty ? 'A member' : name,
               lines: [if (why.isNotEmpty) why, 'Tap to propose them'],
               onTap: () async {

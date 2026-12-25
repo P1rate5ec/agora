@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../services.dart';
+import '../widgets/empty_note.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
@@ -30,7 +31,7 @@ class IpGate extends StatelessWidget {
     final on = AgoraScope.of(context).launchFeatures;
     return ListenableBuilder(listenable: on, builder: (context, _) => on.isOn(module) ? builder(context)
       : Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: Padding(padding: EdgeInsets.all(32),
-          child: Text('This feature is not available yet.', textAlign: TextAlign.center)))));
+          child: Text(unavailableText, textAlign: TextAlign.center)))));
   }
 }
 
@@ -72,7 +73,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(margin: const EdgeInsets.fromLTRB(12, 6, 12, 6), child: Padding(
-    padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (title != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Semantics(header: true,
         child: Text(title!, style: Theme.of(context).textTheme.titleMedium))),
       ...children,
@@ -255,7 +256,13 @@ class _FilePickState extends State<FilePick> {
     final mine = ++_run;
     try {
       final f = await ipFiles.pick();
-      if (f == null || !mounted || mine != _run) return;
+      if (f == null || !mounted || mine != _run) {
+        await f?.discard();
+        return;
+      }
+      // The one chosen before is no longer read (a new pick of the same name may sit on the same path).
+      final old = widget.value?.file;
+      if (old != null && old.path != f.path) unawaited(old.discard());
       widget.onChanged(null);
       setState(() { _share = 0; _problem = null; });
       var shown = 0.0;

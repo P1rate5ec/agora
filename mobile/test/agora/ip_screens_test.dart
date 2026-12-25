@@ -69,7 +69,7 @@ void main() {
         final semantics = tester.ensureSemantics();
         await show(tester, ipServer(), it.build(), b: b);
         expect(find.text('Try again'), findsNothing);
-        expect(find.text('This feature is not available yet.'), findsNothing);
+        expect(find.text("This isn't available yet."), findsNothing);
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -90,7 +90,7 @@ void main() {
     testWidgets('$name loads nothing while its module is off', (tester) async {
       final fake = ipServer(modules: [for (final m in ipModuleNames) if (m != it.module) m]);
       await show(tester, fake, it.build());
-      expect(find.text('This feature is not available yet.'), findsOneWidget);
+      expect(find.text("This isn't available yet."), findsOneWidget);
       expect([for (final r in fake.requests) r.url.path], ['/v1/features']);
     });
 

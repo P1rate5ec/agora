@@ -105,7 +105,9 @@ class IpApi {
     _post('/ipregistry/titles/${_e(id)}/owners', {'owners': owners, 'contributor_ids': contributorIds});
   Future<List<Json>> titleChanges(String id) async => objList((await _get('/ipregistry/titles/${_e(id)}/changes'))['changes']);
   Future<List<Json>> myChanges() async => objList((await _get('/ipregistry/changes'))['changes']);
-  Future<Json> agreeChange(String id) => _post('/ipregistry/changes/${_e(id)}/agree');
+  /// [acknowledgeDisclosure]: the member ticked the patent note; needed to agree to make a title public.
+  Future<Json> agreeChange(String id, {bool acknowledgeDisclosure = false}) => _post('/ipregistry/changes/${_e(id)}/agree',
+    acknowledgeDisclosure ? {'acknowledge_disclosure': true} : null);
   Future<Json> refuseChange(String id) => _post('/ipregistry/changes/${_e(id)}/refuse');
 
   // ---- Clean Title ----------------------------------------------------------------------------------------------

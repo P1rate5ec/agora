@@ -169,6 +169,10 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
   changing deal terms, listing or handing over a file, payout accounts, Bitcoin keys and signing. Signatures carry the
   fingerprint of the text on the screen. Files of a deal stay on the phone (only SHA-256 is sent); a bought file is
   decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
+- Shared by `money/`, `ip/` and `social/`: empty and switched-off states come from `widgets/empty_note.dart`. The API
+  client sends `X-Agora-Client` on every request. Copies the file picker makes are deleted after use (`ip/files.dart`).
+  `test/agora/walk_openapi_test.dart` checks every call of the three folders against the API description; a new client
+  method must be listed there.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
 - Store ids are placeholders (see `../../UPSTREAM.md`). App icons and the launch image: `python3 tools/agora-icons.py`.

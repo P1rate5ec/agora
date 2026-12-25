@@ -4,6 +4,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
@@ -57,8 +58,7 @@ class _SettleListScreenState extends State<SettleListScreen> {
           return [
             const Muted('You each write what you think and what would change your mind, agree one test before '
               'anyone sees the result, then record what happened.'),
-            if (items.isEmpty) const Padding(padding: EdgeInsets.all(24),
-              child: Text('Nothing to settle yet.', textAlign: TextAlign.center)),
+            if (items.isEmpty) const EmptyNote(glyph: 'decide', title: 'Nothing to settle yet'),
             for (final d in items) OpenRow(title: d.topic,
               lines: [d.you == 'runner' ? '${d.names['A']} and ${d.names['B']} · you run the test'
                 : 'With ${d.names[d.them]}', settleStatus[d.status] ?? d.status],

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/json_http.dart';
 import '../features/launch_features.dart';
+import '../ip/widgets.dart' show PublishWarning;
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/parts.dart';
@@ -10,8 +11,8 @@ import 'ideamarket_api.dart';
 import 'ideamarket_words.dart';
 import 'kit.dart';
 
-/// Post an idea, or edit the public part of [was]. Before it goes out, the public part is compared with the sealed text.
-/// Closes with the idea's id.
+/// Seal an idea, or edit the public part of [was]. It stays private unless the member asks to post it and has read the
+/// note about patents. Before it goes out, the public part is compared with the sealed text. Closes with the idea's id.
 class IdeaFormScreen extends StatefulWidget {
   const IdeaFormScreen({super.key, this.was});
 
@@ -31,6 +32,9 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
   /// Words of the sealed text found in the public part; empty when the server did not say which.
   String? _leak;
   bool _fine = false, _busy = false, _dirty = false;
+
+  /// Post it on the market (a new idea only), and whether the note about patents was ticked.
+  bool _post = false, _read = false;
   String? _problem;
 
   @override
@@ -43,17 +47,29 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
 
   void _changed() => setState(() { _dirty = true; _leak = _problem = null; _fine = false; });
 
+  List<String> get _fieldList => {for (final f in _fields.text.split(',')) if (f.trim().isNotEmpty) f.trim()}.toList();
+
+  /// Words others can read would be new: a new idea being posted, or changed words of one that is already out.
+  bool get _goesPublic {
+    final was = widget.was;
+    if (was == null) return _post;
+    return !was.private && (_title.text.trim() != was.title || _teaser.text.trim() != was.teaser
+      || _fieldList.join(',') != was.fields.join(',') || _terms.note.trim() != (was.terms?.note ?? ''));
+  }
+
   Future<void> _send() async {
     if (_busy) return;
     final was = widget.was;
     final title = _title.text.trim(), teaser = _teaser.text.trim(), full = _full.text;
-    final fields = {for (final f in _fields.text.split(',')) if (f.trim().isNotEmpty) f.trim()}.toList();
+    final fields = _fieldList;
+    final public = _goesPublic;
     final terms = _terms.read();
     final wrong = title.length < 3 ? 'The title needs at least 3 characters.'
       : teaser.length < 10 ? 'The teaser needs at least 10 characters.'
       : was == null && full.trim().length < 20 ? 'The sealed idea needs at least 20 characters.'
       : fields.isEmpty ? 'Name at least one field, so that people who can judge or build it find it.'
-      : fields.length > 12 ? 'Name at most 12 fields.' : terms is String ? terms : null;
+      : fields.length > 12 ? 'Name at most 12 fields.' : terms is String ? terms
+      : public && !_read ? 'Read the note about patents and tick the box first.' : null;
     if (wrong != null) return setState(() => _problem = wrong);
     final api = IdeaMarketApi(AgoraScope.of(context).agora.http);
     final body = terms as Json;
@@ -69,8 +85,9 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
       }
       final made = was == null
         ? await api.create(title: title, teaser: teaser, fullText: full, fields: fields, terms: body,
-            confirmOverlap: _fine)
-        : await api.edit(was.id, title: title, teaser: teaser, fields: fields, terms: body, confirmOverlap: _fine);
+            confirmOverlap: _fine, publish: public, acknowledgeDisclosure: public)
+        : await api.edit(was.id, title: title, teaser: teaser, fields: fields, terms: body, confirmOverlap: _fine,
+            acknowledgeDisclosure: public);
       if (mounted) {
         _dirty = false;
         Navigator.pop(context, made.id);
@@ -103,7 +120,8 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
   @override
   Widget build(BuildContext context) {
     final edit = widget.was != null;
-    final title = edit ? 'Edit your idea' : 'Post an idea';
+    final title = edit ? 'Edit your idea' : 'New idea';
+    final onlyMe = edit ? widget.was!.private : !_post;
     return FeatureGate(feature: Feature.ideaMarket, title: title, child: PopScope(canPop: !_dirty && !_busy,
       onPopInvokedWithResult: (popped, _) {
         if (!popped && !_busy) _leave();
@@ -111,8 +129,9 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
       child: Scaffold(appBar: AppBar(title: Text(title)), body: SingleChildScrollView(
         padding: const EdgeInsets.only(top: 6, bottom: 32), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            MoneySection(title: 'The public part', glyph: 'view', lead: 'Every member can read this. Say what the idea does '
-              'and for whom, not how it works.', children: [
+            MoneySection(title: 'The public part', glyph: 'view', lead: '${onlyMe
+                ? 'Only you can read this until you post it. Then every member can.' : 'Every member can read this.'} Say '
+              'what the idea does and for whom, not how it works.', children: [
                 _box(_title, 'Title', max: 200),
                 _box(_teaser, 'Teaser (public)', max: 1000, lines: 3),
                 _box(_fields, 'Fields, separated by commas', max: 600),
@@ -131,7 +150,19 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
               ? 'For new builders. Matches already open keep their own terms.'
               : 'Where a talk with a builder starts. Both of you can suggest changes before signing.',
               children: [TermsFields(_terms, changed: _changed)]),
+            if (!edit) MoneySection(title: 'Who can see it?', glyph: 'private', children: [
+              RadioGroup<bool>(groupValue: _post, onChanged: (v) => setState(() {
+                _post = v ?? false; _read = false; _problem = null; _dirty = true;
+              }), child: const Column(children: [
+                RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: false, title: Text('Only me'),
+                  subtitle: Text('Sealed with the time. You can post it later.')),
+                RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: true, title: Text('Post it on the Idea Market'),
+                  subtitle: Text('Every member sees the public part. Counts as publishing.')),
+              ])),
+            ]),
             MoneySection(children: [
+              if (_goesPublic) PublishWarning(warning: widget.was?.publicWarning ?? publicWarning, understood: _read,
+                onChanged: (v) => setState(() { _read = v; _problem = null; })),
               const Quiet(legalNotice),
               if (_leak case final String leak) Semantics(liveRegion: true, container: true, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -144,7 +175,8 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
                 ])),
               if (_problem != null) ProblemText(_problem!),
               FilledButton(onPressed: _busy || (_leak != null && !_fine) ? null : _send,
-                child: Text(_busy ? 'Checking…' : edit ? 'Save changes' : 'Seal and post')),
+                child: Text(_busy ? 'Checking…' : edit ? 'Save changes' : _post ? 'Seal and post'
+                  : 'Seal and keep private')),
             ]),
           ])))));
   }

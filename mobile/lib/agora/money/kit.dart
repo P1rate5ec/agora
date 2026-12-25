@@ -5,10 +5,12 @@ import '../screens/profile.dart' show ProfileScreen, ReportDialog;
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/empty_note.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
 
+export '../widgets/empty_note.dart';
 export 'asking.dart';
 
 /// Pieces shared by the wallet, deal, Look Then Pay and Idea Market screens.
@@ -47,8 +49,8 @@ class _FeatureGateState extends State<FeatureGate> {
     if (_features!.isOn(widget.feature)) return widget.child;
     return Scaffold(appBar: AppBar(title: Text(widget.title)), body: Center(child: _asking
       ? const CircularProgressIndicator(semanticsLabel: 'Loading')
-      : SingleChildScrollView(padding: const EdgeInsets.all(32), child: Text(
-          '${widget.title} is not open for your account.', textAlign: TextAlign.center))));
+      : const SingleChildScrollView(padding: EdgeInsets.all(32), child: Text(
+          unavailableText, textAlign: TextAlign.center))));
   });
 }
 
@@ -282,23 +284,6 @@ Future<void> reportWith(BuildContext context, Future<void> Function(String reaso
   } catch (e) {
     if (context.mounted) showAgoraError(context, e);
   }
-}
-
-/// Nothing here: why, and what to do about it. Still pulls to refresh.
-class EmptyNote extends StatelessWidget {
-  const EmptyNote({super.key, required this.glyph, required this.title, this.text = ''});
-
-  final String glyph;
-  final String title;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(32), child: Column(children: [
-    AgoraGlyph(glyph, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant),
-    const SizedBox(height: 12),
-    Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-    if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(text, textAlign: TextAlign.center)),
-  ]));
 }
 
 /// A card that opens something, read out as one button.
