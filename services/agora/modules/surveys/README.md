@@ -11,15 +11,22 @@ Anyone who can see a survey can like, dislike or comment on it.
 - `sponsored: true` (agora only): a survey-ad. Needs `sponsor_name`. After payment it waits in the review queue
   (`status: in_review`); a moderator approves (goes live) or refuses (refunded). See `ads.py` and `docs/surveys/AD_POLICY.md`.
 
+State: switched off in the release manifest until the owner turns it on. Paid posting also needs payments to be on:
+otherwise publishing a paid survey answers 503 and keeps the draft (`GET /pricing` returns `paid_available`).
+Publishing needs an adult (route rule), including group polls. A paid survey is charged once (idempotency key per
+survey) and refunded if an ad is refused, withdrawn or deleted before it ran.
+
 ## Privacy model
 - Respondents must opt in (`PUT /prefs {opted_in: true}`, off by default). Sponsored surveys can be hidden (`show_sponsored`).
 - Targeting is computed server-side for the viewer only. Owners get a coarse reach bucket ("fewer than 25", ...), never counts or names.
 - Answers (`surveys_responses`) carry no user id, group id or timestamp. The only link is `respondent_tag`, an HMAC
   of (per-survey salt, user id) with the server secret, so a DB dump alone does not reveal who answered.
   Reactions and reports use the same kind of tag. Comments store the author id (for removal) and show the pen name only.
-- Owners see aggregates only: nothing until `min_k` answers (default 10, min 5; group polls min 3); Agora surveys
-  release in batches of 5 (no differencing one answer); options chosen by 1-2 people show "fewer than 3";
-  numbers show mean/median/quartiles only. Text answers are shown shuffled and unattributed above K.
+- Owners see aggregates only: nothing until `min_k` answers (default 10, min 5; group polls min 3). Answers are
+  released in groups of 5 to 9 that only appear whole (`cohorts.py`); while a survey is open the newest group is held
+  back, so the first totals of an Agora-wide survey appear at 10 answers or more. Withdrawing can hide the group the
+  answer was in. Options chosen by 1-2 people show "fewer than 3", with other cells hidden as needed so they cannot be
+  worked out by subtraction (mean and median hidden with them). Numbers and written answers need at least 5 answers.
 - Raw rows are exportable only after close and only if `raw_export` was set (respondents see this before answering).
   CSV cells are escaped against spreadsheet formula injection. Attention-check answers are dropped.
 - Respondents can withdraw their answers until the survey closes. Owners can delete a survey and all data at any time.
@@ -32,7 +39,7 @@ claims need board + protocol id), `raw_export`, `retention_days`. The JSON expor
 (consent, ethics, questions, targeting, open/close dates) for REB/IRB files.
 
 ## Anti-spam and anti-bot
-Posting costs money (deterrent; 18+ because it is a payment) and is limited to 3 live surveys per owner. Respondents: human, passed the age check, active,
+Posting costs money (deterrent; 18+ because it is a payment) and is limited to 3 open surveys per owner. Respondents: human, passed the age check, active,
 account at least 7 days old (Agora-wide), one answer per survey, at least 2 s per question between opening and
 submitting, at most 20 answers a day, optional attention-check questions (failures are excluded from results).
 AI agents cannot create, publish, answer, react or comment. 3 reports pause a survey for moderator review.
@@ -46,12 +53,13 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
   hosted checkout to top up the wallet (team surveys pay from the group wallet, group admins only). Publish again after paying.
 - `POST /{id}/close`, `DELETE /{id}` (owner). `GET /{id}/results` (owner). `GET /{id}/export?format=json|csv` (owner, closed).
 - `GET /available` surveys I can answer. `GET /{id}/take` (starts the timer). `POST /{id}/answers` {consent, answers}.
-  `DELETE /{id}/answers/mine` withdraw. `POST /{id}/report` {reason}.
+  `DELETE /{id}/answers/mine` withdraw. `GET /answered` surveys I answered. `POST /{id}/report` {reason}.
+- `POST /{id}/duplicate` (owner, new draft). `POST /{id}/extend {days}` (owner, open group polls, 90 days in all).
 - `GET|PUT /prefs` {opted_in, interests, show_sponsored}.
-- `POST /{id}/reaction` {value: like|dislike|none}. `GET|POST /{id}/comments`. `DELETE /comments/{cid}` (author or
+- `GET|POST /{id}/reaction` {value: like|dislike|none}. `GET|POST /{id}/comments`. `DELETE /comments/{cid}` (author or
   moderator; owners cannot remove critics). `POST /comments/{cid}/report`.
 - Moderators: `GET /review/queue`, `POST /{id}/review` {decision: approve|reject, reason: incites_violence|illegal, note},
-  `GET /moderation/queue` (surveys paused by reports), `POST /{id}/moderate` {action, note},
+  `GET /moderation/queue` (surveys paused by reports),
   `POST /{id}/moderate` {action: restore|remove} for reported surveys.
 
 ## api.py
@@ -60,7 +68,7 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id) -> None` (also wired to `user.deleted`).
 
 ## Events
-Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `notify` kinds `surveys.group_poll`,
+Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `notify` kinds `surveys.group_poll`, `surveys.closed`,
 `surveys.paused`, `surveys.ad_approved`, `surveys.ad_rejected`. Consumes `user.deleted`.
 
 ## Known limits
@@ -69,7 +77,8 @@ Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `not
 - Withdrawal, export and deletion scan surveys per user (O(surveys)); fine for a prototype, index later.
 - The server secret can link tags to users; whoever holds it (Agora ops) could de-anonymise. Rotating the secret breaks
   one-answer-per-person and withdrawal for open surveys.
-- Commenting shows your pen name on a survey that was targeted at a field, which hints at your interests. The UI should say so.
-- Web screens: `web/src/app/(app)/surveys` (answer, my surveys, builder, owner view with results and 402 top-up,
-  moderator ad review). Respondents cannot list surveys they answered, so "withdraw" is offered right after
-  answering only. Reported (paused) surveys: web `/feature-queues`, tab Surveys. No mobile screens yet.
+- A group poll where everyone picks the same option shows that; so can two differently targeted surveys compared by
+  hand. The screens warn respondents, and warn them not to identify themselves in written answers.
+- Web screens: `web/src/app/(app)/surveys` (answer, answered, my surveys, builder and draft editing, owner view with
+  results, CSV, duplicate, extend, confirm before paying, moderator ad review). Reported surveys: web
+  `/feature-queues`, tab Surveys. No phone screens yet.

@@ -91,7 +91,7 @@ def test_targeting_opt_in_and_aggregate_only_results(client, db, make_user, monk
         assert client.get("/v1/surveys/available", headers=auth(u)).json() == []
         assert client.get(f"/v1/surveys/{sid}/take", headers=auth(u)).status_code == 404
 
-    people = [_old(make_user, f"r{i}") for i in range(7)]
+    people = [_old(make_user, f"r{i}") for i in range(12)]
     for u in people:
         _opt_in(client, u)
     assert [s["id"] for s in client.get("/v1/surveys/available", headers=auth(people[0])).json()] == [sid]
@@ -105,14 +105,17 @@ def test_targeting_opt_in_and_aggregate_only_results(client, db, make_user, monk
     assert r["released"] is False and "responses" not in r
 
     _answer(client, db, people[4], sid, single="yes", attention="red")  # fails the attention check: excluded
-    _answer(client, db, people[5], sid, single="yes", text="paper is fine")
-    assert client.get(f"/v1/surveys/{sid}/results", headers=auth(owner)).json()["released"] is True
+    for u in people[5:10]:
+        _answer(client, db, u, sid, single="yes")
+    # 9 counted answers: the newest group is held back, so nothing can be shown yet.
+    assert client.get(f"/v1/surveys/{sid}/results", headers=auth(owner)).json()["released"] is False
+    _answer(client, db, people[10], sid, single="yes", text="paper is fine")
     r = client.get(f"/v1/surveys/{sid}/results", headers=auth(owner)).json()
-    assert r["responses"] == 5
-    q1 = {o["option"]: o for o in r["questions"][0]["options"]}
-    assert q1["yes"]["count"] == 4 and q1["no"]["count"] is None  # 1 "no" is a small cell
-    # Batch release: a 7th answer does not change what the owner sees until the next batch of 5.
-    _answer(client, db, people[6], sid, single="no")
+    assert r["released"] is True and r["responses"] == 5 and r["updates_in_batches_of"] == 5
+    # 4 "yes" and 1 "no": the small cell is hidden, and so is the other one, or it could be subtracted.
+    assert [o["count"] for o in r["questions"][0]["options"]] == [None, None]
+    assert all(q["type"] != "attention" for q in r["questions"])
+    _answer(client, db, people[11], sid, single="no")
     assert client.get(f"/v1/surveys/{sid}/results", headers=auth(owner)).json()["responses"] == 5
 
     # Stored answers carry no user id.

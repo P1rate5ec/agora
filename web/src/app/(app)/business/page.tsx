@@ -53,7 +53,7 @@ export default function BusinessPage() {
       </Section>
 
       <Section num="06" glyph="new" title="Your organisation" id="start" lede="Create a page for your startup or company. You need to be a confirmed adult member.">
-        <Async state={me}>{(m) => <MyOrgs me={m} />}</Async>
+        <Async state={me}>{(m) => <MyOrgs me={m} onChange={me.reload} />}</Async>
         <CreateOrg />
       </Section>
     </>

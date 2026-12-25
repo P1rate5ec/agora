@@ -97,7 +97,7 @@ describe("Results", () => {
       { id: "q1", type: "single", text: "Pick", answered: 10, options: [{ option: "A", count: 8 }, { option: "B", count: null, label: "fewer than 3" }, { option: "C", count: 0 }] },
       { id: "q2", type: "number", text: "Age", answered: 10, mean: 41.2, median: 40, q1: 33, q3: 50 },
     ] }} />);
-    expect(screen.getByText("fewer than 3")).toBeInTheDocument();
+    expect(screen.getAllByText("fewer than 3")[0]).toBeInTheDocument();
     expect(screen.getByText(/batches of 5/)).toBeInTheDocument();
     expect(screen.getByText("33 to 50")).toBeInTheDocument();
   });
@@ -116,6 +116,7 @@ describe("Owner view", () => {
     expect(screen.getByText("Not paid yet")).toBeInTheDocument();
     expect(await screen.findByText(/25 to 100 opted-in members/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
     expect(await screen.findByText(/short by CAD 3\.00/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Top up wallet" })).toHaveAttribute("href", "https://pay.example/co_1");
   });

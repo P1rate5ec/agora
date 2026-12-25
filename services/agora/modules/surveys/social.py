@@ -9,16 +9,22 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agora.core import groups as cg
 from agora.core.errors import BadRequest, Forbidden, NotFound
 
 from . import service as svc
 from . import taking
 from .models import Survey, SurveyComment, SurveyReaction
+from .validation import check_text
 
 VALUES = {"like": 1, "dislike": -1, "none": 0}
 
 
 def can_view(db: Session, s: Survey, user_id: str) -> bool:
+    if s.audience == "group" and not cg.is_member(db, s.group_id, user_id):
+        return False  # leaving or being removed from the group ends access, for the poll's author too
+    if s.owner_id != user_id and svc.blocked(db, s.owner_id, user_id):
+        return False
     if s.owner_id == user_id:
         return True
     if s.status not in ("live", "paused", "closed"):
@@ -26,8 +32,8 @@ def can_view(db: Session, s: Survey, user_id: str) -> bool:
     return taking.eligible(db, s, user_id) or taking.answered(db, s, svc.tag_for(s, user_id))
 
 
-def _visible(db: Session, survey_id: str, user_id: str) -> Survey:
-    s = svc.get_survey(db, survey_id)
+def _visible(db: Session, survey_id: str, user_id: str, *, lock: bool = False) -> Survey:
+    s = svc.get_survey(db, survey_id, lock=lock)
     if not can_view(db, s, user_id):
         raise NotFound("survey not found")
     return s
@@ -36,7 +42,7 @@ def _visible(db: Session, survey_id: str, user_id: str) -> Survey:
 def react(db: Session, survey_id: str, user_id: str, value: str) -> dict:
     if value not in VALUES:
         raise BadRequest("value must be like, dislike or none")
-    s = _visible(db, survey_id, user_id)
+    s = _visible(db, survey_id, user_id, lock=True)
     tag = svc.tag_for(s, user_id)
     row = db.execute(select(SurveyReaction).where(SurveyReaction.survey_id == s.id,
                                                   SurveyReaction.reactor_tag == tag)).scalar_one_or_none()
@@ -58,6 +64,14 @@ def react(db: Session, survey_id: str, user_id: str, value: str) -> dict:
         db.add(SurveyReaction(survey_id=s.id, reactor_tag=tag, value=new))
     db.flush()
     return {"survey_id": s.id, "likes": s.likes, "dislikes": s.dislikes, "mine": value}
+
+
+def reaction_of(db: Session, survey_id: str, user_id: str) -> dict:
+    s = _visible(db, survey_id, user_id)
+    value = db.scalars(select(SurveyReaction.value).where(
+        SurveyReaction.survey_id == s.id, SurveyReaction.reactor_tag == svc.tag_for(s, user_id))).first()
+    return {"survey_id": s.id, "likes": s.likes, "dislikes": s.dislikes,
+            "mine": {1: "like", -1: "dislike"}.get(value, "none")}
 
 
 def _author(db: Session, user_id: str) -> str:
@@ -95,7 +109,7 @@ def add_comment(db: Session, survey_id: str, user_id: str, text: str) -> dict:
     text = text.strip()
     if not 1 <= len(text) <= 2000:
         raise BadRequest("comments are 1 to 2000 characters")
-    svc._check_text(text)
+    check_text(text)
     try:
         from agora.modules.moderation import api as mod
         if not mod.allow_action(db, user_id, "surveys.comment", 30, 3600):
@@ -112,6 +126,8 @@ def remove_comment(db: Session, comment_id: str, user_id: str, is_moderator: boo
     c = db.get(SurveyComment, comment_id)
     if c is None or c.status != "visible":
         raise NotFound("comment not found")
+    if c.author_id != user_id and not is_moderator:
+        _visible(db, c.survey_id, user_id)  # outsiders learn nothing about comment ids
     if c.author_id == user_id:
         c.status = "deleted"
     elif is_moderator:
@@ -129,7 +145,7 @@ def report_comment(db: Session, comment_id: str, user_id: str, reason: str) -> d
     _visible(db, c.survey_id, user_id)
     try:
         from agora.modules.moderation import api as mod
-        mod.report(db, user_id, "other", f"survey_comment:{c.id}", reason[:200] or "comment")
+        mod.report(db, user_id, "other", f"survey_comment:{c.id}", "other", reason[:200])
     except ImportError:
         pass
     return {"status": "reported"}

@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { REJECT_LABELS, REJECT_REASONS, money, surveys, type OwnedSurvey, type QueueItem } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
+import { ConfirmButton } from "@/components/Confirm";
 
 /** Opt-in switch and the surveys I can answer now. */
 export function AnswerTab() {
@@ -55,6 +56,46 @@ export function AnswerTab() {
                     <span className="tag">{s.audience === "group" ? "Group poll" : "Agora-wide"}</span>
                   </div>
                 </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Async>
+    </div>
+  );
+}
+
+/** Surveys I answered: withdraw while open, or go back to the discussion. */
+export function AnsweredTab() {
+  const list = useApi(() => surveys.answered(), []);
+  const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  async function withdraw(id: string) {
+    try {
+      await surveys.withdraw(id);
+      setMsg({ error: false, text: "Your answers were withdrawn and deleted." });
+      list.reload();
+    } catch (x) {
+      setMsg({ error: true, text: x instanceof Error ? x.message : "Could not withdraw" });
+    }
+  }
+  return (
+    <div className="stack">
+      {msg && <p role={msg.error ? "alert" : "status"} className={msg.error ? "alert alert-error" : "alert"}>{msg.text}</p>}
+      <Async state={list}>
+        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="You have not answered any surveys yet." /> : (
+          <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Surveys you answered">
+            {rows.map((s) => (
+              <li key={s.id} className="card stack">
+                <div className="spread">
+                  <div>
+                    <h3><Link href={`/surveys/${encodeURIComponent(s.id)}/take`}>{s.title}</Link></h3>
+                    <p className="small muted">By {s.by}{s.closes_at ? ` · ${s.can_withdraw ? "closes" : "closed"} ${formatDay(s.closes_at)}` : ""}</p>
+                  </div>
+                  {s.sponsored && <span className="tag tag-accent">Sponsored</span>}
+                </div>
+                {s.can_withdraw
+                  ? <div><ConfirmButton label="Withdraw my answers" question="Delete the answers you sent?" yesLabel="Withdraw" onConfirm={() => withdraw(s.id)} /></div>
+                  : <p className="small muted">Closed: answers can no longer be withdrawn.</p>}
               </li>
             ))}
           </ul>
