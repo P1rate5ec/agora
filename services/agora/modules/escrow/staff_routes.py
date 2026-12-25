@@ -14,6 +14,7 @@ from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service, settlement, staffqueue, webhooks
+from .models import EscrowDispute
 
 router = APIRouter()
 Moderator = Annotated[Principal, Depends(staffaudit.staff_human)]
@@ -62,8 +63,11 @@ def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
     """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
     staffqueue.refuse_party(db, staffqueue.deal_of_dispute(db, dispute_id), p.user_id)
     split = {"buyer_bps": body.buyer_bps, "seller_bps": body.seller_bps}
-    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, split,
-                             actor=p.user_id), ("escrow_dispute", dispute_id), body.reason)
+    if db.get(EscrowDispute, dispute_id) is not None:  # kept by escrow itself: same rules as /resolve, decided once
+        done = settlement.resolve_local(db, dispute_id, p.user_id, True, body.buyer_bps, body.seller_bps)
+    else:
+        done = settlement.apply_resolution(db, dispute_id, split, actor=p.user_id)
+    out = staffaudit.audited(db, p, "escrow.apply_split", done, ("escrow_dispute", dispute_id), body.reason)
     commit_payouts(db)
     return settled(db, out)
 

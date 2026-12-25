@@ -93,6 +93,34 @@ class EscrowDispute(IdMixin, TimestampMixin, Base):
     resolution: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
+class EscrowDisputeNote(IdMixin, TimestampMixin, Base):
+    """What each side says in a dispute (the first note is the opening statement) and the fingerprints of files they
+    rely on. Read by both sides and whoever decides; never by staff lists, never in logs."""
+
+    __tablename__ = "escrow_dispute_notes"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    dispute_id: Mapped[str] = mapped_column(String(64), index=True)
+    author_id: Mapped[str] = mapped_column(String(64), index=True)
+    role: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text, default="")
+    file_hashes: Mapped[list] = mapped_column(JSONType, default=list)
+
+
+class EscrowSpend(IdMixin, TimestampMixin, Base):
+    """A Bitcoin payment out of a deal's 2-of-3 address: the PSBT and the signatures collected so far (spends.py).
+    Public data only. status: pending -> broadcast -> confirmed, or superseded (a later decision replaced it)."""
+
+    __tablename__ = "escrow_spends"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    milestone_ids: Mapped[list] = mapped_column(JSONType, default=list)  # empty: a leftover sent back to the buyer
+    outcome: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    txid: Mapped[str | None] = mapped_column(String(80))
+    data: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
 class EscrowPayout(IdMixin, TimestampMixin, Base):
     """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.

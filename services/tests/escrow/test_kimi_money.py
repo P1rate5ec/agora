@@ -158,8 +158,9 @@ def test_c3_group_wallet_timeout_refund(db, make_user):
 
     admin, _seller, group, did, _gw = _group_deal(db, make_user)
     deal = service.get_deal(db, did)
-    deal.meta = {**deal.meta, "card": {**deal.meta["card"], "delivery_deadline": utcnow().isoformat()}}
     service.fund(db, did, admin.id, vote_id=_vote(db, did, [admin]))
+    deal.meta = {**deal.meta, "card": {**deal.meta["card"], "delivery_deadline": utcnow().isoformat()}}
+    db.flush()
     rules.tick(db, utcnow() + timedelta(days=30))
     sideeffects.drain(db)
     assert service.milestones(db, did)[0].state == "refunded"

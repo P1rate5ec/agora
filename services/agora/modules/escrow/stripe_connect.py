@@ -38,7 +38,8 @@ EVENT_KINDS = {"payment_intent.succeeded": "funded", "charge.refunded": "refunde
                "payout.failed": "release_failed", "payout.canceled": "release_failed",
                "payout.updated": "payout_updated", "refund.updated": "refund_updated",
                "refund.failed": "refund_updated", "charge.refund.updated": "refund_updated",
-               "payment_intent.payment_failed": "funding_failed"}
+               "payment_intent.payment_failed": "funding_failed",
+               "charge.dispute.created": "chargeback_opened", "charge.dispute.closed": "chargeback_closed"}
 PAYOUT_STATUS = {"paid": "paid", "pending": "pending", "in_transit": "pending", "failed": "failed",
                  "canceled": "failed"}
 REFUND_STATUS = {"succeeded": "paid", "pending": "pending", "requires_action": "pending", "failed": "failed",
@@ -155,6 +156,16 @@ class StripeConnectEscrow:
         return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "status": r.get("status"),
                 "account": acct}
 
+    def get_hold(self, hold_ref: str, seller_account: str | None) -> dict:
+        """The buyer comes back to an open payment: the same PaymentIntent, never a second one."""
+        r = self._req("GET", f"/payment_intents/{hold_ref}", {}, account=self._need_account(seller_account))
+        return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "status": r.get("status")}
+
+    def cancel_hold(self, hold_ref: str, seller_account: str | None) -> dict:
+        """Close a payment that must not be made any more. Stripe refuses it once the payment succeeded."""
+        return self._req("POST", f"/payment_intents/{hold_ref}/cancel", {}, f"cancel:{hold_ref}",
+                         account=self._need_account(seller_account))
+
     def release(self, hold_ref: str, seller_account: str, amount_minor: int, fee_minor: int,
                 idempotency_key: str, currency: str = "usd") -> dict:
         """Pay the seller's share out of the seller's own balance. `fee_minor` is NOT deducted here: Agora's
@@ -227,7 +238,7 @@ class StripeConnectEscrow:
         kind = EVENT_KINDS.get(evt.get("type"), evt.get("type"))
         if evt.get("type") == "account.updated" and obj.get("charges_enabled") and obj.get("payouts_enabled"):
             kind = "account_ready"
-        hold = obj.get("payment_intent") if obj.get("object") == "charge" else obj.get("id")
+        hold = obj.get("payment_intent") if obj.get("object") in ("charge", "dispute") else obj.get("id")
         if obj.get("object") == "payout":
             hold = (obj.get("metadata") or {}).get("hold_ref")
         # Kimi H11/C4: the partner object's own amount, currency and status travel with the event; escrow checks
@@ -236,6 +247,6 @@ class StripeConnectEscrow:
         amount = obj.get("amount_received") if kind_of == "payment_intent" else obj.get("amount")
         return {"type": kind, "hold_ref": hold, "deal_id": (obj.get("metadata") or {}).get("deal_id"),
                 "account": evt.get("account"), "event_id": evt.get("id"),
-                "object_id": obj.get("id") if kind_of in ("payout", "refund") else None,
+                "object_id": obj.get("id") if kind_of in ("payout", "refund", "dispute") else None,
                 "status": obj.get("status"), "amount_minor": amount,
                 "currency": (obj.get("currency") or "").upper() or None}

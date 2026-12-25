@@ -12,7 +12,7 @@ from agora.core.errors import BadRequest, Forbidden
 if TYPE_CHECKING:
     from .models import EscrowDeal
 
-OPEN_STATES = ("proposed", "accepted", "funded", "in_progress", "disputed")
+OPEN_STATES = ("proposed", "accepted", "funding_held", "funded", "in_progress", "disputed", "settling")
 
 
 @dataclass
@@ -33,10 +33,13 @@ class EscrowConfig:
     # arbiter's key and Agora holds none. Only wave-1 tests turn this on.
     legacy_agora_key: bool = False
     default_review_window_hours: int = 72  # buyer silent this long after delivery -> release to seller
-    default_grace_hours: int = 48
+    default_grace_hours: int = 48  # seller misses deadline + grace -> refund to buyer
+    arbiter_days: int = 7  # an arbiter who has not decided this long after a dispute opened: staff may step in
+    max_change_rounds: int = 3  # how often a buyer may send one delivery back before they approve or dispute
+    max_proposals_per_day: int = 20  # one person's proposals to others
     # Platform fee output of crypto spends (an address of Agora's own revenue wallet; never a deal key).
     # Required by the real PSBT coordinator when a spend has a fee; None in dev/tests.
-    btc_fee_address: str | None = None  # seller misses deadline + grace -> refund to buyer
+    btc_fee_address: str | None = None
 
 
 _config = EscrowConfig()
@@ -73,7 +76,9 @@ def check_limits(db: Session, deal: EscrowDeal) -> None:
         open_total = db.execute(
             select(func.coalesce(func.sum(EscrowDeal.total_minor), 0)).where(
                 (EscrowDeal.buyer_id == uid) | (EscrowDeal.seller_id == uid),
-                EscrowDeal.state.in_(OPEN_STATES), EscrowDeal.id != deal.id)
+                EscrowDeal.state.in_(OPEN_STATES), EscrowDeal.id != deal.id,
+                # satoshis and cents are different sizes of number: each kind has its own running total
+                EscrowDeal.currency == "BTC" if deal.currency == "BTC" else EscrowDeal.currency != "BTC")
         ).scalar_one()
         if int(open_total) + deal.total_minor > cfg.max_open_per_user_minor:
             raise BadRequest("this deal would exceed a participant's open escrow cap")
