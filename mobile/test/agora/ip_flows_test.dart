@@ -4,10 +4,8 @@ import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/features/features_hub.dart';
-import 'package:zulip/agora/ip/api.dart';
 import 'package:zulip/agora/ip/check_proof.dart';
 import 'package:zulip/agora/ip/clean_title.dart';
 import 'package:zulip/agora/ip/files.dart';

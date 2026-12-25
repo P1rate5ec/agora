@@ -187,3 +187,16 @@ It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledMo
 server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
 (Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
 is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.
+
+## Seals, IP registry, Clean Title, contribution ledger (`ip/`)
+
+Off until `GET /v1/features` lists `seal`, `ipregistry`, `cleantitle` or `ledger`; every screen is behind `IpGate`.
+Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
+
+- Files and text are hashed (and blinded) on the phone as on the web (`ip/proof.dart`); test vectors are in
+  `test/agora/fixtures/seal_*.json`. Content is only sent when the member turns on "Keep the content with Agora".
+- Members choose people and items by name; no screen asks for an id or a fingerprint.
+- Anything that would become public shows the patent warning with a box to tick.
+- Attaching a Clean Title report to a deal and the printable seal certificate are web only.
+- Tests: `ip_screens_test.dart` (states, guidelines, 320 px at 200%), `ip_flows_test.dart`, `ip_api_test.dart`
+  (requests against the web's OpenAPI fixture), `ip_proof_test.dart`.

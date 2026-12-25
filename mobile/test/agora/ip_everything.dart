@@ -142,6 +142,7 @@ class HeldBackend extends FakeBackend {
   void open() => _gate.complete();
 
   @override
+  // ignore: overridden_fields
   late final MockClient client = MockClient((req) async {
     requests.add(req);
     final key = '${req.method} ${req.url.path}';
