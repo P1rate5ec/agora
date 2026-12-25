@@ -14,14 +14,15 @@ export interface ProamRequest { id: string; title: string; kind: string; specs: 
 export interface PoolRequest { contribution_id: string; group_id: string; group_name: string; user_id: string; period: string; amount_minor: number; currency?: string; plan_name?: string; requested_by: string | null; requested_at: string | null; pool_balance_minor: number }
 type LedgerNote = { wallet_id: string; owner_kind: string; currency: string; balance_minor: number };
 export interface LedgerCheck { ok: boolean; problems: Record<string, string[]>; currency_totals: Record<string, number>; notes: Record<string, LedgerNote[]> }
-export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string; detail?: string }
+export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string; detail?: string; /** Only for a refund that did not arrive: what can be done with the money. */ choices?: RefundChoice[] }
+export type RefundChoice = "retry" | "paid_by_hand" | "dismiss";
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
 /** `problem`: why the model cannot answer right now, in plain words ("" when it can). */
 export interface VerdictModel { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean; provider?: string; has_key?: boolean; problem?: string }
 export interface VerdictCollection { id: string; field: string; status: "queued" | "done" | "failed"; answers: number; note: string; created_at: string }
 export interface VerdictModels { models: VerdictModel[]; fields: { field: string; active_questions: number }[]; collections?: VerdictCollection[] }
 export interface NewVerdictModel { label: string; vendor: string; provider: string; zero_retention: boolean; vendor_domains?: string[]; api_style?: "openai" | "anthropic"; base_url?: string; model_name?: string; api_key?: string }
-export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
+export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean; /** "open": the bank is checking the payment; "lost": it gave the money back. */ payment_hold?: string }
 export interface ReportedTickle { target: "tickle" | "proposal" | "canon" | "evidence"; target_id: string; reports: number; reason: string; text: string; visibility: "public" | "private"; author_id: string; created_at: string }
 export interface ReportedRecord { id: string; topic: string; reports: number; words: string[] }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
@@ -56,7 +57,7 @@ export const staffQueues = {
   reviewProam: (id: string, accept: boolean, note: string) => http.post<unknown>(`/proam/review-queue/${e(id)}`, { accept, note }),
   webhooks: (status: "dead" | "held") => http.get<PaymentWebhook[]>("/payments/admin/webhooks", { status }),
   retryWebhook: (id: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/retry`),
-  resolveWebhook: (id: string, action: "credit_reported" | "dismiss", note: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/resolve`, { action, note }),
+  resolveWebhook: (id: string, action: "credit_reported" | RefundChoice, note: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/resolve`, { action, note }),
   poolRequests: () => http.get<PoolRequest[]>("/payments/admin/pool-requests"),
   decidePool: (id: string, approve: boolean, note: string) => http.post<unknown>(`/payments/admin/pool-requests/${e(id)}/decide`, { approve, note }),
   ledgerCheck: () => http.get<LedgerCheck>("/payments/admin/ledger-check"),

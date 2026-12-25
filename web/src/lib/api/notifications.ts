@@ -118,6 +118,7 @@ export function notificationLink(n: Notification): string | null {
   if (ai) return ai;
   const evidence = evidenceLink(n.kind, d);
   if (evidence) return evidence;
+  if (n.kind === "escrow_mediator") return "/escrow";  // a mediator reads the case in the list; the deal itself is not theirs to open
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // A member's own AI: admins see it on the group, the member on Connect your AI.

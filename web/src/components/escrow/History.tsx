@@ -22,6 +22,8 @@ const DONE: Record<string, string> = {
   payout_escalated: "A payment failed several times; staff were told", payout_mismatch: "The partner reported a different amount; staff were told",
   disputed: "opened a dispute", dispute_note: "added to the case", dispute_withdrawn: "took the dispute back", mediator_assigned: "named a mediator", resolution_needs_split: "The mediators decided; staff work out the amounts",
   resolution_applied: "The dispute was decided", settlement_offered: "offered how to divide the money", settlement_withdrawn: "took the offer back", settlement_declined: "declined the offer", settlement_agreed: "accepted the offer",
+  refund_failed: "The buyer's bank did not take a refund; staff were told", refund_again: "sent a refund again", refund_by_hand: "recorded that the money was returned another way",
+  chargeback_opened: "The buyer's bank opened a review of the card payment", chargeback_closed: "The bank finished its review of the card payment",
   chargeback: "The buyer's bank opened a review of the card payment", referee_recorded: "The referee result was recorded", score_recorded: "A score was recorded",
   title_transferred: "The agreed ownership share passed to the buyer", title_transfer_waiting: "The agreed change of ownership is not recorded yet: record it together in the IP registry",
   settled: "All money is settled", released: "Everything was paid out", refunded: "Everything was refunded", closed: "The deal was closed", party_left: "One side left Agora",
@@ -40,6 +42,7 @@ function detail(x: AuditEntry, deal: Deal): string {
     step && (deal.milestones?.length ?? 0) > 1 ? `Step ${step.position + 1}: ${step.description}` : "",
     typeof d.reason === "string" && x.action === "cancelled" ? d.reason : "",
     Array.isArray(d.changes) ? (d.changes as { field: string }[]).map((c) => changeWords(c.field)).join(", ") : "",
+    x.action === "chargeback_closed" ? (d.result === "won" ? "the payment stands" : d.result === "lost" ? "the buyer got the money back" : "") : "",
     typeof d.buyer_bps === "number" ? `${percent(d.buyer_bps)} to the buyer, ${percent(10_000 - d.buyer_bps)} to the seller` : "",
   ];
   return bits.filter(Boolean).join(". ");

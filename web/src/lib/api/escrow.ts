@@ -2,7 +2,7 @@
 import { http } from "./http";
 import type { EscrowDisputeDetail } from "./staffEscrow";
 import type {
-  AuditEntry, Deal, DealIn, DealOptions, DealRow, EvidencePack, FeeLine, FeeTotal, FundOut, FundingVote, Receipt, SpendToSign, TermsIn,
+  AuditEntry, Deal, DealIn, DealOptions, DealRow, EvidencePack, FeeLine, FeeTotal, FundOut, FundingVote, PracticePage, Receipt, SpendToSign, TermsIn,
 } from "./escrowTypes";
 
 export type * from "./escrowTypes";
@@ -34,6 +34,9 @@ export const escrow = {
   sign: (id: string, digest?: string) => http.post<Deal>(`${d(id)}/sign`, digest ? { terms_digest: digest } : {}),
   cancel: (id: string, reason = "") => http.post<Deal>(`${d(id)}/cancel`, { reason }),
   fund: (id: string, voteId?: string) => http.post<FundOut>(`${d(id)}/fund`, voteId ? { vote_id: voteId } : {}),
+  /** Dev and test servers only (404 elsewhere): the page that stands in for the payment partner. */
+  practice: (id: string) => http.get<PracticePage>(`${d(id)}/practice-payment`),
+  practicePay: (id: string, outcome: "paid" | "failed") => http.post<PracticePage>(`${d(id)}/practice-payment`, { outcome }),
   fundingVote: (id: string) => http.post<FundingVote>(`${d(id)}/funding-vote`),
   checkFunding: (id: string) => http.post<Deal>(`${d(id)}/check-funding`),
   setPubkey: (id: string, pubkey: string, payoutAddress?: string) =>
