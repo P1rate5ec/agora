@@ -30,6 +30,7 @@ people hear of it, unless the lister also puts it on the board, which shows ever
   Then the finisher sees title, summary, group and a contact person.
 - A block between the person and anyone in the group is never announced: their interest is not shown to the group,
   and terms already sent close the offer when answered.
+- Every change to a listing or an offer holds the project row, so two people acting at once take turns.
 - The lister or an admin can decline a person, close the listing, or reopen it if an agreement falls through.
 
 ## Routes (`/v1/handover`)
