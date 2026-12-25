@@ -9,7 +9,7 @@ no accent folding); running this again after installing it (downgrade, upgrade) 
 Building the indexes blocks writes to those tables, not reads; seconds at a few thousand rows.
 
 Revision ID: 981d4291d57e
-Revises: b8c1e5f7a2d4
+Revises: e7a31c94d6b2
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "981d4291d57e"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "e7a31c94d6b2"
 branch_labels = None
 depends_on = None
 
