@@ -14,6 +14,10 @@ _DOI = re.compile(r"(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
 _ARXIV_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org", "alphaxiv.org", "www.alphaxiv.org", "ar5iv.org", "ar5iv.labs.arxiv.org"}
 _DOI_HOSTS = {"doi.org", "dx.doi.org", "www.doi.org"}
 MAX_LEN = 300
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# These end up in the path of a request to a fixed metadata service: nothing that could change that path.
+_BAD_DOI = re.compile(r"[\\?#%\x00-\x20\x7f]|/\.{1,2}(/|$)|//")
+NOT_READ = "Paste a DOI (like 10.1038/s41586-020-2649-2) or an arXiv link or number (like 2301.01234)."
 
 
 @dataclass(frozen=True)
@@ -42,18 +46,22 @@ def _arxiv(raw: str) -> str | None:
 def parse_identifier(text: str) -> PaperId:
     """Accepts DOI URLs, bare DOIs, `doi:`/`arXiv:` prefixes, arXiv abs/pdf URLs, old and new arXiv ids."""
     s = (text or "").strip()
-    if not s or len(s) > MAX_LEN:
-        raise BadRequest("identifier missing or too long")
+    if not s or len(s) > MAX_LEN or _CONTROL.search(s):
+        raise BadRequest(NOT_READ)
     s = re.sub(r"^(doi|arxiv)\s*:\s*", lambda m: m.group(1).lower() + ":", s, flags=re.IGNORECASE)
     if s.lower().startswith("arxiv:"):
         aid = _arxiv(s[6:])
         if aid:
             return PaperId(arxiv_id=aid)
-        raise BadRequest("not a valid arXiv id")
+        raise BadRequest(NOT_READ)
     if s.lower().startswith("doi:"):
         s = s[4:].strip()
     if re.match(r"^https?://", s, re.IGNORECASE):
-        u = urlparse(s)
+        try:
+            u = urlparse(s)
+            _ = u.port
+        except ValueError as exc:
+            raise BadRequest(NOT_READ) from exc
         host = (u.hostname or "").lower()
         path = unquote(u.path).lstrip("/")
         if host in _ARXIV_HOSTS:
@@ -62,26 +70,28 @@ def parse_identifier(text: str) -> PaperId:
                     aid = _arxiv(path[len(prefix):])
                     if aid:
                         return PaperId(arxiv_id=aid)
-            raise BadRequest("unrecognised arXiv link")
+            raise BadRequest(NOT_READ)
         if host in _DOI_HOSTS:
             return _from_doi(path)
         m = _DOI.search(unquote(u.path))  # publisher URLs that embed a DOI
         if m:
             return _from_doi(m.group(1))
-        raise BadRequest("unsupported link: give a DOI or arXiv link")
+        raise BadRequest("We cannot read that website. " + NOT_READ)
     aid = _arxiv(s)
     if aid:
         return PaperId(arxiv_id=aid)
     m = _DOI.search(s)
     if m and s.lower().startswith("10."):
         return _from_doi(m.group(1))
-    raise BadRequest("could not recognise a DOI or arXiv id")
+    raise BadRequest(NOT_READ)
 
 
 def _from_doi(raw: str) -> PaperId:
     doi = _clean_doi(raw)
     if not _DOI.fullmatch(doi) and not re.match(r"^10\.\d{4,9}/\S+$", doi):
-        raise BadRequest("invalid DOI")
+        raise BadRequest(NOT_READ)
+    if _BAD_DOI.search(doi):
+        raise BadRequest(NOT_READ)
     m = re.match(r"^10\.48550/arxiv\.(.+)$", doi)  # arXiv-issued DOIs
     if m and _arxiv(m.group(1)):
         return PaperId(arxiv_id=_arxiv(m.group(1)))

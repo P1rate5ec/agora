@@ -1,160 +1,142 @@
-"""Time-zone-aware slot picking for journal clubs, plus the `schedule_due_sessions` job."""
+"""Automatic meeting times and the `schedule_due_sessions` job (agora/jobs.py REGISTRY, every 15 minutes)."""
 from __future__ import annotations
 
-import calendar
-from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core import groups
-from agora.core.ids import new_id
-from agora.core.notify import notify
+from agora.core.errors import Conflict
+from agora.core.models import Group
+from agora.jobs import each_item
 
-from . import meeting
-from .clubs import pick_paper
+from . import sessions
+from .clubs import club_for_organiser, lock_club, pick_paper
 from .models import ClubPaper, ClubSession, JournalClub
+from .sessions import REMINDERS
+from .slots import add_interval, aware, in_waking_hours, pick_slot, suggest, zone_or_none  # noqa: F401  (used by callers)
 
-SLOT_MIN = 30
 SCHEDULE_LEAD = timedelta(days=7)
-REMINDERS = (("24h", timedelta(hours=24)), ("1h", timedelta(hours=1)))
+LEAD = timedelta(hours=1)
 
 
-def _aware(dt: datetime) -> datetime:
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+def member_zone(db: Session, user_id: str) -> tzinfo:
+    """The time zone in the member's profile, or UTC."""
+    from agora.modules.profile.api import get_profile
+
+    return zone_or_none((get_profile(db, user_id) or {}).get("timezone")) or UTC
 
 
-def member_zone(db: Session, user_id: str) -> ZoneInfo:
-    try:
-        from agora.modules.profile.api import get_profile
-
-        name = (get_profile(db, user_id) or {}).get("timezone")
-        if name:
-            return ZoneInfo(str(name))
-    except Exception:  # noqa: BLE001, S110 - unknown zone name falls back to UTC
-        pass
-    return ZoneInfo("UTC")
+def _last(db: Session, club_id: str) -> ClubSession | None:
+    return db.execute(select(ClubSession).where(ClubSession.club_id == club_id, ClubSession.status != "cancelled")
+                      .order_by(ClubSession.start_at.desc()).limit(1)).scalar_one_or_none()
 
 
-def add_interval(dt: datetime, cadence: str) -> datetime:
-    if cadence == "weekly":
-        return dt + timedelta(days=7)
-    if cadence == "biweekly":
-        return dt + timedelta(days=14)
-    month = dt.month % 12 + 1
-    year = dt.year + (dt.month == 12)
-    day = min(dt.day, calendar.monthrange(year, month)[1])
-    return dt.replace(year=year, month=month, day=day)
-
-
-def in_waking_hours(slot: datetime, minutes: int, zone: ZoneInfo, wake_start: float, wake_end: float) -> bool:
-    """True if the whole session [slot, slot+minutes) falls inside waking hours on one local day (DST-safe)."""
-    ls = slot.astimezone(zone)
-    le = (slot + timedelta(minutes=minutes)).astimezone(zone)
-    if ls.date() != le.date():
-        return False
-    start_h = ls.hour + ls.minute / 60
-    end_h = le.hour + le.minute / 60
-    return start_h >= wake_start and end_h <= wake_end
-
-
-def pick_slot(zones: dict[str, ZoneInfo], window_start: datetime, window_days: int, minutes: int, wake_start: float,
-              wake_end: float, burden: dict[str, int]) -> tuple[datetime, list[str], list[str]]:
-    """Best slot: maximises weighted attendance (weight 1 + times previously left out, so the burden rotates),
-    earliest slot wins ties."""
-    start = _aware(window_start).astimezone(UTC).replace(second=0, microsecond=0)
-    start += timedelta(minutes=(-(start.minute % SLOT_MIN)) % SLOT_MIN)
-    best: tuple[float, datetime, list[str], list[str]] | None = None
-    for i in range(window_days * 24 * 60 // SLOT_MIN):
-        slot = start + timedelta(minutes=SLOT_MIN * i)
-        fit = [u for u, z in zones.items() if in_waking_hours(slot, minutes, z, wake_start, wake_end)]
-        score = sum(1 + burden.get(u, 0) for u in fit)
-        if best is None or score > best[0]:
-            best = (score, slot, fit, [u for u in zones if u not in fit])
-    assert best is not None
-    return best[1], best[2], best[3]
+def next_base(db: Session, club: JournalClub, now: datetime) -> tuple[datetime, bool]:
+    """(from when to look for the next meeting, whether it follows an earlier one): the same clock time one interval
+    after the last meeting, skipping the intervals a paused club missed."""
+    last = _last(db, club.id)
+    if last is None:
+        return max(aware(club.start_after) if club.start_after else now, now + LEAD), False
+    zone = zone_or_none(club.timezone) or UTC
+    base = aware(last.start_at)
+    for _ in range(600):  # over ten years of weeks
+        base = add_interval(base, club.cadence, zone)
+        if base >= now + LEAD:
+            return base, True
+    return now + LEAD, False
 
 
 def schedule_next(db: Session, club: JournalClub, now: datetime) -> ClubSession | None:
-    members = groups.member_ids(db, club.group_id, humans_only=True)
-    if not members:
+    """Pick the fairest time in the window and create the meeting. Call with the club locked."""
+    ids = sessions.attendees(db, club)
+    if not ids:
         return None
-    last = db.execute(select(ClubSession).where(ClubSession.club_id == club.id).order_by(ClubSession.start_at.desc()).limit(1)
-                      ).scalar_one_or_none()
-    base = add_interval(_aware(last.start_at), club.cadence) if last else _aware(club.start_after or now)
-    window_start = max(base, now + timedelta(hours=1))
-    zones = {u: member_zone(db, u) for u in members}
-    burden = {k: int(v) for k, v in (club.burden or {}).items()}
-    slot, fit, missed = pick_slot(zones, window_start, club.window_days, club.duration_min, club.wake_start,
-                                  club.wake_end, burden)
-    new_burden = dict(burden)
-    for u in missed:
-        new_burden[u] = new_burden.get(u, 0) + 1
-    club.burden = new_burden
-    paper = pick_paper(db, club.id)
-    if paper:
-        paper.status = "chosen"
-    sid = new_id()
-    jitsi = meeting.link(sid)  # token-free Agora link; the meet module signs a join URL per member when opened
-    sess = ClubSession(id=sid, club_id=club.id, group_id=club.group_id, start_at=slot,
-                       end_at=slot + timedelta(minutes=club.duration_min), jitsi_url=jitsi,
-                       paper_id=paper.id if paper else None, fit_user_ids=fit, missed_user_ids=missed,
-                       reminders=[lb for lb, d in REMINDERS if slot - d <= now])  # already inside the window: no echo
-    db.add(sess)
-    db.flush()
-    topic_line = f"Paper: {paper.title} ({paper.url})" if paper else "No paper queued yet: add one and vote."
-    groups.post_to_group(db, club.group_id, f"**Next {club.name} session** at {slot.strftime('%Y-%m-%d %H:%M')} UTC\n"
-                         f"{topic_line}\nJoin: {jitsi}", topic="Journal club")
-    for u in members:
-        local = slot.astimezone(zones[u]).strftime("%a %d %b %H:%M %Z")
-        notify(db, u, "club_session_scheduled", f"{club.name}: next session {local}", topic_line,
-               {"club_id": club.id, "session_id": sess.id, "group_id": club.group_id})
-    return sess
+    base, follows = next_base(db, club, now)
+    zones = {u: member_zone(db, u) for u in ids}
+    start, _fit, _missed = pick_slot(zones, base, club.window_days, club.duration_min, club.wake_start, club.wake_end,
+                                     {k: int(v) for k, v in (club.burden or {}).items()}, weekdays_first=not follows)
+    return sessions.create(db, club, start, now, "auto")
+
+
+def schedule_now(db: Session, club_id: str, user_id: str) -> ClubSession | None:
+    """An organiser asks for a fair time now. One automatic meeting at a time: a second tap does not add another."""
+    club = club_for_organiser(db, club_id, user_id)
+    if sessions.upcoming(db, club.id):
+        raise Conflict("The next meeting is already set. Move or cancel it instead.")
+    sessions._limit(db, user_id)
+    return schedule_next(db, club, datetime.now(UTC))
+
+
+def suggestions(db: Session, club: JournalClub, viewer_id: str) -> list[dict]:
+    """Times that suit the most people: how many, and whether they suit the viewer. Never who cannot make it."""
+    ids = sessions.attendees(db, club)
+    base, _ = next_base(db, club, datetime.now(UTC))
+    zones = {u: member_zone(db, u) for u in ids}
+    if not zones:
+        return []
+    found = suggest(zones, base, max(club.window_days, 5), club.duration_min, club.wake_start, club.wake_end,
+                    {k: int(v) for k, v in (club.burden or {}).items()})
+    return [{"start_at": s.start.isoformat(), "suits": len(s.fit), "people": len(ids), "suits_me": viewer_id in s.fit}
+            for s in found]
 
 
 def _send_reminders(db: Session, club: JournalClub, sess: ClubSession, now: datetime) -> int:
-    sent = 0
-    start = _aware(sess.start_at)
+    start, sent = aware(sess.start_at), 0
     for label, delta in REMINDERS:
         if label in (sess.reminders or []) or not (start - delta <= now < start):
             continue
-        paper = db.get(ClubPaper, sess.paper_id) if sess.paper_id else None
-        for u in groups.member_ids(db, club.group_id, humans_only=True):
-            local = start.astimezone(member_zone(db, u)).strftime("%a %d %b %H:%M %Z")
-            notify(db, u, "club_session_reminder", f"{club.name} starts {local}", paper.title if paper else "",
-                   {"club_id": club.id, "session_id": sess.id, "jitsi_url": meeting.link(sess.id), "when": label})
-            sent += 1
+        if sess.paper_id is None and (paper := pick_paper(db, club.id)) is not None:  # suggested since it was planned
+            paper.status, sess.paper_id = "chosen", paper.id
+        sent += sessions._tell(db, club, sess, sessions.attendees(db, club), "club_session_reminder", "starts")
         sess.reminders = [*(sess.reminders or []), label]
-        # a 1h reminder implies the 24h one is moot
-        if label == "1h" and "24h" not in sess.reminders:
+        if label == "1h" and "24h" not in sess.reminders:  # a 1h reminder implies the 24h one is moot
             sess.reminders = [*sess.reminders, "24h"]
+        break
     return sent
 
 
 def schedule_due_sessions(db: Session, now: datetime | None = None) -> dict[str, int]:
-    """Job: close finished sessions, schedule the next session where due, send reminders. Idempotent."""
-    now = _aware(now or datetime.now(UTC))
+    """Job: close finished meetings, send reminders, plan the next meeting of clubs with automatic times. Idempotent;
+    one club per transaction, locked, so an organiser changing it at the same moment is not overwritten."""
+    now = aware(now or datetime.now(UTC))
     out = {"scheduled": 0, "reminders": 0, "closed": 0}
-    for club in db.execute(select(JournalClub).where(JournalClub.active.is_(True))).scalars().all():
-        sessions = db.execute(select(ClubSession).where(ClubSession.club_id == club.id, ClubSession.status == "scheduled")
-                              ).scalars().all()
-        upcoming = False
-        for s in sessions:
-            if _aware(s.end_at) <= now:
-                s.status = "done"
-                paper = db.get(ClubPaper, s.paper_id) if s.paper_id else None
-                if paper:
-                    paper.status = "done"
-                out["closed"] += 1
-            else:
-                upcoming = True
+    soon = now + max(d for _, d in REMINDERS) + timedelta(minutes=1)
+    due = set(db.execute(select(ClubSession.club_id).where(ClubSession.status == "scheduled", ClubSession.start_at <= soon)
+                         ).scalars())
+    planned = select(ClubSession.club_id).where(ClubSession.status == "scheduled", ClubSession.start_at > soon)
+    due |= set(db.execute(select(JournalClub.id).join(Group, Group.id == JournalClub.group_id).where(
+        JournalClub.active.is_(True), JournalClub.auto_schedule.is_(True), Group.status != "archived",
+        JournalClub.id.not_in(planned))).scalars())
+    for club_id in sorted(due):
+        with each_item(db, "journal club"):
+            for k, n in _tend(db, club_id, now).items():
+                out[k] += n
+    return out
+
+
+def _tend(db: Session, club_id: str, now: datetime) -> dict[str, int]:
+    out = {"scheduled": 0, "reminders": 0, "closed": 0}
+    club = db.get(JournalClub, club_id)
+    if club is None:
+        return out
+    lock_club(db, club)
+    group = db.get(Group, club.group_id)
+    live = club.active and group is not None and group.status != "archived"
+    waiting = False
+    for s in sessions.upcoming(db, club.id):
+        if aware(s.end_at) <= now:
+            s.status = "done"
+            paper = db.get(ClubPaper, s.paper_id) if s.paper_id else None
+            if paper:
+                paper.status = "done"
+            out["closed"] += 1
+        else:
+            waiting = True
+            if live:
                 out["reminders"] += _send_reminders(db, club, s, now)
-        if upcoming:
-            continue
-        last = db.execute(select(ClubSession).where(ClubSession.club_id == club.id).order_by(ClubSession.start_at.desc()).limit(1)
-                          ).scalar_one_or_none()
-        base = add_interval(_aware(last.start_at), club.cadence) if last else _aware(club.start_after or now)
+    if live and club.auto_schedule and not waiting:
+        base, _ = next_base(db, club, now)
         if base - now <= SCHEDULE_LEAD and schedule_next(db, club, now):
             out["scheduled"] += 1
     return out

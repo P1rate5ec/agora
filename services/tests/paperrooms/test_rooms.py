@@ -4,7 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from agora.core import groups
-from agora.modules.paperrooms import api, extras, resolver, service
+from agora.modules.paperrooms import api, joining, litmap, resolver, service
 from tests.conftest import auth
 
 META = {"title": "Attention Is All You Need", "abstract": "We propose the Transformer. Code at https://github.com/a/b.",
@@ -44,10 +44,10 @@ def test_create_and_reuse(client, make_user, llm_json, chat):
 
 def test_idor_and_join(client, make_user, llm_json, monkeypatch):
     a, b, c = make_user(), make_user(), make_user()
-    rid = client.post("/v1/paperrooms", json={"identifier": "2301.00001"}, headers=auth(a)).json()["id"]
+    rid = client.post("/v1/paperrooms", json={"identifier": "2301.00001", "audience": "network"}, headers=auth(a)).json()["id"]
     assert client.get(f"/v1/paperrooms/{rid}", headers=auth(b)).status_code == 404
     assert client.post(f"/v1/paperrooms/{rid}/join", headers=auth(b)).status_code == 404
-    monkeypatch.setattr(service, "_connections", lambda db, uid: [a.id] if uid == b.id else [])
+    monkeypatch.setattr(joining, "_connections", lambda db, uid: [a.id] if uid == b.id else [])
     assert client.post(f"/v1/paperrooms/{rid}/join", headers=auth(b)).status_code == 200
     assert client.get(f"/v1/paperrooms/{rid}", headers=auth(b)).status_code == 200
     assert client.get(f"/v1/paperrooms/{rid}", headers=auth(c)).status_code == 404
@@ -55,15 +55,42 @@ def test_idor_and_join(client, make_user, llm_json, monkeypatch):
     assert client.get(f"/v1/paperrooms/{rid}", headers=auth(b)).status_code == 404
 
 
-def test_network_audience_reuse(client, make_user, llm_json, monkeypatch):
-    a, b = make_user(), make_user()
-    first = client.post("/v1/paperrooms", json={"identifier": "doi:10.5555/attn"}, headers=auth(a)).json()
-    mine = client.post("/v1/paperrooms", json={"identifier": "doi:10.5555/attn"}, headers=auth(b)).json()
-    assert mine["id"] != first["id"]
-    c = make_user()
-    monkeypatch.setattr(service, "_connections", lambda db, uid: [a.id] if uid == c.id else [])
-    net = client.post("/v1/paperrooms", json={"identifier": "doi:10.5555/attn", "audience": "network"}, headers=auth(c)).json()
+def test_opening_a_room_never_puts_anyone_into_another_one(client, make_user, llm_json, monkeypatch):
+    a, c = make_user(), make_user()
+    doi = {"identifier": "doi:10.5555/attn"}
+    first = client.post("/v1/paperrooms", json={**doi, "audience": "network"}, headers=auth(a)).json()
+    monkeypatch.setattr(joining, "_connections", lambda db, uid: [a.id] if uid == c.id else [])
+    # they are told about the connection's open room before opening one ...
+    seen = client.get("/v1/paperrooms/lookup", params=doi, headers=auth(c)).json()
+    assert seen["found"] and seen["my_room_id"] is None and [r["id"] for r in seen["open_rooms"]] == [first["id"]]
+    assert "abstract" not in seen["open_rooms"][0] and "members" not in seen["open_rooms"][0]
+    # ... but a new room is a new room, whatever its audience
+    own = client.post("/v1/paperrooms", json={**doi, "audience": "network"}, headers=auth(c)).json()
+    assert own["created"] and own["id"] != first["id"]
+    # joining takes an explicit yes
+    d = make_user()
+    monkeypatch.setattr(joining, "_connections", lambda db, uid: [a.id] if uid == d.id else [])
+    net = client.post("/v1/paperrooms", json={**doi, "join_existing": True}, headers=auth(d)).json()
     assert net["id"] == first["id"] and not net["created"]
+
+
+def test_a_private_room_is_closed_to_connections(client, make_user, llm_json, monkeypatch):
+    a, b = make_user(), make_user()
+    doi = {"identifier": "doi:10.5555/attn"}
+    rid = client.post("/v1/paperrooms", json=doi, headers=auth(a)).json()["id"]
+    monkeypatch.setattr(joining, "_connections", lambda db, uid: [a.id] if uid == b.id else [b.id])
+    missing = client.post("/v1/paperrooms/nope/join", headers=auth(b))
+    for r in (client.post(f"/v1/paperrooms/{rid}/join", headers=auth(b)), client.get(f"/v1/paperrooms/{rid}/door", headers=auth(b))):
+        assert (r.status_code, r.json()) == (404, missing.json())
+    assert client.get("/v1/paperrooms/open", headers=auth(b)).json()["rooms"] == []
+    assert client.get("/v1/paperrooms/lookup", params=doi, headers=auth(b)).json()["open_rooms"] == []
+    # the host opens the door; only the host can
+    assert client.put(f"/v1/paperrooms/{rid}/audience", json={"audience": "network"}, headers=auth(b)).status_code == 404
+    assert client.put(f"/v1/paperrooms/{rid}/audience", json={"audience": "network"}, headers=auth(a)).json()["audience"] == "network"
+    assert client.get("/v1/paperrooms/open", headers=auth(b)).json()["rooms"][0]["people"] == 1
+    assert client.get(f"/v1/paperrooms/{rid}/door", headers=auth(b)).json()["host"]["user_id"] == a.id
+    assert client.post(f"/v1/paperrooms/{rid}/join", headers=auth(b)).status_code == 200
+    assert client.put(f"/v1/paperrooms/{rid}/audience", json={"audience": "mine"}, headers=auth(b)).status_code == 403
 
 
 def test_network_citers_filtered(db, make_user, llm_json, monkeypatch):
@@ -72,9 +99,17 @@ def test_network_citers_filtered(db, make_user, llm_json, monkeypatch):
     room = api.room_for_paper(db, "doi:10.5555/attn", a.id)
     monkeypatch.setattr("agora.modules.integrations.api.cited_by_users", lambda db, doi: [b.id, stranger.id, a.id],
                         raising=False)
-    monkeypatch.setattr(service, "_connections", lambda db, uid: [b.id])
+    monkeypatch.setattr(joining, "_connections", lambda db, uid: [b.id])
     obj = db.get(service.PaperRoom, room["id"])
-    assert [c["user_id"] for c in service.network_citers(db, obj, a.id)] == [b.id]
+    monkeypatch.setattr("agora.modules.integrations.api.works_for", lambda db, uid: [{"doi": "10.5555/attn", "unverified": True}])
+    [row] = service.network_citers(db, obj, a.id)  # a paper b only claims: never called authorship
+    assert (row["user_id"], row["relation"], row["confirmed"]) == (b.id, "cited", False)
+    monkeypatch.setattr("agora.modules.integrations.api.works_for", lambda db, uid: [{"doi": "10.5555/attn", "unverified": False}])
+    [row] = service.network_citers(db, obj, a.id)
+    assert (row["relation"], row["confirmed"]) == ("wrote", True)
+    from agora.modules.moderation import service as mod
+    mod.block(db, b.id, a.id)
+    assert service.network_citers(db, obj, a.id) == []
 
 
 def test_regenerate_rate_limited(client, make_user, llm_json):
@@ -112,14 +147,14 @@ def test_literature_map(db, make_user, llm_json, monkeypatch):
         "10.1234/b": {"title": "B", "doi": "10.1234/b"}}))
     clubs.queue_paper(db, club.id, a.id, "10.1234/a")
     clubs.queue_paper(db, club.id, a.id, "10.1234/b")
-    monkeypatch.setattr("agora.modules.integrations.api.works_for", lambda db, uid: [{"doi": "10.1234/B"}], raising=False)
-    m = extras.literature_map(db, g.id, a.id)
+    monkeypatch.setattr("agora.modules.integrations.api.works_for", lambda db, uid: [{"doi": "10.1234/B", "unverified": False}], raising=False)
+    m = litmap.literature_map(db, g.id, a.id)
     assert len(m["nodes"]) == 2 and m["edges"] == [{"from": "doi:10.1234/a", "to": "doi:10.1234/b", "kind": "cites"}]
     nb = next(n for n in m["nodes"] if n["id"] == "doi:10.1234/b")
     assert nb["wrote"] == [a.id]
     outsider = make_user()
     with pytest.raises(HTTPException):
-        extras.literature_map(db, g.id, outsider.id)
+        litmap.literature_map(db, g.id, outsider.id)
 
 
 def test_export(db, make_user, llm_json):

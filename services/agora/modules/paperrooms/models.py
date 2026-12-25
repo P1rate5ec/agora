@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -26,6 +26,16 @@ class PaperRoom(Base, IdMixin, TimestampMixin):
     questions: Mapped[list] = mapped_column(JSONType, default=list)
     links: Mapped[list] = mapped_column(JSONType, default=list)
     last_regen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    openalex_id: Mapped[str | None] = mapped_column(String(32))  # for citation edges on the literature map
+    # mine = by invitation only; network = the host's connections may walk in. service.py always sets it.
+    audience: Mapped[str] = mapped_column(String(16), default="network", server_default="mine")
+    # found = looked up; member = typed in by the host; none = only the identifier is known
+    details_source: Mapped[str] = mapped_column(String(16), default="found", server_default="found")
+    # ready | no_abstract | unavailable (no model, or it failed) | off (the host did not want one)
+    summary_state: Mapped[str] = mapped_column(String(16), default="ready", server_default="ready")
+    questions_ai: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    member_summary: Mapped[str] = mapped_column(Text, default="", server_default="")  # replaces the AI text for all
+    member_summary_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class JournalClub(Base, IdMixin, TimestampMixin):
@@ -42,6 +52,9 @@ class JournalClub(Base, IdMixin, TimestampMixin):
     start_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     burden: Mapped[dict] = mapped_column(JSONType, default=dict)  # user_id -> times left outside waking hours
+    # False (default): an organiser sets each meeting. True: the job sets the next one.
+    auto_schedule: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")  # keeps "10:00" across DST
 
 
 class ClubSession(Base, IdMixin, TimestampMixin):
@@ -53,7 +66,8 @@ class ClubSession(Base, IdMixin, TimestampMixin):
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     jitsi_url: Mapped[str] = mapped_column(String(300))
     paper_id: Mapped[str | None] = mapped_column(String(64))  # ClubPaper id
-    status: Mapped[str] = mapped_column(String(16), default="scheduled")  # scheduled | done
+    status: Mapped[str] = mapped_column(String(16), default="scheduled")  # scheduled | done | cancelled
+    chosen_by: Mapped[str] = mapped_column(String(16), default="auto", server_default="auto")  # auto | organiser
     fit_user_ids: Mapped[list] = mapped_column(JSONType, default=list)
     missed_user_ids: Mapped[list] = mapped_column(JSONType, default=list)
     reminders: Mapped[list] = mapped_column(JSONType, default=list)
@@ -78,3 +92,15 @@ class ClubVote(Base, IdMixin):
 
     paper_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64))
+
+
+class MemberPref(Base, IdMixin, TimestampMixin):
+    """One member's own switch about one room or club; the row's presence means "on".
+    kind: hide_summary (ref = room id) | mute_reminders (ref = club id)."""
+
+    __tablename__ = "paperrooms_member_prefs"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "ref_id", name="uq_paperrooms_member_prefs"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    ref_id: Mapped[str] = mapped_column(String(64), index=True)
