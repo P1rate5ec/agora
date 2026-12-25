@@ -96,7 +96,7 @@ def _default_resolver(host: str) -> list[str]:
     def run() -> None:
         try:
             out.put([str(i[4][0]) for i in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)])
-        except (OSError, UnicodeError) as exc:
+        except Exception as exc:  # noqa: BLE001 - always answer, or the caller waits for the whole timeout
             out.put(exc if isinstance(exc, OSError) else OSError("bad host name"))
 
     threading.Thread(target=run, name="agora-bot-dns", daemon=True).start()
