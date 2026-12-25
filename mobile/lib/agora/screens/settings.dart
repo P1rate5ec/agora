@@ -5,11 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api/account_controls.dart' show SignOutResult;
-import '../api/mvp_models.dart';
+import '../ai/my_ai_screen.dart';
+import '../features/launch_features.dart';
 import '../auth/device_wipe.dart';
 import '../auth/reauth.dart';
 import '../services.dart';
-import '../widgets/loader.dart';
 import 'about.dart';
 import 'feed_settings.dart';
 import 'notification_settings.dart';
@@ -47,8 +47,12 @@ class SettingsScreen extends StatelessWidget {
         ListTile(key: const Key('feed-settings'), leading: const AgoraGlyph('voice'), title: const Text('Home feed'),
           subtitle: const Text('What Home opens on and what For you may use'),
           onTap: () => _go(context, const FeedSettingsScreen())),
-        ListTile(leading: const AgoraGlyph('know'), title: const Text('AI features'),
-          subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
+        // AI is not mentioned while AI agents are switched off (as on the web).
+        ListenableBuilder(listenable: s.launchFeatures, builder: (context, _) => !s.launchFeatures.isOn(Feature.agents)
+          ? const SizedBox.shrink()
+          : ListTile(key: const Key('ai-features'), leading: const AgoraGlyph('know'), title: const Text('AI features'),
+              subtitle: const Text('Turn AI on or off, and what it may do'),
+              onTap: () => _go(context, const MyAiScreen()))),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
           subtitle: const Text('What reaches you, quiet hours, pause and e-mail'),
           onTap: () => _go(context, const NotificationPrefsScreen())),
@@ -230,42 +234,5 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
     if (nav.mounted) nav.popUntil((r) => r.isFirst);
   } catch (e) {
     if (context.mounted) showAgoraError(context, e, doing: 'delete your account');
-  }
-}
-
-class AiSettingsScreen extends StatelessWidget {
-  const AiSettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AgoraScope.of(context).agora;
-    return Scaffold(
-      appBar: AppBar(title: const Text('AI features')),
-      body: AgoraLoader<AgentSettings>(
-        load: api.agentSettings,
-        builder: (context, st, reload) {
-          Future<void> set(Future<void> Function() call) async {
-            try {
-              await call();
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e);
-            }
-            await reload();
-          }
-          return ListView(children: [
-            const Padding(padding: EdgeInsets.all(16), child: Text(
-              'AI is off unless you turn it on. AI output is always labelled, and an AI never '
-              'acts for you without your approval.')),
-            SwitchListTile(key: const Key('ai-opt-in'), value: st.aiOptIn,
-              title: const Text('Use AI features (personal assistant, briefs)'),
-              onChanged: (v) => set(() => api.updateAgentSettings(aiOptIn: v))),
-            SwitchListTile(value: st.allowPrescreen,
-              title: const Text('Let AI pre-screen match suggestions'),
-              onChanged: (v) => set(() => api.updateAgentSettings(allowPrescreen: v))),
-            SwitchListTile(value: st.allowRooms,
-              title: const Text('Let my agent take part in agent rooms'),
-              onChanged: (v) => set(() => api.updateAgentSettings(allowRooms: v))),
-          ]);
-        }));
   }
 }

@@ -180,6 +180,22 @@ from a version before the marker) the member is recorded as owner and nothing is
 unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
 same member came back; a different member is signed out at once and the pending replacement is dropped.
 
+## AI features (`ai/`)
+
+Screens for the modules that are off at launch; each shows only when `GET /v1/features` lists its module, and a
+screen reached another way says "This is not available yet." and asks the server for nothing. Reached from Tools,
+Settings > AI features, a group's page and notifications (`links.dart`).
+
+| Module | Screens | Stays on the web |
+|---|---|---|
+| `agents` | `approvals_screen.dart` (built-in and connected-AI drafts as one list: full text, edit, approve after a question, reject), `my_ai_screen.dart` + `my_ai_assistant.dart` (on/off, switches, briefs, drafts, suggestions, usage, log), `prescreen_screen.dart`, `rooms_screen.dart`, `room_screen.dart`, the group assistant (`screens/group_assistant.dart`) | budgets (staff) |
+| `byoagent` | `connected_ai_screen.dart` (Agora link to copy and steps; connecting starts in the AI app, consent opens the web), `connected_app_screens.dart` (permissions, groups, activity); members' AI apps on a group's page | consent, access keys |
+| `bots` | bots on a group's page (`group_ai.dart`), `bot_screens.dart` (what it sees, share my messages, admin add / settings / remove) | making your own bot, staff review |
+| `signedskills` | `skills_screen.dart` (browse, installed, mine), `skill_screen.dart` (install) | writing, signing, endorsing, checking signatures |
+
+`test/agora/ai/server_shapes.json` holds answers captured from the real routers (ids renamed); the screens are
+tested against them.
+
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
 Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.
