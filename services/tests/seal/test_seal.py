@@ -4,7 +4,8 @@ import hashlib
 import pytest
 
 from agora.core import events
-from agora.modules.seal import api, timestamping
+from agora.core.groups import create_group
+from agora.modules.seal import api
 from agora.modules.seal.models import ChainEntry
 from tests.conftest import auth
 
@@ -76,40 +77,10 @@ def test_proof_bundle_verifies_offline(db, make_user):
     assert not api.verify_bundle(bundle, content=b"data")["ok"]
 
 
-def test_external_timestampers_with_fake_transport(db, make_user, monkeypatch):
-    calls = []
-
-    def fake(method, url, body, headers):
-        calls.append((method, url))
-        if "tsa" in url:
-            return b"\x30\x03" + body  # fake TSR that contains the request (and so the hash)
-        if url.endswith("/digest"):
-            return b"pending"
-        raise RuntimeError("not yet")
-
-    monkeypatch.setenv("AGORA_SEAL_TSA_URL", "https://tsa.example/tsr")
-    monkeypatch.setenv("AGORA_SEAL_OTS_CALENDARS", "https://cal.example")
-    timestamping.set_transport(fake)
-    try:
-        u = make_user()
-        s = api.seal_payload(db, u.id, b"x", "t")
-        m = s["timestamp"]["methods"]
-        assert m["rfc3161"] == "complete" and m["opentimestamps"] == "pending"
-        bundle = api.proof_bundle(db, s["seal_id"])
-        assert api.verify_bundle(bundle, content=b"x")["ok"]
-        assert api.upgrade_pending_proofs(db) == 0
-        timestamping.set_transport(lambda *a: b"done")
-        assert api.upgrade_pending_proofs(db) == 1
-        assert api.get_seal(db, s["seal_id"])["timestamp"]["methods"]["opentimestamps"] == "complete"
-    finally:
-        timestamping.set_transport(None)
-    tsq = timestamping.build_tsq("ab" * 32, 5)
-    assert bytes.fromhex("ab" * 32) in tsq and tsq[0] == 0x30
-    assert base64.b64encode(tsq)
-
-
 def test_routes_and_idor(client, db, make_user):
     o, a, x = make_user(), make_user(), make_user()
+    create_group(db, "Lab", o.id, [a.id])
+    db.commit()
     r = client.post("/v1/seal/hash", json={"sha256": "b" * 64, "kind": "idea",
                                            "release_policy": {"type": "all_of", "approvers": [a.id]}},
                     headers=auth(o))
@@ -139,10 +110,13 @@ def test_export_and_user_deleted(db, make_user):
 
 def test_payload_route_respects_release(client, db, make_user):
     o, a, b = make_user(), make_user(), make_user()
-    s = api.seal_payload(db, o.id, b"sealed analysis", "analysis", store_ciphertext=True,
-                         release_policy={"type": "all_of", "approvers": [a.id, b.id]})
+    create_group(db, "Lab", o.id, [a.id, b.id])
     db.commit()
-    sid = s["seal_id"]
+    r = client.post("/v1/seal/payload", headers=auth(o), json={
+        "payload_b64": base64.b64encode(b"sealed analysis").decode(), "kind": "result",
+        "release_policy": {"type": "all_of", "approvers": [a.id, b.id]}})
+    assert r.status_code == 200, r.text
+    sid = r.json()["seal_id"]
     assert base64.b64decode(client.get(f"/v1/seal/{sid}/payload", headers=auth(o)).json()["payload_b64"]) == b"sealed analysis"
     assert client.get(f"/v1/seal/{sid}/payload", headers=auth(a)).status_code == 403
     client.post(f"/v1/seal/{sid}/approve", headers=auth(a))

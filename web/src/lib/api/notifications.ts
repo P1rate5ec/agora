@@ -1,4 +1,5 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
+import { evidenceLink } from "@/lib/evidence/links";
 import { http } from "./http";
 import { FEATURES } from "../features";
 import { chatsHref } from "../chatLinks";
@@ -60,6 +61,8 @@ export function notificationLink(n: Notification): string | null {
   const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
   if (explicit) return explicit;
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
+  const evidence = evidenceLink(n.kind, d);
+  if (evidence) return evidence;
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).

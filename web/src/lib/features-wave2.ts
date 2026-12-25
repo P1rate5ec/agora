@@ -437,10 +437,10 @@ export const WAVE2_FEATURES: Feature[] = [
     ] } }],
   },
   {
-    slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", flagged: true,
+    slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", custom: true, flagged: true,
     description: "Check the rights chain of an item before you use or sell it.",
     notices: [LEGAL, "A check reports what Agora records show; it is not a title guarantee."],
-    sections: [{ title: "Run a check", create: { label: "Check", path: "/cleantitle/check", fields: [{ name: "item_id", label: "Item (IP registry title id)", required: true }, { name: "purpose", label: "Purpose", type: "select", options: ["research", "commercial", "redistribution"], required: true }, { name: "derivative", label: "Derivative work", type: "checkbox" }] } }],
+    sections: [],
   },
   {
     slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true,
