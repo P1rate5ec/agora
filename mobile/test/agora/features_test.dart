@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.byTooltip('New entry'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Title (encrypted)'), 'Plan B');
-    await tester.enterText(find.widgetWithText(TextField, 'Idea (encrypted on this phone)'), 'graphene ink');
+    await tester.enterText(find.widgetWithText(TextField, 'Idea (encrypted)'), 'graphene ink');
     await tester.tap(find.text('Encrypt and save'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pumpAndSettle();

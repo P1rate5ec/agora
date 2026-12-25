@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/vault_key_change.dart';
 import '../../services.dart';
 import '../../widgets/agora_glyph.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/parts.dart';
 import '../vault_api.dart';
 import '../vault_keys.dart';
+import '../vault_problem.dart';
 import '../vault_ui.dart';
 import 'helping_others.dart';
 import 'recovery_key.dart';
@@ -56,12 +58,17 @@ class VaultRecoveryScreen extends StatelessWidget {
           if (said != null) sayInVault(context, said);
           await reload();
         }
+        Future<void> fresh(Future<void> Function() run) async {
+          if (!await withFreshSignIn(context, recoveryReauthText, run)) {
+            throw const VaultProblem('You were not signed in again, so nothing was changed.');
+          }
+        }
         final backup = o.backup;
         final contacts = o.contacts;
         final names = [for (final c in contacts.contacts) c.name.isEmpty ? 'a former member' : c.name].join(', ');
         return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-          const HelpText('Your vault is encrypted on your device (not independently reviewed yet), so Agora cannot open it '
-            'for you. Set up a way back in before you need it.', padding: EdgeInsets.fromLTRB(16, 16, 16, 8)),
+          const HelpText('Your vault is encrypted on your device (not independently reviewed yet), so Agora cannot bring '
+            'it back for you. Set up a way back in before you need it.', padding: EdgeInsets.fromLTRB(16, 16, 16, 8)),
           if (o.request != null && !o.requestIsMine) VaultNote(kind: VaultNoteKind.problem,
             title: 'A recovery request for your account is open',
             'It was not started on this phone. If you did not start it on another device, cancel it and change your '
@@ -78,15 +85,30 @@ class VaultRecoveryScreen extends StatelessWidget {
             subtitle: Text(backup == null ? 'Without one, losing your devices means losing your vault.'
               : 'Last changed ${dayText(backup.updatedAt)}'),
             below: true, actions: [
-              if (o.hasKey) FilledButton(onPressed: () => go(RecoveryKeyScreen(keys: keys, replacing: backup != null)),
+              if (o.hasKey) FilledButton(onPressed: () => go(RecoveryKeyScreen(keys: keys, replaces: backup)),
                 child: Text(backup == null ? 'Set up a recovery key' : 'Replace')),
               if (backup != null) TextButton(onPressed: () async {
                 if (await confirmAndRun(context, title: 'Turn off recovery?', action: 'Turn off', danger: true,
-                    body: "This deletes the backup and your trusted contacts' pieces.", run: vault.deleteBackup)) {
+                    body: backup.previous.isEmpty ? "This deletes the backup and your trusted contacts' pieces."
+                      : "This deletes all backups, also those of earlier vault keys, and your trusted contacts' pieces.",
+                    run: () => fresh(vault.deleteBackup), problem: vaultProblemText)) {
                   await reload();
                 }
               }, child: const Text('Turn off')),
             ]),
+          if (backup != null && backup.previous.isNotEmpty) ActionRow(
+            title: Text(backup.previous.length == 1 ? 'One backup of an earlier vault key is kept too'
+              : '${backup.previous.length} backups of earlier vault keys are kept too'),
+            subtitle: const Text('Each opens only with the recovery key you were shown then. Entries still locked with an '
+              'earlier key need it.'),
+            below: true, actions: [TextButton(onPressed: () async {
+              if (await confirmAndRun(context, title: 'Delete earlier backups?', action: 'Delete', danger: true,
+                  body: 'Entries still locked with an earlier vault key can then never be opened again, unless you have that '
+                    'key elsewhere.', run: () => fresh(vault.deleteEarlierBackups),
+                  problem: vaultProblemText)) {
+                await reload();
+              }
+            }, child: const Text('Delete', semanticsLabel: 'Delete earlier backups'))]),
           const SectionTitle('Trusted contacts (optional)'),
           if (backup == null) const HelpText('Set up a recovery key first; trusted contacts each hold a piece of it.')
           else ...[
@@ -95,7 +117,7 @@ class VaultRecoveryScreen extends StatelessWidget {
                 : 'Any ${contacts.threshold} of ${contacts.contacts.length} can help you back in'),
               subtitle: contacts.contacts.isEmpty ? null : Text(names),
               below: true, actions: [
-                OutlinedButton(onPressed: () => go(TrustedContactsScreen(backup: backup)),
+                OutlinedButton(onPressed: () => go(TrustedContactsScreen(keys: keys, backup: backup)),
                   child: Text(contacts.contacts.isEmpty ? 'Choose trusted contacts' : 'Change')),
                 if (contacts.contacts.isNotEmpty) TextButton(onPressed: () async {
                   if (await confirmAndRun(context, title: 'Remove all trusted contacts?', action: 'Remove', danger: true,
@@ -126,10 +148,14 @@ class VaultRecoveryScreen extends StatelessWidget {
   static String? _contactsProblem(RecoveryContacts c) {
     if (c.contacts.isEmpty) return null;
     if (!c.matchesBackup) return 'Their pieces belong to an older recovery key. Choose your contacts again.';
-    final lost = [for (final x in c.contacts) if (!x.canHelp) x.name.isEmpty ? 'A former member' : x.name];
-    if (lost.isEmpty) return null;
-    final few = c.contacts.length - lost.length < c.threshold;
-    return '${lost.join(', ')} can no longer help, because you are not connected any more. '
+    String names(bool keyChanged) => [for (final x in c.contacts) if (!x.canHelp && x.keyChanged == keyChanged)
+      x.name.isEmpty ? 'A former member' : x.name].join(', ');
+    final (gone, newKey) = (names(false), names(true));
+    if (gone.isEmpty && newKey.isEmpty) return null;
+    final few = c.contacts.where((x) => x.canHelp).length < c.threshold;
+    return '${gone.isEmpty ? '' : '$gone can no longer help, because you are not connected any more. '}'
+      '${newKey.isEmpty ? '' : '$newKey can no longer help, because their vault key changed since: the piece they hold was '
+        'made for the old one. '}'
       '${few ? 'Too few are left to get you back in. Choose your contacts again now.' : 'Choose your contacts again soon.'}';
   }
 
@@ -142,5 +168,16 @@ class VaultRecoveryScreen extends StatelessWidget {
         await reload();
       }
     }, child: Text('Stop helping', semanticsLabel: 'Stop helping $name'))]);
+  }
+}
+
+/// [VaultRecoveryScreen] from a notification.
+class VaultRecoveryPage extends StatelessWidget {
+  const VaultRecoveryPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AgoraScope.of(context);
+    return VaultRecoveryScreen(keys: VaultKeys(s.store, s.features));
   }
 }

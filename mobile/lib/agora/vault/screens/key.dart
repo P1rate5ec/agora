@@ -57,10 +57,10 @@ class VaultKeyScreen extends StatelessWidget {
     final vault = AgoraScope.of(context).features.vault;
     return Scaffold(
       appBar: AppBar(title: const Text('Vault key and backups')),
-      body: AgoraLoader<(VaultIdentity?, List<KeyHistoryItem>)>(
-        load: () async => (await keys.local(), await vault.keyHistory()),
+      body: AgoraLoader<(VaultIdentity?, List<KeyHistoryItem>, int)>(
+        load: () async => (await keys.local(), await vault.keyHistory(), (await keys.earlier()).length),
         builder: (context, data, reload) {
-          final (me, history) = data;
+          final (me, history, earlier) = data;
           final mine = me == null ? null : vaultFingerprint(me.publicKeyB64);
           return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
             if (mine != null) ...[
@@ -99,7 +99,9 @@ class VaultKeyScreen extends StatelessWidget {
                 onTap: () async {
                   final gone = await confirmAndRun(context, title: 'Remove your vault key from this phone?', danger: true,
                     action: 'Remove key', body: 'Only do this if you have it elsewhere (a key backup file, another device or '
-                      'your recovery key): without it, entries locked to this key can never be opened again.',
+                      'your recovery key): without it, entries locked to this key can never be opened again.${switch (earlier) {
+                        0 => '', 1 => ' This also removes an earlier key of yours kept here. Entries still locked with it need that key too.',
+                        _ => ' This also removes $earlier earlier keys of yours kept here. Entries still locked with them need those keys too.'}}',
                     run: keys.forget);
                   if (gone && context.mounted) Navigator.pop(context);
                 }),

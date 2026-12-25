@@ -129,7 +129,7 @@ class _NewVaultEntryScreenState extends State<NewVaultEntryScreen> with VaultAct
         decoration: const InputDecoration(labelText: 'Title (encrypted)', counterText: ''))),
       if (!_isFile) ...[
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(controller: _text, minLines: 6, maxLines: 14,
-          decoration: const InputDecoration(labelText: 'Idea (encrypted on this phone)', alignLabelWithHint: true))),
+          decoration: const InputDecoration(labelText: 'Idea (encrypted)', alignLabelWithHint: true))),
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: DropdownButtonFormField<String>(isExpanded: true,
           initialValue: _kind, decoration: const InputDecoration(labelText: 'Kind'),
           items: [for (final k in vaultKinds.entries) if (k.key != 'file') DropdownMenuItem(value: k.key, child: Text(k.value))],

@@ -131,20 +131,20 @@ String makeProof({required String sha256, required String commitAlg, required Li
     'value': {'alg': commitAlg, 'sha256': sha256, 'salt': salt == null ? null : b64(salt)}});
 
 class ProofResult {
-  const ProofResult({required this.content, required this.stamp, this.at, this.outside = false});
+  const ProofResult({required this.content, required this.stamp, this.ref});
 
   /// The content is the one the proof was made for.
   final bool content;
 
-  /// The time record commits to exactly this value.
+  /// The time record in the file fits the value and itself. Not that it is true: anybody can write such a file for any
+  /// date.
   final bool stamp;
-  final DateTime? at;
 
-  /// A time service that Agora does not run has confirmed it too (its signature is not checked here).
-  final bool outside;
+  /// What to ask Agora's record about ([VaultClient.checkStamp]), the only thing that vouches for the date.
+  final Json? ref;
 }
 
-/// Checks [content] against a proof file, here on the phone.
+/// Checks [content] against a proof file, here on the phone: does it belong to this content, and does it fit itself?
 Future<ProofResult> checkProof(String proofText, List<int> content) async {
   Object? p;
   try {
@@ -166,9 +166,8 @@ Future<ProofResult> checkProof(String proofText, List<int> content) async {
     .join('|');
   final stamp = d['sha256'] == want && d['entry_hash'] == sha256.convert(utf8.encode(line)).toString();
   final alg = value['alg'] == commitV2 ? commitV2 : commitLegacy;
-  final at = d['at'];
   return ProofResult(
     content: await vaultWork(content.length, () => verifyCommitment(want, content, salt, alg: alg)),
-    stamp: stamp, at: stamp && at is String ? DateTime.tryParse(at) : null,
-    outside: proofs.any((x) => x['method'] != 'local_chain' && x['status'] == 'complete'));
+    stamp: stamp,
+    ref: stamp ? {for (final k in const ['seal_id', 'sha256', 'at', 'entry_hash']) k: '${d[k] ?? ''}'} : null);
 }

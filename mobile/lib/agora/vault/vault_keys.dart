@@ -164,6 +164,13 @@ class VaultKeys {
   /// Registering it with the account is a separate step ([state], [replace]).
   Future<void> adopt(VaultIdentity id) async => _save((await _ring()).withSeed(b64(id.seed)));
 
+  /// Keeps [id] as an earlier key: entries locked to it can be opened, and this phone's key stays.
+  Future<void> keepEarlier(VaultIdentity id) async {
+    final ring = await _ring();
+    final seed = b64(id.seed);
+    if (ring.seed != seed) await _save(_Ring(seed: ring.seed, temp: ring.temp, old: [seed, for (final s in ring.old) if (s != seed) s]));
+  }
+
   /// Earlier keys of this member still on this phone.
   Future<List<VaultIdentity>> earlier() async =>
     [for (final s in (await _ring()).old) await VaultIdentity.fromSeed(unb64(s))];

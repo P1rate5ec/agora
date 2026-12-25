@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/api/agora_models.dart';
 import 'package:zulip/agora/chat/open_chat.dart';
 import 'package:zulip/agora/features/cold_read.dart';
+import 'package:zulip/agora/features/launch_features.dart';
+import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/links.dart';
 import 'package:zulip/agora/push/push.dart';
 import 'package:zulip/agora/screens/groups.dart';
@@ -59,9 +61,21 @@ void main() {
       ('coldread.reading', {'submission_id': 's'}, 'SubmissionScreen'),
       ('club_session_reminder', {'club_id': 'c', 'session_id': 's'}, 'ClubScreen'),
       ('datafinder.request', {'group_id': 'g'}, 'DataFinderScreen'),
+      ('vault.shared', {'share_id': 's'}, 'VaultScreen'),
+      ('vault.contact_key_changed', {'user_id': 'u'}, 'VaultScreen'),
+      ('vault.recovery_request', {'request_id': 'r'}, 'VaultRecoveryPage'),
+      ('vault.recovery_contact', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_recovery_started', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_recovery_contact_key_changed', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_key_changed', <String, Object?>{}, 'SecurityScreen'),
       ('datafinder.revealed', {'group_id': 'g'}, 'DataFinderScreen'),
     ]) {
       check(because: kind, name(linkFor(note(kind, data)))).equals(want);
+    }
+    final shared = linkFor(note('vault.shared', {}))!;
+    check((shared.screen!() as VaultScreen).initialTab).equals(VaultScreen.sharedTab);
+    for (final kind in ['vault.shared', 'vault.recovery_request', 'security.vault_recovery_started']) {
+      check(because: kind, linkFor(note(kind, {}))!.feature).equals(Feature.vault); // opens nothing while it is off
     }
     check(name(linkFor(note('feed.reply', {}, source: 'feed')))).equals('home');
     check(name(linkFor(note('feed.mention', {'status_id': 's1'}, source: 'feed')))).equals('PostThreadScreen');

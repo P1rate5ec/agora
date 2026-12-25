@@ -157,7 +157,17 @@ class KeyHistoryItem {
 /// The recovery backup: ciphertext the server cannot open.
 class StoredBackup {
   StoredBackup.fromJson(Json j) : ciphertext = str(j['ciphertext']), nonce = str(j['nonce']),
-    keyCheck = str(j['key_check']), updatedAt = date(j['updated_at']);
+    keyCheck = str(j['key_check']), updatedAt = date(j['updated_at']), keyFingerprint = strOrNull(j['key_fingerprint']),
+    previous = [for (final p in objList(j['previous'])) StoredBackup.fromJson(p)], canChange = j['can_change'] != false;
+
+  /// Which vault key it holds; null for an old backup nobody can place.
+  final String? keyFingerprint;
+
+  /// Backups of earlier vault keys, newest first. Each opens only with the recovery key made for it.
+  final List<StoredBackup> previous;
+
+  /// Signed in recently enough to replace or delete it.
+  final bool canChange;
 
   final String ciphertext;
   final String nonce;
@@ -165,13 +175,19 @@ class StoredBackup {
   final DateTime? updatedAt;
 }
 
+/// What Agora's own record says about a proof file. [outside]: complete | pending | none.
+typedef StampRecord = ({bool recorded, DateTime? at, String outside});
+
 class RecoveryContact {
   RecoveryContact.fromJson(Json j) : id = str(j['contact_id']), name = str(j['display_name']),
-    canHelp = j['can_help'] != false, state = str(j['state'], 'pending');
+    canHelp = j['can_help'] != false, keyChanged = boolean(j['key_changed']), state = str(j['state'], 'pending');
 
   final String id;
   final String name;
   final bool canHelp;
+
+  /// Their piece was made for a key they no longer use.
+  final bool keyChanged;
 
   /// In a request: pending | approved | declined
   final String state;
@@ -279,6 +295,12 @@ class VaultClient {
 
   Future<Json> proof(String id) async => obj(await http.get('$_v/entries/${_e(id)}/proof'));
 
+  /// Asks Agora's record about [stamp] (from [checkProof]): only that vouches for a date.
+  Future<StampRecord> checkStamp(Json stamp) async {
+    final j = obj(await http.post('$_v/proofs/check', body: stamp));
+    return (recorded: boolean(j['recorded']), at: date(j['at']), outside: str(j['outside'], 'none'));
+  }
+
   Future<List<AccessEvent>> accessLog(String id) async =>
     [for (final a in objList(await http.get('$_v/entries/${_e(id)}/access-log'))) AccessEvent.fromJson(a)];
 
@@ -311,8 +333,13 @@ class VaultClient {
     }
   }
 
-  Future<StoredBackup> putBackup(Json body) async =>
-    StoredBackup.fromJson(obj(await http.put('$_v/keys/me/backup', body: body)));
+  /// [replaces]: the `key_check` of the backup the member was shown (409 when it is another one by now). Replacing
+  /// needs a recent sign-in.
+  Future<StoredBackup> putBackup(Json body, {required String keyFingerprint, String? replaces}) async =>
+    StoredBackup.fromJson(obj(await http.put('$_v/keys/me/backup', body: {...body, 'key_fingerprint': keyFingerprint,
+      'expected_key_check': ?replaces})));
+
+  Future<void> deleteEarlierBackups() => http.delete('$_v/keys/me/backup/previous');
 
   Future<void> deleteBackup() => http.delete('$_v/keys/me/backup');
 

@@ -7,6 +7,7 @@ import 'package:zulip/agora/api/json_http.dart' show obj;
 import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/vault/screens/helping_others.dart';
 import 'package:zulip/agora/vault/screens/key.dart';
+import 'package:zulip/agora/vault/screens/proof.dart';
 import 'package:zulip/agora/vault/screens/recovery.dart';
 import 'package:zulip/agora/vault/vault_api.dart';
 import 'package:zulip/agora/vault/vault_content.dart';
@@ -302,7 +303,7 @@ void main() {
     await show(tester, v, VaultRecoveryScreen(keys: v.keys));
     await tap(tester, button('Choose trusted contacts'));
     for (final n in VaultServer.names.values) {
-      await tap(tester, find.text(n));
+      await tap(tester, find.widgetWithText(CheckboxListTile, n));
     }
     expect(find.text('2 of 3'), findsOneWidget);
     await tester.enterText(field('Your recovery key'), await real(tester, () => formatRecoveryKey(List.filled(32, 3))));
@@ -328,6 +329,122 @@ void main() {
     check((await real(tester, v.keys.local))!.publicKeyB64).equals(me.publicKeyB64);
     check(v.request!['status']).equals('completed');
     check(await real(tester, v.keys.recoveryKey)).isNull();
+  });
+
+  testWidgets('trusted contacts: a changed key needs the tick, and gets exactly the piece for the key shown', (tester) async {
+    final me = await real(tester, () => v.withKey(1));
+    final key = List.generate(32, (i) => i + 1);
+    final old = await person(tester, 19), next = await person(tester, 25);
+    final people = [for (var i = 0; i < 3; i++) await person(tester, 20 + i)];
+    v.backup = {...await real(tester, () => encryptBackup(key, 'u1', me)), 'updated_at': when};
+    for (final (i, id) in VaultServer.names.keys.indexed) {
+      v.contactKey(id, people[i]);
+    }
+    v.contactKey('u2', people[0], recent: true, verified: vaultFingerprint(old.publicKeyB64));
+    await show(tester, v, VaultRecoveryScreen(keys: v.keys));
+    await tap(tester, button('Choose trusted contacts'));
+    for (final n in VaultServer.names.values) {
+      await tap(tester, find.widgetWithText(CheckboxListTile, n));
+    }
+    expect(find.text("Bob Reyes's vault key changed since you checked it"), findsOneWidget);
+    await tester.enterText(field('Your recovery key'), await real(tester, () => formatRecoveryKey(key)));
+    expect(tester.widget<ButtonStyleButton>(button('Save trusted contacts')).onPressed, isNull);
+    await tap(tester, find.textContaining('I compared the safety number with Bob Reyes'));
+    v.contactKey('u2', next, recent: true); // and again, just now
+    await tap(tester, button('Save trusted contacts'));
+    expect(find.textContaining('so nothing was sent'), findsOneWidget);
+    expect(find.text(vaultSafetyNumber(me.publicKeyB64, next.publicKeyB64)), findsOneWidget);
+    expect(tester.widget<ButtonStyleButton>(button('Save trusted contacts')).onPressed, isNull);
+    await tap(tester, find.textContaining('I compared the safety number with Bob Reyes'));
+    await tap(tester, button('Save trusted contacts'));
+    final first = obj((v.contacts['sent'] as List).first);
+    check(first['recipient_fingerprint']).equals(vaultFingerprint(next.publicKeyB64));
+    check(first['acknowledge_key_change']).equals(true);
+    await real(tester, () => unwrapKey(obj(first['envelope']), next));
+  });
+
+  testWidgets('a recovery key for a new vault key keeps the earlier one, which still brings the earlier key back', (tester) async {
+    final earlier = await person(tester, 1);
+    final key = List.generate(32, (i) => i + 1);
+    v.backup = {...await real(tester, () => encryptBackup(key, 'u1', earlier)), 'updated_at': when, 'can_change': true,
+      'key_fingerprint': vaultFingerprint(earlier.publicKeyB64)};
+    final me = await real(tester, () => v.withKey(2));
+    v.history = [{'fingerprint': vaultFingerprint(me.publicKeyB64), 'created_at': when, 'retired_at': null}];
+    await show(tester, v, VaultRecoveryScreen(keys: v.keys));
+    await tap(tester, button('Replace'));
+    await tap(tester, button('Make my recovery key'));
+    expect(find.textContaining('belongs to an earlier vault key. Keep it too'), findsOneWidget);
+    final words = [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? ''];
+    final text = words.firstWhere((t) => RegExp(r'^(\w{4}-){13}\w{4}$').hasMatch(t));
+    final ask = int.parse(RegExp(r'Type group (\d+)').firstMatch(words.firstWhere((t) => t.startsWith('Type group')))!.group(1)!);
+    await tester.enterText(find.byType(TextField), text.split('-')[ask - 1]);
+    await tap(tester, button('I saved it, turn on recovery'));
+    check(v.backup!['key_fingerprint']).equals(vaultFingerprint(me.publicKeyB64));
+    expect(find.text('One backup of an earlier vault key is kept too'), findsOneWidget);
+    await tap(tester, find.text('Restore with my recovery key'));
+    await tester.enterText(field('Recovery key'), await real(tester, () => formatRecoveryKey(key)));
+    await tap(tester, button('Restore my vault key'));
+    expect(find.textContaining('belongs to an earlier vault key of yours'), findsOneWidget);
+    check((await real(tester, v.keys.local))!.publicKeyB64).equals(me.publicKeyB64);
+    check([for (final k in await real(tester, v.keys.earlier)) k.publicKeyB64]).deepEquals([earlier.publicKeyB64]);
+  });
+
+  testWidgets('a recovery key that another device made meanwhile is not replaced', (tester) async {
+    final me = await real(tester, () => v.withKey(1));
+    await show(tester, v, VaultRecoveryScreen(keys: v.keys));
+    await tap(tester, button('Set up a recovery key'));
+    v.backup = {...await real(tester, () => encryptBackup(List.filled(32, 4), 'u1', me)), 'updated_at': when};
+    await tap(tester, button('Make my recovery key'));
+    expect(find.textContaining('changed on another device'), findsOneWidget);
+    check(v.sent('PUT /v1/vault/keys/me/backup')).isFalse();
+  });
+
+  testWidgets('the front page calls a recovery key out of date by its key, not by its date', (tester) async {
+    final me = await real(tester, () => v.withKey(1));
+    v.keyChangedAt = later; // restored and registered again after the backup was made
+    v.backup = {'ciphertext': 'x', 'nonce': 'x', 'key_check': 'x', 'updated_at': when, 'key_fingerprint': vaultFingerprint(me.publicKeyB64)};
+    await show(tester, v, const VaultScreen());
+    expect(find.text('Your recovery key is out of date'), findsNothing);
+    v.backup = {...v.backup!, 'key_fingerprint': '0' * 64};
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, v, const VaultScreen());
+    expect(find.text('Your recovery key is out of date'), findsOneWidget);
+  });
+
+  testWidgets('a proof file made up offline proves no date', (tester) async {
+    final pt = utf8.encode('stolen idea'), salt = List.filled(32, 3);
+    final sha = await real(tester, () => commitment(pt, salt));
+    const at = '2001-01-01T00:00:00+00:00';
+    final hash = await real(tester, () => sha256Hex(utf8.encode(['agora-seal-chain/v1', 1, '00', sha, 'x', at].join('|'))));
+    final proof = makeProof(sha256: sha, commitAlg: commitV2, salt: salt, seal: {'proofs': [
+      {'method': 'local_chain', 'data': {'seq': 1, 'prev_hash': '00', 'sha256': sha, 'seal_id': 'x', 'at': at, 'entry_hash': hash}},
+      {'method': 'rfc3161', 'status': 'complete'}]});
+    await show(tester, v, const ProofCheckScreen());
+    v.files.give('p.json', utf8.encode(proof));
+    await tap(tester, find.byKey(const Key('pick-proof')));
+    v.files.give('c.txt', pt);
+    await tap(tester, find.byKey(const Key('pick-content')));
+    await tap(tester, button('Check'));
+    expect(find.textContaining('its date is unverified'), findsOneWidget);
+    v.record = {'recorded': false, 'at': null, 'outside': 'none'};
+    await tap(tester, button('Check'));
+    expect(find.textContaining('does not have this time stamp'), findsOneWidget);
+    expect(find.textContaining('2001'), findsNothing);
+    v.record = {'recorded': true, 'at': when, 'outside': 'none'};
+    await tap(tester, button('Check'));
+    expect(find.textContaining("Agora's record confirms the time"), findsOneWidget);
+    check(v.fake.lastBody('POST /v1/vault/proofs/check')).deepEquals({'seal_id': 'x', 'sha256': sha, 'at': at, 'entry_hash': hash});
+  });
+
+  testWidgets('a refused recovery request leaves the key of the open one alone', (tester) async {
+    final temp = await person(tester, 5);
+    await real(tester, () => v.keys.saveRecoveryKey(temp));
+    v.fake.routes['POST /v1/vault/recovery/requests'] = (_) => answer(409, {'detail': 'you already have an open recovery request'});
+    await show(tester, v, VaultRecoveryScreen(keys: v.keys));
+    await tap(tester, find.text('Restore with help from my trusted contacts'));
+    await tap(tester, button('Ask my trusted contacts'));
+    await tap(tester, find.byKey(const Key('confirm-run')));
+    check((await real(tester, v.keys.recoveryKey))!.publicKeyB64).equals(temp.publicKeyB64);
   });
 
   testWidgets('a request started elsewhere is flagged, shows no code, and can be cancelled', (tester) async {

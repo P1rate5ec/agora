@@ -26,7 +26,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
 | `features/` | `features_client.dart` (overmyshoulder, matching/collision, assists, vault, and the way to the six clients below), `features_hub.dart` (Tools screen, Collision card, Over My Shoulder, AssistsBadge), one `*_api.dart` and its screens for each larger tool (see "The larger tools"), `feature_parts.dart` and `feature_forms.dart` (paged list, panels, tags, form pages they share), `vault_screen.dart` |
-| `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
+| `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed, earlier keys and a recovery request's temporary key in secure storage), `vault_key_file.dart` (backup file shared with the web), `vault_recovery.dart` (recovery key, trusted contacts), `vault_content.dart` (notes, files, proof files), `vault_api.dart`, and the screens in `screens/` |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
 
@@ -74,7 +74,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   (summarise = text `summarize`), `GET|PUT /agents/settings`; `GET /moderation/policy`, `GET /moderation/blocks`;
   `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`,
   `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
-  `assists`: `GET /user/{id}`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
+  `assists`: `GET /user/{id}`; `vault`: everything in `vault/vault_api.dart` (keys, entries, shares, proofs, recovery)
 
 ## Added 2026-12-19 (launch core the phone lacked)
 
@@ -154,8 +154,9 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
 - Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
-- Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
-  creates a new key and cannot read older entries). Needs external security review.
+- Vault: notes and files, sharing with a safety-number check, opening what others share (watermark, no copy), proof files,
+  one key per member (brought to another device with the key backup file or recovery), recovery key and trusted contacts.
+  A date in a proof file counts only when Agora's record confirms it. Needs external security review.
 - Second Opinion: free questions only, nothing about a price is sent; Over My Shoulder rating/recording consent not on mobile.
 - Workspaces and payments: view-only notice only (purchases on the web by design).
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.

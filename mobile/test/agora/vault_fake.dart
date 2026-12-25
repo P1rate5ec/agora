@@ -62,10 +62,12 @@ class VaultServer {
       })
       ..routes['GET /v1/vault/shared-with-me'] = ((_) => sharedWithMe)
       ..routes['GET /v1/vault/keys/me/backup'] = ((_) => backup ?? answer(404, {'detail': 'no backup'}))
-      ..routes['PUT /v1/vault/keys/me/backup'] = ((r) => backup = {..._body(r), 'created_at': when, 'updated_at': when})
+      ..routes['PUT /v1/vault/keys/me/backup'] = _putBackup
+      ..routes['DELETE /v1/vault/keys/me/backup/previous'] = ((_) { backup = {...backup!, 'previous': <Object>[]}; return {'deleted': true}; })
+      ..routes['POST /v1/vault/proofs/check'] = ((r) => record ?? answer(503, {'detail': 'down'}))
       ..routes['DELETE /v1/vault/keys/me/backup'] = ((_) { backup = null; return {'deleted': true}; })
       ..routes['GET /v1/vault/recovery/contacts'] = ((_) => contacts)
-      ..routes['PUT /v1/vault/recovery/contacts'] = ((r) => contacts = _contactSet(_body(r)))
+      ..routes['PUT /v1/vault/recovery/contacts'] = ((r) => _contactSet(_body(r)))
       ..on('DELETE /v1/vault/recovery/contacts', {'deleted': true})
       ..routes['GET /v1/vault/recovery/held'] = ((_) => held)
       ..routes['GET /v1/vault/recovery/requests/incoming'] = ((_) => incoming)
@@ -94,6 +96,9 @@ class VaultServer {
   final List<Map<String, Object?>> entries = [];
   List<Object> sharedWithMe = [];
   Map<String, Object?>? backup;
+
+  /// The answer about a proof file; null: Agora cannot be reached.
+  Map<String, Object?>? record;
   Map<String, Object?> contacts = {'threshold': null, 'contacts': <Object>[], 'matches_backup': false};
   List<Object> held = [];
   List<Object> incoming = [];
@@ -120,6 +125,13 @@ class VaultServer {
     }
     key = body['public_key'] as String;
     return {'public_key': key, 'changed_at': keyChangedAt, 'replaced': now != null && now != key};
+  }
+
+  Object? _putBackup(http.Request r) {
+    final b = _body(r), old = backup;
+    if (old != null && b['expected_key_check'] != old['key_check']) return answer(409, {'detail': 'another backup'});
+    return backup = {...b, 'created_at': when, 'updated_at': when, 'can_change': true, 'previous': [
+      if (old != null && old['key_fingerprint'] != b['key_fingerprint']) {...old, 'replaced_at': when}]};
   }
 
   Object? _list(http.Request r) {
@@ -191,7 +203,18 @@ class VaultServer {
       'status': verified == null ? 'unverified' : verified == fp ? 'verified' : 'changed'};
   }
 
-  Map<String, Object?> _contactSet(Map<String, Object?> b) => {'threshold': b['threshold'], 'matches_backup': true,
+  Object _contactSet(Map<String, Object?> b) {
+    for (final s in (b['shares'] as List).cast<Map<String, Object?>>()) {
+      final k = contactKeys[s['contact_id']]!;
+      if (s['recipient_fingerprint'] != vaultFingerprint(k['public_key'] as String)
+          || (k['recently_changed'] == true && s['acknowledge_key_change'] != true)) {
+        return answer(409, {'detail': "the recipient's vault key changed recently"});
+      }
+    }
+    return contacts = _saved(b);
+  }
+
+  Map<String, Object?> _saved(Map<String, Object?> b) => {'threshold': b['threshold'], 'matches_backup': true,
     'contacts': [for (final s in b['shares'] as List) {'contact_id': (s as Map)['contact_id'],
       'display_name': names[s['contact_id']], 'can_help': true}], 'sent': b['shares']};
 

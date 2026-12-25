@@ -94,11 +94,11 @@ void main() {
       final text = p['text'] as String;
       check(makeProof(sha256: noteBody['sha256'] as String, commitAlg: commitV2, salt: salt, seal: obj(p['seal']))).equals(text);
       final ok = await checkProof(text, utf8.encode(noteText));
-      check((ok.content, ok.stamp, ok.outside)).equals((true, true, false));
-      check(ok.at).equals(DateTime.utc(2026, 12, 1, 10));
+      check((ok.content, ok.stamp)).equals((true, true));
+      check(ok.ref!['at'] as String).startsWith('2026-12-01T10:00:00');
       check((await checkProof(text, utf8.encode('$noteText '))).content).isFalse();
       final moved = await checkProof(text.replaceAll('2026-12-01', '2020-01-01'), utf8.encode(noteText));
-      check((moved.content, moved.stamp, moved.at)).equals((true, false, null));
+      check((moved.content, moved.stamp, moved.ref)).equals((true, false, null));
       await expectLater(checkProof('{}', const []), problem('not a vault proof'));
       await expectLater(checkProof('nope', const []), problem('not a proof'));
     });
@@ -200,7 +200,7 @@ void main() {
     const pass = 'staple hörse';
     final keyFile = await makeKeyFile(ada, pass, iterations: 2000);
     check((await openKeyFile(parseKeyFile(keyFile), pass)).publicKeyB64).equals(ada.publicKeyB64);
-    await expectLater(makeKeyFile(ada, 'short'), problem('at least 8'));
+    await expectLater(makeKeyFile(ada, 'short'), problem('at least 12'));
     if (Platform.environment['VAULT_PHONE_OUT'] == null) return;
     File('test/agora/fixtures/vault_phone.json').writeAsStringSync('${const JsonEncoder.withIndent(' ').convert({
       'note': {'body': n.body, 'for_bob': await wrapKey(n.entryKey, bob.publicKeyB64)}, 'file': {'body': d.body},

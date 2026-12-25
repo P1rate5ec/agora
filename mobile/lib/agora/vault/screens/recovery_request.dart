@@ -37,15 +37,10 @@ class _RecoveryRequestScreenState extends State<RecoveryRequestScreen> with Vaul
     final vault = AgoraScope.of(context).features.vault;
     final started = await confirmAndRun(context, title: 'Ask your trusted contacts?', action: 'Ask them',
       body: 'They get a notice, and you get an alert. Nothing is released until 24 hours after you ask.', run: () async {
-        final before = await widget.keys.recoveryKey();
+        // Kept only once the request exists: the key of one that is open is the only thing that opens its pieces.
         final temp = await VaultIdentity.generate();
+        await vault.createRequest(temp.publicKeyB64);
         await widget.keys.saveRecoveryKey(temp);
-        try {
-          await vault.createRequest(temp.publicKeyB64);
-        } on Object {
-          await widget.keys.saveRecoveryKey(before);
-          rethrow;
-        }
       });
     if (started) await reload();
   }
