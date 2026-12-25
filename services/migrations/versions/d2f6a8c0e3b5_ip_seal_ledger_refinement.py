@@ -2,7 +2,7 @@
 Additive: new columns are nullable or have a server default; existing rows are indexed in ipregistry_people.
 
 Revision ID: d2f6a8c0e3b5
-Revises: b8c1e5f7a2d4
+Revises: a7d2f4c6e8b1
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "d2f6a8c0e3b5"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "a7d2f4c6e8b1"
 branch_labels = None
 depends_on = None
 

@@ -1,5 +1,5 @@
 // Trust features between groups and around deals: Blind Validation, If We Vanish, Look Then Pay, Clean Title, Human
-// Hand, Rulebooks, Neutral Ground, Forgetful Referee, Traveling Analysis, IP registry, Seals, Settle It, references.
+// Hand, Rulebooks, Neutral Ground, Forgetful Referee, Traveling Analysis, IP registry, Seals, references.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 import type { Field, Section } from "../features";
@@ -37,7 +37,6 @@ const H = "/humanhand/records/{pid}";
 const N = "/neutralground/sessions/{pid}";
 const R = "/referee/sessions/{pid}";
 const T = "/travelinganalysis/packages/{pid}";
-const S = "/settleit/disputes/{pid}";
 const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
 Object.assign(TRUST, {
@@ -148,33 +147,6 @@ Object.assign(TRUST, {
         ],
       },
     },
-  },
-  "settle-it": {
-    patch: {
-      "My disagreements": {
-        hint: "Open a disagreement to write each side's claim, agree on a decisive test and record its result.",
-        detail: [
-          view("Disagreement", S),
-          act("Answer the invitation", "Accept", `${S}/respond`, [check("accept", "I accept settling this by a test")]),
-          act("My claim", "Save my claim", `${S}/claim`, [area("claim", "What I claim"), area("prediction", "What I predict the test will show"), area("would_change_mind", "What would change my mind")], { method: "PUT" }),
-          act("Propose the test", "Propose test", `${S}/tests`, [
-            req(area("protocol", "Protocol")), req(json("success_criteria", "What each outcome means", { initial: "{\"a\": \"\", \"b\": \"\"}", example: { a: "effect above 5%", b: "effect below 1%" } })),
-            req(area("inconclusive_criteria", "What counts as inconclusive")),
-          ], { show: true }),
-          act("Sign the test", "Sign", `${S}/sign`, [req(num("version", "Version you read", { initial: "1" }))]),
-          view("Labs that could run it", `${S}/lab-candidates`),
-          act("Propose a lab", "Propose lab", `${S}/lab`, [req(person("lab_user_id", "Lab contact")), num("amount_minor", "Fee (cents, optional)", { example: 5000 }), choice("currency", "Currency", ["USD", "CAD", "EUR"])]),
-          act("Approve the proposed lab", "Approve lab", `${S}/lab/approve`), act("Reject the proposed lab", "Reject lab", `${S}/lab/reject`),
-          act("Lab: answer", "Answer", `${S}/lab/answer`, [check("accept", "We will run this test")]),
-          act("Lab: record the result", "Save result", `${S}/result`, [
-            req(text("outcome", "Outcome", { hint: "One of the outcomes named in the signed test, or inconclusive.", example: "a" })), area("observations", "Observations"), text("data_sha256", "SHA-256 of the data (optional)", { example: "a".repeat(64) }),
-          ]),
-          act("Add a short response", "Post response", `${S}/responses`, [req(area("text", "Response"))]),
-          act("Publish", "Save", `${S}/publish`, [check("publish", "I agree to publish this record")], { method: "PUT", hint: "Published only when both sides agree." }),
-        ],
-      },
-    },
-    sections: [{ title: "Read a published record", lookup: { label: "Record id" }, detail: [view("Published record", "/settleit/public/{pid}")] }],
   },
   references: {
     patch: {

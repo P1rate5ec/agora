@@ -228,12 +228,6 @@
   "single": false
  },
  {
-  "name": "GET settle-it / My disagreements",
-  "method": "GET",
-  "path": "/settleit/disputes",
-  "single": false
- },
- {
   "name": "GET pro-am / Open requests",
   "method": "GET",
   "path": "/proam/requests",
@@ -1036,27 +1030,6 @@
      }
     }
    }
-  }
- },
- {
-  "name": "POST settle-it / My disagreements",
-  "method": "POST",
-  "path": "/settleit/disputes",
-  "body": {
-   "other_user_id": "$user",
-   "topic": "example text for the contract check",
-   "source_kind": "none"
-  }
- },
- {
-  "name": "POST settle-it / My disagreements (all fields)",
-  "method": "POST",
-  "path": "/settleit/disputes",
-  "body": {
-   "other_user_id": "$user",
-   "topic": "example text for the contract check",
-   "source_kind": "none",
-   "source_ref": "example text for the contract check"
   }
  },
  {
@@ -1981,28 +1954,6 @@
    "remote_ok": true
   },
   "option": "category"
- },
- {
-  "name": "POST settle-it / My disagreements [source_kind=feed_thread]",
-  "method": "POST",
-  "path": "/settleit/disputes",
-  "body": {
-   "other_user_id": "$user",
-   "topic": "example text for the contract check",
-   "source_kind": "feed_thread"
-  },
-  "option": "source_kind"
- },
- {
-  "name": "POST settle-it / My disagreements [source_kind=group]",
-  "method": "POST",
-  "path": "/settleit/disputes",
-  "body": {
-   "other_user_id": "$user",
-   "topic": "example text for the contract check",
-   "source_kind": "group"
-  },
-  "option": "source_kind"
  },
  {
   "name": "POST pro-am / My requests [kind=build]",

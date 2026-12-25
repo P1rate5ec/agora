@@ -1,7 +1,7 @@
 """business: plan terms, invite links, muted organisations, hand follow-ups
 
 Revision ID: d4a7c1e9b2f6
-Revises: b8c1e5f7a2d4
+Revises: c3d7a9e1f5b8
 """
 import sqlalchemy as sa
 from alembic import op
@@ -9,7 +9,7 @@ from alembic import op
 import agora.core.db
 
 revision = "d4a7c1e9b2f6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3d7a9e1f5b8"
 branch_labels = None
 depends_on = None
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -17,7 +17,7 @@ class SIDispute(Base, IdMixin, TimestampMixin):
     party_b_id: Mapped[str] = mapped_column(String(64), index=True)
     source_kind: Mapped[str] = mapped_column(String(16), default="none")  # feed_thread | group | none
     source_ref: Mapped[str] = mapped_column(String(200), default="")
-    # invited | negotiating | sealed | lab_pending | running | resulted | declined | cancelled
+    # invited | negotiating | sealed | lab_pending | running | resulted | declined | withdrawn | expired | cancelled
     status: Mapped[str] = mapped_column(String(16), default="invited", index=True)
     current_version: Mapped[int] = mapped_column(Integer, default=0)
     sealed_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -30,6 +30,10 @@ class SIDispute(Base, IdMixin, TimestampMixin):
     escrow_deal_id: Mapped[str | None] = mapped_column(String(64))
     escrow_note: Mapped[str] = mapped_column(String(300), default="")
     publish_consent: Mapped[list] = mapped_column(JSONType, default=list)  # party ids who agreed to a public page
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fee_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)  # optional fee for a third-party runner
+    fee_currency: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    cancel_requested_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class SIClaim(Base, IdMixin, TimestampMixin):
@@ -40,6 +44,7 @@ class SIClaim(Base, IdMixin, TimestampMixin):
     claim: Mapped[str] = mapped_column(Text, default="")
     would_change_mind: Mapped[str] = mapped_column(Text, default="")
     prediction: Mapped[str] = mapped_column(Text, default="")
+    revised: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # edited after both were shown
 
 
 class SITest(Base, IdMixin):
@@ -65,6 +70,10 @@ class SIResult(Base, IdMixin):
     sha256: Mapped[str] = mapped_column(String(64))
     seal_id: Mapped[str | None] = mapped_column(String(64))
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    evidence_url: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    # party slot ("A"/"B") -> {"verdict": "acknowledged"|"contested", "reason": str}
+    answers: Mapped[dict] = mapped_column(JSONType, default=dict)
+    answer_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SIResponse(Base, IdMixin):

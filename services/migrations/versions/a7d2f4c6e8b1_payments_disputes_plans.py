@@ -2,7 +2,7 @@
 Expand-only: nullable columns or columns with a server default; one index.
 
 Revision ID: a7d2f4c6e8b1
-Revises: b8c1e5f7a2d4
+Revises: a9c4e2f7b1d8
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a7d2f4c6e8b1"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "a9c4e2f7b1d8"
 branch_labels = None
 depends_on = None
 

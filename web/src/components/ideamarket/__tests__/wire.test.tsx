@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ideaMarket } from "@/lib/api/ideamarket";
-import { tickles } from "@/lib/api/wave3";
 import { setMockMode } from "@/lib/api/http";
-import { IdeaForm, LegalNotice } from "../ideamarket/IdeaForm";
-import { ProposalCard } from "./Tickles";
+import { IdeaForm, LegalNotice } from "../IdeaForm";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
@@ -14,19 +12,9 @@ function fetchSpy(payload: unknown = {}) {
   return f;
 }
 
-describe("wave3 API wire format", () => {
+describe("idea market API wire format", () => {
   beforeEach(() => setMockMode(false));
   afterEach(() => { setMockMode(null); vi.unstubAllGlobals(); });
-  it("tickles: list query, vote and reality", async () => {
-    const f = fetchSpy({ items: [] });
-    await tickles.list({ group_id: "g1", visibility: "public" });
-    await tickles.vote("p 1", "yes");
-    await tickles.reality("t1", 70);
-    expect(f.mock.calls[0]![0]).toMatch(/\/v1\/tickles\?group_id=g1&visibility=public$/);
-    expect(f.mock.calls[1]![0]).toMatch(/\/v1\/tickles\/proposals\/p%201\/vote$/);
-    expect(JSON.parse(String(f.mock.calls[1]![1]!.body))).toEqual({ vote: "yes" });
-    expect(JSON.parse(String(f.mock.calls[2]![1]!.body))).toEqual({ score: 70 });
-  });
   it("idea market: mine filter, interest and match actions", async () => {
     const f = fetchSpy({ items: [] });
     await ideaMarket.list({ field: "bio", mine: true });
@@ -57,23 +45,7 @@ describe("wave3 API wire format", () => {
   });
 });
 
-describe("wave3 rendering", () => {
-  it("shows AI label, progress and vote buttons on an open agent proposal", () => {
-    render(<ul><ProposalCard p={{ id: "p1", text: "Add a moon base", status: "open", yes: 1, no: 0, by_agent: true }} threshold={3} onVoted={() => {}} /></ul>);
-    expect(screen.getByText("AI")).toBeInTheDocument();
-    expect(screen.getByText(/1 of 3 yes votes needed/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Vote yes" })).toBeInTheDocument();
-  });
-  it("highlights my vote and shows expiry and close reason", () => {
-    render(<ul>
-      <ProposalCard p={{ id: "p1", text: "A", status: "open", yes: 1, no: 0, my_vote: "yes", threshold: 2, expires_at: "2030-01-01T00:00:00Z" }} onVoted={() => {}} />
-      <ProposalCard p={{ id: "p2", text: "B", status: "rejected", close_reason: "expired", yes: 0, no: 0 }} onVoted={() => {}} />
-    </ul>);
-    expect(screen.getByRole("button", { name: "You voted yes" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Vote no" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText(/Closes .* if not accepted/)).toBeInTheDocument();
-    expect(screen.getByText(/rejected: Expired after 14 days/)).toBeInTheDocument();
-  });
+describe("idea market rendering", () => {
   it("idea form states sealed text, default terms and legal notice", () => {
     render(<IdeaForm onDone={() => {}} />);
     expect(screen.getByText(/only after you have both signed/i)).toBeInTheDocument();

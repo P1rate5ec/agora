@@ -1,7 +1,7 @@
 """lookthenpay + ideamarket: agreed terms, held package, time limits, versions. Expand-only, safe with existing rows.
 
 Revision ID: c3d7a9e1f5b8
-Revises: b8c1e5f7a2d4
+Revises: d2f6a8c0e3b5
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "c3d7a9e1f5b8"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "d2f6a8c0e3b5"
 branch_labels = None
 depends_on = None
 

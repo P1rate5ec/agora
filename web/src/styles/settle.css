@@ -1,0 +1,15 @@
+/* Settle It and Tickles: the step bar and small text blocks. */
+.settle-stepper { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.settle-stepper li { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.settle-stepper li::before { content: ""; height: 3px; border-radius: var(--radius-pill); background: var(--line-2); }
+.settle-stepper li.is-done::before, .settle-stepper li.is-on::before { background: var(--primary); }
+.settle-stepper li.is-on { color: var(--text); }
+@media (max-width: 680px) {
+  /* only the current step is named on a phone; the others stay readable to screen readers */
+  .settle-stepper li.is-on { flex: 3; }
+  .settle-step-quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.settle-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.settle-claim { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.settle-claim dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.settle-hash { overflow-wrap: anywhere; }
