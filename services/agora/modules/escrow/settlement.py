@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden
+from agora.core.release_gate import FeatureUnavailable
 
 from . import money, payout, spends
 from .finish import SETTLED, _maybe_finish
@@ -42,11 +43,12 @@ def condition_met(db: Session, ms: EscrowMilestone) -> tuple[bool, str]:
         seal_id = params.get("seal_id") or ev.get("seal_id")
         try:
             from agora.modules.seal import api as seal
-        except ImportError:
+
+            if seal.get_seal(db, seal_id) is None:
+                return False, "seal not found"
+            ok = bool(seal.is_released(db, seal_id))
+        except (ImportError, FeatureUnavailable):
             return False, "sealing service unavailable"
-        if seal.get_seal(db, seal_id) is None:
-            return False, "seal not found"
-        ok = bool(seal.is_released(db, seal_id))
         return ok, "sealed result is unsealed" if ok else "sealed result not yet unsealed"
     if ms.condition in ("referee_check", "score_threshold"):
         from .rules import automatic_check
@@ -68,9 +70,10 @@ def verify_delivery_payload(db: Session, deal_id: str, milestone_id: str, user_i
         raise BadRequest("no seal referenced")
     try:
         from agora.modules.seal import api as seal
-    except ImportError as exc:
+
+        return bool(seal.verify_payload(db, seal_id, payload))
+    except (ImportError, FeatureUnavailable) as exc:
         raise Conflict("sealing service unavailable") from exc
-    return bool(seal.verify_payload(db, seal_id, payload))
 
 
 # --- release ---------------------------------------------------------------------------------------

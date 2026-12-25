@@ -45,6 +45,14 @@ class CardEscrowProvider(Protocol):
         ...
 
 
+def _practice_page(deal_page: str | None) -> str | None:
+    """`<web>/escrow/<deal>` -> `<web>/escrow/practice/<deal>`: the web page that stands in for the partner's own
+    (practice.py; the server answers it in dev and test only)."""
+    base, found, deal_id = (deal_page or "").partition("/escrow/")
+    deal_id = deal_id.split("?")[0].split("#")[0].strip("/")
+    return f"{base}/escrow/practice/{deal_id}" if found and deal_id and "/" not in deal_id else None
+
+
 @dataclass
 class FakeCardEscrow:
     """In-memory partner. Idempotent per key, like the real APIs.
@@ -73,7 +81,7 @@ class FakeCardEscrow:
         return self._once("create_hold", idempotency_key, lambda: {
             "ref": new_id("hold"), "fee_minor": fee_minor, "deal_id": deal_id, "amount_minor": amount_minor, "currency": currency,
             "seller_account": seller_account,
-            "checkout_url": f"https://checkout.example.invalid/{deal_id}", "status": "requires_payment"})
+            "checkout_url": _practice_page(return_url) or f"https://checkout.example.invalid/{deal_id}", "status": "requires_payment"})
 
     def release(self, hold_ref, seller_account, amount_minor, fee_minor, idempotency_key, currency="usd"):
         return self._once("release", idempotency_key, lambda: {
@@ -130,7 +138,7 @@ class FakeCardEscrow:
 
     def onboard_seller(self, user_id, email, country, return_url, refresh_url, idempotency_key, account=None):
         acct = account or "acct_fake_" + hashlib.sha256(user_id.encode()).hexdigest()[:16]
-        return {"account": acct, "onboarding_url": f"https://connect.example.invalid/onboard/{acct}"}
+        return {"account": acct, "onboarding_url": _practice_page(return_url) or f"https://connect.example.invalid/onboard/{acct}"}
 
     def sign(self, body: bytes) -> str:
         return hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()

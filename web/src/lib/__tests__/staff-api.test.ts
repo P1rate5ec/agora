@@ -35,6 +35,7 @@ const OPS: Calls<typeof staffOps> = {
 const ESCROW: Calls<typeof staffEscrow> = {
   queue: () => staffEscrow.queue(), dispute: () => staffEscrow.dispute("dis_1"), reviewFunding: () => staffEscrow.reviewFunding("deal_h1", true, WHY), assignMediator: () => staffEscrow.assignMediator("dis_1", "u_x", WHY),
   applySplit: () => staffEscrow.applySplit("dis_2", SPLIT), resolve: () => staffEscrow.resolve("dis_1", SPLIT), retryPayout: () => staffEscrow.retryPayout("deal_p1", "ms_p1", WHY),
+  settleRefund: () => staffEscrow.settleRefund("ref_1", "again", WHY),
   fees: () => staffEscrow.fees("due"), setFee: () => staffEscrow.setFee("fee_1", "invoiced", "A-1"),
 };
 const QUEUES: Calls<typeof staffQueues> = {

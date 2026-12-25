@@ -47,8 +47,9 @@ Titles (flag): `GET /licences`, `POST|GET /titles`, `GET /titles/public?q&kind&l
 ## api.py (works without the title flag)
 `register`, `get_record` (also takes a title id and answers in the same shape, `is_title`), `records_for_hash`,
 `export_bundle`, `create_title`, `get_title`, `cosign_title`, `dispute_title`, `add_derived_from`, `provenance`,
-`attach_terms`, `active_terms`, `record_transfer(db, item_id, from_owner, to_owner, deal_id, terms_id)` (escrow, once a
-deal completes; repeated calls for one deal do nothing; a plain record is marked as licensed to the buyer; refused
+`attach_terms`, `active_terms`, `record_transfer(db, item_id, from_owner, to_owner, deal_id, terms_id, share_bps=None)` (escrow, once a
+deal completes; `share_bps` moves exactly that part of the giver's share, None the whole share, and shares always add up to
+100%; repeated calls for one deal do nothing; a plain record is marked as licensed to the buyer; refused
 while disputed), `terms_conflicts`, `trail_for`, `export_trail`, `licence_properties`, `normalize_use`,
 `export_user_data`, `delete_user_data`; constants `STATEMENT`, `TITLE_STATEMENT`, `LICENCE_CATALOGUE`.
 Unknown ids and bad input raise `ValueError`, missing rights `PermissionError`.

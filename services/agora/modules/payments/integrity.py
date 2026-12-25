@@ -46,12 +46,14 @@ def _checkouts(db: Session) -> list[str]:
         .correlate(c).scalar_subquery())
     refunded = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "refund", t.operation.like("refund:" + c.id + ":%")).correlate(c).scalar_subquery())
+    failed = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
+        t.kind == "credit", t.operation.like("refundfail:" + c.id + ":%")).correlate(c).scalar_subquery())
     taken = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "chargeback", t.operation.like("dispute:" + c.id + ":%")).correlate(c).scalar_subquery())
     back = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "credit", t.operation.like("dispute:" + c.id + ":%")).correlate(c).scalar_subquery())
     settled = c.status.in_(("paid", "refunded"))
-    q = select(c.id).where((settled & ((credited != c.amount_minor) | (refunded != c.refunded_minor)
+    q = select(c.id).where((settled & ((credited != c.amount_minor) | (refunded - failed != c.refunded_minor)
                                        | (taken - back != c.disputed_minor))) | (~settled & (credited != 0))).limit(LIST)
     return list(db.execute(q).scalars())
 

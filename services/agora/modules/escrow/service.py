@@ -139,6 +139,17 @@ def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> 
     return deal
 
 
+def cancel_draft(db: Session, deal_id: str, actor_id: str) -> EscrowDeal:
+    """End a draft nobody has proposed yet. Only a side of the deal; Conflict from the moment it was proposed, so a
+    feature that cleans up its own draft can never end something the other side is already reading or signing."""
+    deal, _role = locked(db, deal_id, actor_id)
+    if deal.state == "cancelled":
+        return deal
+    _expect(deal, "draft")
+    _cancel(db, deal, actor_id, "")
+    return deal
+
+
 def _cancel(db: Session, deal: EscrowDeal, actor: str | None, reason: str) -> None:
     was_draft = deal.state == "draft"
     holds.retire_hold(db, deal, actor)

@@ -32,7 +32,8 @@ carries the digest of the version on the signer's screen and is refused for any 
 ## Files
 
 `service.py` sign, propose, start; `creation.py` new deals; `terms.py` digest, changes, reopening; `keys.py` Bitcoin keys and
-payout addresses; `funding.py`, `holds.py`, `fundingvote.py`, `walletrail.py` paying; `delivery.py` deliver, ask for changes;
+payout addresses; `funding.py`, `holds.py`, `fundingvote.py`, `walletrail.py` paying; `returns.py` money that goes back; `practice.py` the
+practice payment page; `delivery.py` deliver, ask for changes;
 `rules.py` time limits and automatic checks; `payout.py`, `payoutsend.py`, `divide.py`, `finish.py` moving and dividing money;
 `spends.py`, `psbt.py`, `bitcoin.py`, `chain.py` Bitcoin; `arbiter.py`, `arbiterdraw.py`, `disputes.py`, `agreement.py`
 disagreement; `webhooks.py`, `chargebacks.py`, `stripe_connect.py`, `providers.py` the partner; `departure.py` leaving
@@ -79,7 +80,9 @@ Agora; `views.py` what a screen gets; `settlement.py`, `service.py`, `dealcard.p
 
 AI-initiated deals (`create_deal(agent_id=)`, or an agent calling `POST /deals`) must pass
 `passport.api.authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id)`. If that module is missing, a human
-must create the deal.
+must create the deal. The deal's currency is passed when that function takes one, and the `spend_id` it answers with is kept in the
+deal's `meta`: a deal that is cancelled, rejected, expired or refunded gives the allowance back once through
+`passport.api.release_spend(db, spend_id)`. An older passport without either still works.
 
 ## State machine
 
@@ -221,9 +224,12 @@ work's record id) does the seller's share move, after the last step was paid. `/
 | POST | `/disputes/{id}/mediator` `{mediator_id, reason}` | moderator (open local disputes; the mediator is an active adult outside the deal and is notified) |
 | POST | `/disputes/{id}/resolve` `{buyer_bps, seller_bps}` | assigned mediator or moderator (local disputes) |
 | POST | `/disputes/{id}/apply-split` `{buyer_bps, seller_bps}` | moderator: applies the split decided via governance |
-| GET | `/staff/queue` | moderator: held fundings, disputes, stopped payouts (ids and amounts only, `you_are_part` marked) |
+| GET | `/staff/queue` | moderator: held fundings, disputes, stopped payouts, failed refunds (`refunds`) (ids and amounts only, `you_are_part` marked) |
 | GET | `/staff/disputes/{id}` | moderator: one case with its statement; each opening is audited; refused to staff in the deal |
 | GET | `/disputes/mine` | the member named as mediator: their open cases |
+| GET | `/deals/{id}/practice-payment` | dev and test with the stand-in partner only (404 elsewhere): what the practice page shows |
+| POST | `/deals/{id}/practice-payment` `{outcome: paid|failed}` | the same: plays the partner's message |
+| POST | `/staff/refunds/{refund_id}` `{action: again|by_hand, note}` | admin outside the deal: a refund that failed |
 | POST | `/webhooks/card` | partner webhook (signature checked: `X-Signature` fake / `Stripe-Signature`) |
 | POST | `/deals/{id}/funding-vote` | buyer-group admin (adult human): opens the `escrow_fund` vote on the exact terms |
 | POST | `/deals/{id}/milestones/{mid}/retry-payout` | parties or moderator: re-send a failed/returned payout |
@@ -236,6 +242,8 @@ work's record id) does the seller's share move, after the last step was paid. `/
 - `fund(db, deal_id, user_id, idem_key=None, client=None) -> dict` (asked again while the page is open: the same page)
 - `cancel(db, deal_id, user_id | None, reason="")` (None: the calling module ends it), `card_limits()`,
   `client_of(header, user_agent)`
+- `cancel_draft(db, deal_id, actor_id) -> dict`: ends a deal that is still a draft; `actor_id` is one of its sides (`NotFound`
+  otherwise), `Conflict` once it was proposed; asked again on a cancelled deal it does nothing
 - `deal_status(db, deal_id) -> dict` (no permission check: callers must check membership)
 - `export_user_data(db, user_id) -> dict` (`{"escrow_deals": [... with audit]}`)
 
@@ -299,6 +307,13 @@ the split with `/disputes/{id}/apply-split`.
   estimation (`estimatesmartfee`) instead of a fixed sat/vB; RBF/CPFP for stuck spends; wallet-address
   sanctions screening; a hosted node (and its credentials, in a KMS). LEGACY Agora-key mode cannot use the real
   coordinator (no KMS signer exists, by design).
+
+## Money that goes back (`returns.py`)
+
+A payment for a cancelled or changed deal, or too much, is sent back as one `escrow_returns` row:
+`requested -> pending -> paid | failed`. A refund the partner accepted can still fail days later. Then the row becomes
+`failed`, the buyer is told, and it stays in the staff queue until staff send it again (a new order with its own key) or record
+that they returned the money by hand. The partner must send `refund.updated` and `refund.failed`.
 
 ## Card rail (`stripe_connect.py`): payment on acceptance
 

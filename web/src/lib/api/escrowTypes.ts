@@ -186,6 +186,9 @@ export interface FundOut {
   kyc_required?: boolean;
   notice?: string;
 }
+export interface PracticePage {
+  deal_id: string; title: string; amount_minor: number; currency: string; state: string; your_role: "buyer" | "seller"; payable: boolean; payout_ready: boolean;
+}
 export interface FundingVote { id: string; status?: string; fits?: boolean; tally?: Record<string, unknown>; [k: string]: unknown }
 export interface AuditEntry {
   action: string;

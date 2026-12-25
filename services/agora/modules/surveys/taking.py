@@ -194,6 +194,10 @@ def withdraw(db: Session, survey_id: str, user_id: str) -> dict:
     return {"status": "withdrawn"}
 
 
+def too_many_reports(s: Survey) -> bool:
+    return s.reports >= REPORTS_TO_PAUSE
+
+
 def report(db: Session, survey_id: str, user_id: str, reason: str) -> dict:
     s = svc.get_survey(db, survey_id, lock=True)
     if not (eligible(db, s, user_id) or answered(db, s, svc.tag_for(s, user_id))):
@@ -211,7 +215,7 @@ def report(db: Session, survey_id: str, user_id: str, reason: str) -> dict:
         mod.report(db, user_id, "other", f"survey:{s.id}", "other", reason[:200])
     except ImportError:
         pass
-    if s.reports >= REPORTS_TO_PAUSE and s.status == "live":
+    if too_many_reports(s) and s.status == "live":
         s.status = "paused"
         notify(db, s.owner_id, "surveys.paused", "Your survey is paused for review", s.title, {"survey_id": s.id})
     db.flush()
@@ -222,11 +226,13 @@ def reported(db: Session, limit: int = 100) -> list[dict]:
     rows = db.scalars(select(Survey).where(or_(Survey.status == "paused", (Survey.status == "live") & (Survey.reports > 0)))
                       .order_by((Survey.status == "paused").desc(), Survey.reports.desc(), Survey.id).limit(limit))
     return [{"id": s.id, "title": s.title, "description": s.description, "status": s.status, "reports": s.reports,
-             "questions": s.questions, "sponsored": s.sponsored} for s in rows]
+             "questions": s.questions, "sponsored": s.sponsored, "payment_hold": s.payment_hold} for s in rows]
 
 
 def moderate(db: Session, survey_id: str, action: str) -> dict:
     s = svc.get_survey(db, survey_id, lock=True)
+    if action == "restore" and s.status == "paused" and s.payment_hold == "open":
+        raise Conflict("the payment for this survey is contested at the bank; it goes on by itself if the bank keeps it")
     if action == "restore" and s.status == "paused":
         s.status, s.reports = "live", 0  # the same people cannot report twice; new reports count afresh
     elif action == "remove":

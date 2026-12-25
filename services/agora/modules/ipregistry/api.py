@@ -173,14 +173,18 @@ def active_terms(db: Session, item_id: str) -> dict | None:
     return _licensing.terms_dict(_licensing.active_terms(db, item_id))
 
 
-def record_transfer(db: Session, item_id: str, from_owner: str, to_owner: str, deal_id: str, terms_id: str | None) -> dict:
-    """Escrow calls this when a deal completes: from_owner's share moves to to_owner; the terms travel. For a plain
+def record_transfer(db: Session, item_id: str, from_owner: str, to_owner: str, deal_id: str, terms_id: str | None,
+                    share_bps: int | None = None) -> dict:
+    """Escrow calls this when a deal completes: from_owner's share moves to to_owner; the terms travel. `share_bps`:
+    exactly this part of the whole title (1 to 10000), never more than from_owner holds; None: all of it. For a plain
     record (who made what, which no sale changes) the deal is noted and the buyer may see the record. Calling it again
-    for the same deal changes nothing. ValueError when the seller has no share or the title is disputed."""
+    for the same deal changes nothing. ValueError when the seller has no share or less than that, or the title is disputed."""
     rec = db.get(IPRecord, item_id)
     if rec is not None:
+        if share_bps is not None:
+            raise ValueError("a record names who made something; only a title has shares that can change hands")
         return _licensed_record(db, rec, from_owner, to_owner, deal_id)
-    ev = _titles.record_transfer(db, _must(db, item_id), from_owner, to_owner, deal_id, terms_id)
+    ev = _titles.record_transfer(db, _must(db, item_id), from_owner, to_owner, deal_id, terms_id, share_bps)
     return {"event_id": ev.id, "title_id": item_id, **ev.data, "statement": TITLE_STATEMENT}
 
 

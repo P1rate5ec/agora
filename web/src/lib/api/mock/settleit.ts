@@ -6,19 +6,21 @@ type Res = { hit: boolean; out?: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, status, error });
 const NOTE = "No winner is declared beyond the pre-agreed criteria. Not legal advice and not arbitration; there is no betting and no scoreboard.";
-const NAMES: Record<string, string> = { u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofía Ramírez", u_kwame: "Kwame Mensah" };
+const NAMES: Record<string, string> = { u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofía Ramírez", u_kwame: "Kwame Mensah", u_grace: "Grace Lindqvist" };
+/** People the signed-in member knows. */
+const CIRCLE = [{ user_id: "u_grace", display_name: "Grace Lindqvist", why: "Your connection" }, { user_id: "u_kwame", display_name: "Kwame Mensah", why: "In Reading club with you" }];
 const DAY = 86_400_000;
 
 interface Row {
   id: string; topic: string; status: SettleStatus; a: string; b: string;
   claims: Record<Slot, ClaimIn>; version: number; protocol: string; outcomes: Record<string, string>; proposedBy: Slot; signed: Slot[];
-  runner: string | null; approved: Slot[]; fee: { amount_minor: number; currency: string } | null; cancelBy: Slot | null;
+  runner: string | null; /** Who said they know the runner. */ known: Slot[]; approved: Slot[]; fee: { amount_minor: number; currency: string } | null; cancelBy: Slot | null;
   result: SettlePage["result"]; responses: SettlePage["responses"]; consent: string[];
 }
 const blank = (): ClaimIn => ({ claim: "", would_change_mind: "", prediction: "" });
 const claim = (c: string): ClaimIn => ({ claim: c, prediction: "A gap of at least 10%", would_change_mind: "No gap across three runs" });
 function row(id: string, topic: string, status: SettleStatus, a: string, b: string, extra: Partial<Row> = {}): Row {
-  return { id, topic, status, a, b, claims: { A: blank(), B: blank() }, version: 0, protocol: "", outcomes: {}, proposedBy: "A", signed: [], runner: null,
+  return { id, topic, status, a, b, claims: { A: blank(), B: blank() }, version: 0, protocol: "", outcomes: {}, proposedBy: "A", signed: [], runner: null, known: [],
     approved: [], fee: null, cancelBy: null, result: null, responses: [], consent: [], ...extra };
 }
 const TEST = { version: 1, protocol: "Run the assay three times at 37 C, blind to which batch is which, and compare the means.",
@@ -31,6 +33,7 @@ function seed(): Row[] {
     row("si_done", "Does the IMEX scheme stay stable at large time steps?", "resulted", "u_lin", "u_ada", { ...TEST, claims: both, signed: ["A", "B"], runner: "u_lin", approved: ["A", "B"],
       result: { outcome: "supports_a", outcome_means: TEST.outcomes.supports_a, observations: "Three runs, all above the threshold.", evidence_url: "https://example.org/runs",
         data_sha256: null, standing: "waiting", answers: { A: { verdict: "acknowledged", reason: "" } }, answer_by: new Date(Date.now() + 14 * DAY).toISOString() } }),
+    row("si_ask", "Do quieter labs report fewer errors?", "sealed", "u_lin", "u_ada", { ...TEST, claims: both, signed: ["A", "B"], runner: "u_kwame", approved: ["A"], known: ["A"] }),
   ];
 }
 let rows = seed();
@@ -92,6 +95,7 @@ function view(r: Row, me: string, withPage = false): Dispute {
     lab_user_id: r.runner, escrow_deal_id: null, escrow_note: "", publish_consent: r.consent, you,
     names: { A: name(r.a), B: name(r.b), runner: r.runner ? name(r.runner) : null },
     runner_is: r.runner ? (r.runner === r.a ? "A" : r.runner === r.b ? "B" : "third") : null,
+    runner_known_to: r.known, you_know_runner: r.status === "sealed" && you !== "runner" && r.known.length > 0 && !r.known.includes(you) && CIRCLE.some((c) => c.user_id === r.runner),
     fee: r.fee, deadline_at: new Date(Date.now() + 14 * DAY).toISOString(), overdue: false, cancel_requested_by: r.cancelBy, ...steps(r, me),
   };
   if (!withPage) return d;
@@ -164,14 +168,21 @@ export function settleitMock(method: string, path: string, body: unknown, me: st
       r.status = "sealed";
     }
   } else if (act === "lab-candidates") return ok([{ user_id: "u_kwame", display_name: "Kwame Mensah", why: "Works on climate data and extremes" }]);
+  else if (act === "lab-circle") return ok(CIRCLE.filter((c) => ![r.a, r.b].includes(c.user_id)));
   else if (act === "lab") {
     if (r.status !== "sealed") return refuse();
     r.runner = String(b.lab_user_id);
+    r.known = b.from_circle ? [you as Slot] : [];
     r.approved = [you as Slot, them];
     r.status = r.runner === r.a || r.runner === r.b ? "running" : "lab_pending";
     if (r.status === "lab_pending") r.status = "running";
-  } else if (act === "lab/approve") { r.approved = ["A", "B"]; r.status = r.runner === r.a || r.runner === r.b ? "running" : "lab_pending"; }
-  else if (act === "lab/reject" || act === "lab/step-down" || (act === "lab/answer" && !b.accept)) { r.runner = null; r.approved = []; r.status = "sealed"; }
+  } else if (act === "lab/approve") {
+    if (view(r, me).you_know_runner) {
+      if (!b.know_them) return err(409, "you know this person too: agree again and say so, and the other side will see it");
+      r.known = ["A", "B"];
+    }
+    r.approved = ["A", "B"]; r.status = r.runner === r.a || r.runner === r.b ? "running" : "lab_pending"; }
+  else if (act === "lab/reject" || act === "lab/step-down" || (act === "lab/answer" && !b.accept)) { r.runner = null; r.known = []; r.approved = []; r.status = "sealed"; }
   else if (act === "lab/answer") r.status = "running";
   else if (act === "result") {
     if (!can("submit_result")) return refuse();

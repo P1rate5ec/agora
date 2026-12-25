@@ -26,6 +26,7 @@ class SIDispute(Base, IdMixin, TimestampMixin):
     lab_user_id: Mapped[str | None] = mapped_column(String(64), index=True)
     lab_proposed_by: Mapped[str | None] = mapped_column(String(64))
     lab_approved_by: Mapped[list] = mapped_column(JSONType, default=list)
+    lab_known_by: Mapped[list] = mapped_column(JSONType, default=list, server_default="[]")  # "A"/"B": said they know the runner
     lab_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     escrow_deal_id: Mapped[str | None] = mapped_column(String(64))
     escrow_note: Mapped[str] = mapped_column(String(300), default="")

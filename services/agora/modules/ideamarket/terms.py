@@ -5,6 +5,7 @@ import hashlib
 import re
 from typing import Any
 
+from agora.core import release
 from agora.core.errors import BadRequest
 
 NOTICE = ("Ideas alone are generally not legally protectable. The seal proves what you wrote and when; it is not "
@@ -17,6 +18,7 @@ PUBLIC_WARNING = ("Everyone on Agora can read the title, teaser, fields and offe
                   "institution first. This is a general note, not legal advice. Confirm that you have read it to go on.")
 DEFAULT_PCT, MAX_PCT, DEFAULT_YEARS, MAX_YEARS = 5.0, 25.0, 5, 20
 MAX_CAP_MINOR = 10**12
+CURRENCIES_WITHOUT_DEALS = ("USD", "EUR", "GBP")
 KNOWN_KEYS = {"revenue_share_pct", "years", "cap_minor", "credit", "note", "amount_minor", "currency", "credit_share_pct"}
 # v1 has NO equity (securities risk). "revenue share" is the only allowed use of the word "share".
 _EQUITY = re.compile(r"\b(equity|shares|shareholder\w*|shareholding\w*|stock\w*|warrants?|options?|convertible|"
@@ -28,7 +30,10 @@ def mentions_equity(text: str) -> bool:
 
 
 def pay_limits() -> tuple[list[str], int]:
-    """What a deal can carry: a payment outside it could be signed but never made."""
+    """What a deal can carry: a payment outside it could be signed but never made. While deals are switched off that is
+    nothing (0); the currencies still serve the revenue share."""
+    if not release.is_running("escrow"):
+        return list(CURRENCIES_WITHOUT_DEALS), 0
     from agora.modules.escrow import api as escrow
 
     out = escrow.card_limits()
@@ -46,10 +51,11 @@ def _whole(raw: dict[str, Any], key: str, low: int, high: int, what: str) -> int
     return int(v)
 
 
-def normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
+def normalize(raw: dict[str, Any] | None, stored: bool = False) -> dict[str, Any]:
     """Validated terms with defaults: credit + 5% of net revenue for 5 years, optional cap, no one-off payment.
     Instead of (or next to) a revenue share, the two can agree a share of the credit (`credit_share_pct`: the
-    originator's part when everyone's credit for the result adds up to 100). Rejects equity."""
+    originator's part when everyone's credit for the result adds up to 100). Rejects equity.
+    `stored`: terms that were accepted before; they may carry a payment although deals are switched off now."""
     raw = dict(raw or {})
     for key, value in raw.items():
         if key not in KNOWN_KEYS:
@@ -67,7 +73,9 @@ def normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
             raise BadRequest(f"revenue_share_pct must be between 0 and {MAX_PCT:g}")
         years = _whole(raw, "years", 1, MAX_YEARS, "years") or DEFAULT_YEARS
         cap = _whole(raw, "cap_minor", 1, MAX_CAP_MINOR, "cap_minor")
-        amount = _whole(raw, "amount_minor", 0, most, "amount_minor") or None
+        if raw.get("amount_minor") and not most and not stored:
+            raise BadRequest("one-off payments are not available here yet; agree a revenue share or credit instead")
+        amount = _whole(raw, "amount_minor", 0, most or MAX_CAP_MINOR, "amount_minor") or None
         credit_share = _whole(raw, "credit_share_pct", 1, 100, "credit_share_pct")
     except (TypeError, ValueError, OverflowError) as exc:
         raise BadRequest("terms must be numbers") from exc

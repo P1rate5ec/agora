@@ -33,7 +33,7 @@ export interface OwnedSurvey {
   questions: Question[]; targeting: { fields?: string[]; topics?: string[] }; consent_text: string; ethics: Partial<Ethics>;
   raw_export: boolean; retention_days: number; min_k: number; status: SurveyStatus; max_responses: number;
   duration_days: number; paid: boolean; price_minor: number; currency: string; sponsored: boolean; sponsor_name: string;
-  review_status: string | null; review_reason: string | null; review_note: string | null; likes: number; dislikes: number;
+  review_status: string | null; review_reason: string | null; review_note: string | null; /** "open": the bank is checking the payment; "lost": it gave the money back. */ payment_hold?: string; likes: number; dislikes: number;
   closes_at: string | null;
   /** Only on a single survey, for its owner: the card payment page that is still open for this draft. */
   payment?: { checkout_id: string; url: string | null; amount_minor: number; currency: string } | null;
