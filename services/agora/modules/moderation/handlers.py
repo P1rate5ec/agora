@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from agora.core import sideeffects
 from agora.core.events import subscribe
 
-from . import service
+from . import evidence, service
 from .filter import check_text
 
 
@@ -33,6 +33,7 @@ def on_feed_status(db: Session, payload: dict[str, Any]) -> None:
 @subscribe("user.deleted")
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
+        evidence.on_erasure(db, payload["user_id"])  # open serious reports: a copy first (evidence.py)
         service.erase_user(db, payload["user_id"])
 
 
