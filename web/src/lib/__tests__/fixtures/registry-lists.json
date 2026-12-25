@@ -521,6 +521,17 @@
   ]
  },
  {
+  "section": "fine-tuning-labs / Our projects",
+  "list": "/ftlabs/engagements",
+  "titleKeys": [
+   "goal"
+  ],
+  "metaKeys": [
+   "lab_name",
+   "status"
+  ]
+ },
+ {
   "section": "own-agent / My agents",
   "list": "/byoagent/agents",
   "titleKeys": [
@@ -618,17 +629,6 @@
   ],
   "metaKeys": [
    "description"
-  ]
- },
- {
-  "section": "fine-tuning-labs / Our projects",
-  "list": "/ftlabs/engagements",
-  "titleKeys": [
-   "goal"
-  ],
-  "metaKeys": [
-   "lab_name",
-   "status"
   ]
  }
 ]

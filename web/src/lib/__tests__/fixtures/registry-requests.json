@@ -222,6 +222,12 @@
   "single": false
  },
  {
+  "name": "GET fine-tuning-labs / Our projects",
+  "method": "GET",
+  "path": "/ftlabs/engagements",
+  "single": false
+ },
+ {
   "name": "GET agent-passport / Signing keys",
   "method": "GET",
   "path": "/passport/keys",
@@ -1233,11 +1239,5 @@
    "remote_ok": true
   },
   "option": "category"
- },
- {
-  "name": "GET fine-tuning-labs / Our projects",
-  "method": "GET",
-  "path": "/ftlabs/engagements",
-  "single": false
  }
 ]
