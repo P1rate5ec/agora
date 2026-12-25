@@ -99,9 +99,9 @@ function HelperForm({ profile, onSaved }: { profile: HelperProfile | null; onSav
               ))}
             </div>
             <div className="row">
-              <TimeField aria-label="From" value={w.start} onChange={(v) => edit(i, { start: v })} />
+              <div style={{ width: 150 }}><TimeField aria-label="From" value={w.start} onChange={(v) => edit(i, { start: v })} /></div>
               <span>to</span>
-              <TimeField aria-label="To" value={w.end} onChange={(v) => edit(i, { end: v })} />
+              <div style={{ width: 150 }}><TimeField aria-label="To" value={w.end} onChange={(v) => edit(i, { end: v })} /></div>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setWindows((all) => all.filter((_, j) => j !== i))}>Remove</button>
             </div>
           </div>
