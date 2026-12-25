@@ -1,5 +1,5 @@
 """Chat engine single sign-on against the real harness: ONE Agora account (Keycloak) signs in to the chat engine
-(zulip-server 12.6) through its "Agora" OIDC button, the way the feed engine does (test_feed_sso_live.py).
+(zulip-server 12.7) through its "Agora" OIDC button, the way the feed engine does (test_feed_sso_live.py).
 
 Agora pre-creates every member's chat user with the same e-mail (account provisioning), and the engine's IdP setting
 has auto_signup off, so the SSO sign-in only ever lands on an existing chat user. A Keycloak user with no chat user

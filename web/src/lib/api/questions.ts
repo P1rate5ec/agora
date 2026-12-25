@@ -42,6 +42,8 @@ export interface Author {
   /** Rank flair from Radiants (reputation). Never on anonymous posts. */
   flair?: { label?: string; tier?: string } | null;
 }
+/** The viewer is already unnamed on a thread: they asked it anonymously, or posted in it that way. */
+export type AnonStanding = "asker" | "replied" | null | undefined;
 export interface Community { slug: string; name: string }
 export interface QuestionBrief {
   id: string; title: string; excerpt: string; fields: string[];
@@ -62,6 +64,8 @@ export interface Post {
   replies: Post[];
 }
 export interface QuestionFull extends QuestionBrief {
+  /** How a new post by the viewer goes out unless they change it. Older servers omit it. */
+  reply_anonymous?: AnonStanding;
   body: string; accepted_post_id: string | null; comment_sort: CommentSort; answers: Post[]; replies: Post[];
   can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean; save?: boolean; moderate?: boolean };
   /** Set by POST /{id}/posts: the new post's id (to scroll to it). */

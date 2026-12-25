@@ -17,10 +17,12 @@ export interface MyReport { id: string; kind: string; target_id: string; reason:
 export type AppealStatus = "open" | "upheld" | "overturned";
 export interface MyAction {
   id: string;
-  kind: "warn" | "remove_content" | "suspend" | "ban";
+  kind: "warn" | "remove_content" | "freeze" | "suspend" | "ban";
   reason: string;
   active: boolean;
   created_at: string;
+  /** When a freeze ends by itself (while it is active). */
+  expires_at?: string | null;
   reason_category: string;
   content: { kind: string; target_id: string } | null;
   appeal: { id: string; status: AppealStatus; decision_note: string } | null;
@@ -37,7 +39,7 @@ export const ALLOW_OPTIONS: { value: ContactAllow; label: string }[] = [
   { value: "nobody", label: "Nobody" },
 ];
 export const ACTION_LABELS: Record<MyAction["kind"], string> = {
-  warn: "Warning", remove_content: "Content removed", suspend: "Account paused", ban: "Account closed",
+  warn: "Warning", remove_content: "Content removed", freeze: "Account paused for now", suspend: "Account paused", ban: "Account closed",
 };
 export const REASON_LABELS: Record<string, string> = {
   spam: "Spam", harassment: "Harassment", hate: "Hate", sexual: "Sexual content", violence: "Violence or threats",

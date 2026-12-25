@@ -50,8 +50,9 @@ export const moderation = {
   policy: () => http.get<{ minimum_age: number; summary: string[]; contact_email: string; contact_page?: string }>("/moderation/policy"),
   queue: (status = "open") => http.get<Report[]>("/moderation/queue", { status }),
   // targetUserId: only for reports the server could not bind (chat message, group, other); the moderator names the author.
+  // withoutCopy: remove content even though the evidence copy could not be made (the API answered 409 first).
   // suspend/ban return status "awaiting_second" until a second moderator (or an admin) confirms.
-  resolve: (id: string, action: ResolveAction, note = "", targetUserId?: string) =>
+  resolve: (id: string, action: ResolveAction, note = "", targetUserId?: string, withoutCopy = false) =>
     http.post<Report>(`/moderation/queue/${encodeURIComponent(id)}/resolve`,
-      targetUserId ? { action, note, target_user_id: targetUserId } : { action, note }),
+      { action, note, ...(targetUserId ? { target_user_id: targetUserId } : {}), ...(withoutCopy ? { without_copy: true } : {}) }),
 };

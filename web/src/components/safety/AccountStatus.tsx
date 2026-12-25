@@ -53,7 +53,7 @@ function ActionItem({ a, onChange }: { a: MyAction; onChange: (a: MyAction) => v
       const ap = await safety.appeal(a.id, text);
       onChange({ ...a, appeal: { id: ap.id, status: ap.status, decision_note: "" } });
       setOpen(false);
-      setMsg("Appeal sent. A different moderator will review it.");
+      setMsg(a.kind === "freeze" ? "Appeal sent. The answer appears here." : "Appeal sent. A different moderator will review it.");
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Could not send the appeal.");
     }
@@ -68,6 +68,9 @@ function ActionItem({ a, onChange }: { a: MyAction; onChange: (a: MyAction) => v
       <p className="small" style={{ margin: 0 }}>Reason: {REASON_LABELS[a.reason_category] ?? a.reason_category}</p>
       {a.content && <p className="small" style={{ margin: 0 }}>Affected: {CONTENT_LABELS[a.content.kind] ?? "Your content"}</p>}
       {a.reason && <p className="small muted" style={{ margin: 0 }}>Note from moderators: {a.reason}</p>}
+      {a.kind === "freeze" && a.active && a.expires_at && (
+        <p className="small" style={{ margin: 0 }}>Ends by itself on {new Date(a.expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}. Nothing you made was deleted.</p>
+      )}
       {a.appeal ? (
         <div className="row">
           <StatusTag status={a.appeal.status === "open" ? "pending" : a.appeal.status === "overturned" ? "accepted" : "declined"}

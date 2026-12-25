@@ -4,6 +4,8 @@
 `open_intro_dm` after commit. The nightly reconcile job re-queues interviews still without a DM (`reconcile_intro_dms`)."""
 from __future__ import annotations
 
+from datetime import UTC
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ from agora.core.models import User
 
 from .models import ConnectRequest, Interview
 from .service import INTRO_DM, _aware, _blocked, _jitsi_url
+from .video import calls_available
 
 
 def starter_questions(db: Session, a: str, b: str) -> list[str]:
@@ -59,10 +62,14 @@ def starter_questions(db: Session, a: str, b: str) -> list[str]:
 
 def _intro_text(db: Session, req: ConnectRequest, interview_id: str) -> str:
     qs = starter_questions(db, req.from_user_id, req.to_user_id)
-    when = f"\nProposed time: {_aware(req.proposed_time).isoformat()}\n" if req.proposed_time else ""
+    when = ""
+    if req.proposed_time:
+        t = _aware(req.proposed_time).astimezone(UTC)
+        when = f"\nProposed time: {t.day} {t:%B %Y, %H:%M} UTC"
+    call = f"\nVideo call: {_jitsi_url(interview_id)}" if calls_available() else ""
     return ("Welcome to your intro conversation on Agora. A few questions to get started:\n"
             + "\n".join(f"{i}. {q}" for i, q in enumerate(qs, 1))
-            + f"{when}\nVideo call (Jitsi): {_jitsi_url(interview_id)}\n\n"
+            + f"{when}{call}\n\n"
             "Afterwards you will each be asked, privately, whether it was a good fit.")
 
 

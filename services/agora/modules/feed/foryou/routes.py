@@ -12,7 +12,7 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from .. import paging, reconnect, service
+from .. import classic, paging, reconnect
 from . import feedback, params, pipeline, prefs
 
 router = APIRouter()
@@ -35,7 +35,7 @@ def timeline(db: Session, me: User, limit: int, seen: list[str] | None = None, m
         return paging.next_page(db, me, max_id, limit)
     size = paging.SNAPSHOT_SIZE
     if params.mode() != "personal":
-        return paging.start_snapshot(db, me, service.rank_for_you(db, me, size), limit, {"ranker": "classic"})
+        return paging.start_snapshot(db, me, classic.rank_for_you(db, me, size), limit, {"ranker": "classic"})
     r = pipeline.run(db, me, size, seen)
     return paging.start_snapshot(db, me, r.items, limit, {
         "ranker": "personal", "personalized": r.personalized, "cold_start": r.cold_start})

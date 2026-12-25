@@ -220,3 +220,39 @@ a.inbox-av { text-decoration: none; }
 /* 320px: the privacy chip and "Mark all read" share one line. */
 .inbox-meta .chat-note-chip { white-space: nowrap; }
 @media (max-width: 360px) { .inbox-meta .chat-note-chip, .inbox-meta-act { font-size: 12px; padding-inline: var(--space-1); } .inbox-meta { gap: 0; } }
+
+/* ---- An open conversation inside Agora (/chats/open): the page fills the window, the chat scrolls inside its frame ---- */
+.shell[data-fill] .main { display: flex; flex-direction: column; box-sizing: border-box; height: 100vh; height: 100dvh; }
+.shell[data-fill] .topbar { flex: none; }
+.shell[data-fill] .content, .shell[data-fill] .content[data-width] { flex: 1; min-height: 0; max-width: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; overflow: auto; }
+.shell[data-fill] .content > * { max-width: none; }
+.shell[data-fill] .content > .kit-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.copen { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.copen[data-list] { grid-template-columns: 340px minmax(0, 1fr); }
+.copen-list { min-height: 0; overflow-y: auto; padding: var(--space-3); border-right: 1px solid var(--line-1); scrollbar-width: thin; }
+.copen-list .kit-tabs[data-primary] { position: static; }
+.copen-list .inbox-meta { gap: 0; }
+.copen-list .inbox-meta .chat-note-chip { display: none; } /* the open conversation's own bar says it, right next to this */
+.copen-list .inbox-row[data-current] { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.copen-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.copen-main > .alert { margin: var(--space-4); }
+.copen-head { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line-1); }
+.copen-head h1 { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.3; letter-spacing: 0; text-transform: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copen-head .chat-note-chip { margin: 0; white-space: nowrap; }
+.copen-head .btn { min-height: 44px; white-space: nowrap; }
+.cframe { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+.cframe-frame { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.cframe[aria-busy="true"] .cframe-frame { visibility: hidden; }
+.cframe-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cframe-over { position: absolute; inset: 0; z-index: 1; overflow: auto; padding: var(--space-4); }
+/* Phones: the top bar already names the conversation. */
+@media (max-width: 860px) {
+  .copen-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .copen-head { justify-content: space-between; padding: 0 var(--space-2); }
+}
+@media (max-width: 480px) {
+  .copen-head { gap: 0; padding: 0 var(--space-1); }
+  .copen-head .btn, .copen-head .chat-note-chip { padding-left: 6px; padding-right: 6px; font-size: 12px; }
+}

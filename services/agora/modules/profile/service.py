@@ -18,6 +18,7 @@ from agora.core.models import User
 
 from .models import Profile
 from .schemas import OnboardingIn, ProfileIn
+from .stages import STAGES
 
 log = logging.getLogger("agora.profile")
 
@@ -45,7 +46,8 @@ OPTIONAL_STEPS = {"links"}
 
 @lru_cache
 def taxonomy() -> dict[str, list[str]]:
-    return json.loads((Path(__file__).parent / "data" / "taxonomy.json").read_text())
+    data = json.loads((Path(__file__).parent / "data" / "taxonomy.json").read_text())
+    return data | {"career_stages": list(STAGES)}
 
 
 def search_taxonomy(kind: str, q: str = "", limit: int = 30) -> list[str]:

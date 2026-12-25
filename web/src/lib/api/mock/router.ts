@@ -13,6 +13,7 @@ import { resetWave3, wave3Mock } from "./wave3";
 import { launchMock } from "./launch";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
+import { resetStaffSafety, staffSafetyMock } from "./staffsafety";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
@@ -67,6 +68,7 @@ export function resetMock(): void {
   resetEscrow();
   resetWave3();
   resetStaffops();
+  resetStaffSafety();
   resetStaffqueues();
   resetFeedlink();
   resetBusiness();
@@ -204,8 +206,8 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
     if (db.blocks.includes(b.to_user_id)) throw new MockError(403, "blocked");
-    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note,
-      proposed_time: null, status: "pending", created_at: new Date().toISOString() };
+    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note, proposed_time: (b as { proposed_time?: string }).proposed_time ?? null,
+      status: "pending", created_at: new Date().toISOString() };
     db.requests = [...db.requests, r];
     return r;
   }],
@@ -424,7 +426,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffSafetyMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

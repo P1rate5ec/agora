@@ -4,14 +4,15 @@
  * (RuntimeConfig) reads it from `x-nonce`. See src/lib/security/headers.ts and docs/security/WEB_CLIENT.md.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp, connectOriginsFromEnv, makeNonce, mediaOriginsFromEnv, staticSecurityHeaders } from "@/lib/security/headers";
+import { buildCsp, connectOriginsFromEnv, frameOriginsFromEnv, makeNonce, mediaOriginsFromEnv, staticSecurityHeaders } from "@/lib/security/headers";
 import { robotsHeader } from "@/lib/seo";
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = makeNonce();
   const env = process.env;
   const dev = env["NODE_ENV"] === "development";
-  const csp = buildCsp({ nonce, dev, connectOrigins: connectOriginsFromEnv(env), mediaOrigins: mediaOriginsFromEnv(env) });
+  const csp = buildCsp({ nonce, dev, connectOrigins: connectOriginsFromEnv(env), mediaOrigins: mediaOriginsFromEnv(env),
+    frameOrigins: frameOriginsFromEnv(env) });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);

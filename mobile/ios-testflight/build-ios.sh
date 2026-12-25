@@ -35,8 +35,24 @@ done
 case "$BUNDLE_ID" in *[!A-Za-z0-9.-]*|"") echo "BUNDLE_ID may hold only letters, digits, dots and hyphens." >&2; exit 1 ;; esac
 case "$TEAM_ID" in *[!A-Z0-9]*) echo "TEAM_ID should be 10 capital letters/digits." >&2; exit 1 ;; esac
 
-# 1. Flutter at the exact commit this app was built and tested with (Flutter main channel).
-flutter_commit="a29b620b741a1f1a5a0e371c87a59d06f4984865"
+# Notifications (both optional; ios-testflight/README.md, "Notifications"). These are public values, not secrets.
+firebase_set=0
+for v in AGORA_FIREBASE_PROJECT_ID AGORA_FIREBASE_SENDER_ID AGORA_FIREBASE_API_KEY AGORA_FIREBASE_IOS_APP_ID; do
+  if [ -n "${!v:-}" ]; then firebase_set=$((firebase_set + 1)); fi
+done
+case "$firebase_set" in
+  0) echo "Notifications: this build will get none (no AGORA_FIREBASE_* values)." ;;
+  4) echo "Notifications: Agora's own are set up in this build." ;;
+  *) echo "Set all four AGORA_FIREBASE_* values, or none of them." >&2; exit 1 ;;
+esac
+relay_key="${AGORA_PUSH_RELAY_PUBLIC_KEY:-}"
+if [ -n "$relay_key" ] && ! [[ "$relay_key" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+  echo "AGORA_PUSH_RELAY_PUBLIC_KEY must be a 32-byte public key in base64 (44 characters ending in =)." >&2; exit 1
+fi
+
+# 1. Flutter at the exact commit this app is built and tested with (Flutter main channel): pubspec.yaml names it.
+flutter_commit="$(sed -n 's/^  flutter: .*# \([0-9a-f]\{40\}\)$/\1/p' pubspec.yaml)"
+[ -n "$flutter_commit" ] || { echo "Could not read the Flutter commit from pubspec.yaml." >&2; exit 1; }
 sdk="${AGORA_FLUTTER_SDK:-$HOME/agora-flutter-sdk}"
 if [ ! -d "$sdk/.git" ]; then
   echo "Downloading Flutter into $sdk (one time, about 1 GB)..."
@@ -74,6 +90,11 @@ defines=(
   --dart-define=AGORA_CHAT_HOST="$AGORA_CHAT_HOST"
   # Help, Terms, Privacy and Rules links in Settings > Help and support (empty: the links are not shown).
   --dart-define=AGORA_WEB_URL="${AGORA_WEB_URL:-}"
+  --dart-define=AGORA_FIREBASE_PROJECT_ID="${AGORA_FIREBASE_PROJECT_ID:-}"
+  --dart-define=AGORA_FIREBASE_SENDER_ID="${AGORA_FIREBASE_SENDER_ID:-}"
+  --dart-define=AGORA_FIREBASE_API_KEY="${AGORA_FIREBASE_API_KEY:-}"
+  --dart-define=AGORA_FIREBASE_IOS_APP_ID="${AGORA_FIREBASE_IOS_APP_ID:-}"
+  --dart-define=AGORA_PUSH_RELAY_PUBLIC_KEY="$relay_key"
 )
 "$flutter" pub get
 "$flutter" build ipa --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" "${defines[@]}" \

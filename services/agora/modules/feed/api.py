@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from . import service
+from . import classic, service
 from .models import FeedDeadEnd, FeedLinkState, FeedPost
 from .ranking import Weights
 
@@ -23,7 +23,7 @@ def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
 
 def rank_for_you(db: Session, user_id: str, limit: int = 40, weights: Weights | None = None) -> list[dict[str, Any]]:
     user = db.get(User, user_id)
-    return service.rank_for_you(db, user, limit, weights) if user else []
+    return classic.rank_for_you(db, user, limit, weights) if user else []
 
 
 def needs_reconnect(db: Session, user_id: str) -> bool:

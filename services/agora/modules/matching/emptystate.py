@@ -62,10 +62,10 @@ def _questions_on() -> bool:
 
 def describe(db: Session, user_id: str, lang: str = "en") -> dict:
     from . import service
-    from .fingerprint import get_fingerprint, refresh
+    from .fingerprint import current
 
     lang = lang if lang in LANGS else "en"
-    fp = get_fingerprint(db, user_id) or refresh(db, user_id)
+    fp = current(db, user_id)
     own = deps.get_profile(db, user_id) or {}
     missing = [p for p in parts.PARTS if p not in parts.filled(own, fp.n_works if fp is not None else 0)]
     skipped = len(service.skipped_ids(db, user_id))

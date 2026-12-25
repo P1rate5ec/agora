@@ -30,7 +30,7 @@ export 'push/push.dart' show AgoraTab;
 /// Bottom-navigation shell: Agora tabs (Home, Discover, Questions, Chats, Notifications,
 /// Profile) next to Zulip's chat UI. Questions is launch core: never gated by launch features.
 ///
-/// [chats] is Zulip's own app (`ZulipApp`), hosted unmodified in the Chats tab
+/// [chats] is Zulip's own app (`ZulipApp`), hosted in the Chats tab without its own bottom bar (chat/chat_host.dart),
 /// once the member's chat account is on the phone (chat/chats_tab.dart; never
 /// the engine's own log-in); tests pass a placeholder. Tabs are kept alive in
 /// an IndexedStack so the Zulip event queue and navigation state survive tab switches.

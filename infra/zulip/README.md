@@ -1,6 +1,6 @@
 # Zulip configuration notes
 
-Pinned to docker-zulip `12.6-0` (security release 2026-12-08; tag pulled from ghcr.io and digest pinned 2026-12-12). Supporting images follow
+Pinned to docker-zulip `12.7-0` by tag and index digest (checked 2026-12-25). Supporting images follow
 docker-zulip's own `compose.yaml` (verified). Settings that are dicts live in `settings.snippet.py`; everything else is
 `SETTING_*`/`SECRETS_*` env in `docker-compose.yml`. Upstream docs: https://zulip.readthedocs.io/projects/docker/en/latest/
 

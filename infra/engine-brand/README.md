@@ -16,6 +16,7 @@ Colours, fonts, favicons, the organization icon and the feed engine's custom CSS
 | `apply.sh` | Idempotent admin settings for both engines (below). Called by `scripts/live_local.sh` after bootstrap (`live_local.sh brand` runs it alone). Production: see "Production". |
 | `scripts/zulip_apply.py` | Chat engine REST admin API as an owner: organization logo (day/night) = `assets/wordmark-*.png` (the word "Agora" as plain text, no mark); `send_welcome_emails=false`, `digest_emails_enabled=false`, `email_changes_disabled=true`, no communities-directory listing; new-member defaults without login/digest/marketing mails; renames channels/topics/descriptions that carry the engine name (every new organization gets a channel and a "welcome to Zulip!" topic). |
 | `edge/chat-engine.conf` | nginx include for the chat edge (after `infra/branding/edge/zulip-brand.conf`): serves `static/` at `/agora-engine/`; sends `/help/*`, `/api` docs (not `/api/v1/`), `/integrations`, `/apps`, `/features`, `/policies`, `/new` and the other engine marketing paths to `static/help.html`; sends `/accounts/password/reset/` and `/accounts/find/` back to `/login/` (members use single sign-on; these send engine mail); drops the portico "Powered by" link; injects `chat.css` + `rewrite.js` into every HTML page. |
+| `edge/embed.conf.template`, `static/embed.js` | Chats inside Agora (below): which one page may frame the chat engine, and the script that talks to it. |
 | `edge/feed-engine.conf` | nginx include for the feed edge: serves `static/`; answers the mascot artwork (`/packs/assets/elephant_*`, `mascot*`, `friends-*`, mailer logos), the error-page "oops" mascot and the default avatar/header (`/avatars|headers/*/missing.png`) with neutral files; fixes the error-page title/alt; injects `feed.css` + `rewrite.js`. |
 | `edge/production.conf` | The production "engine edge" (nginx between Caddy and the engines; `chat` on :8081, `social` on :8082). Smoke-tested against the harness engines (titles, injection, redirects, avatar). |
 | `edge/identity.conf.template`, `edge/05-agora-edge-net.envsh`, `identity/` | The sign-in edge in the same container (:8083, `id.<domain>`): limits per visitor address in front of Keycloak, and the pages a refused visitor sees. Reasoning in the template; operations in docs/RUNBOOK.md; proof: `scripts/ci_local.sh edge`. |
@@ -30,6 +31,29 @@ Colours, fonts, favicons, the organization icon and the feed engine's custom CSS
 | `build-overrides.sh` + `scripts/zulip_po.py`, `zulip_emails.py`, `mastodon_locale.rb`, `mastodon_mailer.py` | Regenerate everything under `zulip/` and `mastodon/` from the running engine images. |
 | `check.sh` + `check.mjs` | Browser proof (below). `mail-check.sh` + `scripts/mail_*.{py,mjs}`, `zulip_mail_trigger.py`, `mastodon_mail_trigger.rb`: e-mail proof (below). |
 | `assets/` | `wordmark-day.png` / `wordmark-night.png` (rendered by `scripts/wordmark.mjs`), `blank.png` (feed mascot upload). |
+
+## Chats inside Agora
+
+With `AGORA_CHAT_EMBED=1` the web app shows a conversation at `/chats/open` in a frame, next to Agora's own chat list.
+With `0` (default) every chat link opens its own tab and the engine refuses every frame.
+
+- **Edge**: the engine's `X-Frame-Options: DENY` is replaced by `frame-ancestors <web app origin>`: one exact origin, no
+  wildcard. The same setting links `static/embed.js` into the chat pages. The script does nothing outside a frame.
+- **Sign-in**: the frame uses the engine's own session cookie and the shared single sign-on. If the chat session is
+  missing, `embed.js` submits the engine's own sign-in form once; the sign-in server answers without a screen while its session
+  lives. The sign-in page itself is never framed: the member gets "Sign in to your chats" and a new tab instead.
+- **No keys, no relay**: the browser talks to the chat engine directly, as it does in a tab. The page gets no chat key,
+  and the API neither sees nor passes on messages. Blocks, contact rules and age rules are the engine-side ones, unchanged.
+- **Whose chats**: `GET /v1/chat/status` gives the member their own chat id. The frame is shown only when the engine
+  reports the same id; another account left in the browser is signed out of chat first.
+- **Messages between the two pages** (`web/src/lib/chatFrame.ts`): state, address of the open conversation, theme, and
+  paths of Agora links. Both sides check the origin and the window. No message text, name or key.
+- **What it relies on in the engine's pages** (check after an engine upgrade): `#app-loading`, `#logout_form`,
+  `form.social_login_form` with `input[name=next]`, `[data-page-id=login-page]`, the `dark-theme` /
+  `color-scheme-automatic` classes on `<html>`, `hide-left-sidebar` / `hide-right-sidebar` on `<body>`, and
+  `<meta charset="UTF-8" />` in the head. If one is gone the member sees "Chats could not open here" and the new tab.
+
+Proof: `web/e2e/chat-embed.mock.mjs` (the real `embed.js` against a stand-in chat server).
 
 ## How it is wired
 

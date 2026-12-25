@@ -31,17 +31,6 @@ def get_profile(db: Session, user_id: str) -> dict | None:
         return None
 
 
-def profile_text(db: Session, user_id: str) -> str:
-    api = _api("profile")
-    if api is None or not hasattr(api, "profile_text"):
-        return ""
-    try:
-        return api.profile_text(db, user_id) or ""
-    except Exception:
-        log.exception("profile.profile_text failed")
-        return ""
-
-
 def matchable_profile(db: Session, user_id: str) -> dict | None:
     """Fields the member lets matching use (not private). Fails closed: missing module or error -> None (no labels)."""
     api = _api("profile")

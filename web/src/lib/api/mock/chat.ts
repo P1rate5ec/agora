@@ -71,7 +71,7 @@ export function chatMock(method: string, path: string, body: unknown, _me: strin
     return ok({ marked });
   }
   if (method === "GET" && path === "/chat/status") {
-    return ok({ account: overview().account, groups: [{ group_id: "g_bayes", title: "Bayesian Methods Reading Group", membership: "member" }] });
+    return ok({ account: overview().account, chat_user_id: st.accountStatus === "ready" ? "12" : null, groups: [{ group_id: "g_bayes", title: "Bayesian Methods Reading Group", membership: "member" }] });
   }
   if (method === "POST" && path === "/chat/status/retry") {
     const queued = st.accountStatus !== "ready";

@@ -3,17 +3,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.models import Group, User
 
-from .deps import Unavailable, blocked, lazy, log, teen_hidden, users_by
-from .text import contains, like_pattern, plain, result, snippet, title_score
+from .deps import Unavailable, blocked, hidden_from_search, lazy, log, teen_hidden, users_by
+from .keyword import Query, joined
+from .text import contains, doc_score, plain, query_words, result, snippet
 
 CANDIDATES = 200
-MAX_WORDS = 8
 __all__ = ["Unavailable", "search_messages", "search_papers", "search_posts"]
 
 
@@ -34,11 +34,11 @@ def _indexed_statuses(db: Session, q: str, viewer_id: str) -> list[dict[str, Any
     post = getattr(models, "FeedPost", None) if models else None
     if post is None:
         return []
-    # Every word of the query, in any order ("drought hubs" finds "Drought shifts mycorrhizal hubs").
-    words = q.split()[:MAX_WORDS] or [q]
-    text_ok = [func.lower(post.text).like(like_pattern(w).lower(), escape="\\") for w in words]
-    rows = db.execute(select(post).where(*text_ok, or_(post.visibility == "public", post.user_id == viewer_id))
-                      .order_by(post.posted_at.desc()).limit(CANDIDATES)).scalars().all()
+    query = Query(db, q)
+    rows = db.execute(select(post).where(query.matches(post.text), or_(post.visibility == "public",
+                                                                      post.user_id == viewer_id))
+                      .order_by(query.rank(post.text, post.text).desc(), post.posted_at.desc(), post.id)
+                      .limit(CANDIDATES)).scalars().all()
     return [{"id": p.status_id, "account_id": p.account_id, "user_id": p.user_id, "text": p.text,
              "visibility": p.visibility} for p in rows]
 
@@ -63,8 +63,10 @@ def search_posts(db: Session, viewer: User, q: str, limit: int) -> list[dict[str
         if author is not None and (author.id in hidden or author.status != "active"):
             continue
         name = author.display_name if author is not None and author.display_name else "a member"
-        score = 0.7 if contains(s.get("text"), q) else 0.6 if all(contains(s.get("text"), w) for w in q.split()) else 0.5
+        exact = all(contains(s.get("text"), w) for w in query_words(q))
+        score = 0.7 if contains(s.get("text"), q) else 0.6 if exact else 0.45
         out.append(result("posts", sid, f"Post by {name}", snippet(s.get("text"), q), f"/home?status={sid}", score))
+    out.sort(key=lambda r: -r["score"])  # stable: equal scores keep the database's ranking
     return out[:limit]
 
 
@@ -74,17 +76,21 @@ def _paper_key(w: Any) -> str:
 
 
 def search_papers(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[str, Any]]:
-    """Bibliographic records imported by members (public data). Never says which member holds a paper."""
+    """Public bibliographic records imported by members, plus everything the viewer imported themselves (a private
+    library is its owner's alone). Never says which member holds a paper."""
     models = lazy("integrations.models")
     work = getattr(models, "IntegrationWork", None) if models else None
-    if work is None:
+    api = lazy("integrations.api")
+    if work is None or api is None:
         raise Unavailable("Paper search is not available yet.")
-    pat = like_pattern(q).lower()
-    rows = db.execute(select(work).where(or_(func.lower(work.title).like(pat, escape="\\"),
-                                             func.lower(work.abstract).like(pat, escape="\\")))
+    query = Query(db, q)
+    doc = joined(work.title, work.abstract)
+    rows = db.execute(select(work).where(api.works_visible_to(viewer_id), query.matches(doc))
+                      .order_by(query.rank(work.title, doc).desc(), work.year.desc().nullslast(), work.id)
                       .limit(CANDIDATES)).scalars().all()
     owners = users_by(db, User.id, {w.user_id for w in rows})
     hidden = blocked(db, viewer_id, strict=True)
+    hidden |= hidden_from_search(db, set(owners) - {viewer_id})  # "appear in search" off: their import adds nothing
     papers: dict[str, dict[str, Any]] = {}
     for w in rows:
         owner = owners.get(w.user_id)
@@ -95,7 +101,7 @@ def search_papers(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
         if prev is not None:
             prev["mine"] = prev["mine"] or w.user_id == viewer_id
             continue
-        score = title_score(w.title, q) or 0.5
+        score = doc_score(w.title, w.abstract, q)
         lead = f"{w.year} · " if w.year else ""
         url = f"https://doi.org/{w.doi}" if w.doi else (w.url or "")
         papers[key] = result("papers", w.doi or w.id, w.title or "Untitled", lead + snippet(w.abstract or w.title, q),

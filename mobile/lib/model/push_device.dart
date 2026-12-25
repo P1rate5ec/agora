@@ -121,6 +121,13 @@ class PushDeviceManager extends PerAccountStoreBase {
       await _debugRegisterTokenProceed!.future;
     }
 
+    // AGORA: without a push relay of our own, the chat server is told nothing about this phone.
+    if (bouncerPublicKey == null) {
+      assert(debugLog('Chat server push: $relayStatus; not registering this phone with it.'));
+      _debugRegisterTokenCompleted?.complete();
+      return;
+    }
+
     if (account.deviceId == null
         && zulipFeatureLevel >= 468) { // TODO(server-12)
       // We haven't yet managed registerClientDevice for this account. Do it now.
@@ -189,6 +196,9 @@ class PushDeviceManager extends PerAccountStoreBase {
   }
 
   Future<void> _registerToken() async {
+    final bouncerPublicKey = PushDeviceManager.bouncerPublicKey;
+    if (bouncerPublicKey == null) return; // AGORA: see [_registerTokenAndSubscribe]
+
     if (!_e2eeAvailable) {
       return _legacyRegisterToken();
     }
@@ -278,8 +288,33 @@ class PushDeviceManager extends PerAccountStoreBase {
   ///   https://firebase.google.com/docs/cloud-messaging/manage-tokens#ensuring-registration-token-freshness
   static const _tokenRepeatInterval = Duration(days: 30);
 
+  // AGORA: upstream has the public key of its maker's own push service here, which serves only that maker's apps.
+  // Agora's relay has its own key pair; the build names the public half. Not a secret.
+  static const _relayPublicKey = String.fromEnvironment('AGORA_PUSH_RELAY_PUBLIC_KEY');
+
+  /// The key given at build time, for tests ('' stands for a build without one).
   @visibleForTesting
-  static final bouncerPublicKey = base64Decode('mm4F/3WLqECY637NulC5j/ZeHkmpwmtlfIxwt8MfREM='); // generated 2026-02-24
+  static String? debugRelayPublicKey;
+
+  /// Public key (X25519) of the push relay the chat server sends through; the phone's token is sealed to it, so only
+  /// the relay can read it. Null when this build has none, or one that is not a key: then the phone does not register
+  /// with the chat server at all. Agora's own notifications (lib/agora/push/) do not depend on it.
+  static Uint8List? get bouncerPublicKey => parseRelayPublicKey(debugRelayPublicKey ?? _relayPublicKey);
+
+  @visibleForTesting
+  static Uint8List? parseRelayPublicKey(String value) {
+    try {
+      final key = base64Decode(value.trim());
+      return key.length == 32 ? key : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Why the phone does or does not register with the chat server, for logs.
+  static String get relayStatus => bouncerPublicKey != null ? 'relay configured'
+    : (debugRelayPublicKey ?? _relayPublicKey).trim().isEmpty ? 'no relay in this build'
+    : 'AGORA_PUSH_RELAY_PUBLIC_KEY is not a base64 32-byte key';
 
   static Future<Uint8List> _encryptToBouncer(Uint8List publicKey, String plaintext) async {
     final sodium = await ZulipBinding.instance.sodiumInit();

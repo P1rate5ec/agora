@@ -77,7 +77,7 @@ def use_embedder(embedder: Embedder) -> Iterator[None]:
         setattr(embeddings, "_embedder", previous)  # noqa: B010 - restore exactly, including "not created yet"
 
 
-_DEPS = ("get_profile", "profile_text", "matchable_profile", "hidden_from_matching", "public_profile_text",
+_DEPS = ("get_profile", "matchable_profile", "hidden_from_matching", "public_profile_text",
          "visible_profile", "works_for", "blocked_ids", "is_blocked", "connected_or_pending", "has_pending",
          "are_connected", "is_minor", "teen_pair_allowed")
 
@@ -90,7 +90,6 @@ def evaluation_world(split: Split, connected: dict[str, set[str]]) -> Iterator[N
     works = split.pre_works
     fakes: dict[str, Any] = {
         "get_profile": lambda db, uid: {},
-        "profile_text": lambda db, uid: "",
         "matchable_profile": lambda db, uid: {},
         "hidden_from_matching": lambda db, uid: False,
         "public_profile_text": lambda db, uid: "",

@@ -13,7 +13,7 @@ from agora.core.db import get_db
 from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
-from . import safety_routes, service, staff_actions
+from . import freeze, safety_routes, service, staff_actions, staff_routes
 from .models import Appeal, AuditLog, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
@@ -56,6 +56,8 @@ class ResolveIn(BaseModel):
     # Only for a report the server could not bind to an account (chat message, group, other): the moderator names the
     # author after checking the content. Recorded as target_set_by; refused when the report already has a target.
     target_user_id: str | None = Field(default=None, max_length=64)
+    # remove_content on a serious report keeps an encrypted copy first; true = remove it even when that copy fails.
+    without_copy: bool = False
 
 
 class AppealIn(BaseModel):
@@ -138,7 +140,7 @@ def assign(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: S
 @router.post("/queue/{report_id}/resolve")
 def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin,
-                                                                       body.target_user_id)),
+                                                                       body.target_user_id, body.without_copy)),
                               ("report", report_id))
 
 
@@ -164,6 +166,7 @@ def unban(user_id: str, p: Principal = Depends(staffaudit.staff_human), db: Sess
 
 @router.get("/me/actions")
 def my_actions(p: Principal = Depends(get_principal_allow_banned), db: Session = Depends(get_db)) -> list[dict]:
+    freeze.expire_due(db, user_id=p.user_id)  # a freeze whose time is up ends here even if the job is late
     # keeps the original keys; adds reason_category, content {kind, target_id} | None, appeal {id, status, decision_note} | None
     return [safety_routes.action_detail(db, a) for a in service.actions_for(db, p.user_id)]
 
@@ -181,7 +184,8 @@ def appeals(p: Principal = Depends(staffaudit.staff_human), db: Session = Depend
 @router.post("/appeals/{appeal_id}/decide")
 def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.appeal_decide",
-                              _appeal(service.decide_appeal(db, appeal_id, p.user_id, body.overturn, body.note)), ("appeal", appeal_id))
+                              _appeal(service.decide_appeal(db, appeal_id, p.user_id, body.overturn, body.note, p.is_admin)), ("appeal", appeal_id))
 
 
 router.include_router(safety_routes.router)  # mutes, restricts, muted words, contact prefs, my reports
+router.include_router(staff_routes.router)  # emergency freeze, kept evidence

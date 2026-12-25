@@ -52,6 +52,9 @@ export interface ChatOverview {
 }
 export interface ChatStatus {
   account: ChatAccount;
+  /** The member's own id in the chat app (null until the account is set up): an open conversation checks it against the
+   * account this browser is signed in to. */
+  chat_user_id?: string | null;
   groups: { group_id: string; title: string; membership: ChatMembership }[];
 }
 
