@@ -59,7 +59,7 @@
 .kit-fab { position: fixed; z-index: var(--z-fab); right: calc(var(--space-5) + var(--safe-right)); bottom: calc(var(--space-5) + var(--safe-bottom));
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 56px; height: 56px; padding: 0 16px;
   border: 0; border-radius: var(--radius-pill); background: var(--primary); color: var(--primary-contrast); box-shadow: var(--elev-2);
-  font: 500 12px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+  font: 500 14px/1 var(--font); text-decoration: none; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out), background-color var(--dur-fast) var(--ease-standard);
   animation: kit-rise var(--dur-medium) var(--ease-out); }
 @media (hover: hover) { .kit-fab:hover { background: var(--primary-strong); } }
@@ -89,9 +89,16 @@
   padding: var(--space-7) var(--space-4); max-width: 46ch; margin: 0 auto; }
 .kit-empty-glyph { color: var(--glyph-dim); margin-bottom: var(--space-2); }
 .kit-empty-title { margin: 0; font-size: 17px; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
-.kit-empty-text { margin: 0; color: var(--muted); font-size: 14px; }
+.kit-empty-text { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; text-wrap: pretty; }
 .kit-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
-.kit-empty-compact { padding: var(--space-5) var(--space-3); }
+/* Inside a card or a list an empty section is a quiet line that starts where the content would: small icon, words, an
+   outlined button. The centred picture is for a screen with nothing else on it, so a screen never shows two. */
+.kit-empty-compact { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; gap: 2px var(--space-3);
+  max-width: none; margin: 0; padding: var(--space-3) 0; }
+.kit-empty-compact > :not(.kit-empty-glyph) { grid-column: 2; }
+.kit-empty-compact > .kit-empty-glyph { grid-row: 1; align-self: start; margin: 2px 0 0; font-size: 20px; }
+.kit-empty-compact > .kit-empty-title { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.kit-empty-compact > .kit-empty-acts { justify-content: flex-start; }
 .kit-error { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--danger) 7%, transparent); }
@@ -108,14 +115,14 @@
 }
 .kit-tablist { position: relative; display: flex; gap: var(--space-5); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .kit-tablist::-webkit-scrollbar { display: none; }
-.kit-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: var(--touch-min); padding: 0 2px;
+.kit-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 2px;
   background: none; border: 0; cursor: pointer; color: var(--muted); white-space: nowrap;
-  font: 500 11px/1.4 var(--font); letter-spacing: 0.16em; text-transform: uppercase; transition: color var(--dur-fast) var(--ease-standard); }
+  font: 500 14px/1.4 var(--font); transition: color var(--dur-fast) var(--ease-standard); }
 @media (hover: hover) { .kit-tab:hover { color: var(--text); } }
 .kit-tab[aria-selected="true"] { color: var(--text); }
 .kit-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 .kit-tab-count { min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--pink); color: var(--on-accent);
-  font-size: 10px; letter-spacing: 0; text-align: center; line-height: 16px; }
+  font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; }
 .kit-tab-count.is-neutral { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .kit-tab-bar { position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--primary); pointer-events: none;
   transition: transform var(--dur-medium) var(--ease-standard), width var(--dur-medium) var(--ease-standard); }
@@ -181,7 +188,7 @@
   animation: kit-toast-in var(--dur-medium) var(--ease-out); }
 .kit-toast-msg { flex: 1; min-width: 0; padding: var(--space-2) 0; }
 .kit-toast-action { flex: none; min-height: var(--touch-min); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-control);
-  background: transparent; color: var(--primary); cursor: pointer; font: 700 11px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase; }
+  background: transparent; color: var(--primary); cursor: pointer; font: 700 14px/1 var(--font); }
 @media (hover: hover) { .kit-toast-action:hover { background: var(--wash); } }
 .kit-toast .kit-toast-close { color: var(--muted); }
 @media (hover: hover) { .kit-toast .kit-toast-close:hover { color: var(--text); background: var(--wash); } }
@@ -213,6 +220,28 @@
 /* ---- Pop (like / save) ---- */
 .kit-pop { animation: kit-pop 240ms var(--ease-spring); }
 @keyframes kit-pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+
+/* ---- Page transitions (PageFade.tsx) ---- One group, the content column: the old screen leaves in 90 ms while the new
+   one settles in over 160 ms. The overlay takes no clicks and nothing waits for the animation, so moving on quickly is
+   never blocked. No motion at all under the device setting or the member's own choice; "subtle" keeps the plain fade. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.page-swap) { animation-duration: 0s; }
+/* The shell (bars, sidebar) switches at once: only the content column fades. */
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(root) { display: none; }
+::view-transition-old(.page-swap) { animation: page-out 90ms var(--ease-in) both; }
+::view-transition-new(.page-swap) { animation: page-in 160ms var(--ease-out) both; }
+/* Old and new screens differ in height: each keeps its own size at the top instead of being stretched. */
+::view-transition-old(.page-swap), ::view-transition-new(.page-swap) { height: auto; object-fit: none; object-position: top left; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+:root[data-motion="subtle"]::view-transition-new(.page-swap) { animation-name: kit-reveal; }
+:root[data-motion="reduce"]::view-transition-group(*), :root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="allow"])::view-transition-group(*), :root:not([data-motion="allow"])::view-transition-old(*),
+  :root:not([data-motion="allow"])::view-transition-new(*) { animation: none !important; }
+}
 
 /* ---- Page fade (functional; the shell uses the Web Animations API, this class is for screens that want it in CSS) ---- */
 .kit-fade-in { animation: kit-page-in 200ms var(--ease-out); }
