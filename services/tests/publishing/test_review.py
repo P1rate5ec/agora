@@ -13,7 +13,7 @@ def people(make_user):
 def _patch_matching(monkeypatch, ids):
     from agora.modules.matching import api as matching
 
-    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20: [
+    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20, viewer_id=None: [
         {"user_id": i, "score": 1.0 - n / 10, "why": "topic"} for n, i in enumerate(ids) if i not in exclude_user_ids])
     monkeypatch.setattr(matching, "fields_of", lambda db, uid: {"physics"} if uid in ids[:1] else {"biology"})
 
@@ -25,20 +25,19 @@ def test_coi_excludes_authors_group_connections_coauthors(client, db, posted, pe
     r_ok, r_conn, r_co, r_group = people[0], people[1], people[2], people[3]
     groups.add_member(db, posted.g.id, r_group.id)
     db.commit()
-    monkeypatch.setattr(reqs, "connections_of", lambda db, u: [r_conn.id] if u == posted.a1.id else [])
+    monkeypatch.setattr(reqs, "connections_of", lambda db, u: {posted.a1.id: [r_conn.id], r_conn.id: [posted.a1.id]}.get(u, []))
     monkeypatch.setattr(integ, "coauthor_keys", lambda db, u: {"openalex:A1"} if u in (r_co.id, posted.a2.id) else set())
     _patch_matching(monkeypatch, [r_ok.id, r_conn.id, r_co.id, r_group.id, posted.a1.id])
     h = auth(posted.a1)
     res = client.get(f"/v1/publishing/manuscripts/{posted.mid}/reviewers/suggest", headers=h).json()
     assert [c["user_id"] for c in res["candidates"]] == [r_ok.id]
-    reasons = {e["user_id"]: e["reason"] for e in res["excluded"]}
-    assert reasons[r_conn.id] == "connected to an author"
-    assert reasons[r_co.id] == "could not be confirmed as independent of an author"
-    assert reasons[r_group.id] == "member of the authors' group"
+    # who was left out and why is private: only a count
+    assert res["excluded_count"] == 3 and "excluded" not in res
+    assert not any(x in str(res) for x in (r_conn.id, r_co.id, r_group.id, "connected"))
     assert res["candidates"][0]["other_field"] is True
     # direct invitation of a conflicted person is refused and the reason is logged
     r = client.post(f"/v1/publishing/manuscripts/{posted.mid}/invitations", headers=h, json={"reviewer_id": r_conn.id})
-    assert r.status_code == 409 and "connected" in r.json()["detail"]
+    assert r.status_code == 409 and r.json()["detail"] == "this person cannot be invited to review this manuscript"
     from agora.modules.publishing.models import PubCoiLog
 
     db.expire_all()
@@ -109,6 +108,10 @@ def test_anonymous_reviewer_never_exposed_to_authors(client, db, posted, people,
                     f"/v1/publishing/manuscripts/{posted.mid}", f"/v1/publishing/manuscripts/{posted.mid}/badges"):
             resp = client.get(url, headers=hh)
             assert resp.status_code == 200, url
+            if who is posted.a1 and url.endswith("/invitations"):
+                # the person who invited sees the name they typed themselves, and nothing about the answer
+                assert resp.json()["invited_by_me"] == [{"user_id": rev.id, "display_name": "Rev 0", "withdrawn": False}]
+                continue
             assert rev.id not in resp.text, url
             assert "Rev 0" not in resp.text, url
         # notifications and events carry no reviewer id either

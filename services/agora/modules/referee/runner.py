@@ -78,7 +78,9 @@ class InProcessLLMRunner:
         return RunnerResult(raw=raw, runner=self.name, attested=False, evidence={"via": "agents-gateway"})
 
 
+MAX_SECRET_CHARS = 100_000
 _runner: SealedRunner | None = None
+_override: SealedRunner | None = None
 
 
 def select_runner_name() -> str:
@@ -109,14 +111,57 @@ def build_runner(name: str) -> SealedRunner:
 
 def get_runner() -> SealedRunner:
     global _runner
+    if _override is not None:
+        return _override
     if _runner is None:
         _runner = build_runner(select_runner_name())
     return _runner
 
 
 def set_runner(r: SealedRunner | None) -> None:
-    global _runner
-    _runner = r
+    """Swap the runner (tests). None = choose from the settings again."""
+    global _runner, _override
+    _runner, _override = None, r
+
+
+NOT_SET_UP = "The Forgetful Referee is not set up on this server yet, so no check can start."
+WHERE = {
+    "ground": "A small matching program reads both texts in a locked container with no network, on Agora's own server.",
+    "local": "A small matching program reads both texts inside Agora's own server. Nothing is sent to another company.",
+    "hosted": "An AI model run by another company reads both texts, under terms that say it keeps no copy.",
+    "demo": "This is a test server: a stand-in answers instead of a real referee. Do not enter real secrets.",
+}
+
+
+def availability() -> dict:
+    """{"available", "where", "text", "overlap_only", "max_secret_chars"}. Outside dev and tests a stand-in is never
+    used: with nothing real configured the feature says so and refuses to start."""
+    import os
+
+    from agora.core.config import get_settings
+
+    s = get_settings()
+    dev = s.env in ("dev", "test")
+    if _override is not None:
+        return _state(True, "demo", False, getattr(_override, "max_chars", None))
+    try:
+        name = select_runner_name()
+    except ValueError:
+        return _state(False, "demo", False)
+    if name == "ground":
+        real = os.environ.get("AGORA_NEUTRALGROUND_PROVIDER", "fake").strip().lower() == "container"
+        return _state(real, "ground", True)
+    if name == "local":
+        return _state(True, "local", True)
+    if not s.anthropic_api_key:
+        return _state(dev, "demo", False, InProcessLLMRunner.max_chars)
+    zero = "1" in (os.environ.get("AGORA_REFEREE_ZERO_RETENTION"), os.environ.get("AGORA_LLM_ZERO_RETENTION"))
+    return _state(zero, "hosted", False, InProcessLLMRunner.max_chars)
+
+
+def _state(ok: bool, where: str, overlap_only: bool, max_chars: int | None = None) -> dict:
+    return {"available": ok, "where": where, "text": WHERE[where] if ok else NOT_SET_UP, "overlap_only": overlap_only,
+            "max_secret_chars": min(MAX_SECRET_CHARS, max_chars or MAX_SECRET_CHARS)}
 
 
 ALLOWED = {"yes", "no", "cannot_say"}

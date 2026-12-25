@@ -1,7 +1,7 @@
 # Keys and erasure (Forgetful Referee)
 
 Status: implemented and unit-tested (security lane 7). Code: `services/agora/core/crypto.py` (KeyService),
-`services/agora/modules/referee/keys.py`, `service.py` (`erase`), migration `e7a5c2d9f041`.
+`services/agora/modules/referee/keys.py`, `erasure.py` (`erase`, `expire_due`), migration `e7a5c2d9f041`.
 
 ## The problem this fixes
 Before: each referee session's AES key (`referee_sessions.session_key`) sat in the same database as the
@@ -14,12 +14,16 @@ a backup could decrypt the secrets later. The key and the data shared one failur
   (`referee_sessions.key_ref`, not key material).
 - Per secret, a fresh random 256-bit **data key (DEK)** encrypts the content with AES-256-GCM (AAD binds session and
   side). The DEK is stored only **wrapped** by the session key (`referee_secrets.wrapped_dek`, AAD-bound too).
-- **Cryptographic erasure** (after the run, or on cancel): `KeyService.destroy(key_ref)`, then the ciphertext, nonce
+- **Cryptographic erasure** (after the run, on cancel, on expiry, when a party is deleted, banned or blocked, when a group is archived): `KeyService.destroy(key_ref)`, then the ciphertext, nonce
   and wrapped DEK columns are cleared, `key_destroyed_at` is set, and the sealed erasure record
-  (`referee.erasure/v2`) states the key service and `key_destroyed`.
+  (`referee.erasure/v3`) states the key service and `key_destroyed`. The record is sealed for one side, so it holds no hash
+  of either secret.
 - If the key service is unreachable at erase time the columns are still cleared, the record says
   `key_destroyed: false`, and the periodic job `referee.destroy_pending_keys` (every 15 min) retries.
-- If a database transaction rolls back after `destroy` succeeded, the row keeps unreadable ciphertext: fail closed.
+- Nothing waits for ever: an unanswered proposal ends after 14 days, an agreed check after 7 (`AGORA_REFEREE_PROPOSAL_DAYS`,
+  `AGORA_REFEREE_SECRET_DAYS`; job `referee.expire_due` every 15 min).
+- If a database transaction rolls back after `destroy` succeeded, the row keeps unreadable ciphertext: fail closed. The next submission notices the
+  missing key and closes the check.
 
 Key services (`AGORA_KEY_SERVICE`):
 | kind | where keys live | allowed in production |

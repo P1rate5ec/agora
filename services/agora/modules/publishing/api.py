@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import badges, manuscripts
+from . import badges, erasure, manuscripts
+from .authors import is_confirmed
 from .common import authors_of
-from .models import PubAuthor, PubInvitation, PubManuscript, PubResponse, PubReview
+from .models import PubAuthor, PubManuscript, PubReview
+
+SOURCES = {"manyhands": "Many Hands"}  # source_kind -> the feature's name as members know it
 
 
 def manuscript_status(db: Session, manuscript_id: str) -> dict[str, Any]:
@@ -16,27 +19,19 @@ def manuscript_status(db: Session, manuscript_id: str) -> dict[str, Any]:
     ms = db.get(PubManuscript, manuscript_id)
     if ms is None:
         return {}
-    authors = authors_of(db, ms.id)
+    authors, v = authors_of(db, ms.id), manuscripts.latest_version(db, ms.id)
     n_reviews = len(db.execute(select(PubReview.id).where(PubReview.manuscript_id == ms.id)).all())
     return {"manuscript_id": ms.id, "group_id": ms.group_id, "title": ms.title, "status": ms.status, "doi": ms.doi,
-            "round": ms.round, "authors": len(authors), "authors_confirmed": sum(1 for a in authors if a.confirmed_at),
+            "round": ms.round, "authors": len(authors), "authors_confirmed": sum(1 for a in authors if is_confirmed(a, v.id if v else None)),
             "reviews": n_reviews, "badges": [b["kind"] for b in badges.current(db, ms)]}
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
-    ids = set(db.execute(select(PubAuthor.manuscript_id).where(PubAuthor.user_id == user_id)).scalars())
-    ids |= set(db.execute(select(PubManuscript.id).where(PubManuscript.created_by == user_id)).scalars())
-    mss = [manuscripts.manuscript_view(db, m) for m in db.execute(select(PubManuscript).where(PubManuscript.id.in_(ids))).scalars()] if ids else []
-    revs = db.execute(select(PubReview).where(PubReview.reviewer_id == user_id)).scalars().all()
-    invs = db.execute(select(PubInvitation).where(PubInvitation.reviewer_id == user_id)).scalars().all()
-    resps = db.execute(select(PubResponse).where(or_(PubResponse.author_id == user_id))).scalars().all()
-    return {
-        "manuscripts": mss,
-        "reviews_written": [{"id": r.id, "manuscript_id": r.manuscript_id, "recommendation": r.recommendation,
-                             "signed": r.signed, "doi": r.doi, "summary": r.summary, "comments": r.comments} for r in revs],
-        "invitations": [{"id": i.id, "manuscript_id": i.manuscript_id, "status": i.status, "anonymous": i.anonymous} for i in invs],
-        "author_responses": [{"review_id": x.review_id, "text": x.text} for x in resps],
-    }
+    return erasure.export_user_data(db, user_id)
+
+
+def delete_user_data(db: Session, user_id: str) -> None:
+    erasure.delete_user_data(db, user_id)
 
 
 def manuscript_facts(db: Session, manuscript_id: str) -> dict[str, Any]:
@@ -53,7 +48,7 @@ def manuscript_facts(db: Session, manuscript_id: str) -> dict[str, Any]:
     return {
         "manuscript_id": ms.id, "group_id": ms.group_id, "title": ms.title, "status": ms.status, "doi": ms.doi,
         "ledger_subject_id": ms.ledger_subject_id or ms.id,
-        "author_ids": [a.user_id for a in authors_of(db, ms.id)],
+        "author_ids": [a.user_id for a in authors_of(db, ms.id) if a.user_id],
         "versions": [{"id": v.id, "number": v.number, "sha256": v.sha256, "at": v.created_at.isoformat(), "note": v.note,
                       "seal_id": v.seal_id, "seal_at": seal_time(db, v.seal_id), "doi": v.doi} for v in vs],
         "reviews": [{"id": r.id, "round": r.round, "recommendation": r.recommendation, "at": r.created_at.isoformat()}
@@ -79,7 +74,7 @@ def create_manuscript_shell(db: Session, user_id: str, title: str, *, group_id: 
 
     added: list[str] = []
     pending: list[str] = []
-    lines = [f"# {ms.title}", "", f"Draft created from {source_kind} {source_id}.", "", "## Proposed authors (in order)"]
+    lines = [f"# {ms.title}", "", f"Draft started from your group's finished work in Agora ({SOURCES.get(source_kind, source_kind)}).", "", "## Proposed authors (in order)"]
     for a in authors:
         uid = a.get("user_id")
         u = db.get(User, uid) if uid else None
@@ -95,5 +90,5 @@ def create_manuscript_shell(db: Session, user_id: str, title: str, *, group_id: 
         elif not member:
             pending.append(u.id)
     db.flush()
-    manuscripts.add_version(db, ms.id, user_id, "\n".join(lines), f"created from {source_kind}")
+    manuscripts.add_version(db, ms.id, user_id, "\n".join(lines), f"created from {SOURCES.get(source_kind, source_kind)}")
     return {"id": ms.id, "group_id": group_id, "authors_added": added, "authors_pending": pending}

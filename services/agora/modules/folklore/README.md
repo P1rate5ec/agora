@@ -7,30 +7,35 @@ down. A statement becomes visible to signed-in members only when enough **indepe
 listed in `docs/NEEDS_HUMAN.md`. When off, every route returns 404 `{"detail": "feature not enabled"}`.
 
 ## Rules
-- **Insider** of a scope = every token of the scope name appears in the user's *verified* evidence: imported works
-  (`integrations.api.works_for`: titles, topic names/fields) or shown persona badges (`profile.api.persona_for`).
-  Self-declared profile fields do not count.
-- **Submit** (`scope_kind` in field|method|instrument|process|venue|funder|organisation): only insiders; 5/day;
-  `moderation.api.check_text`; statements about **named individuals are rejected** by a heuristic (honorifics, @handles,
-  "X's lab", two capitalised words that are not organisation words) — false positives ask the user to rephrase.
-- **Review**: up to 40 other insiders are asked privately, excluding anyone tied to the submitter (shared current group
-  via `GroupMember`, co-authorship via shared DOI or ORCID in `coauthor_keys`). Candidates come from
-  `matching.api.search_people` plus a scan of active humans. Reviewers vote confirm / dispute / abstain, blind to counts
-  and to the submitter.
+- **Insider** of a scope = the whole scope name appears inside ONE piece of *verified* evidence: a title, topic name
+  or field of a work matched to the member's signed-in ORCID iD (`integrations.api.works_for`, not `unverified`), or
+  a shown persona badge. The self-declared profile does not count.
+- **Submit** (`scope_kind` in field|method|instrument|process|venue|funder|organisation): only insiders; 5/day (checked before the name check, whose
+  answer would otherwise tell anyone for free whether a name is a member's);
+  `moderation.api.check_text`; the same statement twice is refused; statements about **named individuals are
+  rejected** (honorifics, @handles, e-mails, "X's lab", capitalised pairs in any alphabet that are not organisation
+  words or the verified scope name, and members' full names in any case). `checks.py`: a tripwire, not a guarantee.
+- **Review**: up to 40 other insiders are asked privately, excluding anyone tied to the submitter (shared current
+  group, co-authorship). The daily job asks people who became insiders later. Reviewers vote confirm / dispute /
+  abstain, blind to counts and to the submitter.
 - **Visible** when independent confirmations >= K (`AGORA_FOLKLORE_K`, default 5, minimum 3) and
-  disputes / (confirms + disputes) < 0.34. Confirmers who are tied to each other (group or co-authorship) form one cluster
-  and count once.
-- **Batch only**: status changes happen in `run_maintenance` (schedule daily; also `POST /admin/maintenance`), never on a
-  vote, so the moment an entry flips cannot be tied to one person's vote.
-- **Decay**: votes older than 365 days stop counting. A visible entry that falls below the bar becomes `stale` (hidden),
-  and its confirmers are asked to re-confirm; their review shows `reconfirm: true`.
-- **Shown**: text, scope, a confirmation band (`5-9`, `10-24`, `25+`) and last-confirmed month. Never who.
-- **Report/takedown**: any member can report a visible entry (`moderation.api.report`, target `folklore_statement:<id>`);
-  3 distinct reports hide it until a moderator chooses `takedown` or `restore`. Submitters can withdraw.
+  disputes / (confirms + disputes) < 0.34. Tied confirmers count once. Votes of banned, deactivated or since-tied
+  accounts do not count.
+- **Batch only**: a vote never changes a status; `run_maintenance` (daily; also `POST /admin/maintenance`) does and
+  tells the writer.
+- **Decay and expiry**: votes older than 365 days stop counting; a visible entry below the bar is `stale` (hidden)
+  and its confirmers are asked again. A statement never confirmed within a year, or unconfirmed for two years after
+  its last confirmation, is `expired`.
+- **Shown**: text, scope, a confirmation band (`5-9`, `10-24`, `25+`) and last-confirmed month. Never who. The writer
+  also learns, yes or no, whether enough insiders could be asked.
+- **Report/takedown**: a member can report a visible entry once (10/day; `moderation.api.report`, target
+  `folklore_statement:<id>`); 3 open reports hide it until a moderator chooses `takedown` or `restore`. Restore
+  puts it back where it was and closes those reports, so the same accounts cannot hide it again. Writers can
+  withdraw (not after a takedown).
 
-## Routes (`/v1/folklore`)
-`POST /statements` · `GET /statements/mine` · `POST /statements/{id}/withdraw` · `GET /reviews` ·
-`POST /reviews/{id}` `{vote}` · `GET /entries?scope_kind=&scope_name=` · `POST /entries/{id}/report` ·
+## Routes (`/v1/folklore`, members only; agents get 403)
+`GET /scopes` · `POST /statements` · `GET /statements/mine` · `POST /statements/{id}/withdraw` · `GET /reviews` ·
+`POST /reviews/{id}` `{vote}` · `GET /entries?scope_kind=&scope_name=&q=&offset=` · `POST /entries/{id}/report` ·
 moderators: `POST /admin/statements/{id}` `{action: takedown|restore}` · `POST /admin/maintenance`
 · `GET /admin/statements?status=hidden|taken_down` (no submitter, no reporter)
 
@@ -42,7 +47,7 @@ moderators: `POST /admin/statements/{id}` `{action: takedown|restore}` · `POST 
 - `delete_user_data(db, user_id)`
 
 ## Events
-Publishes none of its own; notifications via `agora.core.notify` (`folklore.review`, `folklore.reconfirm`).
+Publishes none of its own; notifications via `agora.core.notify` (`folklore.review`, `folklore.reconfirm`, `folklore.status` to the writer).
 Consumes `user.deleted` (deletes own statements with their reviews, own votes and reports).
 
 ## Threat model

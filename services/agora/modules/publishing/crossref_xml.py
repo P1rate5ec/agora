@@ -8,6 +8,7 @@ files in `tests/publishing/xsd/`; JATS/MathML replaced by local stubs). Not vali
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from datetime import UTC, datetime
 from typing import Any
 
 NS = "http://www.crossref.org/schema/5.3.1"
@@ -57,7 +58,7 @@ def build(kind: str, doi: str, md: dict[str, Any], depositor: dict[str, str]) ->
     root = ET.Element(f"{{{NS}}}doi_batch", {"version": SCHEMA_VERSION})
     head = _sub(root, "head")
     _sub(head, "doi_batch_id", md.get("batch_id") or doi.replace("/", "-"))
-    _sub(head, "timestamp", str(md.get("timestamp", "0")))
+    _sub(head, "timestamp", str(md.get("timestamp") or datetime.now(UTC).strftime("%Y%m%d%H%M%S")))
     dep = _sub(head, "depositor")
     _sub(dep, "depositor_name", depositor.get("name", ""))
     _sub(dep, "email_address", depositor.get("email", ""))

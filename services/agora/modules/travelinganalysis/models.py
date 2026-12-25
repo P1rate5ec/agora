@@ -1,4 +1,4 @@
-"""Traveling Analysis tables. Agora stores the package hash + manifest (never the data) and the small results
+"""Traveling Analysis tables. The database holds the package hash + manifest (never code or data bytes) and the small results
 table the data owner's runner returned, which the requester sees only after the owner approves it."""
 from __future__ import annotations
 
@@ -17,16 +17,32 @@ class AnalysisPackage(Base, IdMixin, TimestampMixin):
     owner_group_id: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
-    data_ref: Mapped[str] = mapped_column(String(200), default="")  # which of the owner's datasets
+    data_ref: Mapped[str] = mapped_column(String(200), default="", index=True)  # dataset id (or a folder name)
     code_sha256: Mapped[str] = mapped_column(String(64))
     manifest: Mapped[dict] = mapped_column(JSONType)
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # submitted -> approved | rejected ; approved -> ran (result pending/blocked) -> released | result_rejected
+    # submitted -> approved | rejected ; approved -> ran (result pending) -> released | result_rejected ;
+    # any open state -> withdrawn | closed | expired
     status: Mapped[str] = mapped_column(String(20), default="submitted", index=True)
     min_count: Mapped[int] = mapped_column(default=10)
     reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     review_note: Mapped[str] = mapped_column(Text, default="")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    code_files: Mapped[list] = mapped_column(JSONType, default=list)  # [{"path","size","sha256","text"}] once uploaded
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
+
+class AnalysisDataset(Base, IdMixin, TimestampMixin):
+    """A dataset a group keeps for analyses. The files live outside the database (`store.py`)."""
+
+    __tablename__ = "travelinganalysis_datasets"
+
+    owner_group_id: Mapped[str] = mapped_column(String(64), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    listed: Mapped[bool] = mapped_column(default=False)  # may people outside the group see title and description?
+    created_by: Mapped[str] = mapped_column(String(64))
+    files: Mapped[list] = mapped_column(JSONType, default=list)  # [{"name", "size", "sha256"}]
 
 
 class AnalysisResult(Base, IdMixin, TimestampMixin):

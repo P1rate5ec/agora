@@ -36,7 +36,7 @@ def test_full_flow_release_and_wipe(db, make_user, client):
     ma, da, outsider, gm, gd, pid = _setup(db, make_user, client, visibility="public")
     assert client.get(f"/v1/score/proposals/{pid}", headers=auth(outsider)).status_code == 404
     r = _open_and_score(client, ma, da, gm, gd, pid)
-    assert r.json()["status"] == "scored" and r.json()["sheet"] == {"accuracy": 0.88}
+    assert r.json()["status"] == "scored" and r.json()["sheet"] is None and r.json()["sheet_sha256"]  # opens when both signed
     assert client.get(f"/v1/score/public/{pid}").status_code == 404
     assert client.post(f"/v1/score/proposals/{pid}/sign", headers=auth(ma)).json()["status"] == "scored"
     r = client.post(f"/v1/score/proposals/{pid}/sign", headers=auth(da)).json()

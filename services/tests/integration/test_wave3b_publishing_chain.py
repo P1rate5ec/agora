@@ -9,6 +9,7 @@ import json
 import pytest
 
 from tests.conftest import auth
+from tests.publishing.helpers import confirm
 
 META = {"title": "Attention Is All You Need", "abstract": "We propose the Transformer.", "authors": ["A. Vaswani"],
         "year": 2017, "doi": "10.5555/attn", "arxiv_id": "1706.03762"}
@@ -88,10 +89,10 @@ def test_paper_room_to_ledger_to_preprint_to_review_to_making_of(client, make_us
     assert any("Software" in a["roles"] for a in authors if a["user_id"] == alan.id)
     assert not any("Funding acquisition" in a["roles"] for a in authors)
     assert client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=ha).status_code == 200
-    assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=ha, json={"orcid_consent": True}).status_code == 200
+    assert confirm(client, mid, ha, {"orcid_consent": True}).status_code == 200
     assert client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=ha, json={}).status_code == 403
     assert _fakes.zenodo.depositions == {}
-    assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=hb, json={}).status_code == 200
+    assert confirm(client, mid, hb).status_code == 200
     n_feed = len(social.statuses)
     dep = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=ha, json={"target": "zenodo"})
     assert dep.status_code == 201 and dep.json()["doi"].startswith("10.5072/"), dep.text
@@ -136,12 +137,13 @@ def test_paper_room_to_ledger_to_preprint_to_review_to_making_of(client, make_us
     assert rev.id not in blob and "Rev Iewer" not in blob
     assert story["draft_source"] == "template" and len(story["claims"]) == len(story["timeline"])
     assert set(story["required_approvers"]) == {ada.id, alan.id}
-    sid = story["id"]
+    sid, ver = story["id"], {"version": story["version"]}
     assert client.get(f"/v1/makingof/stories/{sid}", headers=hr).status_code == 404
-    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=ha).status_code == 200
-    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=ha).status_code == 409  # Alan has not approved
-    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=hb).status_code == 200
+    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=ha, json=ver).status_code == 200
+    assert client.post(f"/v1/makingof/stories/{sid}/publish", headers=ha, json=ver).status_code == 409  # Alan has not approved
+    assert client.post(f"/v1/makingof/stories/{sid}/approve", headers=hb, json=ver).status_code == 200
     n_feed = len(social.statuses)
-    pub = client.post(f"/v1/makingof/stories/{sid}/publish", headers=ha)
+    pub = client.post(f"/v1/makingof/stories/{sid}/publish", headers=ha, json=ver)
     assert pub.status_code == 200 and pub.json()["status"] == "published", pub.text
-    assert len(social.statuses) > n_feed and "AI" in social.statuses[-1]["text"]
+    assert len(social.statuses) > n_feed
+    assert "Put together from our group's own record" in social.statuses[-1]["text"]  # no AI drafted this one, so no AI label

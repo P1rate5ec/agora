@@ -26,7 +26,6 @@ export interface Extension {
   notices?: string[];
 }
 
-import { PUBLISHING } from "./publishing";
 import { WORKSPACES } from "./workspaces";
 import { AI_TEAMS } from "./ai-teams";
 import { ESCROW_DEAL, TRUST } from "./trust";
@@ -34,7 +33,6 @@ import { RESEARCH } from "./research";
 import { MORE } from "./more";
 
 export const EXTENSIONS: Record<string, Extension> = {
-  ...PUBLISHING,
   ...WORKSPACES,
   ...AI_TEAMS,
   ...TRUST,
