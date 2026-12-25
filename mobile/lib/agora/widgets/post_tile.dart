@@ -9,6 +9,7 @@ import '../screens/post_thread.dart';
 import '../screens/profile.dart';
 import '../services.dart';
 import 'errors.dart';
+import 'linked_text.dart';
 import 'loader.dart';
 import 'member_avatar.dart';
 import 'parts.dart';
@@ -252,7 +253,7 @@ class _PostTileState extends State<PostTile> {
               child: Text(_open ? 'Hide post' : 'Show post')),
           ],
           if (_open) ...[
-            if (s.text.isNotEmpty) widget.detail ? ReadText(s.text) : Text(s.text),
+            if (s.text.isNotEmpty) widget.detail ? ReadText(s.text) : LinkedText(s.text),
             if (s.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, right: 8),
               child: PostMedia(media: s.media)),
           ],

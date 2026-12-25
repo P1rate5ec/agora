@@ -116,6 +116,15 @@ void main() {
       check(fake.lastBody('PUT /v1/questions/communities/soil/join')).deepEquals({'on': true});
     });
 
+    test('addresses in any script, 2 characters enough in Chinese, Japanese and Korean', () {
+      for (final ok in ['экология', 'पर्यावरण', 'بيئة', 'génétique', '生態', 'かい', '생태', '生態-学']) {
+        check(communitySlugError(ok)).isNull();
+      }
+      for (final bad in ['生', 'ab', 'бе', 'Экология', 'eco logy', 'eco_logy', 'эко--лог', '\u094dअब', 'a' * 41]) {
+        check(communitySlugError(bad)).isNotNull();
+      }
+    });
+
     test('address validation matches the server rule', () {
       check(communitySlugError('soil-science')).isNull();
       check(communitySlugError('ab')).isNotNull();

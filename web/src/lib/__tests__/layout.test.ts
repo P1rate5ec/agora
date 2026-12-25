@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEditorRoute, widthFor } from "@/lib/layout";
+import { isEditorRoute, isFillRoute, widthFor } from "@/lib/layout";
 
 describe("route layout (S10 widths, full-screen editors)", () => {
   it("gives each route family its content width", () => {
@@ -13,4 +13,10 @@ describe("route layout (S10 widths, full-screen editors)", () => {
     for (const p of ["/profile/edit", "/profile/avatar", "/questions/ask", "/questions/communities/new"]) expect(isEditorRoute(p)).toBe(true);
     for (const p of ["/profile", "/profile/u_lin", "/questions", "/questions/q_1", "/home", "/chats/g_1/manage"]) expect(isEditorRoute(p)).toBe(false);
   });
+});
+
+it("only an open conversation fills the window", () => {
+  expect(isFillRoute("/chats/open")).toBe(true);
+  expect(isEditorRoute("/chats/open")).toBe(true);
+  for (const p of ["/chats", "/chats/g_1", "/chats/open/x"]) expect(isFillRoute(p)).toBe(false);
 });

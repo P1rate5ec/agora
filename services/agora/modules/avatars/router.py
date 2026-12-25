@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,16 @@ def limit(db: Session, user_id: str, action: str, n: int, per_seconds: int) -> N
         return
     if not allow_action(db, user_id, action, n, per_seconds):
         raise BadRequest("slow down: too many changes in a short time, try again later")
+
+
+def check_known(user_id: str, data: bytes) -> None:
+    """The known-image check (off unless the operator turns it on). Blocking: run it in a worker thread."""
+    try:
+        from agora.modules.moderation import api as moderation
+    except ImportError:
+        return
+    moderation.check_image(user_id, data, "avatar")
+
 
 _IMAGE_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"}
 
@@ -89,6 +100,7 @@ async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(requ
     except service.DecodeBusy:
         raise HTTPException(status_code=503, detail="Agora is busy processing pictures; try again in a minute",
                             headers={"Retry-After": str(service.RETRY_AFTER)}) from None
+    await run_in_threadpool(check_known, p.user_id, data)  # the bytes as uploaded, before anything is stored
     return service.store_photo(db, p.user_id, clean)
 
 

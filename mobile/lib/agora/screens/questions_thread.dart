@@ -5,15 +5,19 @@ import '../services.dart';
 import '../widgets/parts.dart';
 import 'questions_community.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 /// One answer or reply with its replies, Reddit style: tap the header or the
 /// thread line beside the replies to collapse the whole subtree.
 class PostTile extends StatefulWidget {
   const PostTile({super.key, required this.questionId, required this.post,
-    required this.onChanged, required this.onReload, this.community});
+    required this.onChanged, required this.onReload, this.community, this.standing});
 
   final String questionId;
   final QuestionPost post;
+
+  /// The viewer's `reply_anonymous` on this thread.
+  final String? standing;
 
   /// The question's community slug; admins of it get the admin menu (`can.moderate`).
   final String? community;
@@ -31,7 +35,8 @@ class PostTile extends StatefulWidget {
 class _PostTileState extends State<PostTile> {
   bool _collapsed = false;
   bool _replying = false;
-  bool _anonymous = false;
+  /// What the person set the switch to; null until they touch it, so it follows [PostTile.standing].
+  bool? _anonymous;
   bool _sending = false;
   final _reply = TextEditingController();
 
@@ -51,10 +56,11 @@ class _PostTileState extends State<PostTile> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      final full = await _api.write(widget.questionId, text, parentId: _p.id, anonymous: _anonymous);
+      final full = await _api.write(widget.questionId, text, parentId: _p.id,
+        anonymous: _anonymous ?? (widget.standing != null ? true : null));
       if (!mounted) return;
       _reply.clear();
-      setState(() { _replying = false; _anonymous = false; });
+      setState(() { _replying = false; _anonymous = null; });
       widget.onChanged(full);
     } catch (e) {
       if (mounted) await showQuestionsError(context, e);
@@ -101,7 +107,7 @@ class _PostTileState extends State<PostTile> {
 
   Widget _header(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     return Semantics(button: true, expanded: !_collapsed, child: InkWell(
       key: Key('post-header-${_p.id}'),
       onTap: _toggle,
@@ -109,7 +115,7 @@ class _PostTileState extends State<PostTile> {
         padding: const EdgeInsets.symmetric(vertical: 4), child: Wrap(
         spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (_collapsed) Text('[+]', style: muted),
-          ...authorLabel(_p.author, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          ...authorLabel(_p.author, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: AgoraBrand.readingSize)),
           Text(agoShort(_p.createdAt) + (_p.editedAt != null ? ' (edited)' : ''), style: muted),
           if (_p.accepted) const SolvedBadge(label: 'Accepted answer'),
           if (_collapsed) Text('${_p.score} points · ${_p.threadSize - 1} replies hidden', style: muted),
@@ -158,7 +164,8 @@ class _PostTileState extends State<PostTile> {
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(key: Key('reply-field-${_p.id}'), controller: _reply, maxLength: 2000,
         minLines: 2, maxLines: 6, decoration: const InputDecoration(hintText: 'Write a reply')),
-      AnonymousChoice(label: 'Reply anonymously', value: _anonymous,
+      AnonymousChoice(label: 'Reply anonymously', value: _anonymous ?? widget.standing != null,
+        note: anonymousChoiceLine(widget.standing, _anonymous ?? widget.standing != null),
         onChanged: (v) => setState(() => _anonymous = v), actions: [
         TextButton(onPressed: () => setState(() => _replying = false), child: const Text('Cancel')),
         FilledButton(key: Key('send-reply-${_p.id}'), onPressed: _sending ? null : _sendReply,
@@ -179,7 +186,7 @@ class _PostTileState extends State<PostTile> {
           Padding(padding: const EdgeInsets.only(left: 16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [for (final r in _p.replies) PostTile(key: ValueKey(r.id),
-              questionId: widget.questionId, post: r, community: widget.community,
+              questionId: widget.questionId, post: r, community: widget.community, standing: widget.standing,
               onChanged: widget.onChanged, onReload: widget.onReload)])),
           // The thread line: tap to collapse this post and everything under it. A shortcut for a finger only: the
           // header above does the same, is large enough, and is what screen readers offer.
@@ -198,10 +205,11 @@ class _PostTileState extends State<PostTile> {
 /// A section of top-level posts (answers, or replies on the question itself).
 class PostList extends StatelessWidget {
   const PostList({super.key, required this.questionId, required this.posts,
-    required this.onChanged, required this.onReload, this.community});
+    required this.onChanged, required this.onReload, this.community, this.standing});
 
   final String questionId;
   final String? community;
+  final String? standing;
   final List<QuestionPost> posts;
   final ValueChanged<QuestionFull> onChanged;
   final Future<void> Function() onReload;
@@ -212,7 +220,7 @@ class PostList extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PostTile(key: ValueKey(p.id), questionId: questionId, post: p, community: community,
-          onChanged: onChanged, onReload: onReload),
+          standing: standing, onChanged: onChanged, onReload: onReload),
         const Divider(),
       ]))]);
 }

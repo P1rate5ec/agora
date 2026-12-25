@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install or update Agora's launch core on one small server (2 CPUs, 8 GB). Idempotent: run it again to update.
+# Install Agora's launch core on one small server (2 CPUs, 8 GB). Idempotent: run it again after changing a setting or to
+# repair. New code goes in with update.sh, which backs up first and goes back by itself when something fails.
 # Usage, as a user who can run docker:   infra/deploy/small-server/install.sh <domain>
 #   <domain>: Agora's base name, e.g. agora.example.com. Members use app.<domain>; the phone app and the website talk
 #   to api.<domain>, id.<domain> (sign-in), chat.<domain>, social.<domain> (feed) and media.<domain>.
@@ -9,11 +10,13 @@
 #   AGORA_INGRESS=direct (default): the server has a public address; DNS for <domain> and *.<domain> points at it,
 #       ports 80 and 443 (tcp) are open, and Caddy gets the certificates itself.
 #   AGORA_INGRESS=tunnel: a Cloudflare tunnel sends app./api./id./chat./social./media.<domain> (and <domain>) to
-#       http://127.0.0.1:${AGORA_TUNNEL_PORT:-8480}.
+#       http://127.0.0.1:${AGORA_TUNNEL_PORT:-8480}. cloudflared runs on this host. (If it runs as a container on the
+#       edge network instead: AGORA_TUNNEL_CONTAINER_IP=<its fixed address there>, so visitors' addresses are believed.)
 # Sign-up (AGORA_SIGNUP=open, the default): anyone can create an account with e-mail and password on the sign-in page.
 #   AGORA_SIGNUP=invite: only accounts made with accounts.sh. Real e-mail: set SMTP_HOST/SMTP_PORT/SMTP_USER/
 #   SMTP_PASSWORD/SMTP_FROM in infra/.env (README.md); until then mail is caught on the server and e-mail
 #   confirmation stays off so people can still sign up.
+# Backups: set BACKUP_AGE_RECIPIENTS and the BACKUP_S3_* values in infra/.env (README.md, Backups) and run this again.
 # Secrets are generated here, on the server, into infra/.env (mode 600). Nothing secret is printed.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -62,6 +65,10 @@ smtp="$(get SMTP_HOST)"
 if [ -z "$smtp" ] || [ "$smtp" = mailpit ] || [ "$smtp" = "$(get SMTP_HOST .env.example)" ]; then
   for kv in SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USER= SMTP_PASSWORD= SMTP_AUTH=false "SMTP_FROM=no-reply@$maildom"; do
     set_kv .env "${kv%%=*}" "${kv#*=}"; done
+else
+  # The catcher's "no login" must not stay once the owner sets a relay with one: every mail would be refused, and with
+  # e-mail confirmation on nobody could finish signing up.
+  set_kv .env SMTP_AUTH "$([ -n "$(get SMTP_USER)" ] && echo true || echo false)"
 fi
 mkdir -p env
 for f in env/api-transitional.env env/worker-transitional.env; do
@@ -78,12 +85,26 @@ python3 "$HERE/make-caddyfile.py" caddy/Caddyfile "$HERE/Caddyfile.small" $([ "$
 bash branding/scripts/build-edge.sh >/dev/null
 
 say "images"
-if [ -f "$HERE/agora-images.tar.gz" ]; then
+# A file is loaded once: running this again later must not put old images back over newer ones (update.sh builds those).
+images=""; [ ! -f "$HERE/agora-images.tar.gz" ] || images="$(cksum <"$HERE/agora-images.tar.gz")"
+if [ -n "$images" ] && [ "$images" != "$(cat "$HERE/.images-loaded" 2>/dev/null)" ]; then
   echo "loading the prebuilt Agora images"; gunzip -c "$HERE/agora-images.tar.gz" | docker load >/dev/null
+  echo "$images" >"$HERE/.images-loaded"
 elif ! docker image inspect agora/api:small agora/web:small >/dev/null 2>&1; then
   echo "no prebuilt images: building them here (about 20-30 minutes on 2 CPUs)"; "${DC[@]}" build migrate web
 fi
 "${DC[@]}" pull --quiet --ignore-buildable 2>/dev/null || "${DC[@]}" pull --quiet --ignore-pull-failures || true
+
+if [ "$ingress" = tunnel ]; then
+  # Where the tunnel's connections come from, as Caddy sees them: the edge network's gateway for cloudflared on this
+  # host. Only that address may name the visitor (make-caddyfile.py). Docker picks it, so it is looked up, not assumed.
+  "${DC[@]}" create caddy >/dev/null 2>&1 || true
+  peer="${AGORA_TUNNEL_CONTAINER_IP:-$(get AGORA_TUNNEL_CONTAINER_IP)}"
+  [ -z "$peer" ] || set_kv .env AGORA_TUNNEL_CONTAINER_IP "$peer"
+  peer="${peer:-$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' agora_edge 2>/dev/null || true)}"
+  if [[ "$peer" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then set_kv .env AGORA_TUNNEL_PEER "$peer"
+  else echo "WARNING: could not find the tunnel's address on the edge network: every visitor will count as one address."; fi
+fi
 
 say "feed engine: first-run keys and database"
 "${DC[@]}" up -d mastodon-db mastodon-redis
@@ -104,7 +125,7 @@ wait_healthy() {  # wait_healthy <seconds> [services to leave out...]
   done
 }
 say "start (the chat engine takes 3-5 minutes the first time)"
-"${DC[@]}" up -d --remove-orphans
+"${DC[@]}" up -d --remove-orphans || { echo "The start failed. The last lines of the database upgrade:"; "${DC[@]}" logs --no-log-prefix --tail 5 migrate; exit 1; } >&2
 # The API refuses to start until the feed engine's app keys exist (engines.sh writes them), so on a first run it
 # restarts until then: wait for everything else here.
 wait_healthy 900 api worker || true
@@ -124,6 +145,21 @@ say "sign-in service: sign-up, e-mail, limits, test logins"
 # security-realm.sh wrote the account-admin client's settings into .env: restart the API and worker to read them.
 "${DC[@]}" up -d --force-recreate api worker
 wait_healthy 300 || true
+
+if [ -z "${AGORA_SKIP_BACKUP_SETUP:-}" ]; then
+  say "backups"
+  if [ -n "$(get BACKUP_AGE_RECIPIENTS)" ]; then
+    root=(); [ "$(id -u)" = 0 ] || root=(sudo)
+    ${root[@]+"${root[@]}"} "$HERE/backup.sh" setup || echo "WARNING: BACKUPS ARE NOT WORKING (above)."
+  else
+    echo "WARNING: NO BACKUPS. Everything members write is lost if this server is. Set them up before real people join:"
+    echo "         README.md, Backups (a recovery key, a bucket, five lines in infra/.env, then run this again)."
+  fi
+fi
+
+# Also on a server without backups: the unencrypted copy an update keeps for going back is not there for ever.
+root=(); [ "$(id -u)" = 0 ] || root=(sudo)
+${root[@]+"${root[@]}"} "$HERE/backup.sh" expire-timer || echo "WARNING: old update copies are not removed by themselves (above)."
 
 say "health"
 "$HERE/health.sh" "$domain" || true

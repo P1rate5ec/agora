@@ -26,7 +26,7 @@ export default function RequestCommunityPage() {
     setErr(null);
     if (name.trim().length < 3) { setErr("Give the community a name of at least 3 characters."); return; }
     if (!COMMUNITY_SLUG.test(address) || address.includes("--")) {
-      setErr("The address must be 3 to 40 lower-case letters, digits or single hyphens."); return;
+      setErr("The address must be 3 to 40 lower-case letters, digits or single hyphens (2 are enough in Chinese, Japanese and Korean)."); return;
     }
     const list = fields.split(",").map((f) => f.trim()).filter(Boolean);
     if (list.length > 3) { setErr("Use at most 3 research fields."); return; }

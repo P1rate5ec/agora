@@ -5,7 +5,7 @@
 # Usage: infra/live-local/zulip/bootstrap.sh [container]   (default agora-live-local-zulip-1)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-C="${1:-agora-live-local-zulip-1}"
+C="${1:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"
 MANAGE=(docker exec -i -u zulip "$C" /home/zulip/deployments/current/manage.py)
 
 if ! "${MANAGE[@]}" list_realms 2>/dev/null | grep -q "Agora"; then

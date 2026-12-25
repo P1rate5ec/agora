@@ -3893,21 +3893,6 @@
     "title": "ExportIn",
     "type": "object"
    },
-   "ExtendIn": {
-    "properties": {
-     "days": {
-      "maximum": 60.0,
-      "minimum": 1.0,
-      "title": "Days",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "days"
-    ],
-    "title": "ExtendIn",
-    "type": "object"
-   },
    "ExternalIn": {
     "properties": {
      "identifier": {
@@ -4179,6 +4164,21 @@
      }
     },
     "title": "ForYouIn",
+    "type": "object"
+   },
+   "FreezeIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 2000,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "FreezeIn",
     "type": "object"
    },
    "FundIn": {
@@ -5300,38 +5300,6 @@
     "title": "JournalIn",
     "type": "object"
    },
-   "KeepIn": {
-    "properties": {
-     "answer": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Answer",
-      "type": "string"
-     },
-     "correct": {
-      "title": "Correct",
-      "type": "boolean"
-     },
-     "correction": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Correction",
-      "type": "string"
-     },
-     "question": {
-      "maxLength": 8000,
-      "minLength": 1,
-      "title": "Question",
-      "type": "string"
-     }
-    },
-    "required": [
-     "question",
-     "correct"
-    ],
-    "title": "KeepIn",
-    "type": "object"
-   },
    "KeyRetireIn": {
     "properties": {
      "compromised": {
@@ -5442,6 +5410,18 @@
      "status"
     ],
     "title": "LegIn",
+    "type": "object"
+   },
+   "LiftIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "LiftIn",
     "type": "object"
    },
    "LinkIn": {
@@ -7193,9 +7173,8 @@
       "type": "boolean"
      },
      "pen_name": {
-      "maxLength": 60,
-      "minLength": 3,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.\\-]{2,59}$",
+      "maxLength": 120,
+      "minLength": 2,
       "title": "Pen Name",
       "type": "string"
      },
@@ -8123,30 +8102,6 @@
      }
     },
     "title": "ReadDeclineIn",
-    "type": "object"
-   },
-   "ReadIn": {
-    "properties": {
-     "conversation_id": {
-      "maxLength": 200,
-      "minLength": 1,
-      "pattern": "^[A-Za-z0-9_:,.-]+$",
-      "title": "Conversation Id",
-      "type": "string"
-     },
-     "message_id": {
-      "maxLength": 64,
-      "minLength": 1,
-      "pattern": "^[A-Za-z0-9_:,.-]+$",
-      "title": "Message Id",
-      "type": "string"
-     }
-    },
-    "required": [
-     "conversation_id",
-     "message_id"
-    ],
-    "title": "ReadIn",
     "type": "object"
    },
    "ReadingIn": {
@@ -11897,6 +11852,30 @@
     "title": "TokenIn",
     "type": "object"
    },
+   "agora__modules__chat__router__ReadIn": {
+    "properties": {
+     "conversation_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_:,.-]+$",
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "message_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_:,.-]+$",
+      "title": "Message Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "message_id"
+    ],
+    "title": "ReadIn",
+    "type": "object"
+   },
    "agora__modules__cleantitle__router__CheckIn": {
     "properties": {
      "derivative": {
@@ -14027,6 +14006,38 @@
     "title": "ItemIn",
     "type": "object"
    },
+   "agora__modules__houseexam__router__KeepIn": {
+    "properties": {
+     "answer": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Answer",
+      "type": "string"
+     },
+     "correct": {
+      "title": "Correct",
+      "type": "boolean"
+     },
+     "correction": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Correction",
+      "type": "string"
+     },
+     "question": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question",
+     "correct"
+    ],
+    "title": "KeepIn",
+    "type": "object"
+   },
    "agora__modules__houseexam__router__ReviewIn": {
     "properties": {
      "approve": {
@@ -16087,12 +16098,81 @@
        }
       ],
       "title": "Target User Id"
+     },
+     "without_copy": {
+      "default": false,
+      "title": "Without Copy",
+      "type": "boolean"
      }
     },
     "required": [
      "action"
     ],
     "title": "ResolveIn",
+    "type": "object"
+   },
+   "agora__modules__moderation__staff_routes__ExtendIn": {
+    "properties": {
+     "days": {
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "type": "integer"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "days",
+     "reason"
+    ],
+    "title": "ExtendIn",
+    "type": "object"
+   },
+   "agora__modules__moderation__staff_routes__KeepIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "KeepIn",
+    "type": "object"
+   },
+   "agora__modules__moderation__staff_routes__ReadIn": {
+    "properties": {
+     "grant_id": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grant Id"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReadIn",
     "type": "object"
    },
    "agora__modules__nearmiss__router__AudienceIn": {
@@ -18073,8 +18153,8 @@
       "type": "string"
      },
      "slug": {
-      "maxLength": 40,
-      "minLength": 3,
+      "maxLength": 80,
+      "minLength": 2,
       "title": "Slug",
       "type": "string"
      }
@@ -18222,9 +18302,15 @@
    "agora__modules__questions__router__PostIn": {
     "properties": {
      "anonymous": {
-      "default": false,
-      "title": "Anonymous",
-      "type": "boolean"
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Anonymous"
      },
      "body": {
       "maxLength": 10000,
@@ -19526,6 +19612,21 @@
      "answers"
     ],
     "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__surveys__router__ExtendIn": {
+    "properties": {
+     "days": {
+      "maximum": 60.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days"
+    ],
+    "title": "ExtendIn",
     "type": "object"
    },
    "agora__modules__surveys__router__ModerateIn": {
@@ -35065,7 +35166,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ReadIn"
+        "$ref": "#/components/schemas/agora__modules__chat__router__ReadIn"
        }
       }
      },
@@ -60995,7 +61096,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/KeepIn"
+        "$ref": "#/components/schemas/agora__modules__houseexam__router__KeepIn"
        }
       }
      },
@@ -81195,6 +81296,273 @@
     ]
    }
   },
+  "/v1/moderation/evidence": {
+   "get": {
+    "description": "What is held and until when, never the content.",
+    "operationId": "list_evidence_v1_moderation_evidence_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Evidence V1 Moderation Evidence Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Evidence",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/evidence/{evidence_id}/extend": {
+   "post": {
+    "operationId": "extend_evidence_v1_moderation_evidence__evidence_id__extend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "evidence_id",
+      "required": true,
+      "schema": {
+       "title": "Evidence Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__moderation__staff_routes__ExtendIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Extend Evidence V1 Moderation Evidence  Evidence Id  Extend Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Extend Evidence",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/evidence/{evidence_id}/read": {
+   "post": {
+    "operationId": "read_evidence_v1_moderation_evidence__evidence_id__read_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "evidence_id",
+      "required": true,
+      "schema": {
+       "title": "Evidence Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__moderation__staff_routes__ReadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Read Evidence V1 Moderation Evidence  Evidence Id  Read Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Evidence",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/freeze": {
+   "get": {
+    "description": "{allowed, who: off|admin|moderator, hours, left_today}: may I use the freeze, and how long does it last.",
+    "operationId": "freeze_status_v1_moderation_freeze_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Freeze Status V1 Moderation Freeze Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Freeze Status",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
   "/v1/moderation/me/actions": {
    "get": {
     "operationId": "my_actions_v1_moderation_me_actions_get",
@@ -81769,6 +82137,77 @@
     ]
    }
   },
+  "/v1/moderation/queue/{report_id}/keep": {
+   "post": {
+    "description": "Keep a copy for a report the reporter did not mark as serious. Answers without the content.",
+    "operationId": "keep_evidence_v1_moderation_queue__report_id__keep_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__moderation__staff_routes__KeepIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Keep Evidence V1 Moderation Queue  Report Id  Keep Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keep Evidence",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
   "/v1/moderation/queue/{report_id}/resolve": {
    "post": {
     "operationId": "resolve_v1_moderation_queue__report_id__resolve_post",
@@ -82126,6 +82565,76 @@
     ]
    }
   },
+  "/v1/moderation/users/{user_id}/freeze": {
+   "post": {
+    "operationId": "start_freeze_v1_moderation_users__user_id__freeze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FreezeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Start Freeze V1 Moderation Users  User Id  Freeze Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start Freeze",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
   "/v1/moderation/users/{user_id}/unban": {
    "post": {
     "description": "Two staff members (staff_actions.py): the first call proposes, a different staff member's call lifts it.",
@@ -82182,6 +82691,83 @@
      }
     },
     "summary": "Unban",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/users/{user_id}/unfreeze": {
+   "post": {
+    "operationId": "end_freeze_v1_moderation_users__user_id__unfreeze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/LiftIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response End Freeze V1 Moderation Users  User Id  Unfreeze Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "End Freeze",
     "tags": [
      "moderation"
     ]
@@ -121318,7 +121904,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ExtendIn"
+        "$ref": "#/components/schemas/agora__modules__surveys__router__ExtendIn"
        }
       }
      },

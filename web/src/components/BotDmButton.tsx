@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { bots } from "@/lib/api";
 import { dmUrl } from "@/lib/chatLinks";
+import { ChatLink } from "./chat/ChatLink";
 
 /** Opens (or reuses) a direct-message conversation with a bot through Agora, then links to it in chat.
  * Members cannot start DMs in the chat engine themselves (only Agora's bridge bot can). */
@@ -25,9 +26,7 @@ export function BotDmButton({ botId, botName }: { botId: string; botName: string
 
   if (url) {
     return (
-      <a className="btn btn-sm" href={url} target="_blank" rel="noreferrer" aria-label={`Open chat with ${botName}`}>
-        Open chat
-      </a>
+      <ChatLink className="btn btn-sm" url={url} label={`Open chat with ${botName}`}>Open chat</ChatLink>
     );
   }
   return (

@@ -10,7 +10,7 @@
 #   5. the web app (web/: npm run build && npm start) on http://localhost:$WEB_PORT, mock mode OFF, OIDC to Keycloak
 #   6. web/e2e/mvp.live.mjs: Playwright walks the MVP loop as both members and writes screenshots to $SHOTS
 # Parallel runs: LIVE_WEB_NAME, LIVE_WEB_DB, LIVE_WEB_API_PORT, LIVE_WEB_PORT, LIVE_WEB_STATE, LIVE_WEB_API_ENV, LIVE_WEB_E2E,
-# LIVE_WEB_EXTRA_MOUNT.
+# LIVE_WEB_EXTRA_MOUNT, LIVE_WEB_API_IMAGE.
 # Usage: scripts/live_web.sh            up + e2e, leaves API and web running
 #        scripts/live_web.sh reset      fresh database under the running API (run before repeating the e2e)
 #        scripts/live_web.sh up         only bring up API + web (then open the e2e yourself)
@@ -22,9 +22,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/infra/live-local/compose.yml")
 PY="$ROOT/services/.venv/bin"
+export PYTHONPATH="$ROOT/services${PYTHONPATH:+:$PYTHONPATH}"  # this checkout, also when the venv is shared
 # shellcheck source=lib/portable.sh
 . "$ROOT/scripts/lib/portable.sh"
-NET="${LIVE_LOCAL_NETWORK:-agora-live-local_default}"
+NET="${LIVE_LOCAL_NETWORK:-${COMPOSE_PROJECT_NAME:-agora-live-local}_default}"
 KC="http://localhost:${LIVE_LOCAL_KC_PORT:-58080}"
 Z="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}"
 M="http://localhost:${LIVE_LOCAL_MASTODON_PORT:-58090}"
@@ -131,7 +132,7 @@ up() {
     -e AGORA_MASTODON_OAUTH_CLIENT_ID="$(sed -n 's/^OAUTH_CLIENT_ID=//p' <<<"$app")" \
     -e AGORA_MASTODON_OAUTH_CLIENT_SECRET="$(sed -n 's/^OAUTH_CLIENT_SECRET=//p' <<<"$app")" \
     -e AGORA_FEED_LINK_DONE_URL="$WEB/" \
-    ${EXTRA[@]+"${EXTRA[@]}"} --entrypoint python agora-api:dev -m uvicorn agora.main:app --host 0.0.0.0 --port 8000 >/dev/null
+    ${EXTRA[@]+"${EXTRA[@]}"} --entrypoint python "${LIVE_WEB_API_IMAGE:-agora-api:dev}" -m uvicorn agora.main:app --host 0.0.0.0 --port 8000 >/dev/null
   for _ in $(seq 1 60); do curl -sf "$API/healthz" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf "$API/healthz" >/dev/null || { docker logs "$NAME" | tail -30; exit 1; }
 

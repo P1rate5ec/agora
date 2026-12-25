@@ -27,6 +27,7 @@ from agora.core.notify import notify
 
 from .communities import _row_in, require_admin, role_of
 from .models import QuestionCommunity, QuestionCommunityBan, QuestionCommunityBanHandle
+from .scripts import community_url
 
 log = logging.getLogger(__name__)
 ANON = "Anonymous member"
@@ -60,7 +61,7 @@ def _notify_once_a_day(db: Session, user_id: str, slug: str, reason: str) -> Non
     if mod.allow_action(db, user_id, f"questions.ban_notice.{slug}", 1, 86400):
         notify(db, user_id, "questions.community", f"You can no longer post in a/{slug}",
                reason or "The community's admins banned you from posting there.",
-               {"slug": slug, "url": f"/questions?c={slug}"})
+               {"slug": slug, "url": community_url(slug)})
 
 
 def adopt_legacy(db: Session, slug: str) -> None:

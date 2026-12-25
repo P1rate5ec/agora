@@ -6,6 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
 
+from .stages import CareerStage
+
 
 class Profile(Base, IdMixin, TimestampMixin):
     __tablename__ = "profile_profiles"
@@ -16,7 +18,7 @@ class Profile(Base, IdMixin, TimestampMixin):
     fields: Mapped[list] = mapped_column(JSONType, default=list)
     methods: Mapped[list] = mapped_column(JSONType, default=list)
     topics: Mapped[list] = mapped_column(JSONType, default=list)
-    career_stage: Mapped[str] = mapped_column(String(32), default="")
+    career_stage: Mapped[str] = mapped_column(CareerStage, default="")
     goals: Mapped[list] = mapped_column(JSONType, default=list)
     languages: Mapped[list] = mapped_column(JSONType, default=list)
     timezone: Mapped[str] = mapped_column(String(64), default="")

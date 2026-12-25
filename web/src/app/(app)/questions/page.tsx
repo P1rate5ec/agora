@@ -149,7 +149,7 @@ function Forum() {
       <aside className="q-rail" aria-label="Communities">
         <CommunityRail active={community} onPick={(c) => go({ c: c || null })} />
       </aside>
-      <Fab label="Ask a question" icon="question" href={askHref} className="q-fab" />
+      <Fab label="Ask a question" icon="new" href={askHref} className="q-fab" />
     </div>
   );
 }

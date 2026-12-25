@@ -12,7 +12,7 @@ const panelId = (base: string, id: string) => `${base}-panel-${id}`;
  * in the Tab order. Scrolls sideways when it does not fit (snap, 16px inset, a fading edge where tabs hide) and keeps
  * the selected tab in view; the underline slides to the selected tab. Rules (S2): a screen's primary tabs pass
  * `sticky` and are the FIRST element under the top bar (page actions go to the top bar or an overflow menu; filters
- * below the tabs are <Chips>, not tabs). Labels: short, one or two words; uppercase is applied by CSS. Pair with
+ * below the tabs are <Chips>, not tabs). Labels: short, one or two words, sentence case. Pair with
  * <TabPanel base={...} id={...}>. */
 export function Tabs({ items, value, onChange, label, sticky = false, base: baseProp, className }: {
   items: TabItem[]; value: string; onChange: (id: string) => void; label: string; sticky?: boolean; base?: string; className?: string;
@@ -41,8 +41,10 @@ export function Tabs({ items, value, onChange, label, sticky = false, base: base
     if (typeof ResizeObserver === "undefined" || !list.current) return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(list.current);
+    // A count badge that arrives later widens its tab and moves the ones after it: the underline follows.
+    for (const tab of list.current.querySelectorAll('[role="tab"]')) ro.observe(tab);
     return () => ro.disconnect();
-  }, [measure]);
+  }, [measure, items.length]);
 
   const enabled = items.filter((t) => !t.disabled);
   const onKey = (e: KeyboardEvent) => {

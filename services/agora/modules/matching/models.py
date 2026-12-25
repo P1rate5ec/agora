@@ -20,6 +20,8 @@ class Fingerprint(Base, IdMixin, TimestampMixin):
     vector: Mapped[list[float] | None] = mapped_column(EmbeddingType(get_settings().embedding_dim), nullable=True)
     # Public-only vector (fields a signed-out stranger may see) for free-text people search (audit N4).
     public_vector: Mapped[list[float] | None] = mapped_column(EmbeddingType(get_settings().embedding_dim), nullable=True)
+    # `vector` plus the member's private imports: ranks who the member is shown, never how anyone else sees them.
+    own_vector: Mapped[list[float] | None] = mapped_column(EmbeddingType(get_settings().embedding_dim), nullable=True)
     index_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     fields: Mapped[list] = mapped_column(JSONType, default=list)  # normalised field labels
     methods: Mapped[list] = mapped_column(JSONType, default=list)

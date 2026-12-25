@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { chat, type ChatAccount, type ChatConversation, type ChatOverview } from "@/lib/api/chat";
 import { useApi } from "@/lib/useApi";
 import { config } from "@/lib/config";
+import { conversationKey, openHref } from "@/lib/chatLinks";
 import { ChatPreviewCard, isMuted } from "./ChatPreviewCard";
 import { ChatPrivacyNote } from "./ChatPrivacyNote";
 import { Glyph } from "./Glyph";
@@ -59,10 +60,12 @@ export { MoreIcon };
  * `groupsTab` replaces the plain rows of the Groups tab (the page lists every group there); `directExtra` adds rows
  * under the Direct tab (connections without a conversation yet). `intro` renders right under the tabs (S2: on phones
  * the tabs come first, directly under the top bar). `menu` adds rows to the overflow sheet next to the search field
- * (given a function that closes it). Layout (M6): tabs, then one row with search + overflow, then the meta line
+ * (given a function that closes it). `current` = the key (lib/chatLinks conversationKey) of the conversation open next to
+ * the list, `me` the member's own chat id (it is left out of that key). Layout (M6): tabs, then one row with search + overflow, then the meta line
  * (privacy chip, "Mark all read" on the right, S6), then the first conversation. Muted chats (M9) never count. */
-export function ChatList({ focus, groupsTab, directExtra, intro, menu }: {
-  focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode; menu?: (close: () => void) => ReactNode;
+export function ChatList({ focus, current: openKey, me, onLoaded, groupsTab, directExtra, intro, menu }: {
+  focus?: string | null; current?: string | null; me?: string | null; onLoaded?: (conversations: ChatConversation[]) => void;
+  groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode; menu?: (close: () => void) => ReactNode;
 }) {
   const ov = useApi(() => chat.conversations());
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +93,14 @@ export function ChatList({ focus, groupsTab, directExtra, intro, menu }: {
       ov.reload();
     });
   }
+  // The conversation open next to the list is being read: clear its count, also when the member moved to it in the chat.
+  const beside = openKey ? data?.conversations.find((c) => conversationKey(c.narrow, me) === openKey) : undefined;
+  const loaded = data?.conversations;
+  useEffect(() => { if (loaded) onLoaded?.(loaded); }, [loaded, onLoaded]);
+  useEffect(() => {
+    if (beside && document.visibilityState === "visible") opened(beside);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `opened` is a new function every render
+  }, [beside?.conversation_id, beside?.last_message?.id, beside?.unread]);
   async function readAll() {
     if (!data) return;
     const before: ChatOverview = data;
@@ -119,7 +130,8 @@ export function ChatList({ focus, groupsTab, directExtra, intro, menu }: {
   const current = tab === "muted" && !anyMuted ? "all" : tab;
   const rows = (list: ChatConversation[]) => (
     <ul className="inbox" aria-label="Conversations">
-      {list.map((c) => <li key={c.conversation_id}><ChatPreviewCard c={c} focused={c.conversation_id === focus} onOpen={opened} /></li>)}
+      {list.map((c) => <li key={c.conversation_id}><ChatPreviewCard c={c} focused={c.conversation_id === focus}
+        current={Boolean(openKey) && conversationKey(c.narrow, me) === openKey} onOpen={opened} /></li>)}
     </ul>
   );
   const noMatch = <EmptyState compact glyph="search" title="No conversation matches" text={`Nothing found for “${q.trim()}”.`}
@@ -153,6 +165,7 @@ export function ChatList({ focus, groupsTab, directExtra, intro, menu }: {
         <ActionItem glyph="again" onClick={() => { close(); void ov.reload(); }}>Refresh</ActionItem>
         <ActionItem glyph="open" onClick={() => { close(); window.open(`${config.chatUrl}/#inbox`, "_blank", "noreferrer"); }}
           hint="opens in a new tab">All chats in a new tab</ActionItem>
+        {config.chatEmbed && !openKey && <ActionItem glyph="talk" href={openHref(`${config.chatUrl}/#inbox`)}>All chats in one view</ActionItem>}
       </ActionSheet>
       {error && <p role="alert" className="alert alert-error">{error}</p>}
       {ov.loading && <Skeleton variant="row" count={5} />}

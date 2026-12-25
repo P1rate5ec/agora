@@ -8,7 +8,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 MP="http://localhost:${LIVE_LOCAL_MAILPIT_PORT:-58025}"
 ZEDGE="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}"
-ZC="${ZULIP_CONTAINER:-agora-live-local-zulip-1}"; MC="${MASTODON_CONTAINER:-agora-live-local-mastodon-web-1}"
+ZC="${ZULIP_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"; MC="${MASTODON_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-mastodon-web-1}"
 MEMBER="${CHECK_USER:-brandcheck}"; EMAIL="$MEMBER@agora-test.example"
 
 curl -sf -X DELETE "$MP/api/v1/messages" >/dev/null

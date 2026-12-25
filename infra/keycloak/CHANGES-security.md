@@ -1,90 +1,73 @@
 # Realm changes for account security (recovery codes, two-step sign-in, passkeys, sign-in alerts)
 
-`agora-realm.json` already has these changes for a fresh import. A running server only takes admin-API changes, so apply
-the steps below there. **None of this has been run against a real Keycloak**: written for Keycloak 26.8.2 from the docs
-(recovery codes are fully supported since 26.3, passkeys in the passwordless policy since 26.4). Try it on a copy first.
+`agora-realm.json` has these settings for a fresh import. Keycloak imports the file only once, so a server that already
+runs gets them from two scripts (idempotent; both the test-server and the small-server installer run them, on every
+install and update):
 
-What stays the same: browser flow alias `agora-browser`; identity providers `orcid`, `google`, `apple`; staff (admin,
-moderator) still REQUIRE a passkey/security key or an authenticator app (`agora-staff-*` flows untouched, no recovery
-codes there: a staff member who loses their factor is reset by another admin). Member two-step sign-in stays OPTIONAL: a
-member with nothing configured signs in with a password only (the e2e walks rely on that).
+- `infra/keycloak/apply_signin.py`: the sign-in rules below (steps 1 to 3), read from `agora-realm.json`. `--check` only
+  says what differs. Users, passwords, factors, clients and mail settings are not touched.
+- `infra/deploy/test-server/security-realm.sh`: calls it, then does steps 4 and 5 and the theme, mail and lockout settings.
 
-## 0. Admin session
+```sh
+cd infra && deploy/test-server/security-realm.sh                                  # everything; or only the sign-in rules:
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py --check          # exit 1 when something differs
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py
+```
+
+Checked on real Keycloak 26.8.4 and 26.8.2, on a fresh import and on a realm of the earlier file: `docs/TESTING.md` "Sign-in rules".
+
+## 1. The second step, on every way in
+
+| Way in | Member | Staff (`admin`, `moderator`) |
+|---|---|---|
+| E-mail and password | the second step they have: app, security key, passkey or recovery code | security key or app, always |
+| Saved passkey | nothing more: the passkey is both steps | security key or app as well |
+| Google, Apple, ORCID | as after a password | security key or app, always |
+| Password reset | as after a password, after the mail and before the new password | security key or app, always |
+
+- A reset never removes or replaces a factor. Someone who has none goes on without.
+- A new account sets up an authenticator app at its first sign-in, whichever way in (`CONFIGURE_TOTP` default action), and
+  confirms its e-mail address first when `verifyEmail` is on. An account without any factor is asked at its next sign-in.
+- Staff without a factor do not get in and cannot set one up at sign-in: **set up the factor first, then give the role.** Another
+  admin restores a staff member who lost it (admin console: take the role away, remove the lost credential, let them set
+  up a new one, give the role back).
+- Recovery codes are asked for in order; the page names the number.
+- Wrong codes count towards the same temporary lockout as wrong passwords, during a reset too.
+
+Flows: `agora-browser` (`agora-member-otp`, `agora-staff-mfa-*`), `agora-reset-credentials` (`agora-reset-member-step`,
+`agora-reset-mfa-*`), `agora-post-broker` (`agora-post-broker-member-step`, `agora-post-broker-mfa-*`; every identity
+provider's "Post login flow").
+
+## 2. Pages after sign-in (required actions)
+
+`VERIFY_EMAIL`, `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, `webauthn-register`, `webauthn-register-passwordless`,
+`CONFIGURE_RECOVERY_AUTHN_CODES`. The list in the realm file **replaces** Keycloak's own list, so a page that is missing
+there is never shown, whatever other switch is on (`verifyEmail` needs `VERIFY_EMAIL`). The "Set up" buttons in Settings start
+them with `kc_action`; Keycloak runs the sign-in flow first.
+
+Where e-mail confirmation is on, an existing member whose address was never confirmed is asked to confirm it at the next
+sign-in, so the server has to be able to send mail before the script runs. `small-server/accounts.sh` keeps
+confirmation off while the server only has the mail catcher.
+
+## 3. Authenticator apps, passkeys, session lengths
+
+- Authenticator apps: SHA-1, 6 digits, 30 seconds, which every app supports (some ignore the algorithm in the QR code and
+  then show codes that never match). Apps set up earlier with SHA-256 keep working: the algorithm is stored with each one.
+  The code of the 30 seconds before and after is accepted (`otpPolicyLookAheadWindow` 1); a code works once.
+- Passkeys: "Use a saved passkey" on the sign-in form, user verification required.
+- Sessions: 30 minutes without use and 10 hours at most; with "Keep me signed in" 7 days without use and 30 days at most.
+  Staff rights need a second step from the last 12 hours either way (`core/auth.py`).
+
+Keycloak reads the `otpPolicy*` settings as one group: an update that sends only some of them sets the others to zero.
+Send all of them (`apply_signin.py` does).
+
+## Admin session for the steps below
 
 ```sh
 KC=/opt/keycloak/bin/kcadm.sh
 $KC config credentials --server http://localhost:8080 --realm master --user "$KC_ADMIN_USER" --password "$KC_ADMIN_PASSWORD"
 R=agora
 ```
-
-Raw REST equivalent: get a token from `/realms/master/protocol/openid-connect/token` (admin-cli), then call the
-`/admin/realms/agora/...` paths named below with `Authorization: Bearer <token>`.
-
-## 1. Member two-step subflow: app, security key or recovery code (conditional: only when configured)
-
-The subflow `agora-member-otp` (inside `agora-browser forms`) keeps its three conditions (`conditional-user-configured`,
-not admin, not moderator). Its OTP step changes from REQUIRED to ALTERNATIVE and two ALTERNATIVEs are added.
-`conditional-user-configured` is true when at least one ALTERNATIVE is configured for the user, so members with none
-are never prompted.
-
-```sh
-# list executions (REST: GET /admin/realms/agora/authentication/flows/agora-member-otp/executions)
-$KC get authentication/flows/agora-member-otp/executions -r $R --fields id,providerId,requirement
-
-# OTP form -> ALTERNATIVE (REST: PUT same path, body {"id": "<otp execution id>", "requirement": "ALTERNATIVE"})
-OTP_ID=$($KC get authentication/flows/agora-member-otp/executions -r $R | jq -r '.[]|select(.providerId=="auth-otp-form").id')
-$KC update authentication/flows/agora-member-otp/executions -r $R -b "{\"id\":\"$OTP_ID\",\"requirement\":\"ALTERNATIVE\"}"
-
-# add security key and recovery code steps
-# (REST: POST /admin/realms/agora/authentication/flows/agora-member-otp/executions/execution {"provider": "..."})
-for P in webauthn-authenticator auth-recovery-authn-code-form; do
-  $KC create authentication/flows/agora-member-otp/executions/execution -r $R -s provider=$P
-  ID=$($KC get authentication/flows/agora-member-otp/executions -r $R | jq -r ".[]|select(.providerId==\"$P\").id")
-  $KC update authentication/flows/agora-member-otp/executions -r $R -b "{\"id\":\"$ID\",\"requirement\":\"ALTERNATIVE\"}"
-done
-```
-
-Expected order: conditional-user-configured, not-admin, not-moderator (REQUIRED), then OTP form, WebAuthn
-authenticator, Recovery Authentication Code Form (ALTERNATIVE). Use `.../executions/{id}/raise-priority` if needed.
-
-## 2. Required actions (what the "Set up" buttons start via `kc_action`)
-
-```sh
-# REST: POST /admin/realms/agora/authentication/register-required-action {"providerId": "...", "name": "..."}
-$KC create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless"
-$KC create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes"
-# (a 409 means it is already registered; fine)
-# REST: PUT /admin/realms/agora/authentication/required-actions/<alias> {..., "enabled": true, "defaultAction": false}
-for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do
-  $KC update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=false
-done
-```
-
-Optional (console, Authentication > Required actions > Configure OTP > settings): turn on the switch that also asks for
-recovery codes right after an authenticator app is set up. Its config key was not checked, so it is not scripted here.
-Note: a member who sets up recovery codes but no app or key is asked for a recovery code at each sign-in (the
-conditional sees a configured factor). The web page therefore only offers recovery codes once two-step sign-in is on.
-
-## 3. Passkeys (passwordless WebAuthn policy)
-
-```sh
-# REST: PUT /admin/realms/agora with this partial body
-$KC update realms/$R -b '{
-  "webAuthnPolicyPasswordlessRpEntityName": "Agora",
-  "webAuthnPolicyPasswordlessSignatureAlgorithms": ["ES256", "RS256"],
-  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
-  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
-  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
-  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
-  "webAuthnPolicyPasswordlessPasskeysEnabled": true }'
-```
-
-`webAuthnPolicyPasswordlessPasskeysEnabled` follows the naming of the other policy fields (`WebAuthnPolicy.passkeysEnabled`)
-[UNVERIFIED name; if the PUT ignores it, switch on "Enable Passkeys" in Authentication > Policies > Webauthn Passwordless
-Policy]. With it on, the username/password form offers "Sign in with passkey". Passkeys are not a member second factor
-here (the WebAuthn step in step 1 checks only security keys), so adding a passkey never forces a prompt. Staff signing
-in with a passkey still pass `agora-staff-*` (REQUIRED). Optional later: Keycloak's "Condition - credential" can skip
-member two-step after a passkey sign-in; not added (config keys not checked).
 
 ## 4. Sign-in and credential events (for sign-in alerts)
 
@@ -130,11 +113,12 @@ is broad, so keep the secret only in the API's env. API env: `AGORA_KEYCLOAK_ADM
 
 ## 6. Check
 
-1. Fresh member, password only: signs in with no second prompt.
-2. Member sets up an authenticator app (Settings > Security > Set up): next sign-in asks for the code, with "Try another
-   way" offering a recovery code once codes are set.
-3. Admin and moderator test accounts: still must present passkey/security key or app code.
-4. `GET /v1/security/overview` lists the credentials; a sign-in from a new browser creates a "New sign-in" notification.
+`keycloak/apply_signin.py --check` says 0 differences, and by hand:
+
+1. A new member sets up an authenticator app; the next sign-in asks for its code, with "Try another way" once there are
+   recovery codes or a key. "Forgot password?" asks for the same code after the mail.
+2. Admin and moderator accounts: a security key or app code on every way in.
+3. `GET /v1/security/overview` lists the credentials; a sign-in from a new browser creates a "New sign-in" notification.
 
 ## Browser sign-in only
 
@@ -161,5 +145,5 @@ available but should be left empty.
 
 `CONFIGURE_TOTP` is a default required action (realm JSON and `deploy/test-server/security-realm.sh`): every new
 member sets up an authenticator app at first sign-in, and existing members without one are asked at their next
-sign-in. After that the member subflow asks for the app, a security key or a recovery code. On the test server the
+sign-in. After that every way in asks for the second step (step 1). On the test server the
 automated walk accounts (weblive-*, e2e-*, persona-*) are exempt so the walks can sign in.

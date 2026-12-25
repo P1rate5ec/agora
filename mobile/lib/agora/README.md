@@ -12,7 +12,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | Path | What |
 |---|---|
 | `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check, then the profile steps while the server says `needs_onboarding`, then the shell; Finish and "I'll finish this later" always lead into the app) |
-| `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts Zulip's unmodified `ZulipApp`; tabs are kept alive in an `IndexedStack` |
+| `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts `ZulipApp` without a bottom bar of its own; tabs are kept alive in an `IndexedStack` |
 | `config.dart` | `AgoraConfig.fromEnvironment()` from `--dart-define`s |
 | `theme.dart` | `AgoraBrand`: name and placeholder palette (no store ids or icons changed) |
 | `auth/token_provider.dart` | `TokenProvider`, `DevTokenProvider`, `KeycloakTokenProvider` (refresh grant + code exchange) |
@@ -23,7 +23,8 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `services.dart` | `AgoraServices` (clients) and the `AgoraScope` inherited widget |
 | `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart` (starts from the saved profile, sends only changes) with `age_step.dart` and `invite_step.dart` (invite, closed door and terms, sent with the date of birth), `match_questions.dart`, `recognition.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
-| `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
+| `chat/` | `open_chat.dart` (open one exact chat), `chat_host.dart` (what the chat screens ask of Agora: title, report, block, About), `chat_people.dart` (which member is the person in a chat) |
+| `push/` | `PushService` (device registration, taps -> tab); `push/README.md`: the two notification paths, the values a build needs and the server settings |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
 | `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `oms_screen.dart`/`oms_card.dart`/`oms_helper_screen.dart` (Over My Shoulder: pings, requests, session actions, rating, helper hours, history), `features_hub.dart` (Tools screen: Collision card, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
 | `features/` | `features_client.dart` (overmyshoulder, matching/collision, assists, vault, and the way to the six clients below), `features_hub.dart` (Tools screen, Collision card, Over My Shoulder, AssistsBadge), one `*_api.dart` and its screens for each larger tool (see "The larger tools"), `feature_parts.dart` and `feature_forms.dart` (paged list, panels, tags, form pages they share), `vault_screen.dart` |
@@ -40,7 +41,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | Home | Our `/v1/feed` for everything (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); not connected: `POST /v1/account/feed/link` | `HomeFeedScreen`, `PostThreadScreen`, `ComposePostScreen` |
 | Discover | Our API: suggestion cards (swipe right = save, left = skip, Connect = request with a note, "why you match", shared methods/topics, cross-field badge); Requests sub-tab (accept/decline/withdraw) | `DiscoverScreen`, `RequestsScreen` |
 | Questions | Our `/v1/questions` (`api/questions.dart`, `AgoraClient.questions`): list (search, scope, sort Hot/New/Top/Controversial/Unanswered with time window; community rail from `GET /questions/communities`: own approved ones first, then popular; picking one filters with `c=` and shows its header: name, `a/<slug>`, description, members, Join/Leave, "You are an admin" note with the ban list, expandable rules; `a/<slug>` and rank flair on cards), "Request a community" form (address, name, description, rules, up to 3 fields; Agora staff review every community before it goes live; own pending/rejected requests with staff's note), question page (votes, follow, accepted answer pinned, nested replies that collapse by header or thread line, comment sort, answer/reply boxes, edit/delete/report; with `can.moderate` a community admin menu on the question and each post: Remove/Restore with reason, "Ban from a/<slug>"; only the post id is sent, so anonymous writers stay anonymous), ask form (optional community from joined/run ones with its rules, fields, tags, similar questions while typing). Admins get Manage (`questions_community_manage.dart`); staff approval is web-only. Launch core: not gated by launch features. Pushes `questions.*` open this tab | `QuestionsScreen`, `QuestionDetailScreen`, `AskQuestionScreen`, `RequestCommunityScreen`, `CommunityHeader`, `CommunityBansScreen` (`screens/questions*.dart`) |
-| Chats | Zulip API, via Zulip's own UI | `ZulipApp` (upstream) |
+| Chats | Zulip API, via Zulip's own UI: Inbox, Channels and Direct messages as tabs on top; Search, Combined feed and Menu in the app bar. Hold a message to report it or block its sender | `ZulipApp` (upstream) in `AgoraChatHost` |
 | Notifications | Our `GET /v1/notifications` (server-merged); if it has no Mastodon rows, Mastodon's `GET /api/v1/notifications` is merged client-side | `NotificationsScreen` |
 | Profile | Our API: own profile view/edit; other people's profiles with Block and Report | `ProfileScreen`, `EditProfileScreen` |
 
@@ -170,7 +171,7 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
   decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
-- Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).
+- Store ids are placeholders (see `../../UPSTREAM.md`). App icons and the launch image: `python3 tools/agora-icons.py`.
 - Icons: Agora-owned screens use `widgets/agora_glyph.dart` (Material icons named in `glyphs.dart`, generated from
   `infra/branding/glyphs.json`).
 

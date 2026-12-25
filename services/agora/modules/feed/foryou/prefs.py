@@ -6,7 +6,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest
@@ -14,6 +14,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 
 from ..models import FeedPost, FeedPreference, FeedSignal
+from ..vectors import made_now
 from . import params
 from .scoring import CONTENT_AUDIENCES, Taste
 
@@ -133,7 +134,7 @@ def taste(db: Session, user_id: str, learn_from_activity: bool, p: params.Params
     kinds = EXPLICIT + (ACTIVITY if learn_from_activity else ())
     rows = db.execute(
         select(FeedSignal.kind, FeedSignal.author_user_id, FeedPost.embedding, FeedPost.visibility)
-        .join(FeedPost, FeedPost.status_id == FeedSignal.status_id, isouter=True)
+        .join(FeedPost, and_(FeedPost.status_id == FeedSignal.status_id, made_now(FeedPost)), isouter=True)
         .where(FeedSignal.user_id == user_id, FeedSignal.kind.in_(kinds), FeedSignal.created_at >= cutoff)
         .order_by(FeedSignal.created_at.desc(), FeedSignal.id.desc()).limit(p.signal_window * len(kinds))).all()
     out = Taste(more=[], less=[])

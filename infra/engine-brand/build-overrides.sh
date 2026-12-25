@@ -9,7 +9,7 @@
 # Usage: build-overrides.sh [zulip-container] [mastodon-container]   (defaults: the live-local harness containers)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ZC="${1:-agora-live-local-zulip-1}"; MC="${2:-agora-live-local-mastodon-web-1}"
+ZC="${1:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"; MC="${2:-${COMPOSE_PROJECT_NAME:-agora-live-local}-mastodon-web-1}"
 ZD=/home/zulip/deployments/current
 
 # Chat engine. The emails dir is copied from a path that is NOT overridden (the image copy under deployments/<id>):

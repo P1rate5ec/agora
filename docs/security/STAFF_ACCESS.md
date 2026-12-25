@@ -40,8 +40,8 @@ the resource type, whether a reason was given, and whether it was break-glass. D
 staff member it was (protects staff from targeted harassment, the standard for trust-and-safety teams) and do **not**
 see the free-text reason (it often names the reporter, and showing it to the reported member would enable retaliation).
 Staff identity and reason are kept for internal oversight in `GET /v1/staffaudit/log` (admins; reading it is logged).
-Known gap: entries appear immediately, so a member under investigation can see "moderator viewed your data". A
-hold-until-case-closed delay is a possible follow-up; today we prefer transparency.
+Entries appear immediately, with one exception: keeping or opening an evidence copy for a serious report (and a second
+person's approval to open it) appears once that copy has expired (`moderation/README.md` "Kept evidence").
 
 **Transparency report** (`GET /v1/staffaudit/transparency`, public): total accesses, counts per month and action,
 break-glass requests per month and status, and whether the two-person rule is on. No ids, names or reasons.

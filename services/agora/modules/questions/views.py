@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from . import ranking, shadow
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
-from .rules import Viewer, author_card, may_reach
+from .rules import Viewer, anonymous_standing, author_card, may_reach
 
 EXCERPT = 240
 COMMENT_SORTS = ("best", "top", "new", "old", "controversial")
@@ -191,6 +191,7 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
     out.update({
         "body": q.body, "accepted_post_id": q.accepted_post_id, "answers": answers,
         "replies": replies, "comment_sort": sort,
+        "reply_anonymous": anonymous_standing(db, q, v.user_id),  # the viewer's own; how a new post goes out unless told
         "can": {"answer": writable, "reply": writable, "edit": mine and q.status in ("open", "closed"),
                 "close": mine and q.status in ("open", "closed"), "delete": mine and q.status != "deleted",
                 "vote": not mine and q.status in ("open", "closed"), "accept": mine and q.status in ("open", "closed"),

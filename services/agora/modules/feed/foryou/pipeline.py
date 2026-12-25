@@ -26,6 +26,7 @@ from agora.core.models import Group, GroupMember, User
 from .. import service
 from ..models import FeedPost
 from ..ranking import parse_time
+from ..vectors import made_now
 from . import explain, prefs
 from .params import DEFAULT, Params
 from .scoring import CONTENT_AUDIENCES, Candidate, Taste, pick, score
@@ -192,7 +193,8 @@ def gather(db: Session, v: Viewer, now: datetime, p: Params) -> dict[str, Candid
     if v.taste.interest is not None:
         from agora.core.db import nearest
 
-        for row, _sim in nearest(db, FeedPost, FeedPost.embedding, v.taste.interest, k=p.similar_k, where=public):
+        for row, _sim in nearest(db, FeedPost, FeedPost.embedding, v.taste.interest, k=p.similar_k,
+                               where=(*public, made_now(FeedPost))):
             add(_index_stub(row), "similar", False)
     # 4. circle: public posts by connections and group-mates.
     circle = (v.connections | v.group_mates) - v.blocked - v.muted
@@ -345,7 +347,7 @@ def _embeddings(db: Session, v: Viewer, kept: list[Candidate], p: Params) -> Non
     if not want:
         return
     stored = {r.status_id: r.embedding for r in db.execute(select(FeedPost).where(
-        FeedPost.status_id.in_([c.sid for c in want]), FeedPost.visibility.in_(CONTENT_AUDIENCES))).scalars().all()}
+        FeedPost.status_id.in_([c.sid for c in want]), FeedPost.visibility.in_(CONTENT_AUDIENCES), made_now(FeedPost))).scalars().all()}
     budget = p.embed_budget
     for c in want:
         emb = stored.get(c.sid)

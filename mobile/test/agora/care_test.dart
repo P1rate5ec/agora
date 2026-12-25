@@ -315,6 +315,22 @@ void main() {
       check(calls(fake)).contains('GET /v1/profile/u5');
     });
 
+    testWidgets('two Chinese, Japanese or Korean characters are a whole word and search', (tester) async {
+      final fake = FakeBackend()..on('GET /v1/search', {'results': <Object>[]});
+      await tester.pumpWidget(host(fake.services(), const SearchScreen()));
+      for (final short in ['生', 'fu', '生 ']) {
+        await tester.enterText(find.byKey(const Key('search-box')), short);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      check(fake.requests).isEmpty();
+      for (final word in ['生態', 'かい', '생태', '\u{20000}\u{20001}']) {
+        await tester.enterText(find.byKey(const Key('search-box')), word);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        check(fake.last('GET /v1/search').url.queryParameters['q']).equals(word);
+      }
+    });
+
     testWidgets('too many searches: the server\'s plain sentence, with a retry', (tester) async {
       final fake = FakeBackend()
         ..on('GET /v1/search', http.Response(

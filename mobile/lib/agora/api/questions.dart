@@ -122,12 +122,13 @@ class QuestionsClient {
   Future<QuestionFull> close(String id, {required bool on}) async =>
     QuestionFull.fromJson(obj(await http.post('$_p/${_id(id)}/close', body: {'on': on})));
 
-  /// Answer (top level) or reply (with [parentId]). Returns the whole page; `postId` is the new post.
+  /// Answer (top level) or reply (with [parentId]). Returns the whole page; `postId` is the new post. A null
+  /// [anonymous] is left out, and the server keeps them anonymous if they already are on this thread.
   Future<QuestionFull> write(String questionId, String body, {String? parentId,
-      bool anonymous = false}) async =>
+      bool? anonymous}) async =>
     QuestionFull.fromJson(obj(await http.post('$_p/${_id(questionId)}/posts', body: {
       'body': body, 'parent_id': ?parentId,
-      'kind': parentId == null ? 'answer' : 'reply', 'anonymous': anonymous,
+      'kind': parentId == null ? 'answer' : 'reply', 'anonymous': ?anonymous,
     })));
 
   Future<QuestionFull> editPost(String postId, String body) async =>

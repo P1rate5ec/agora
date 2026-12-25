@@ -12,7 +12,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 url="${ZULIP_URL:-http://localhost:58100}"; host="${ZULIP_HOST-chat.localhost}"  # empty = no Host override (production URL)
 name="${AGORA_NAME:-Agora}"; desc="${AGORA_DESCRIPTION:-Agora}"
 if [ -z "${ZULIP_API_KEY:-}" ]; then
-  ctr="${ZULIP_CONTAINER:-agora-live-local-zulip-1}"
+  ctr="${ZULIP_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"
   out="$(docker exec "$ctr" sudo -u zulip /home/zulip/deployments/current/manage.py shell -c '
 from zerver.models import UserProfile, Realm
 r = Realm.objects.get(string_id="")

@@ -22,6 +22,7 @@ import { launchMock } from "./launch";
 import { ifwevanishMock, resetIfwevanish } from "./ifwevanish";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
+import { resetStaffSafety, staffSafetyMock } from "./staffsafety";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { resetWorkspaces, workspacesMock } from "./workspaces";
 import { ftlabsMock, resetFtlabs } from "./ftlabs";
@@ -86,10 +87,10 @@ import { cleantitleMock, resetCleantitle } from "./cleantitle";
 import { resetSeals, sealsMock } from "./seals";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
-/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+/** The fixture world; `?mock=new` and `?mock=firstday` (see ./onboarding) start as a brand-new member and survive reloads. */
 function initDb(): Fixtures {
   if (!ob.newMemberScenario()) return makeFixtures();
-  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+  return ob.loadSaved<Fixtures>() ?? (ob.firstDayScenario() ? ob.asFirstDay(makeFixtures()) : ob.asNewMember(makeFixtures()));
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
@@ -125,6 +126,7 @@ export function resetMock(): void {
   resetPassport();
   resetRulebooks();
   resetStaffops();
+  resetStaffSafety();
   resetStaffqueues();
   resetWorkspaces();
   resetFtlabs();
@@ -303,8 +305,11 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
     if (db.blocks.includes(b.to_user_id)) throw new MockError(403, "blocked");
-    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note,
-      proposed_time: null, status: "pending", created_at: new Date().toISOString() };
+    // The server's waiting period: asking again after a no, or after taking the request back.
+    if (db.requests.some((r) => r.from_user_id === me() && r.to_user_id === b.to_user_id && ["declined", "withdrawn"].includes(r.status)))
+      throw new MockError(429, "You can ask again on 4 January 2027.");
+    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note, proposed_time: (b as { proposed_time?: string }).proposed_time ?? null,
+      status: "pending", created_at: new Date().toISOString() };
     db.requests = [...db.requests, r];
     return r;
   }],
@@ -525,7 +530,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
+  for (const special of [launchMock, staffSafetyMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
     const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);

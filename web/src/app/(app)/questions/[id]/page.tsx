@@ -53,7 +53,7 @@ function QuestionSkeleton() {
   );
 }
 
-type Sheet = { kind: "answer" } | { kind: "reply"; post: Post } | { kind: "edit"; post: Post } | { kind: "more"; post: Post | null };
+type Sheet = { kind: "answer"; anonymous?: boolean } | { kind: "reply"; post: Post; anonymous?: boolean } | { kind: "edit"; post: Post } | { kind: "more"; post: Post | null };
 
 function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: CommentSort; onSort: (s: CommentSort) => void }) {
   const router = useRouter();
@@ -94,7 +94,8 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
       setPending((p) => p.filter((x) => x.id !== tmp.id));
       restoreDraft(draftKey, body);
       setSheetErr(errText(e, "That did not post. Try again."));
-      setSheet(parent ? { kind: "reply", post: parent } : { kind: "answer" });
+      // Reopen with the choice they made: a retry must not go out under a name they had switched off.
+      setSheet(parent ? { kind: "reply", post: parent, anonymous } : { kind: "answer", anonymous });
     }
   }
 
@@ -197,11 +198,13 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
 
       <ComposerSheet open={sheet?.kind === "answer"} onClose={() => setSheet(null)} title="Your answer" draftKey={`answer:${q.id}`}
         error={sheetErr} placeholder="Write an answer" submitLabel="Post answer" maxLength={10000} allowAnonymous
+        standing={q.reply_anonymous} anonymous={(sheet?.kind === "answer" ? sheet.anonymous : undefined) ?? !!q.reply_anonymous}
         onSubmit={(body, anon) => post(body, anon, null)} />
       {sheet?.kind === "reply" && (
         <ComposerSheet open onClose={() => setSheet(null)} title="Reply" draftKey={`reply:${sheet.post.id}`} error={sheetErr}
           description={excerpt(sheet.post.body)}
           placeholder={`Reply to this ${sheet.post.kind === "answer" ? "answer" : "reply"}`} submitLabel="Reply" maxLength={2000} allowAnonymous
+          standing={q.reply_anonymous} anonymous={sheet.anonymous ?? !!q.reply_anonymous}
           onSubmit={(body, anon) => post(body, anon, sheet.post)} />
       )}
       {sheet?.kind === "edit" && (

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -198,7 +199,8 @@ async def upload_media(file: UploadFile = File(...), alt: str = Form(""), db: Se
     """Attach a photo: JPEG/PNG/WebP/GIF up to 8 MB, ALT text required. All metadata (location, camera, names) is
     removed before the photo leaves Agora. Returns {id, url, preview_url, description, processing}."""
     data = await file.read(media_mod.MAX_BYTES + 1)
-    return interactions.upload_photo(db, _me(db, p), data, alt)
+    # Decoding, the known-image check and the engine call all block: never on the event loop.
+    return await run_in_threadpool(interactions.upload_photo, db, _me(db, p), data, alt)
 
 
 class SummaryIn(BaseModel):

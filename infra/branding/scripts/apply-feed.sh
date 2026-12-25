@@ -4,7 +4,7 @@
 # Usage: apply-feed.sh [container]   (default: agora-live-local-mastodon-web-1; for prod: `docker compose exec mastodon-web`)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-c="${1:-agora-live-local-mastodon-web-1}"
+c="${1:-${COMPOSE_PROJECT_NAME:-agora-live-local}-mastodon-web-1}"
 sx="docker exec -i $c"
 $sx mkdir -p /tmp/agora-branding
 docker cp "$here/assets/agora-icon-square-1024.png" "$c:/tmp/agora-branding/icon.png"   # square: the engine derives touch icons from it (no transparent corners)

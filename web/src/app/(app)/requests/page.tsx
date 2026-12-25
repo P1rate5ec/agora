@@ -64,7 +64,8 @@ export default function RequestsPage() {
   const pending = (d: ConnectRequest[] | undefined) => visible(d).filter((r) => r.status === "pending").length;
   // A call already shown under its accepted request card is not listed twice.
   const onCards = new Set([...(incoming.data ?? []), ...(outgoing.data ?? [])].map((r) => r.interview?.id).filter(Boolean));
-  const introCalls = (calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url && !onCards.has(iv.id));
+  const introCalls = (calls.data ?? []).filter((iv) => iv.kind === "pair" && (iv.jitsi_url || iv.conversation_id) && !onCards.has(iv.id));
+  const introLabel = introCalls.some((iv) => iv.jitsi_url) ? "Intro calls" : "Intro chats";
   const refresh = async () => { incoming.reload(); outgoing.reload(); connections.reload(); calls.reload(); };
 
   const list = (state: ApiState<ConnectRequest[]>, box: "incoming" | "outgoing", empty: React.ReactNode) => (
@@ -89,10 +90,10 @@ export default function RequestsPage() {
         <div className="rq-page">
           {introCalls.length > 0 && (
             <section aria-labelledby="rq-calls-h" className="rq-calls">
-              <SectionHeading glyph="talk" id="rq-calls-h">Intro calls</SectionHeading>
+              <SectionHeading glyph="talk" id="rq-calls-h">{introLabel}</SectionHeading>
               {introCalls.map((iv) => (
                 <div key={iv.id} className="rq-card">
-                  <strong>{iv.other_display_name ?? "Intro call"}</strong>
+                  <strong>{iv.other_display_name ?? "Someone"}</strong>
                   <InterviewBox iv={iv} />
                 </div>
               ))}

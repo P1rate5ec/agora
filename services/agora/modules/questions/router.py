@@ -43,7 +43,8 @@ class PostIn(BaseModel):
     body: str = Field(min_length=1, max_length=10000)
     parent_id: str | None = Field(default=None, max_length=64)
     kind: Literal["answer", "reply"] = "answer"
-    anonymous: bool = False
+    # Left out: anonymous if this member asked the question anonymously or already posted in the thread that way.
+    anonymous: bool | None = None
 
 
 class EditPostIn(BaseModel):

@@ -34,7 +34,7 @@ replace `logo/`, regenerate `assets/`, and update the `--agora-mark` data URI in
 - Feed: `scripts/apply-feed.sh` (harness container `agora-live-local-mastodon-web-1`; production: pass the `mastodon-web` container). Re-run after any change to the css, tokens or assets; the css is served as `/css/custom-<hash>.css`. Needs `python3` on the host (token pinning).
 - Feed fonts (proxy-level, **not an engine change**): the edge in front of Mastodon must serve `infra/branding/fonts/` at `/agora-brand/fonts/`. nginx: mount it read-only at `/srv/agora-brand/fonts` and `include edge/mastodon-brand.conf` in the server block. Production Caddy (`social.{$DOMAIN}`), proposed, not applied: mount `./branding/fonts:/srv/agora-brand/fonts:ro` into the `caddy` service and add, above the `reverse_proxy` lines, `handle_path /agora-brand/fonts/* { root * /srv/agora-brand/fonts; header Cache-Control "public, max-age=2592000"; file_server }` (stock Caddy, no module needed). Without it the feed falls back to the system monospace font; nothing breaks.
 - Chat settings: `scripts/apply-chat.sh` (reads the owner's key from the harness container; in production export `ZULIP_URL`, `ZULIP_EMAIL`, `ZULIP_API_KEY`).
-- Chat edge (proxy-level, **not an engine change**): run `scripts/build-edge.sh` (re-run after any css/token change; nginx needs no reload for css, only for `zulip-brand.conf` changes), mount `dist-chat/` read-only at `/srv/agora-brand` in the proxy that fronts Zulip, `include` `edge/zulip-brand.conf` inside that server block, and add `proxy_set_header Accept-Encoding "";` to its `location /` (nginx does not inherit `proxy_set_header` into a location that sets its own; sub_filter needs uncompressed responses). The harness edge file is `infra/live-local/zulip/nginx.conf`; it is not changed by this lane.
+- Chat edge (proxy-level, **not an engine change**): run `scripts/build-edge.sh` (re-run after any css/token change; nginx needs no reload for css, only for `zulip-brand.conf` changes), mount `dist-chat/` read-only at `/srv/agora-brand` in the proxy that fronts Zulip, `include` `edge/zulip-brand.conf` inside that server block, and add `proxy_set_header Accept-Encoding "";` to its `location /` (nginx does not inherit `proxy_set_header` into a location that sets its own; sub_filter needs uncompressed responses). The harness edge file is `infra/live-local/zulip/nginx.conf.template`; it is not changed by this lane.
 - Production Caddy (`infra/caddy/Caddyfile`, `chat.{$DOMAIN}`): stock Caddy cannot rewrite response bodies (it needs the third-party `replace-response` module). Proposal: keep Caddy for TLS and point `chat.{$DOMAIN}` at a small nginx container that carries `edge/zulip-brand.conf` and proxies to `zulip:80`. Proposed only; the Caddyfile is untouched.
 
 ## Agora Dusk theme (2026-12-06)
@@ -88,7 +88,7 @@ Both engines emit absolute `https://localhost/...` (Mastodon) and `https://chat.
 
 Status key: **applied** (seen in the harness), **proposed** (written, not applied), **gap** (not coverable by config).
 
-### Feed engine (Mastodon 4.7.3)
+### Feed engine (Mastodon 4.7)
 
 | place | how covered | status |
 |---|---|---|

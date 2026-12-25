@@ -8,6 +8,7 @@ import '../widgets/loader.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/errors.dart';
 import '../widgets/parts.dart';
+import 'connect_dialog.dart';
 import 'match_questions.dart';
 import 'profile.dart';
 
@@ -75,14 +76,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0); // the next card, from its top
   }
 
-  Future<void> _act(MatchSuggestion card, Future<void> Function() call, String done) async {
+  Future<void> _act(MatchSuggestion card, Future<void> Function() call, String done,
+      {void Function(BuildContext, Object) failed = showAgoraError}) async {
     _pop(card);
     try {
       await call();
       if (mounted) showAgoraSnack(context, done);
     } catch (e) {
       if (!mounted) return;
-      showAgoraError(context, e);
+      failed(context, e);
       setState(() => _cards = [card, ...?_cards]);
     }
   }
@@ -94,11 +96,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     _act(c, () => _api.saveSuggestion(c.userId), 'Saved ${c.displayName}');
 
   Future<void> connect(MatchSuggestion c) async {
-    final note = await showDialog<String>(context: context,
+    final draft = await showDialog<ConnectDraft>(context: context,
       builder: (_) => ConnectNoteDialog(name: c.displayName));
-    if (note == null || !mounted) return;
-    await _act(c, () => _api.sendRequest(c.userId, note: note),
-      'Request sent to ${c.displayName}');
+    if (draft == null || !mounted) return;
+    await _act(c, () => _api.sendRequest(c.userId, note: draft.note, proposedTime: draft.time),
+      'Request sent to ${c.displayName}', failed: showSendRequestError);
   }
 
   @override
@@ -232,38 +234,4 @@ class _SwipeHint extends StatelessWidget {
     alignment: left ? Alignment.centerLeft : Alignment.centerRight,
     padding: const EdgeInsets.symmetric(horizontal: 24),
     child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 40), Text(label)]));
-}
-
-/// Asks for the short note that goes with a connect request (max 600 chars,
-/// matching requests/router.py RequestIn).
-class ConnectNoteDialog extends StatefulWidget {
-  const ConnectNoteDialog({super.key, required this.name});
-
-  final String name;
-
-  @override
-  State<ConnectNoteDialog> createState() => _ConnectNoteDialogState();
-}
-
-class _ConnectNoteDialogState extends State<ConnectNoteDialog> {
-  final _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Connect with ${widget.name}'),
-    content: TextField(key: const Key('connect-note'), controller: _ctrl,
-      maxLength: 600, maxLines: 4,
-      decoration: const InputDecoration(hintText: 'A short note: why connect?')),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(key: const Key('connect-send'),
-        onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
-        child: const Text('Send request')),
-    ]);
 }

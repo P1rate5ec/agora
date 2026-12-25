@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-REDIRECT = "http://localhost:3000/callback"
+REDIRECT = "https://app.localhost/callback"  # what the realm registers for agora-web; never opened, only its ?code= is read
 
 
 def admin_token(base: str, user: str = "admin", password: str = "admin-test-only") -> str:
@@ -21,7 +21,10 @@ def admin_token(base: str, user: str = "admin", password: str = "admin-test-only
 
 
 def create_user(base: str, realm: str, username: str, password: str, email: str, first: str = "Test",
-                last: str = "Person") -> str:
+                last: str = "Person", *, member: bool = False) -> str:
+    """A person who can sign in with the password alone. The realm asks every new account to set up a second step; these
+    throwaway accounts skip that screen (as in scripts/live_web.sh), the realm's own rule stays on. `member=True` also
+    grants the role the chat and feed engines ask for, which Agora itself grants when it admits a member."""
     tok = admin_token(base)
     h = {"Authorization": f"Bearer {tok}"}
     body = {"username": username, "email": email, "emailVerified": True, "enabled": True, "firstName": first,
@@ -29,7 +32,12 @@ def create_user(base: str, realm: str, username: str, password: str, email: str,
     r = httpx.post(f"{base}/admin/realms/{realm}/users", json=body, headers=h)
     assert r.status_code in (201, 409), r.text
     found = httpx.get(f"{base}/admin/realms/{realm}/users", params={"username": username, "exact": "true"}, headers=h)
-    return found.json()[0]["id"]
+    uid = found.json()[0]["id"]
+    httpx.put(f"{base}/admin/realms/{realm}/users/{uid}", json={"requiredActions": []}, headers=h).raise_for_status()
+    if member:
+        role = httpx.get(f"{base}/admin/realms/{realm}/roles/agora-member", headers=h).raise_for_status().json()
+        httpx.post(f"{base}/admin/realms/{realm}/users/{uid}/role-mappings/realm", json=[role], headers=h).raise_for_status()
+    return uid
 
 
 def _cookies(resp: httpx.Response, jar: dict[str, str]) -> dict[str, str]:

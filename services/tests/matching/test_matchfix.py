@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agora.modules.matching import api, ranking, service
+from agora.modules.matching import api, ranking, service, textsim
 from agora.modules.matching.fingerprint import get_fingerprint
 from tests.matching.fixtures import BIOLOGIST, PHYSICIST
 
@@ -132,13 +132,13 @@ def test_widening_is_bounded(db, make_user, world, monkeypatch):
     viewer, _far = _crowd(db, make_user, world, n=12)
     monkeypatch.setattr(service, "MAX_POOL", 8)
     calls: list[int] = []
-    real = service.nearest
+    real = textsim.nearest
 
     def counting(*args, **kw):
         calls.append(kw["k"])
         return real(*args, **kw)
 
-    monkeypatch.setattr(service, "nearest", counting)
+    monkeypatch.setattr(textsim, "nearest", counting)
     assert service.suggestions(db, viewer.id, limit=1) == []  # the eligible person is beyond the cap
     assert sum(calls) <= 8
 
@@ -146,7 +146,7 @@ def test_widening_is_bounded(db, make_user, world, monkeypatch):
 def test_no_extra_query_when_first_pool_suffices(db, make_user, world, monkeypatch):
     viewer, far = _crowd(db, make_user, world, n=2)
     calls: list[int] = []
-    real = service.nearest
-    monkeypatch.setattr(service, "nearest", lambda *a, **kw: calls.append(kw["k"]) or real(*a, **kw))
+    real = textsim.nearest
+    monkeypatch.setattr(textsim, "nearest", lambda *a, **kw: calls.append(kw["k"]) or real(*a, **kw))
     assert [i["user_id"] for i in service.suggestions(db, viewer.id, limit=1)] == [far.id]
     assert len(calls) == 1

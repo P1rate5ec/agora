@@ -5,7 +5,6 @@ from agora.modules.matching import deps, service
 def test_missing_modules_give_safe_fallbacks(db, monkeypatch):
     monkeypatch.setattr(deps, "_api", lambda name: None)
     assert deps.get_profile(db, "x") is None
-    assert deps.profile_text(db, "x") == ""
     assert deps.visible_profile(db, "x", "y") is None
     assert deps.works_for(db, "x") == []
     assert deps.blocked_ids(db, "x") == set()

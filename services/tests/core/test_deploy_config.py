@@ -69,15 +69,41 @@ def test_test_server_variables_reach_api_and_worker():
 
 def test_connect_your_ai_and_module_keys_reach_api_and_worker():
     bridges = _service_env((INFRA / "docker-compose.yml").read_text(), "agora-bridges")
-    for name, default in (("AGORA_MCP_PUBLIC_URL", "${PUBLIC_SCHEME}://api.${DOMAIN}/mcp"),
-                          ("AGORA_OAUTH_ISSUER", "${PUBLIC_SCHEME}://api.${DOMAIN}"),
-                          ("AGORA_WEB_URL", "${PUBLIC_SCHEME}://app.${DOMAIN}"), ("AGORA_MCP_ALLOWED_ORIGINS", ""),
+    for name, default in (("AGORA_MCP_PUBLIC_URL", "${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}api.${DOMAIN}/mcp"),
+                          ("AGORA_OAUTH_ISSUER", "${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}api.${DOMAIN}"),
+                          ("AGORA_WEB_URL", "${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}"), ("AGORA_MCP_ALLOWED_ORIGINS", ""),
                           ("AGORA_OUTSIDEEAR_KEY", ""), ("AGORA_SKILL_SIGNING_KEY", "")):
         assert f"\n  {name}: ${{{name}:-{default}}}\n" in bridges + "\n", name
     # one place to set the keys: infra/.env (`environment:` would win over these files)
     for f in ("api", "worker"):
         text = (INFRA / "env" / f"{f}-transitional.env.example").read_text()
         assert not re.search(r"^AGORA_(OUTSIDEEAR|SKILL_SIGNING)_KEY=", text, re.MULTILINE), f
+
+
+MODERATION_DEFAULTS = {
+    "AGORA_STAFF_FREEZE": "off", "AGORA_STAFF_FREEZE_HOURS": "72", "AGORA_STAFF_FREEZE_PER_DAY": "5",
+    "AGORA_STAFF_FREEZE_ALL_PER_DAY": "20", "AGORA_STAFF_FREEZE_REPEAT_DAYS": "7", "AGORA_EVIDENCE_HOLD": "off",
+    "AGORA_EVIDENCE_DAYS": "30", "AGORA_EVIDENCE_REASONS": "minor,violence", "AGORA_IMAGE_SCAN": "off",
+    "AGORA_IMAGE_SCAN_ON_ERROR": "hold", "AGORA_ARACHNID_USERNAME": "", "AGORA_ARACHNID_PASSWORD": ""}
+
+
+def test_moderation_and_video_settings_reach_api_and_worker_with_safe_defaults():
+    from agora.modules.moderation import settings
+
+    source = Path(settings.__file__).read_text()
+    assert set(re.findall(r'"(AGORA_[A-Z_]+)"', source)) == set(MODERATION_DEFAULTS)  # a new setting is wired too
+    bridges = _service_env((INFRA / "docker-compose.yml").read_text(), "agora-bridges")
+    example = (INFRA / ".env.example").read_text()
+    for name, default in {**MODERATION_DEFAULTS, "AGORA_VIDEO_CALLS": "1"}.items():
+        assert f"  {name}: ${{{name}:-{default}}}" in bridges.splitlines(), name
+        assert re.search(rf"^{name}={re.escape(default)}$", example, re.MULTILINE), name
+
+
+def test_the_small_server_offers_no_video_calls():
+    small = (INFRA / "deploy" / "small-server" / "compose.small.yml").read_text()
+    for service in ("api", "worker"):
+        block = re.search(rf"^  {service}:\n(?:    .*\n|\s*#.*\n)+", small, re.MULTILINE)
+        assert block and re.search(r'^      AGORA_VIDEO_CALLS: "0"', block.group(0), re.MULTILINE), service
 
 
 def test_chat_provisioner_is_made_an_organization_owner():

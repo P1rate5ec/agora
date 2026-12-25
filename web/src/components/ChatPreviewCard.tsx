@@ -3,6 +3,7 @@ import { formatAbsolute, formatDate } from "@/lib/format";
 import Link from "next/link";
 import type { ChatConversation } from "@/lib/api/chat";
 import { narrowUrl } from "@/lib/chatLinks";
+import { ChatLink } from "./chat/ChatLink";
 import { Avatar } from "./kit";
 import { Glyph } from "./Glyph";
 import "@/styles/chats.css";
@@ -34,11 +35,11 @@ function detailsHref(c: ChatConversation): { href: string; label: string } | nul
 }
 
 /** One conversation as an inbox row: avatar (a tile for groups), name, last-message preview, short time, unread badge.
- * The whole row opens the exact conversation in the chat app (a separate, Agora-themed web app reached by URL; it opens
- * in a new tab, so Agora stays open in this one); opening it marks it read (`onOpen`), so the badge stays cleared after
+ * The whole row opens the exact conversation (ChatLink: inside Agora, or in a new tab where that is switched off);
+ * `current` marks the one that is open next to the list. Opening it marks it read (`onOpen`), so the badge stays cleared after
  * a reload or from another screen. The avatar leads to the group page or the person's profile. While the chat is not
  * ready (being set up, failed) the row opens those details instead. */
-export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; focused?: boolean; onOpen: (c: ChatConversation) => void }) {
+export function ChatPreviewCard({ c, focused, current, onOpen }: { c: ChatConversation; focused?: boolean; current?: boolean; onOpen: (c: ChatConversation) => void }) {
   const last = c.last_message;
   const titleId = `conv-${c.conversation_id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const ready = c.membership === "member";
@@ -49,7 +50,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
     kind={c.kind === "group" ? "group" : "person"} />;
   return (
     <article className={`inbox-row${c.unread ? " unread" : ""}${muted ? " is-muted" : ""}`} aria-labelledby={titleId}
-      data-conversation={c.conversation_id} data-focused={focused ? "true" : undefined} tabIndex={focused ? -1 : undefined}>
+      data-conversation={c.conversation_id} data-focused={focused ? "true" : undefined} data-current={current || undefined} tabIndex={focused ? -1 : undefined}>
       {details ? <Link className="inbox-av" href={details.href}>{avatar}<span className="sr-only">{details.label}</span></Link> : <span className="inbox-av">{avatar}</span>}
       <div className="inbox-main">
         <div className="inbox-top">
@@ -75,14 +76,14 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
         </div>
         {ready && last?.topic && c.latest_narrow && (
           <p className="inbox-sub">
-            in <a href={narrowUrl(c.latest_narrow, c.latest_url)} target="_blank" rel="noreferrer" onClick={() => onOpen(c)}>{last.topic}</a>
+            in <ChatLink url={narrowUrl(c.latest_narrow, c.latest_url)} newTab={null} onClick={() => onOpen(c)}>{last.topic}</ChatLink>
           </p>
         )}
       </div>
       {ready ? (
-        <a className="inbox-hit" href={narrowUrl(c.narrow, c.url)} target="_blank" rel="noreferrer" onClick={() => onOpen(c)}>
-          <span className="sr-only">Open conversation: {c.title} (opens in a new tab)</span>
-        </a>
+        <ChatLink className="inbox-hit" url={narrowUrl(c.narrow, c.url)} current={current} onClick={() => onOpen(c)}>
+          <span className="sr-only">Open conversation: {c.title}</span>
+        </ChatLink>
       ) : details && (
         <Link className="inbox-hit" href={details.href} tabIndex={-1} aria-hidden="true" />
       )}

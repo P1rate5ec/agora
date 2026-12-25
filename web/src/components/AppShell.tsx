@@ -31,7 +31,7 @@ import { NotAvailable } from "./NotAvailable";
 import { FeedReconnectPrompt } from "./FeedLink";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled, moduleForPath } from "@/lib/release";
-import { isEditorRoute, widthFor } from "@/lib/layout";
+import { isEditorRoute, isFillRoute, widthFor } from "@/lib/layout";
 
 /** Phone top-bar title of a screen outside the navigation (else the app name). */
 function otherTitle(t: T, pathname: string): string {
@@ -115,7 +115,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TopBarTitleProvider>
-    <div className={drawer ? "shell drawer-open" : "shell"} data-booting={booting || undefined} data-editor={isEditorRoute(pathname) || undefined}>
+    <div className={drawer ? "shell drawer-open" : "shell"} data-booting={booting || undefined} data-editor={isEditorRoute(pathname) || undefined}
+      data-fill={isFillRoute(pathname) || undefined}>
       {/* In a landmark so axe's "region" rule holds (the search link leaves the page when the top bar has no box). */}
       <nav aria-label={t("shell.skipNav")} className="skip-nav">
         <a href="#content" className="skip-link">{t("shell.skip")}</a>
@@ -143,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div id="content" className="content" tabIndex={-1} data-width={widthFor(pathname)}>
           {me.data && <TermsNotice terms={me.data.terms} onAccepted={me.reload} />}
-          <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />
+          <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} pathname={pathname} />
           <PageFade routeKey={pathname}>{content}</PageFade>
         </div>
       </main>

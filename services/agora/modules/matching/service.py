@@ -8,14 +8,13 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.db import nearest
 from agora.core.embeddings import embed_one, tokenize
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import answers, crossfield, deps, evidence, network, overlap, ranking, recognition
-from .fingerprint import get_fingerprint, refresh
+from . import answers, crossfield, deps, evidence, network, overlap, ranking, recognition, textsim
+from .fingerprint import current, get_fingerprint
 from .models import Fingerprint, Outcome, Saved
 
 POOL_FACTOR = 5
@@ -119,9 +118,10 @@ def headline(visible: dict | None) -> str:
     """One line under the name: career stage and fields, only what the viewer may see (review #19)."""
     if not visible:
         return ""
-    stage = str(visible.get("career_stage") or "").replace("_", " ")
+    from agora.modules.profile.api import stage_label  # a visible profile exists, so the module does
+
     fields = ", ".join((visible.get("fields") or [])[:2])
-    return " · ".join(x for x in (stage[:1].upper() + stage[1:], fields) if x)
+    return " · ".join(x for x in (stage_label(visible.get("career_stage")), fields) if x)
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
@@ -182,8 +182,8 @@ def _other_field(row: tuple[float, Fingerprint, User, dict]) -> bool:
 def _classic(db: Session, user_id: str,
              limit: int) -> tuple[Fingerprint | None, list[tuple[float, Fingerprint, User, dict]]]:
     """The viewer's fingerprint and everyone the classic ranker scored for them, best first."""
-    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
-    if viewer is None or not viewer.vector:
+    viewer = current(db, user_id)
+    if viewer is None or not textsim.own_vector(viewer):
         return None, []  # cold start: nothing to match on until the profile or works exist
     me = db.get(User, user_id)  # held for the whole call (classic_suggestions says why)
     excluded = excluded_ids(db, user_id)
@@ -197,8 +197,8 @@ def _classic(db: Session, user_id: str,
     # nearest batch (excluding everyone already looked at) until `limit` people pass or MAX_POOL were looked at.
     while len(scored) < limit and len(seen) < MAX_POOL:
         k = min(batch, MAX_POOL - len(seen))
-        pool = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=k,
-                       where=[Fingerprint.user_id.not_in(excluded | seen)])
+        pool = textsim.nearest(db, textsim.own_vector(viewer), k=k, version=viewer.index_version,
+                               where=[Fingerprint.user_id.not_in(excluded | seen)])
         seen |= {fp.user_id for fp, _ in pool}
         scored += _eligible(db, viewer, pool, w)
         if len(pool) < k:
@@ -357,7 +357,7 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
                 "headline": headline(visible), "fields": list((visible or {}).get("fields") or [])}
         other = get_fingerprint(db, r.other_id)
         if viewer is not None and other is not None:
-            feats = ranking.features(viewer, other)
+            feats = ranking.features(viewer, other, textsim.viewer_cosine(viewer, other))
             if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
                 feats = recognition.without_coauthors(feats)
             item["why"] = ranking.why_line(viewer, other, feats, overlap.added_to(visible, common.get(r.other_id)))
@@ -385,15 +385,14 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
     Members who turned "appear in search" off are never returned, whoever asks and whatever the basis: this is the one
     text lookup every caller (search, bots, agents, other modules) goes through. /matching/suggestions is separate.
     The `why` line names only what `viewer_id` may see (no viewer: the public view)."""
-    text = (text or "").strip()
-    if not text:
-        return []
+    qtoks = set(tokenize(text or ""))
+    if not qtoks:
+        return []  # no word to look for
     basis = basis or ("public" if viewer_id else "matching")
     column = Fingerprint.public_vector if basis == "public" else Fingerprint.vector
-    qtoks = set(tokenize(text))
     excluded = set(exclude_user_ids)
-    pool = nearest(
-        db, Fingerprint, column, embed_one(text), k=limit * 3 + 10,
+    pool = textsim.nearest(
+        db, embed_one(text.strip()), k=limit * 3 + 10, version=textsim.index_version(), column=column,
         where=[Fingerprint.user_id.not_in(excluded)] if excluded else [],
     )
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
@@ -405,7 +404,8 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
         t = ranking.visible_terms(deps.visible_profile(db, fp.user_id, viewer_id))
         hits = [m for m in sorted(t["methods"] | t["topics"]) if qtoks & set(tokenize(m))]
         if not hits:
-            hits = [k for k in (fp.keywords or []) if k in qtoks and k in t["tokens"]]
-        why = f"Works with {', '.join(hits[:3])}" if hits else "Similar research description"
-        out.append({"user_id": fp.user_id, "score": ranking.display_score(float(sim)), "why": why})
+            hits = [t["tokens"][k] for k in (fp.keywords or []) if k in qtoks and k in t["tokens"]]
+        score = ranking.display_score(sim)
+        why = f"Works with {', '.join(hits[:3])}" if hits else "Similar research description" if score > 0.0 else ""
+        out.append({"user_id": fp.user_id, "score": score, "why": why})
     return out[:limit]

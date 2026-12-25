@@ -7,6 +7,7 @@ import 'questions_ask.dart';
 import 'questions_community.dart';
 import 'questions_thread.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 /// One question: votes, body, answer box, then answers (accepted one pinned on
 /// top by the server) with nested replies that collapse.
@@ -24,7 +25,8 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
   Object? _error;
   bool _started = false;
   String _sort = 'best';
-  bool _anonymous = false;
+  /// What the person set the switch to; null until they touch it, so it follows `reply_anonymous`.
+  bool? _anonymous;
   bool _sending = false;
   String? _answerError;
   final _answer = TextEditingController();
@@ -62,10 +64,11 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
     if (text.isEmpty || _sending) return;
     setState(() { _sending = true; _answerError = null; });
     try {
-      final q = await _api.write(widget.questionId, text, anonymous: _anonymous);
+      final q = await _api.write(widget.questionId, text,
+        anonymous: _anonymous ?? (_q?.replyAnonymous != null ? true : null));
       if (!mounted) return;
       _answer.clear();
-      setState(() { _q = q; _anonymous = false; });
+      setState(() { _q = q; _anonymous = null; });
     } catch (e) {
       if (mounted) setState(() => _answerError = questionsError(e));
     } finally {
@@ -113,7 +116,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
   List<Widget> _header(BuildContext context, QuestionFull q) {
     final theme = Theme.of(context);
     final b = q.brief;
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     final note = switch (b.status) {
       'closed' => 'Closed: no new answers.',
       'removed' => 'Removed by moderators${b.removedReason == null ? '' : ': ${b.removedReason}'}.',
@@ -153,10 +156,12 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
     ];
   }
 
-  Widget _answerBox() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _answerBox(String? standing) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     TextField(key: const Key('answer-field'), controller: _answer, maxLength: 10000,
       minLines: 3, maxLines: 10, decoration: const InputDecoration(hintText: 'Write an answer')),
-    AnonymousChoice(key: const Key('answer-anonymous'), label: 'Answer anonymously', value: _anonymous,
+    AnonymousChoice(key: const Key('answer-anonymous'), label: 'Answer anonymously',
+      value: _anonymous ?? standing != null,
+      note: anonymousChoiceLine(standing, _anonymous ?? standing != null),
       onChanged: (v) => setState(() => _anonymous = v), actions: [
         FilledButton(key: const Key('post-answer'), onPressed: _sending ? null : _postAnswer,
           child: const Text('Post answer')),
@@ -197,12 +202,13 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
             Padding(padding: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ..._header(context, q),
-                if (q.can.answer) ...[const SizedBox(height: 12), _answerBox()],
+                if (q.can.answer) ...[const SizedBox(height: 12), _answerBox(q.replyAnonymous)],
               ])),
             if (q.replies.isNotEmpty) ...[
               const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text('Replies to the question', style: TextStyle(fontWeight: FontWeight.w600))),
               PostList(questionId: q.id, posts: q.replies, onChanged: _changed, onReload: _load,
+                standing: q.replyAnonymous,
                 community: q.brief.community?.slug),
             ],
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Wrap(
@@ -224,6 +230,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
             if (q.answers.isEmpty) const Padding(padding: EdgeInsets.all(24),
               child: Text('No answers yet.', textAlign: TextAlign.center)),
             PostList(questionId: q.id, posts: q.answers, onChanged: _changed, onReload: _load,
+              standing: q.replyAnonymous,
               community: q.brief.community?.slug),
             const SizedBox(height: 48),
           ])));

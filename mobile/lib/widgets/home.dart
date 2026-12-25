@@ -14,6 +14,7 @@ import 'app.dart';
 import 'app_bar.dart';
 import 'banner.dart';
 import 'button.dart';
+import 'chat_host.dart';
 import 'color.dart';
 import 'icons.dart';
 import 'image.dart';
@@ -120,15 +121,19 @@ class _HomePageState extends State<HomePage> {
       (_HomePageTab.directMessages, RecentDmConversationsPageBody()),
     ];
 
+    // AGORA: hosted in another app, that app's bottom bar is the only one: see [ChatHost].
+    final host = ChatHost.maybeOf(context);
+
     return Scaffold(
       appBar: ZulipAppBar(titleSpacing: 16,
         title: Semantics(
           identifier: HomePage.titleSemanticsIdentifier,
           namesRoute: true,
-          child: Text(_currentTabTitle)),
-        actions: _currentTabAppBarActions),
+          child: Text(host?.homeTitle ?? _currentTabTitle)),
+        actions: host != null ? _hostedAppBarActions : _currentTabAppBarActions),
       body: Column(
         children: [
+          if (host != null) _HostedTabs(tabNotifier: _tab), // AGORA
           _ServerCompatBanner(),
           Expanded(
             child: Semantics(
@@ -142,7 +147,86 @@ class _HomePageState extends State<HomePage> {
                     Offstage(offstage: tab != _tab.value, child: body),
                 ]))),
         ]),
-      bottomNavigationBar: _BottomNavBar(tabNotifier: _tab));
+      bottomNavigationBar: host != null ? null : _BottomNavBar(tabNotifier: _tab));
+  }
+
+  /// AGORA: what the bottom bar and the inbox's app bar offer besides the three lists.
+  List<Widget> get _hostedAppBarActions {
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    return [
+      IconButton(
+        icon: const Icon(ZulipIcons.search),
+        tooltip: zulipLocalizations.searchMessagesPageTitle,
+        onPressed: () => Navigator.push(context,
+          MessageListPage.buildRoute(context: context,
+            narrow: KeywordSearchNarrow('')))),
+      IconButton(
+        icon: const Icon(ZulipIcons.message_feed),
+        tooltip: zulipLocalizations.combinedFeedPageTitle,
+        onPressed: () => Navigator.push(context,
+          MessageListPage.buildRoute(context: context,
+            narrow: const CombinedFeedNarrow()))),
+      IconButton(
+        icon: const Icon(ZulipIcons.menu),
+        tooltip: zulipLocalizations.navBarMenuLabel,
+        onPressed: () => _showMainMenu(context, tabNotifier: _tab)),
+    ];
+  }
+}
+
+/// AGORA: the three lists of the chat home as tabs under the app bar, when the app is hosted ([ChatHost]).
+class _HostedTabs extends StatelessWidget {
+  const _HostedTabs({required this.tabNotifier});
+
+  final ValueNotifier<_HomePageTab> tabNotifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final designVariables = DesignVariables.of(context);
+    final zulipLocalizations = ZulipLocalizations.of(context);
+
+    Widget tab(_HomePageTab tab, String label) {
+      final selected = tabNotifier.value == tab;
+      void select() => tabNotifier.value = tab;
+      return Expanded(child: MergeSemantics(
+        child: Semantics(
+          role: SemanticsRole.tab,
+          controlsNodes: {HomePage.contentSemanticsIdentifier},
+          selected: selected,
+          onTap: select,
+          child: InkWell(
+            onTap: select,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(
+                width: 2,
+                color: selected ? designVariables.iconSelected : Colors.transparent))),
+              child: Text(label,
+                textAlign: TextAlign.center,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5),
+                style: TextStyle(fontSize: 16, height: 20 / 16,
+                  color: selected ? designVariables.title : designVariables.labelMenuButton)
+                  .merge(weightVariableTextStyle(context, wght: selected ? 600 : 400))))))));
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.tabBar,
+      child: Material(
+        type: MaterialType.transparency,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: designVariables.borderBar))),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              tab(_HomePageTab.inbox, zulipLocalizations.inboxPageTitle),
+              tab(_HomePageTab.channels, zulipLocalizations.channelsPageTitle),
+              tab(_HomePageTab.directMessages,
+                zulipLocalizations.recentDmConversationsPageShortLabel),
+            ])))));
   }
 }
 
@@ -287,12 +371,16 @@ class _LoadingPlaceholderPageState extends State<_LoadingPlaceholderPage> {
                   children: [
                     const SizedBox(height: 16),
                     Text(textAlign: TextAlign.center,
-                      zulipLocalizations.tryAnotherAccountMessage(account.realmUrl.toString())),
+                      ChatHost.maybeOf(context)?.slowLoadingMessage // AGORA
+                        ?? zulipLocalizations.tryAnotherAccountMessage(account.realmUrl.toString())),
                     const SizedBox(height: 8),
                     ElevatedButton(
-                      onPressed: () => Navigator.push(context,
-                        MaterialWidgetRoute(page: const ChooseAccountPage())),
-                      child: Text(zulipLocalizations.tryAnotherAccountButton)),
+                      onPressed: () {
+                        if (ChatHost.maybeOf(context) case final host?) return host.openAccount(); // AGORA
+                        Navigator.push(context, MaterialWidgetRoute(page: const ChooseAccountPage()));
+                      },
+                      child: Text(ChatHost.maybeOf(context)?.accountTooltip // AGORA
+                        ?? zulipLocalizations.tryAnotherAccountButton)),
                   ]))),
           ])));
   }
@@ -463,7 +551,9 @@ class _MainMenuHeaderState extends State<_MainMenuHeader> {
   }
 
   void _handleSwitchAccount(BuildContext context) {
+    final host = ChatHost.maybeOf(context); // AGORA
     Navigator.pop(context); // Close the main menu.
+    if (host != null) return host.openAccount(); // AGORA
     Navigator.push(context,
       MaterialWidgetRoute(page: const ChooseAccountPage()));
   }
@@ -475,7 +565,8 @@ class _MainMenuHeaderState extends State<_MainMenuHeader> {
     final store = PerAccountStoreWidget.of(context);
 
     return Tooltip(
-      message: zulipLocalizations.switchAccountButtonTooltip,
+      message: ChatHost.maybeOf(context)?.accountTooltip // AGORA
+        ?? zulipLocalizations.switchAccountButtonTooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _handleSwitchAccount(context),
@@ -856,6 +947,7 @@ class _AboutZulipButton extends MenuButton {
 
   @override
   void onPressed(BuildContext context) {
+    if (ChatHost.maybeOf(context) case final host?) return host.openAbout(); // AGORA
     Navigator.of(context).push(AboutZulipPage.buildRoute(context));
   }
 }
@@ -877,7 +969,8 @@ class _ServerCompatBanner extends StatelessWidget {
           store.realmUrl.toString(), store.zulipVersion)
       : zulipLocalizations.serverCompatBannerUserMessage(
           store.realmUrl.toString(), store.zulipVersion);
-    if (!showCompatBanner) return const SizedBox.shrink();
+    // AGORA: hosted, the chat server is Agora's to keep up to date; members are not told its version.
+    if (!showCompatBanner || ChatHost.maybeOf(context) != null) return const SizedBox.shrink();
     return ZulipBanner(
       intent: .danger,
       label: label,

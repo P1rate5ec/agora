@@ -8,6 +8,7 @@ import type { Connection } from "@/lib/api/requests";
 import type { ApiState } from "@/lib/useApi";
 import { channelUrl, dmUrl, narrowUrl } from "@/lib/chatLinks";
 import { Avatar, EmptyState, ErrorState, SectionHeading, Skeleton } from "@/components/kit";
+import { ChatLink } from "@/components/chat/ChatLink";
 import { shortTime, unreadLabel } from "@/components/ChatPreviewCard";
 import "@/styles/chats.css";
 
@@ -78,9 +79,7 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
                 </p>
               </div>
               {chatHref ? (
-                <a className="inbox-hit" href={chatHref} target="_blank" rel="noreferrer">
-                  <span className="sr-only">Open chat: {g.name} (opens in a new tab)</span>
-                </a>
+                <ChatLink className="inbox-hit" url={chatHref}><span className="sr-only">Open chat: {g.name}</span></ChatLink>
               ) : (
                 <Link className="inbox-hit" href={details}><span className="sr-only">Open group: {g.name}</span></Link>
               )}
@@ -118,9 +117,7 @@ export function ConnectionRows({ state, conversations, query }: { state: ApiStat
                 <h3 id={`cn-${c.user_id}`} className="inbox-name">{c.display_name}</h3>
                 <p className="inbox-preview">Say hello</p>
               </div>
-              <a className="inbox-hit" href={dmUrl(c.conversation_id)} target="_blank" rel="noreferrer">
-                <span className="sr-only">Message {c.display_name} (opens in a new tab)</span>
-              </a>
+              <ChatLink className="inbox-hit" url={dmUrl(c.conversation_id)}><span className="sr-only">Message {c.display_name}</span></ChatLink>
             </article>
           </li>
         ))}

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { askAgainMessage } from "@/lib/askAgain";
 import { useEffect, useState } from "react";
 import { matching, requests } from "@/lib/api";
 import type { Suggestion } from "@/lib/api/matching";
@@ -148,17 +149,18 @@ export default function DiscoverPage() {
     });
   }
 
-  function connect(s: Suggestion, note: string) {
+  function connect(s: Suggestion, note: string, proposedTime?: string) {
     leave(s, "up", () => {
       setSending((n) => n + 1);
-      requests.send(s.user_id, note)
+      (proposedTime ? requests.send(s.user_id, note, proposedTime) : requests.send(s.user_id, note))
         .then(() => {
           invalidate(["requests"]);
           toast({ message: `Request sent to ${s.display_name}.`, tone: "success" });
         })
         .catch((e) => {
           show(s.user_id);
-          toast({ message: errText(e, `Could not send your request to ${s.display_name}.`), tone: "error" });
+          const later = askAgainMessage(e, s.display_name);
+          toast(later ?? { message: errText(e, `Could not send your request to ${s.display_name}.`), tone: "error" });
         })
         .finally(settle);
     });

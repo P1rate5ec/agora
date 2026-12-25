@@ -46,9 +46,10 @@ import os
 from zerver.models import UserProfile
 u = UserProfile.objects.get(delivery_email="chat-owner@" + os.environ["AGORA_DOMAIN"], realm__string_id="")
 print("CRED", u.delivery_email, u.api_key)' 2>/dev/null | grep '^CRED' || true)"
+brandlog="$(mktemp /tmp/agora-brand.XXXXXX)"  # a new file each time: the last run may have been another user's
 ZULIP_EMAIL="$(cut -d' ' -f2 <<<"$cred")" ZULIP_API_KEY="$(cut -d' ' -f3 <<<"$cred")" \
   ZULIP_URL="https://${prefix}chat.$domain" ZULIP_HOST="" ZULIP_CONTAINER=agora-zulip-1 MASTODON_CONTAINER=agora-mastodon-web-1 \
-  bash engine-brand/apply.sh >/tmp/agora-brand.log 2>&1 || echo "WARN: branding had errors, see /tmp/agora-brand.log"
+  bash engine-brand/apply.sh >"$brandlog" 2>&1 || echo "WARN: branding had errors, see $brandlog"
 
 "${DC[@]}" up -d --force-recreate api worker
 echo "bootstrap done (tokens written to infra/.env, never printed)"

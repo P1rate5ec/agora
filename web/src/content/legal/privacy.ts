@@ -69,7 +69,7 @@ export function privacyFor(minAge: number): LegalDoc {
       ),
     ] },
     { id: "encryption", heading: "6. Encryption on your device", body: [
-      p("Your Idea Vault and Secure messages are encrypted on your device, and the keys stay there, so Agora stores only ciphertext it is not designed to read. This encryption has not been independently reviewed yet; until it is, don't rely on it against a determined attacker, including someone who controls Agora's servers. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is protected in transit and at rest but is not end-to-end encrypted."),
+      p("Your Idea Vault and Secure messages are encrypted on your device, and the keys stay there, so Agora stores only ciphertext it is not designed to read. This encryption has not been independently reviewed yet; until it is, don't rely on it against a determined attacker, including someone who controls Agora's servers. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is stored on Agora's servers, is protected while it travels between your device and Agora, and is not end-to-end encrypted."),
     ] },
     { id: "retention", heading: "7. How long we keep it", body: [
       ul(

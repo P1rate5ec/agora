@@ -15,8 +15,11 @@ headers), the AI-posting opt-in, and how group chat is labelled.
   - `style-src` / `style-src-elem 'self' 'nonce-…'`. `style-src-attr 'unsafe-inline'` stays because React `style={…}`
     props become `style=""` attributes, which cannot carry a nonce. Style attributes cannot run script.
   - `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `frame-src 'none'`, `form-action 'self'`.
+    With `NEXT_PUBLIC_CHAT_EMBED=1`, `frame-src` names two origins: the chat server and the sign-in server (its silent
+    redirect passes through the frame). The frame is sandboxed without top navigation, and its messages are accepted
+    only from that window and the chat origin (`web/src/lib/chatFrame.ts`).
   - `connect-src 'self'` plus the origins of `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_OIDC_ISSUER` and
-    `NEXT_PUBLIC_SOCIAL_URL`, read at runtime (one image works for any domain). The chat app is only linked to, so it is not in the list.
+    `NEXT_PUBLIC_SOCIAL_URL`, read at runtime (one image works for any domain). The chat app is only linked to or framed, so it is not in the list.
   - `img-src 'self' data: blob:`, `font-src 'self' data:`, `upgrade-insecure-requests` when every connect origin is https.
 - `next dev` adds `'unsafe-eval'` (React needs it in dev) and allows inline `<style>` elements (HMR adds them without a nonce).
 - Every page is rendered per request already (`RuntimeConfig` calls `connection()`), which nonces require.

@@ -190,7 +190,7 @@ def test_ac_022_accept_opens_dm_with_prompts_and_jitsi(client, make_user, chat):
     calls = chat.called("open_dm")
     assert calls, "no DM opened on accept"
     text = str(calls) + str(chat.called("send_dm"))
-    assert "jitsi" in text.lower() or "meet." in text.lower(), text[:500]
+    assert "video call: " in text.lower() and "/meet/" in text, text[:500]
     assert text.count("?") >= 3, "fewer than 3 starter questions"
 
 
