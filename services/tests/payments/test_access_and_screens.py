@@ -296,3 +296,18 @@ def test_state_words():
     assert statement.topup_state(c, False) == "paid" and statement.topup_state(c, True) == "under_review"
     c.refunded_minor = 40
     assert statement.topup_state(c, False) == "partly_refunded"
+
+
+def test_every_payments_route_is_listed_flat_and_paying_needs_an_adult():
+    """A nested router would hide its routes from the age-gate and module-switch checks that walk the list."""
+    from fastapi.routing import APIRoute
+
+    from agora.core.auth import require_adult_human
+    from agora.modules.payments.router import router
+
+    assert all(isinstance(r, APIRoute) for r in router.routes)
+    gated = {r.path for r in router.routes if any(d.call is require_adult_human for d in r.dependant.dependencies)}
+    for tail in ("wallets/{wallet_id}/checkout", "contributions/{contribution_id}/checkout",
+                 "contributions/{contribution_id}/pay-from-wallet", "contributions/{contribution_id}/waive",
+                 "contributions/{contribution_id}/cover-from-pool", "plans/{plan_id}", "wallets/{wallet_id}/low-balance"):
+        assert f"/payments/{tail}" in gated, tail

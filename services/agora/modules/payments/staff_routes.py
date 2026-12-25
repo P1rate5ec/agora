@@ -16,7 +16,7 @@ from . import inbox, integrity, splits, staffwork
 from .models import WebhookInbox
 from .schemas import PoolDecisionIn, ResolveIn
 
-router = APIRouter()
+router = APIRouter(prefix="/payments", tags=["payments"])
 
 
 @router.get("/admin/webhooks")

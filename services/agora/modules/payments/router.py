@@ -28,8 +28,8 @@ from .providers import WebhookError, get_provider, method_mode
 from .schemas import CheckoutIn, LowBalanceIn, SimulateIn
 
 router = APIRouter(prefix="/payments", tags=["payments"])
-router.include_router(plan_routes.router)
-router.include_router(staff_routes.router)
+# The routes themselves, not a nested router: checks that walk every route (age gates, module switch) must see them all.
+router.routes.extend([*plan_routes.router.routes, *staff_routes.router.routes])
 MODE_TEXT = {
     "simulated": "Practice payments: nothing is charged and no real money moves.",
     "test": "Test payments: the payment partner is in test mode, so no real money moves.",

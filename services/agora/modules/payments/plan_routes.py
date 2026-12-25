@@ -22,7 +22,7 @@ from .access import admin_plan, member_contribution
 from .models import Checkout, SplitPlan
 from .schemas import ContributionCheckoutIn, PlanIn, PlanPatch
 
-router = APIRouter()
+router = APIRouter(prefix="/payments", tags=["payments"])
 REUSE_CHECKOUT = timedelta(minutes=30)
 
 
