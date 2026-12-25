@@ -5,6 +5,7 @@ import { requests, vault } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
 import { wrapKey } from "@/lib/vault/crypto";
+import { markCode } from "@/lib/vault/entries";
 import { StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { ErrorState, Select } from "@/components/kit";
@@ -104,7 +105,7 @@ export function ShareForm({ entryId, entryKey, myPublicKey, savesCopy, onChanged
                   <span><Link href={`/profile/${encodeURIComponent(s.recipient_id)}`}>{s.recipient_name || "A former connection"}</Link>{" "}
                     <StatusTag status={s.state} label={STATES[s.state] ?? s.state} /></span>
                   <span className="muted">{s.state === "revoked" && s.revoked_at ? `Stopped ${formatAbsolute(s.revoked_at)}` : `Until ${formatAbsolute(s.expires_at)}`}
-                    {s.views !== undefined && ` · ${s.views === 0 ? "not opened" : s.views === 1 ? "opened once" : `opened ${s.views} times`}`}</span>
+                    {s.views !== undefined && ` · ${s.views === 0 ? "not opened" : s.views === 1 ? "opened once" : `opened ${s.views} times`}`} · code {markCode(s.watermark_id)}</span>
                   {s.recipient_key_changed && s.state === "active" && <span>They have a new vault key since. Share again if they cannot open it.</span>}
                 </span>
                 {s.state === "active" && <ConfirmButton label="Stop sharing" yesLabel="Stop" question={`Stop sharing with ${s.recipient_name || "them"}?`} onConfirm={() => stop(s.id)} />}

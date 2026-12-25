@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { asText, formatSize, previewKind, type OpenedContent } from "@/lib/vault/entries";
+import { asText, formatSize, markCode, previewKind, type OpenedContent } from "@/lib/vault/entries";
 import { downloadBytes } from "./download";
 
 /** File name for saving opened content: the file's own name, or the note's title. */
@@ -22,6 +22,7 @@ export function ContentView({ content, heading, watermark, note, onClose }: {
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { h.current?.focus(); }, [content]);
   const kind = previewKind(content);
+  const code = watermark ? markCode(watermark.code) : "";
   const shared = !!watermark;
   const stop = shared ? { onCopy: (e: React.SyntheticEvent) => e.preventDefault(), onContextMenu: (e: React.SyntheticEvent) => e.preventDefault(),
     onDragStart: (e: React.SyntheticEvent) => e.preventDefault() } : {};
@@ -38,10 +39,10 @@ export function ContentView({ content, heading, watermark, note, onClose }: {
         {kind === "picture" && <Picture content={content} />}
         {kind === "none" && <p>This type of file cannot be shown here.{shared ? " Save a copy to open it on your device." : ""}</p>}
         {watermark && (
-          <div aria-hidden="true" className="vault-mark">{Array.from({ length: 60 }, () => `${watermark.name} · ${watermark.code}`).join("      ")}</div>
+          <div aria-hidden="true" className="vault-mark">{Array.from({ length: 60 }, () => `${watermark.name} · ${code}`).join("      ")}</div>
         )}
       </div>
-      {watermark && <p className="small muted" data-testid="watermark">View-only for {watermark.name}, marked with the code {watermark.code}. The marking discourages passing it on; it cannot prevent it.</p>}
+      {watermark && <p className="small muted" data-testid="watermark">View-only for {watermark.name}, marked with the code {code}. The marking discourages passing it on; it cannot prevent it.</p>}
       <div className="row">
         <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
         {(!shared || kind === "none") && <button type="button" className="btn btn-sm" onClick={() => downloadBytes(saveName(content), content.bytes)}>Save a copy</button>}

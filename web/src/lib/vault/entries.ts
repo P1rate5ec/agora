@@ -67,6 +67,9 @@ function looksLikeText(b: Uint8Array): boolean {
 }
 export const asText = (b: Uint8Array): string => new TextDecoder().decode(b);
 
+/** The short code tiled over a shared copy; the owner sees the same one beside the share, to tell copies apart. */
+export const markCode = (watermarkId: string): string => watermarkId.slice(-8).toUpperCase();
+
 export function formatSize(n: number): string {
   if (n < 1000) return `${n} bytes`;
   return n < 1_000_000 ? `${Math.round(n / 1000)} KB` : `${(n / 1_000_000).toFixed(1)} MB`;

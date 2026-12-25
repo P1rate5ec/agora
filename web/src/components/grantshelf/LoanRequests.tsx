@@ -4,6 +4,7 @@ import { grantshelf, type LentLoan } from "@/lib/api/grantshelf";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
 import type { Identity } from "@/lib/vault/crypto";
+import { markCode } from "@/lib/vault/entries";
 import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { ApproveLoan } from "./ApproveLoan";
@@ -48,7 +49,7 @@ export function LoanRequests({ identity }: { identity: Identity | null }) {
                   <Borrower l={l} />
                   {l.message && <blockquote className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>{l.message}</blockquote>}
                   {l.state === "active" && (
-                    <p className="small muted">Until {formatAbsolute(l.expires_at!)} · {l.terms_accepted ? "accepted the terms" : "has not accepted the terms yet"} · {l.views === 0 ? "not opened" : l.views === 1 ? "opened once" : `opened ${l.views} times`}
+                    <p className="small muted">Until {formatAbsolute(l.expires_at!)} · {l.terms_accepted ? "accepted the terms" : "has not accepted the terms yet"} · {l.views === 0 ? "not opened" : l.views === 1 ? "opened once" : `opened ${l.views} times`}{l.watermark_id && ` · code ${markCode(l.watermark_id)}`}
                       {l.key_changed && " · their key changed since, so they cannot open it any more"}</p>
                   )}
                   {l.thanks_note && <p className="alert small">They wrote: {l.thanks_note}</p>}

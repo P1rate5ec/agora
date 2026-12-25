@@ -96,7 +96,7 @@ route group (`AppShell`: auth guard, nav).
   append, actions record a status).
 - **Feature flags**: entries with `flagged: true` are probed at sign-in; a `/v1/...` 404 `{"detail": "feature not
   enabled"}` hides the nav item and the screen says "not enabled".
-- **Dedicated screens**: `/vault` (Idea Vault), `/escrow` + `/escrow/[dealId]` (Deal Card), `/desk/[slug]` (public,
+- **Dedicated screens**: `/vault` (Idea Vault), `/grant-shelf`, `/escrow` + `/escrow/[dealId]` (Deal Card), `/desk/[slug]` (public,
   outside the auth shell, server-rendered with `generateMetadata` + JSON-LD).
 - Field types beyond text/select/list: `file-sha256` (SHA-256 of a chosen file, computed in the browser; with
   `encryptKeyField` the file is AES-GCM encrypted first and the key goes in that field), `json`, `group` (one of my
@@ -135,7 +135,7 @@ route group (`AppShell`: auth guard, nav).
 | Escrow deals | Trust and deals | `/escrow` | `escrow` | wired (dedicated screen) |
 | Assists | Discover | `/assists` | `assists` | wired (generic screen) |
 | Blind Spot Report | Discover | `/rosetta` | `rosetta` | wired (generic screen) |
-| Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (generic screen), behind feature flag |
+| Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (dedicated screen), behind feature flag |
 | Signed Skills | AI | `/signed-skills` | `signedskills` | wired (generic screen), behind feature flag |
 | Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (generic screen), behind feature flag |
 | Front Desk | Publishing | `/front-desk` | `frontdesk` | wired (generic screen) |
@@ -143,7 +143,7 @@ route group (`AppShell`: auth guard, nav).
 | Cold Read | Publishing | `/cold-read` | `coldread` | wired (dedicated: submit, volunteer, open once with 60-second timer, answer from memory) |
 | Favor Loops | Discover | `/favor-loops` | `favorloops` | wired (generic screen) |
 | Anomaly Drawer | Research tools | `/anomaly-drawer` | `anomaly` | wired (generic screen) |
-| Grant Shelf | Research tools | `/grant-shelf` | `grantshelf` | wired (generic screen), behind feature flag |
+| Grant Shelf | Research tools | `/grant-shelf` | `grantshelf` | wired (dedicated screen), behind feature flag |
 | Many Hands | Research tools | `/many-hands` | `manyhands` | wired (generic screen) |
 | Settle It | Trust and deals | `/settle-it` | `settleit` | wired (generic screen) |
 | Pro-Am Bridge | Discover | `/pro-am` | `proam` | wired (generic screen) |
@@ -193,15 +193,24 @@ exam items/runs, manuscript editor, Neutral Ground manifests/exports, governance
 X25519 identity key generated in the browser; entry key K (32 random bytes); AES-256-GCM content with
 aad `agora-vault/v1|content`; title in `encrypted_meta` (aad `agora-vault/v1|meta`); K wrapped per recipient with an
 ephemeral X25519 key, HKDF-SHA256 (salt `E||R`, info `agora-vault/v1|wrap`) and AES-256-GCM (aad `E||R`). The private
-key is stored in `localStorage` only passphrase-wrapped (PBKDF2-SHA256 310k iterations -> AES-256-GCM) and held in
-memory while unlocked; "Download key backup" exports that wrapped file, "Restore" imports it. Screens: create (encrypt
-and seal), view (decrypt locally, watermarked), share with a connection (fetch their key, re-wrap K, expiry 24 h to
-90 days), revoke, delete, proof download (seal bundle JSON), shared-with-me (view-only, watermark id + viewer name
-tiled over the content, copy and context menu disabled: honest-client only).
+key is kept in IndexedDB passphrase-wrapped (PBKDF2-SHA256, 600k iterations for new keys, the count is stored with each)
+and sealed with the device key; unlocked it is a non-extractable key in memory. A replaced key is kept as an earlier key,
+and entries locked to it are re-wrapped to the current one. `src/lib/vault/entries.ts`: files (name and type travel in
+`encrypted_meta`), what may be previewed, the sealed-value check, and proof files (`agora-vault-proof/v1`: the seal
+bundle **plus the entry's salt**, without which nobody can check the content later). Screens: note or file, open, share
+(safety number, time limit), who opened it, proof, check a proof, shared with me (watermark: a reminder, not a lock).
+Recovery backups and shares are bound to the Agora member id, not to the sign-in id (older backups still open).
 Tests: `src/lib/vault/__tests__/crypto.test.ts` uses vectors generated from the Python reference
 (`cd services && PYTHONPATH=. .venv/bin/python ../web/scripts/gen_vault_vectors.py > ../web/src/lib/vault/__tests__/vectors.json`):
 the web client unwraps the Python envelope, decrypts content and meta, matches the sha256 and rejects tampering.
 Needs a security review before launch (same as the backend); multi-device key sync is not built.
+
+### Grant Shelf (`/grant-shelf`)
+
+Reuses the vault's crypto, key panel and content view (`src/components/grantshelf`). Lender: describe, tick the redaction
+checklist, paste text, encrypt and upload; approve by wrapping the text's key to the borrower's key, whose fingerprint is
+computed here. Borrower: search, ask, accept the terms, read with the watermark, return, thank. Texts only: a PDF or Word
+file cannot be shown view-only here and can carry the author's name.
 
 ### Escrow Deal Card (`/escrow/[dealId]`)
 
