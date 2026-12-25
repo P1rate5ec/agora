@@ -13,6 +13,8 @@ paths = [
   '''web/src/lib/securemsg/__fixtures__/py-vector\.json''',
   '''web/src/lib/vault/__tests__/vectors\.json''',
   '''mobile/test/agora/fixtures/vault_v1\.json''',
+  # Reviewed 2026-12-25: Look Then Pay file check, a counting key (bytes 00 to 1f) with the file it seals
+  '''web/src/components/lookthenpay/__tests__/package\.test\.ts''',
   # Reviewed 2026-12-25: a sealed test prediction with its throwaway key (web client seals, server test opens)
   '''web/src/lib/blindvalidation/__tests__/vector\.json''',
   # Reviewed 2026-12-25: vault test vectors with keys made up for the tests
