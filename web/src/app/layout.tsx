@@ -14,6 +14,7 @@ import { LANG_BOOT_SCRIPT, requestLang } from "@/lib/i18n/lang";
 import { siteMetadata } from "@/lib/seo";
 import { LANDING_BOOT_SCRIPT } from "@/components/waitlist/landingBoot";
 import { A11Y_BOOT_SCRIPT } from "@/components/a11y/prefs";
+import { RouteTitle } from "@/components/a11y/RouteTitle";
 
 /** Title, preview card and noindex for every page (src/lib/seo.ts); read per request, so one image fits any domain. */
 export function generateMetadata(): Metadata {
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <ThemeColor />
+        <RouteTitle />
         <I18nProvider initial={lang}><AuthProvider>{children}</AuthProvider></I18nProvider>
       </body>
     </html>

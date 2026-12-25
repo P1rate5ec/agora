@@ -110,18 +110,19 @@ function AdminKeyInput({ f, id }: { f: Field; id: string }) {
   );
 }
 
-export function FieldInput({ f, id }: { f: Field; id: string }) {
+export function FieldInput({ f, id, describedBy }: { f: Field; id: string; describedBy?: string }) {
+  const d = describedBy;
   switch (f.type) {
     case "other-group":
       return <OtherGroupInput name={f.name} id={id} required={f.required} />;
     case "upload":
     case "upload-raw":
     case "file-b64":
-      return <input id={id} name={f.name} type="file" required={f.required} />;
+      return <input id={id} aria-describedby={d} name={f.name} type="file" required={f.required} />;
     case "textarea":
     case "text-b64":
     case "json":
-      return <textarea id={id} name={f.name} required={f.required} defaultValue={f.initial} rows={f.type === "json" ? 6 : undefined}
+      return <textarea id={id} aria-describedby={d} name={f.name} required={f.required} defaultValue={f.initial} rows={f.type === "json" ? 6 : undefined}
         spellCheck={f.type === "json" ? false : undefined} style={f.type === "json" ? { fontFamily: "var(--font-mono, monospace)" } : undefined} />;
     case "select":
       return <SelectInput f={f} id={id} />;
@@ -136,9 +137,9 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
     case "multi":
       return <MultiInput f={f} id={id} />;
     case "file-sha256":
-      return <input id={id} name={f.name} type="file" required={f.required} />;
+      return <input id={id} aria-describedby={d} name={f.name} type="file" required={f.required} />;
     default:
-      return <input id={id} name={f.name} defaultValue={f.initial}
+      return <input id={id} aria-describedby={d} name={f.name} defaultValue={f.initial}
         type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} required={f.required} />;
   }
 }

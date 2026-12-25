@@ -150,8 +150,8 @@ export function RequestForm({ label: title, method, path, fields, vars, base, on
         ) : (
           <div key={f.name} className="field">
             <label htmlFor={id(f.name)}>{f.label}{f.required ? " *" : ""}</label>
-            <FieldInput f={f} id={id(f.name)} />
-            {f.hint && <span className="hint">{f.hint}</span>}
+            <FieldInput f={f} id={id(f.name)} describedBy={f.hint ? `${id(f.name)}-hint` : undefined} />
+            {f.hint && <span id={`${id(f.name)}-hint`} className="hint">{f.hint}</span>}
           </div>
         )
       ))}

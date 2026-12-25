@@ -37,7 +37,7 @@ function LabCard({ lab, onAsk }: { lab: Lab; onAsk: () => void }) {
       {lab.description && <p className={s.text}>{lab.description}</p>}
       <p className="small muted flush">{lab.staff.length ? lab.staff.map((p) => `${p.name} (${p.title.toLowerCase()})`).join(", ") : "The team is being put together."}</p>
       <p className="small muted flush">{places}</p>
-      <div><button type="button" className="btn btn-sm btn-primary" onClick={onAsk} aria-label={`Ask ${lab.name}`}>Ask this lab</button></div>
+      <div><button type="button" className="btn btn-sm btn-primary" onClick={onAsk}>Ask {lab.name}</button></div>
     </li>
   );
 }

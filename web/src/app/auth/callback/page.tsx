@@ -12,6 +12,7 @@ export default function Callback() {
   }, []);
   return (
     <main className="centered">
+      <h1 className="sr-only">{error ? "Sign-in did not work" : "Signing in"}</h1>
       {error ? (
         <div className="card narrow stack">
           <p role="alert" className="alert alert-error">{error}</p>

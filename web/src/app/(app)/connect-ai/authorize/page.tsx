@@ -22,6 +22,7 @@ function Authorize() {
   const req = useApi(() => (id ? byoagent.request(id) : Promise.reject(new Error("This link is missing its sign-in request. Start again from your AI app."))), [id]);
   return (
     <div className="card narrow stack" style={{ margin: "0 auto" }}>
+      {!req.data && <h1 className="sr-only">Connect your AI</h1>}
       <Async state={req}>{(r) => <Consent req={r} />}</Async>
     </div>
   );
