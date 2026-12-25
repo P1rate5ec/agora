@@ -109,8 +109,24 @@ def _joined(db: Session, seat: BusinessSeat) -> None:
     seat.accepted, seat.code_hash = True, ""
 
 
+def _cancel_links(db: Session, org_id: str) -> None:
+    """Somebody who made invite links is no longer an admin: a link kept aside must not let them (or a friend) in."""
+    for s in db.scalars(select(BusinessSeat).where(BusinessSeat.org_id == org_id, BusinessSeat.user_id == "")):
+        db.delete(s)
+
+
+def _within_plan(db: Session, org: BusinessOrg) -> None:
+    """The invite may be older than the plan: a smaller plan has no room for it any more."""
+    taken = db.scalar(select(func.count()).select_from(BusinessSeat).where(
+        BusinessSeat.org_id == org.id, BusinessSeat.accepted.is_(True))) or 0
+    if taken >= limits(org)["seats"]:
+        raise Conflict("the team is full; ask the organisation to make room")
+
+
 def redeem(db: Session, code: str, user_id: str) -> dict[str, Any]:
     seat, org = _by_code(db, code)
+    org = lock_org(db, org.id) or org
+    _within_plan(db, org)
     if db.scalar(select(BusinessSeat.id).where(BusinessSeat.org_id == org.id, BusinessSeat.user_id == user_id)):
         raise Conflict("you already have a seat or an invite in this organisation")
     seat.user_id = user_id
@@ -124,12 +140,17 @@ def answer(db: Session, seat_id: str, user_id: str, accept: bool) -> dict[str, A
     if seat is None or seat.user_id != user_id:
         raise NotFound("invite not found")
     if accept:
-        S.get_org(db, seat.org_id)
+        org = S.get_org(db, seat.org_id)
+        org = lock_org(db, org.id) or org
+        if not seat.accepted:
+            _within_plan(db, org)
         _joined(db, seat)
         db.flush()
         return {"seat_id": seat.id, "accepted": True}
     if seat.role == "owner":
         raise BadRequest("owners transfer ownership before leaving")
+    if seat.role == "admin" and seat.accepted:
+        _cancel_links(db, seat.org_id)
     db.delete(seat)
     db.flush()
     return {"seat_id": seat_id, "accepted": False}
@@ -163,6 +184,8 @@ def set_role(db: Session, slug: str, by: str, seat_id: str, role: str) -> Busine
     seat = _seat(db, org, seat_id)
     if role not in ROLES or seat.role == "owner":
         raise BadRequest("role must be admin or member; use transfer to change the owner")
+    if seat.role == "admin" and role != "admin":
+        _cancel_links(db, org.id)
     seat.role = role
     db.flush()
     return seat
@@ -177,6 +200,8 @@ def remove(db: Session, slug: str, by: str, seat_id: str) -> None:
         raise BadRequest("transfer ownership first")
     if seat.id != mine.id and not (mine.role == "owner" or (mine.role == "admin" and seat.role == "member")):
         raise Forbidden("you cannot remove this seat")
+    if seat.role == "admin" and seat.user_id:
+        _cancel_links(db, org.id)
     db.delete(seat)
     db.flush()
 

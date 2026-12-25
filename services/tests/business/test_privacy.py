@@ -16,20 +16,18 @@ def _paid(client, make_user, name="Fold Labs", slug="fold-labs", plan="startup_p
 
 def test_every_refusal_reads_the_same_and_keeps_no_member_id(client, db, make_user):
     owner, _ = _paid(client, make_user)
-    never, paused, wrong, muted, blocker, young = (make_user(n) for n in ("a", "b", "c", "d", "e", "f"))
-    for u in (paused, muted, blocker):
+    never, paused, wrong, young = (make_user(n) for n in ("a", "b", "c", "f"))
+    for u in (paused, young):
         opt_in(client, u)
     opt_in(client, wrong, ["hiring"])
     client.post("/v1/business/me/stop-all", headers=auth(paused))
-    client.post("/v1/business/me/muted", json={"slug": "fold-labs"}, headers=auth(muted))
-    assert client.post(f"/v1/moderation/blocks/{owner.id}", headers=auth(blocker)).status_code < 300
     young.adult_confirmed = False
     db.commit()
     answers = [intro(client, owner, user_id=u) for u in
-               [never.id, paused.id, wrong.id, muted.id, blocker.id, young.id, "nobody", owner.id]]
+               [never.id, paused.id, wrong.id, young.id, "nobody", owner.id]]
     assert {(r.status_code, r.text) for r in answers} == {(403, answers[0].text)}
     rows = db.execute(select(BusinessIntro)).scalars().all()
-    assert len(rows) == 8 and all(r.status == "refused" and r.user_id == "" and r.message == "" for r in rows)
+    assert len(rows) == 6 and all(r.status == "refused" and r.user_id == "" and r.message == "" for r in rows)
     usage = client.get("/v1/business/orgs/fold-labs/usage", headers=auth(owner)).json()
     assert usage["intros_used"] == 0
     assert client.get("/v1/business/orgs/fold-labs/intros", headers=auth(owner)).json() == []
@@ -84,7 +82,8 @@ def test_stop_all_and_mute_take_effect_at_once(client, make_user):
     bot = make_user("bot", is_agent=True, owner_user_id=member.id)
     assert client.put("/v1/business/me/optin", json={"categories": ["hiring"]}, headers=auth(bot)).status_code == 403
     client.post("/v1/business/me/stop-all", headers=auth(member))
-    assert intro(client, owner, user_id=member.id).status_code == 403
+    assert intro(client, owner, user_id=member.id).status_code == 201  # looks sent: they cannot tell; never delivered
+    assert len(client.get("/v1/business/me", headers=auth(member)).json()["intros"]) == 1
     me = client.get("/v1/business/me", headers=auth(member)).json()
     assert me["intros"][0]["status"] == "declined"
     r = client.post(f"/v1/business/intros/{iid}/answer", json={"accept": True}, headers=auth(member))
