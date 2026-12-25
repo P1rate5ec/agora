@@ -333,8 +333,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agents", secondOpinion: "agent", label: "AI agents", group: "AI", module: "agents",
-    description: "Your personal agent and the approvals queue. Agents are always labelled and never act without your approval.",
+    slug: "agents", secondOpinion: "agent", label: "My AI", group: "AI", module: "agents",
+    description: "Your own assistant, its drafts and AI study rooms. AI is always labelled and off until you turn it on.",
     notices: ["Everything here is AI-generated and labelled. Nothing is sent until you approve it."],
     sections: [
       { title: "Personal agent", list: "/agents/personal", single: true, create: { label: "Set up my agent", path: "/agents/personal", fields: [{ name: "name", label: "Agent name" }] } },
@@ -356,7 +356,7 @@ const WAVE1_FEATURES: Feature[] = [
   },
   {
     slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true,
-    description: "Ask the group's AI assistant. Answers are labelled AI; posting to the group needs approval.",
+    description: "Ask a group's AI assistant. Answers are always labelled AI.",
     notices: ["AI answers are labelled and may be wrong."],
     sections: [
       { title: "Enable for this group", create: { label: "Enable assistant", path: "/agents/groups/{group_id}/assistant", fields: [{ name: "enabled", label: "Enabled", type: "checkbox" }] } },
@@ -365,7 +365,7 @@ const WAVE1_FEATURES: Feature[] = [
   },
   {
     slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true,
-    description: "Install bots in a group. Bots are labelled and limited to the commands they declare.",
+    description: "Bots in your groups, and the ones you build. Bots are always labelled.",
     sections: [
       { title: "Installed in this group", list: "/bots/groups/{group_id}", titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "commands"], actions: [{ label: "Remove", method: "DELETE", path: "/bots/groups/{group_id}/{id}", danger: true }] },
       { title: "Directory", list: "/bots/directory", titleKeys: ["name", "handle"], metaKeys: ["kind", "commands"], actions: [{ label: "Install in group", path: "/bots/groups/{group_id}", body: { bot_id: "{id}" } }] },

@@ -12,6 +12,7 @@ import { BudgetTool, JobQueue, JournalQueue, PaymentQueue, VerdictQueue, Workspa
 import { LabQueue } from "./queues/LabQueue";
 import { OutsideEarQueue } from "./queues/OutsideEarQueue";
 import { useStaffRole } from "./staffKit";
+import { BotReview } from "./queues/BotReview";
 
 interface Queue { module: QueueModule; label: string; admin?: boolean; view: (admin: boolean) => ReactNode }
 const QUEUES: Queue[] = [
@@ -24,6 +25,7 @@ const QUEUES: Queue[] = [
   { module: "outsideear", label: "Outside Ear", view: (a) => <OutsideEarQueue admin={a} /> },
   { module: "payments", label: "Payments", admin: true, view: () => <PaymentQueue /> },
   { module: "workspaces", label: "Servers", admin: true, view: () => <WorkspaceQueue /> },
+  { module: "bots", label: "Bots", view: () => <BotReview /> },
   { module: "agents", label: "AI limits", admin: true, view: () => <BudgetTool /> },
   { module: "signedskills", label: "Skills", admin: true, view: () => <SkillQueue /> },
   { module: "publishing", label: "Journals", admin: true, view: () => <JournalQueue /> },

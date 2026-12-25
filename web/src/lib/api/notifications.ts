@@ -63,11 +63,26 @@ function handoverLink(kind: string, interviewId: string | null): string {
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
+/** AI assistant and bot notifications open the screen where the member can act on them. */
+function aiLink(kind: string, d: Record<string, unknown>): string | null {
+  const id = (k: string) => (str(d[k]) ? e(str(d[k])!) : null);
+  if (kind === "agents.approval" || kind === "byoagent.draft_failed") return "/approvals";
+  if (kind === "agents.brief") return id("brief_id") ? `/agents?brief=${id("brief_id")}` : "/agents";
+  if (kind === "agents.prescreen") return id("prescreen_id") ? `/agents?prescreen=${id("prescreen_id")}` : "/agents";
+  if (kind === "agents.room_invite") return "/agents/rooms";
+  if (kind === "agents.room_summary") return id("group_id") ? `/agents/rooms/${id("group_id")}` : "/agents/rooms";
+  if (kind === "bots.installed" || kind === "bots.removed") return id("group_id") ? `/chats/${id("group_id")}` : null;
+  if (kind === "bots.failing" || kind === "bots.status") return id("bot_id") ? `/bots/${id("bot_id")}` : "/bots";
+  return null;
+}
+
 export function notificationLink(n: Notification): string | null {
   const d = n.data ?? {};
   const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
   if (explicit) return explicit;
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
+  const ai = aiLink(n.kind, d);
+  if (ai) return ai;
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // A member's own AI: admins see it on the group, the member on Connect your AI.

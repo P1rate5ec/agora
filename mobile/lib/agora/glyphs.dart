@@ -152,6 +152,7 @@ const Map<String, String> agoraRouteGlyphs = {
   '/search': 'search',
   '/business': 'make',
   '/connect-ai': 'machine',
+  '/approvals': 'consent',
   '/vault': 'storehouse',
   '/seals': 'seal',
   '/ip-registry': 'right',

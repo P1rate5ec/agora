@@ -38,6 +38,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/secure", label: "Secure messages", status: "live", tier: "secondary", module: "securemsg" },
   { href: "/business", label: "Startups & business", status: "live", tier: "secondary", module: "business" },
   { href: "/reputation", label: "Reputation", status: "live", tier: "secondary", module: "reputation", description: "Your rank, Radiants and awards" },
+  { href: "/approvals", label: "AI drafts", status: "live", tier: "secondary", module: "agents" },
   { href: "/connect-ai", label: "Connect your AI", status: "live", tier: "secondary", module: "byoagent" },
   { href: "/settings", label: "Settings", status: "live", tier: "account" },
   { href: "/account-status", label: "Account status", status: "live", tier: "account" },
