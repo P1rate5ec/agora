@@ -142,7 +142,7 @@ export const BASICS: HelpArticle[] = [
     body: [
       p("You can use Agora from AI assistants such as Claude, ChatGPT, Cursor or VS Code. Paste one link into your assistant and approve on Agora's consent screen."),
       ul(
-        "You choose what your AI may do (for example search people or read a group), and for how long.",
+        "You choose what your AI may do (for example search people or read a group), and can change it at any time.",
         "Your AI never gets your groups automatically: you grant each group separately.",
         "Anything only a person should do, such as sending a connect request, comes back to you for approval.",
         "You can see what your AI did and revoke its access at any time.",

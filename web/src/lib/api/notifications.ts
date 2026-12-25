@@ -70,6 +70,9 @@ export function notificationLink(n: Notification): string | null {
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
+  // A member's own AI: admins see it on the group, the member on Connect your AI.
+  if (n.kind === "byoagent.group_access" && str(d.group_id)) return `/chats/${e(str(d.group_id)!)}/manage?open=ai`;
+  if (n.kind === "byoagent.group_access_removed" || n.kind === "byoagent.prescreen") return "/connect-ai";
   // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).
   const conversation = n.source === "chat" ? str(d.conversation_id) ?? str(d.channel_id) : null;
   if (conversation) return chatsHref(conversation);
