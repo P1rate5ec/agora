@@ -13,7 +13,7 @@
 //   AGORA_SMOKE_WEB_URL=http://localhost:3100 AGORA_VISUAL_SHOTS=/tmp/shots node e2e/visual.mock.mjs
 // AGORA_VISUAL_ROUTES (comma list), AGORA_VISUAL_WIDTHS, AGORA_VISUAL_THEMES (dark,light,sumi), AGORA_VISUAL_FULL=1
 // (whole page instead of the first screenful), AGORA_VISUAL_TAG (prefix for the file names, e.g. before / after),
-// AGORA_SMOKE_CHROMIUM (an installed browser). Exit code = number of screens with a problem.
+// AGORA_VISUAL_DPR=2 (sharper pictures), AGORA_SMOKE_CHROMIUM (an installed browser). Exit code = number of screens with a problem.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -201,7 +201,7 @@ for (const theme of THEMES) {
     const touch = width <= 860;
     for (const name of ROUTES) {
       // A context per screen: the new-member scenarios stay in the tab's storage.
-      const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: HEIGHT[width] ?? 860 }, isMobile: touch, hasTouch: touch,
+      const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: HEIGHT[width] ?? 860 }, deviceScaleFactor: Number(process.env.AGORA_VISUAL_DPR) || 1, isMobile: touch, hasTouch: touch,
         reducedMotion: "reduce", colorScheme: theme === "light" ? "light" : "dark" });
       await context.addInitScript((t) => { try { localStorage.setItem("agora.theme", t); } catch { /* storage off */ } }, theme);
       const page = await context.newPage();
