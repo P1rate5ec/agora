@@ -32,7 +32,6 @@ export const TRUST: Record<string, Extension> = {
   },
 };
 
-const V = "/ifwevanish/deposits/{pid}";
 const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
 const N = "/neutralground/sessions/{pid}";
@@ -42,23 +41,6 @@ const S = "/settleit/disputes/{pid}";
 const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
 Object.assign(TRUST, {
-  "if-we-vanish": {
-    patch: { "New deposit": { showCreate: true, hint: "Keep the deposit id from the answer: you open the deposit with it." } },
-    sections: [{
-      title: "Open a deposit", lookup: { label: "Deposit id" },
-      detail: [
-        view("Deposit", V),
-        act("Still here", "Send heartbeat", `${V}/heartbeat`, [text("note", "Note")], { hint: "While heartbeats arrive on time, nothing is released." }),
-        act("Add a beneficiary", "Add beneficiary", `${V}/beneficiaries`, [req(person("user_id", "Member")), text("licence_ref", "Licence reference"), date("active_until", "Licence ends", { example: "2028-01-31T00:00:00Z" })]),
-        act("End a beneficiary's licence", "End licence", `${V}/beneficiaries/{user_id}`, [{ ...person("user_id", "Member"), required: true, inPath: true }], { method: "DELETE" }),
-        act("Beneficiary: report a breach", "Report breach", `${V}/breach`, [req(area("evidence", "What happened"))], { hint: "Starts the challenge period; the depositor can answer before anything is released." }),
-        act("Withdraw a breach report", "Withdraw report", `${V}/breach/withdraw`),
-        act("Beneficiary: report that the depositor is gone", "Report dissolution", `${V}/dissolution`, [req(area("evidence", "What you know"))]),
-        act("Release agent: approve the release", "Approve release", `${V}/approve-release`, [], { show: true }),
-        view("Released key", `${V}/key`, "Only after a release, and only for beneficiaries."),
-      ],
-    }],
-  },
   "look-then-pay": {
     patch: { "List a dataset": { showCreate: true, hint: "Keep the listing id from the answer and share it with buyers." } },
     sections: [{

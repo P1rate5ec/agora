@@ -170,7 +170,7 @@ route group (`AppShell`: auth guard, nav).
 | The Making Of | Publishing | `/making-of` | `makingof` | wired (generic screen) |
 | Look Then Pay | Trust and deals | `/look-then-pay` | `lookthenpay` | wired (generic screen), behind feature flag |
 | Blind Validation | Trust and deals | `/blind-validation` | `blindvalidation` | wired (generic screen), behind feature flag |
-| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (generic screen), behind feature flag |
+| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (own screen), behind feature flag |
 | Clean Title | Trust and deals | `/clean-title` | `cleantitle` | wired (generic screen), behind feature flag |
 | Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | wired (generic screen), behind feature flag |
 | Rulebooks | Groups | `/rulebooks` | `rulebooks` | wired (generic screen), behind feature flag |

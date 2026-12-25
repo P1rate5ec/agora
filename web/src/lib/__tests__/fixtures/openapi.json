@@ -187,6 +187,68 @@
     "title": "AgentIn",
     "type": "object"
    },
+   "AgentsIn": {
+    "properties": {
+     "k": {
+      "default": 2,
+      "title": "K",
+      "type": "integer"
+     },
+     "key_b64": {
+      "anyOf": [
+       {
+        "maxLength": 5000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key B64"
+     },
+     "owner_envelope": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Envelope"
+     },
+     "release_agents": {
+      "items": {
+       "maxLength": 128,
+       "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 2,
+      "title": "Release Agents",
+      "type": "array"
+     },
+     "share_ref": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Share Ref",
+      "type": "string"
+     },
+     "shares": {
+      "items": {
+       "$ref": "#/components/schemas/agora__modules__ifwevanish__router__ShareIn"
+      },
+      "maxItems": 10,
+      "title": "Shares",
+      "type": "array"
+     }
+    },
+    "required": [
+     "release_agents"
+    ],
+    "title": "AgentsIn",
+    "type": "object"
+   },
    "AgoraFeedbackIn": {
     "properties": {
      "rating": {
@@ -810,7 +872,7 @@
      },
      "licence_ref": {
       "default": "",
-      "maxLength": 64,
+      "maxLength": 200,
       "title": "Licence Ref",
       "type": "string"
      },
@@ -3234,48 +3296,13 @@
     "type": "object"
    },
    "HeartbeatIn": {
+    "additionalProperties": false,
     "properties": {
-     "ciphertext_location": {
-      "anyOf": [
-       {
-        "additionalProperties": true,
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ciphertext Location"
-     },
-     "key_b64": {
-      "anyOf": [
-       {
-        "maxLength": 5000000,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Key B64"
-     },
      "note": {
       "default": "",
       "maxLength": 4000,
       "title": "Note",
       "type": "string"
-     },
-     "sha256": {
-      "anyOf": [
-       {
-        "maxLength": 512,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Sha256"
      }
     },
     "title": "HeartbeatIn",
@@ -3763,6 +3790,24 @@
      "correct"
     ],
     "title": "KeepIn",
+    "type": "object"
+   },
+   "LeaveIn": {
+    "properties": {
+     "role": {
+      "enum": [
+       "agent",
+       "arbiter",
+       "beneficiary"
+      ],
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role"
+    ],
+    "title": "LeaveIn",
     "type": "object"
    },
    "LegIn": {
@@ -7460,26 +7505,6 @@
     "title": "VerifiedImportIn",
     "type": "object"
    },
-   "VersionIn": {
-    "properties": {
-     "content": {
-      "maxLength": 5000000,
-      "title": "Content",
-      "type": "string"
-     },
-     "note": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Note",
-      "type": "string"
-     }
-    },
-    "required": [
-     "content"
-    ],
-    "title": "VersionIn",
-    "type": "object"
-   },
    "VetIn": {
     "properties": {
      "approve": {
@@ -10123,6 +10148,36 @@
     "title": "OverlapIn",
     "type": "object"
    },
+   "agora__modules__ifwevanish__router__AnswerIn": {
+    "properties": {
+     "answer": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Answer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "answer"
+    ],
+    "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__ifwevanish__router__ApproveIn": {
+    "description": "`shares`: my key piece wrapped again to each recipient (`user_id` is the recipient). Split keys only.",
+    "properties": {
+     "shares": {
+      "items": {
+       "$ref": "#/components/schemas/agora__modules__ifwevanish__router__ShareIn"
+      },
+      "maxItems": 50,
+      "title": "Shares",
+      "type": "array"
+     }
+    },
+    "title": "ApproveIn",
+    "type": "object"
+   },
    "agora__modules__ifwevanish__router__DepositIn": {
     "properties": {
      "arbiter_id": {
@@ -10142,15 +10197,60 @@
       "title": "Artifact Sha256",
       "type": "string"
      },
+     "beneficiaries": {
+      "items": {
+       "$ref": "#/components/schemas/BeneficiaryIn"
+      },
+      "maxItems": 50,
+      "title": "Beneficiaries",
+      "type": "array"
+     },
      "challenge_days": {
       "default": 14,
       "title": "Challenge Days",
       "type": "integer"
      },
+     "ciphertext_b64": {
+      "anyOf": [
+       {
+        "maxLength": 5000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ciphertext B64"
+     },
      "ciphertext_location": {
       "additionalProperties": true,
       "title": "Ciphertext Location",
       "type": "object"
+     },
+     "client_ref": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "minLength": 8,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Ref"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
      },
      "heartbeat_days": {
       "default": 30,
@@ -10163,18 +10263,51 @@
       "type": "integer"
      },
      "key_b64": {
-      "maxLength": 5000000,
-      "title": "Key B64",
-      "type": "string"
+      "anyOf": [
+       {
+        "maxLength": 5000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key B64"
+     },
+     "owner_envelope": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Envelope"
      },
      "release_agents": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 128,
        "type": "string"
       },
-      "maxItems": 200,
+      "maxItems": 10,
       "minItems": 2,
       "title": "Release Agents",
+      "type": "array"
+     },
+     "share_ref": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Share Ref",
+      "type": "string"
+     },
+     "shares": {
+      "items": {
+       "$ref": "#/components/schemas/agora__modules__ifwevanish__router__ShareIn"
+      },
+      "maxItems": 10,
+      "title": "Shares",
       "type": "array"
      },
      "title": {
@@ -10185,10 +10318,9 @@
      }
     },
     "required": [
-     "title",
      "artifact_sha256",
-     "key_b64",
-     "release_agents"
+     "release_agents",
+     "title"
     ],
     "title": "DepositIn",
     "type": "object"
@@ -10206,6 +10338,175 @@
      "evidence"
     ],
     "title": "EvidenceIn",
+    "type": "object"
+   },
+   "agora__modules__ifwevanish__router__SettingsIn": {
+    "properties": {
+     "arbiter_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Arbiter Id"
+     },
+     "challenge_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Challenge Days"
+     },
+     "heartbeat_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heartbeat Days"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "SettingsIn",
+    "type": "object"
+   },
+   "agora__modules__ifwevanish__router__ShareIn": {
+    "properties": {
+     "envelope": {
+      "additionalProperties": true,
+      "title": "Envelope",
+      "type": "object"
+     },
+     "fingerprint": {
+      "maxLength": 512,
+      "title": "Fingerprint",
+      "type": "string"
+     },
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id",
+     "envelope",
+     "fingerprint"
+    ],
+    "title": "ShareIn",
+    "type": "object"
+   },
+   "agora__modules__ifwevanish__router__VersionIn": {
+    "properties": {
+     "artifact_sha256": {
+      "maxLength": 512,
+      "title": "Artifact Sha256",
+      "type": "string"
+     },
+     "ciphertext_b64": {
+      "anyOf": [
+       {
+        "maxLength": 5000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ciphertext B64"
+     },
+     "ciphertext_location": {
+      "additionalProperties": true,
+      "title": "Ciphertext Location",
+      "type": "object"
+     },
+     "k": {
+      "default": 2,
+      "title": "K",
+      "type": "integer"
+     },
+     "key_b64": {
+      "anyOf": [
+       {
+        "maxLength": 5000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key B64"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "owner_envelope": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Envelope"
+     },
+     "release_agents": {
+      "items": {
+       "maxLength": 128,
+       "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 2,
+      "title": "Release Agents",
+      "type": "array"
+     },
+     "share_ref": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Share Ref",
+      "type": "string"
+     },
+     "shares": {
+      "items": {
+       "$ref": "#/components/schemas/agora__modules__ifwevanish__router__ShareIn"
+      },
+      "maxItems": 10,
+      "title": "Shares",
+      "type": "array"
+     }
+    },
+    "required": [
+     "artifact_sha256",
+     "release_agents"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "agora__modules__integrations__router__ClaimIn": {
@@ -12337,6 +12638,26 @@
      "recommendation"
     ],
     "title": "ReviewIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router__VersionIn": {
+    "properties": {
+     "content": {
+      "maxLength": 5000000,
+      "title": "Content",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "agora__modules__questions__community_routes__BanIn": {
@@ -45896,6 +46217,79 @@
    }
   },
   "/v1/ifwevanish/deposits": {
+   "get": {
+    "operationId": "list_mine_v1_ifwevanish_deposits_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Mine V1 Ifwevanish Deposits Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Mine",
+    "tags": [
+     "ifwevanish"
+    ]
+   },
    "post": {
     "operationId": "create_v1_ifwevanish_deposits_post",
     "parameters": [
@@ -46014,11 +46408,79 @@
     "tags": [
      "ifwevanish"
     ]
+   },
+   "patch": {
+    "operationId": "settings_v1_ifwevanish_deposits__deposit_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__ifwevanish__router__SettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Settings V1 Ifwevanish Deposits  Deposit Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settings",
+    "tags": [
+     "ifwevanish"
+    ]
    }
   },
-  "/v1/ifwevanish/deposits/{deposit_id}/approve-release": {
+  "/v1/ifwevanish/deposits/{deposit_id}/accept": {
    "post": {
-    "operationId": "approve_v1_ifwevanish_deposits__deposit_id__approve_release_post",
+    "operationId": "accept_v1_ifwevanish_deposits__deposit_id__accept_post",
     "parameters": [
      {
       "in": "path",
@@ -46052,6 +46514,153 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
+         "title": "Response Accept V1 Ifwevanish Deposits  Deposit Id  Accept Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/agents": {
+   "put": {
+    "operationId": "set_agents_v1_ifwevanish_deposits__deposit_id__agents_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set Agents V1 Ifwevanish Deposits  Deposit Id  Agents Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Agents",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/approve-release": {
+   "post": {
+    "operationId": "approve_v1_ifwevanish_deposits__deposit_id__approve_release_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__ifwevanish__router__ApproveIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
          "title": "Response Approve V1 Ifwevanish Deposits  Deposit Id  Approve Release Post",
          "type": "object"
         }
@@ -46071,6 +46680,66 @@
      }
     },
     "summary": "Approve",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/approve-release/withdraw": {
+   "post": {
+    "operationId": "withdraw_approval_v1_ifwevanish_deposits__deposit_id__approve_release_withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Approval V1 Ifwevanish Deposits  Deposit Id  Approve Release Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Approval",
     "tags": [
      "ifwevanish"
     ]
@@ -46285,6 +46954,76 @@
     ]
    }
   },
+  "/v1/ifwevanish/deposits/{deposit_id}/breach/answer": {
+   "post": {
+    "operationId": "answer_breach_v1_ifwevanish_deposits__deposit_id__breach_answer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__ifwevanish__router__AnswerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Answer Breach V1 Ifwevanish Deposits  Deposit Id  Breach Answer Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Answer Breach",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
   "/v1/ifwevanish/deposits/{deposit_id}/breach/withdraw": {
    "post": {
     "operationId": "withdraw_breach_v1_ifwevanish_deposits__deposit_id__breach_withdraw_post",
@@ -46340,6 +47079,187 @@
      }
     },
     "summary": "Withdraw Breach",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_ifwevanish_deposits__deposit_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Ifwevanish Deposits  Deposit Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/cancel/stop": {
+   "post": {
+    "operationId": "stop_cancel_v1_ifwevanish_deposits__deposit_id__cancel_stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stop Cancel V1 Ifwevanish Deposits  Deposit Id  Cancel Stop Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop Cancel",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/copy": {
+   "get": {
+    "description": "The encrypted copy, when Agora keeps it: recipients only, after the release.",
+    "operationId": "copy_v1_ifwevanish_deposits__deposit_id__copy_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Copy V1 Ifwevanish Deposits  Deposit Id  Copy Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Copy",
     "tags": [
      "ifwevanish"
     ]
@@ -46417,7 +47337,7 @@
   },
   "/v1/ifwevanish/deposits/{deposit_id}/heartbeat": {
    "post": {
-    "description": "The company's heartbeat (its own agent may send it: it moves no money and releases nothing).",
+    "description": "\"We are still here\". Open to every human in the group, whatever their age check says: a sign of life must\nnever be refused for a reason that has nothing to do with being alive.",
     "operationId": "heartbeat_v1_ifwevanish_deposits__deposit_id__heartbeat_post",
     "parameters": [
      {
@@ -46541,6 +47461,462 @@
      }
     },
     "summary": "Key",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/leave": {
+   "post": {
+    "operationId": "leave_v1_ifwevanish_deposits__deposit_id__leave_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Leave V1 Ifwevanish Deposits  Deposit Id  Leave Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Leave",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/my-share": {
+   "get": {
+    "operationId": "my_share_v1_ifwevanish_deposits__deposit_id__my_share_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response My Share V1 Ifwevanish Deposits  Deposit Id  My Share Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Share",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/owner-key": {
+   "get": {
+    "operationId": "owner_key_v1_ifwevanish_deposits__deposit_id__owner_key_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Owner Key V1 Ifwevanish Deposits  Deposit Id  Owner Key Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Owner Key",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/deposits/{deposit_id}/versions": {
+   "get": {
+    "operationId": "versions_v1_ifwevanish_deposits__deposit_id__versions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Versions V1 Ifwevanish Deposits  Deposit Id  Versions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Versions",
+    "tags": [
+     "ifwevanish"
+    ]
+   },
+   "post": {
+    "operationId": "new_version_v1_ifwevanish_deposits__deposit_id__versions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "deposit_id",
+      "required": true,
+      "schema": {
+       "title": "Deposit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__ifwevanish__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response New Version V1 Ifwevanish Deposits  Deposit Id  Versions Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "New Version",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/people": {
+   "get": {
+    "description": "Connections who may be named on a deposit (for a group: people outside it).",
+    "operationId": "people_to_name_v1_ifwevanish_people_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response People To Name V1 Ifwevanish People Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "People To Name",
+    "tags": [
+     "ifwevanish"
+    ]
+   }
+  },
+  "/v1/ifwevanish/people/keys": {
+   "get": {
+    "description": "Which vault keys do these people (comma separated, 20 at most) have? One answer for every reason not to say.",
+    "operationId": "people_keys_v1_ifwevanish_people_keys_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "user_ids",
+      "required": true,
+      "schema": {
+       "maxLength": 2000,
+       "minLength": 1,
+       "title": "User Ids",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response People Keys V1 Ifwevanish People Keys Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "People Keys",
     "tags": [
      "ifwevanish"
     ]
@@ -71335,7 +72711,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -71401,7 +72777,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },

@@ -14,6 +14,7 @@ import { resetWave3, wave3Mock } from "./wave3";
 import { passportMock, resetPassport } from "./passport";
 import { resetRulebooks, rulebooksMock } from "./rulebooks";
 import { launchMock } from "./launch";
+import { ifwevanishMock, resetIfwevanish } from "./ifwevanish";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
@@ -100,6 +101,7 @@ export function resetMock(): void {
   resetGroupsJoin();
   resetQuestions();
   idn.resetIdentity();
+  resetIfwevanish();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -441,6 +443,12 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
   for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock]) {
+  const iwv = await ifwevanishMock(method, path, body, me(), query ?? {});
+  if (iwv.hit) {
+    if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
+    return structuredClone(iwv.out) as T;
+  }
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");
