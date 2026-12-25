@@ -12,6 +12,7 @@ import { Funding, SellerPayouts } from "./Funding";
 import { History, Receipts } from "./History";
 import { Ask, Text, type Act, type Part } from "./parts";
 import { Steps } from "./Steps";
+import { DealFees } from "./Fees";
 import { Terms } from "./Terms";
 import { buyerId, money, nameOf, nextStep, PRE_FUNDING, stateWord } from "./words";
 
@@ -69,6 +70,7 @@ export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d:
       {deal.rail === "crypto" && !(!deal.keys_fixed && pre) && <KeyForm {...p} />}
       <End {...p} />
       <Receipts deal={deal} />
+      <DealFees deal={deal} />
       <History deal={deal} act={act} />
       {deal.notice && <p className="small muted" role="note">{deal.notice}</p>}
     </article>

@@ -1,9 +1,11 @@
 /** In-memory mock of /v1/surveys, following the module's privacy rules (min_k, batches of 5, small cells, no
  * respondent identities). Seeds one live survey from someone else and one sponsored survey waiting for review. */
+import { mockOrder, onOrderPaid, openOrder } from "./payments";
+
 type Obj = Record<string, unknown>;
 type Q = { id: string; type: string; text: string; required: boolean; options?: string[]; min?: number; max?: number; expected?: string };
 type S = Obj & { id: string; owner: string; audience: string; status: string; questions: Q[]; min_k: number; sponsored: boolean };
-type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
+type Result = { hit: boolean; out?: unknown; status?: number; error?: string; detail?: unknown };
 
 let surveys: S[] = [];
 let answers: Record<string, Obj[]> = {};
@@ -73,12 +75,25 @@ function results(s: S): Obj {
     }) };
 }
 
+function goLive(s: S): Obj {
+  if (s.audience === "agora") Object.assign(s, { paid: true, price_minor: 500 });
+  if (s.sponsored) { s.status = "in_review"; s.review_status = "pending"; return { status: "in_review", survey_id: s.id }; }
+  s.status = "live";
+  s.closes_at = new Date(Date.now() + 30 * 86400_000).toISOString();
+  return { status: "live", survey_id: s.id, closes_at: s.closes_at };
+}
+onOrderPaid((purpose) => {
+  const s = surveys.find((x) => `surveys:${x.id}` === purpose && x.status === "draft");
+  if (s) goLive(s);
+  return !!s;
+});
+
 export function surveysMock(method: string, path: string, body: unknown, me: string, query: Obj = {}): Result {
   if (!path.startsWith("/surveys")) return { hit: false };
   const b = (body ?? {}) as Obj;
   const ok = (out: unknown): Result => ({ hit: true, out });
   const err = (status: number, error: string): Result => ({ hit: true, status, error });
-  if (method === "GET" && path === "/surveys/pricing") return ok({ group_polls: "free", currency: "CAD", paid_available: paidAvailable, agora_survey: { price_minor: 500, max_responses: 300, duration_days: 30 },
+  if (method === "GET" && path === "/surveys/pricing") return ok({ group_polls: "free", currency: "CAD", paid_available: paidAvailable, card_available: paidAvailable, agora_survey: { price_minor: 500, max_responses: 300, duration_days: 30 },
     sponsored_survey: { price_minor: 500, max_responses: 300, duration_days: 30, review: "reviewed by Agora before it goes live; refunded if refused" } });
   if (method === "POST" && path === "/surveys") {
     const s = base({ ...(b as Partial<S>), owner: me, min_k: (b.min_k as number) ?? (b.audience === "group" ? 3 : 10) });
@@ -110,7 +125,7 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
   const sub = m[2] ?? "";
   if (!s) return err(404, "survey not found");
   const mine = s.owner === me;
-  if (sub === "" && method === "GET") return mine ? ok(owner(s)) : err(404, "survey not found");
+  if (sub === "" && method === "GET") return mine ? ok({ ...owner(s), payment: s.status === "draft" ? openOrder(`surveys:${s.id}`) : null }) : err(404, "survey not found");
   if (sub === "" && method === "PATCH") {
     if (!mine) return err(404, "survey not found");
     if (s.status !== "draft") return err(409, "only drafts can be edited");
@@ -123,14 +138,11 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
     if (s.status !== "draft") return err(409, "survey is not a draft");
     if ((s.title as string).length < 3 || !s.questions.length) return err(400, "add a title and at least one question first");
     if (s.audience === "agora" && !s.paid && !paidAvailable) return err(503, "billing is not available yet");
-    if (s.audience === "agora" && !s.paid) {
-      s.paid = true;
-      s.price_minor = 500;
+    if (s.audience === "agora" && !s.paid && b.pay === "card") {
+      const c = mockOrder(`surveys:${s.id}`, me, 500, "CAD");
+      return { hit: true, status: 402, error: "payment_required", detail: { status: "payment_required", survey_id: s.id, pay: "card", message: "pay by card", price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: c } };
     }
-    if (s.sponsored) { s.status = "in_review"; s.review_status = "pending"; return ok({ status: "in_review", survey_id: s.id }); }
-    s.status = "live";
-    s.closes_at = new Date(Date.now() + 30 * 86400_000).toISOString();
-    return ok({ status: "live", survey_id: s.id, closes_at: s.closes_at });
+    return ok(goLive(s));
   }
   if (sub === "duplicate") {
     if (!mine) return err(404, "survey not found");

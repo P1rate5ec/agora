@@ -23,6 +23,7 @@ const DONE: Record<string, string> = {
   disputed: "opened a dispute", dispute_note: "added to the case", dispute_withdrawn: "took the dispute back", mediator_assigned: "named a mediator", resolution_needs_split: "The mediators decided; staff work out the amounts",
   resolution_applied: "The dispute was decided", settlement_offered: "offered how to divide the money", settlement_withdrawn: "took the offer back", settlement_declined: "declined the offer", settlement_agreed: "accepted the offer",
   chargeback: "The buyer's bank opened a review of the card payment", referee_recorded: "The referee result was recorded", score_recorded: "A score was recorded",
+  title_transferred: "The agreed ownership share passed to the buyer", title_transfer_waiting: "The agreed change of ownership is not recorded yet: record it together in the IP registry",
   settled: "All money is settled", released: "Everything was paid out", refunded: "Everything was refunded", closed: "The deal was closed", party_left: "One side left Agora",
 };
 /** One history entry as a sentence. Entries that start with a capital have no actor. */

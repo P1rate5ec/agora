@@ -394,7 +394,7 @@ describe("dedicated screens match the API", () => {
         retention_days: 30, targeting: { fields: ["ecology"], topics: [] }, ethics: { board: "REB", protocol_id: "P-1", approved: true, institution: "U", contact: "x" },
         sponsored: true, sponsor_name: "Co", group_id: null });
       await surveys.update(g.id, { title: "Poll 2", questions: q });
-      await surveys.mine(); await surveys.get(g.id); await surveys.reach(g.id); await surveys.publish(g.id); await surveys.results(g.id);
+      await surveys.mine(); await surveys.get(g.id); await surveys.reach(g.id); await surveys.publish(g.id, "wallet"); await surveys.results(g.id);
       await surveys.extend(g.id, 7); const copy = await surveys.duplicate(g.id); await surveys.remove(copy.id);
       await surveys.close(g.id); await surveys.exportJson(g.id); await surveys.remove(g.id);
       await surveys.prefs(); await surveys.setPrefs({ opted_in: true, interests: ["ecology"], show_sponsored: false }); await surveys.available();

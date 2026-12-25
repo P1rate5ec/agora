@@ -35,7 +35,11 @@ export interface OwnedSurvey {
   duration_days: number; paid: boolean; price_minor: number; currency: string; sponsored: boolean; sponsor_name: string;
   review_status: string | null; review_reason: string | null; review_note: string | null; likes: number; dislikes: number;
   closes_at: string | null;
+  /** Only on a single survey, for its owner: the card payment page that is still open for this draft. */
+  payment?: { checkout_id: string; url: string | null; amount_minor: number; currency: string } | null;
 }
+/** By card for exactly this survey, or from a wallet that holds money already. */
+export type PayWay = "card" | "wallet";
 export interface SurveyInput {
   audience?: "agora" | "group";
   group_id?: string | null;
@@ -52,14 +56,14 @@ export interface SurveyInput {
   sponsor_name?: string;
 }
 export interface Pricing {
-  group_polls: string; currency: string; paid_available: boolean;
+  group_polls: string; currency: string; paid_available: boolean; card_available?: boolean;
   agora_survey: { price_minor: number; max_responses: number; duration_days: number };
   sponsored_survey: { price_minor: number; max_responses: number; duration_days: number; review: string };
 }
 export type PublishResult =
   | { status: "live"; survey_id: string; closes_at: string }
   | { status: "in_review"; survey_id: string }
-  | { status: "payment_required"; survey_id: string; message: string; price_minor: number; currency: string;
+  | { status: "payment_required"; survey_id: string; pay?: PayWay; message: string; price_minor: number; currency: string;
       shortfall_minor: number; checkout: { checkout_id: string | null; url: string | null } };
 export interface AvailableSurvey {
   id: string; title: string; audience: "agora" | "group"; group_id: string | null; by: string; questions: number;
@@ -153,7 +157,7 @@ export const surveys = {
     return http.patch<OwnedSurvey>(`/surveys/${e(id)}`, rest);
   },
   reach: (id: string) => http.get<{ survey_id: string; reach: string }>(`/surveys/${e(id)}/reach`),
-  publish: (id: string) => http.post<PublishResult>(`/surveys/${e(id)}/publish`),
+  publish: (id: string, pay?: PayWay) => http.post<PublishResult>(`/surveys/${e(id)}/publish`, pay ? { pay } : {}),
   close: (id: string) => http.post<OwnedSurvey>(`/surveys/${e(id)}/close`),
   remove: (id: string) => http.del<void>(`/surveys/${e(id)}`),
   results: (id: string) => http.get<Results>(`/surveys/${e(id)}/results`),

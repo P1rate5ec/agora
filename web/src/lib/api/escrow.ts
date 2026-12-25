@@ -2,13 +2,13 @@
 import { http } from "./http";
 import type { EscrowDisputeDetail } from "./staffEscrow";
 import type {
-  AuditEntry, Deal, DealIn, DealOptions, DealRow, EvidencePack, FundOut, FundingVote, Receipt, SpendToSign, TermsIn,
+  AuditEntry, Deal, DealIn, DealOptions, DealRow, EvidencePack, FeeLine, FeeTotal, FundOut, FundingVote, Receipt, SpendToSign, TermsIn,
 } from "./escrowTypes";
 
 export type * from "./escrowTypes";
 
 /** Card currencies the API accepts (escrow/compliance.py); Bitcoin deals are always in satoshis. */
-export const CARD_CURRENCIES = ["USD", "EUR", "GBP"] as const;
+export const CARD_CURRENCIES = ["USD", "EUR", "GBP", "CAD"] as const;
 export const SATS_PER_BTC = 100_000_000;
 const e = encodeURIComponent;
 const d = (id: string) => `/escrow/deals/${e(id)}`;
@@ -17,6 +17,8 @@ type Out = Record<string, unknown>;
 
 export const escrow = {
   options: () => http.get<DealOptions>("/escrow/options"),
+  /** Agora's fees on your own card sales. */
+  fees: () => http.get<{ totals: FeeTotal[]; lines: FeeLine[] }>("/escrow/fees"),
   list: () => http.get<DealRow[]>("/escrow/deals"),
   get: (id: string) => http.get<Deal>(d(id)),
   /** Open disputes staff named you to decide. */

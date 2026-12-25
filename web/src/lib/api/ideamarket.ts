@@ -39,7 +39,7 @@ const e = encodeURIComponent;
 const I = "/ideamarket/ideas";
 const M = "/ideamarket/matches";
 export const DEFAULT_TERMS: IdeaTerms = { revenue_share_pct: 5, years: 5 };
-export const TERM_LIMITS = { pct: 25, years: 20, amountMinor: 1_000_000, currencies: ["USD", "EUR", "GBP"] } as const;
+export const TERM_LIMITS = { pct: 25, years: 20, amountMinor: 1_000_000, currencies: ["USD", "EUR", "GBP", "CAD"] } as const;
 
 export const ideaMarket = {
   list: (q: { field?: string; mine?: boolean; q?: string; for_me?: boolean; sort?: string; cursor?: number } = {}) =>

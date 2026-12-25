@@ -45,7 +45,8 @@ export interface Milestone {
 export interface DealCard {
   deliverable?: string;
   check?: { kind: string; [k: string]: unknown };
-  licence?: { terms: string; ipregistry_record_ids?: string[] };
+  /** `transfer_share_bps`: the part of each named title that passes to the buyer once the seller is paid. Absent: none does. */
+  licence?: { terms: string; ipregistry_record_ids?: string[]; transfer_share_bps?: number };
   review_window_hours?: number;
   delivery_deadline?: string | null;
   grace_hours?: number;
@@ -131,6 +132,10 @@ export interface Deal {
   initiated_by_agent?: string | null;
   /** A buying group's vote on paying: only its admins see it. `fits`: it is about today's terms. */
   funding_vote?: FundingVote | null;
+  /** How Agora's fee is collected: billed separately, split off by the partner at payment, or taken from the payout. */
+  fee_mode?: "invoice" | "application" | "taken";
+  /** The seller's own fee lines. */
+  fees?: FeeLine[];
 }
 export type DealRow = Pick<Deal, "id" | "title" | "state" | "total_minor" | "currency" | "rail" | "buyer_id" | "seller_id" | "your_role" | "outcome"
   | "buyer_group_id" | "updated_at"> & { with_name?: string; your_turn?: boolean };
@@ -164,6 +169,8 @@ export interface DealOptions {
   grace_hours: number;
   arbiter_days: number;
   max_change_rounds: number;
+  /** Whether a deal can also hand over ownership of registered work here. */
+  title_transfer?: boolean;
 }
 /** POST .../fund. Card: `checkout_url` (hosted page) and/or `client_secret` (processor's payment form). Bitcoin:
  * `address` to pay `amount_minor` satoshis to. A buying group's wallet pays at once (`state` is "funded"). */
@@ -190,6 +197,11 @@ export interface AuditEntry {
   data?: Record<string, unknown>;
   at?: string | null;
 }
+export interface FeeLine {
+  id: string; deal_id: string; milestone_id: string; amount_minor: number; currency: string; status: string; mode: string;
+  invoice_ref: string | null; at: string | null; changed_at: string | null; deal_title?: string;
+}
+export interface FeeTotal { currency: string; status: string; amount_minor: number; count: number }
 export interface Receipt {
   kind: "funding" | "release" | "refund" | string;
   amount_minor: number;

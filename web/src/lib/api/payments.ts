@@ -31,7 +31,7 @@ export interface Topup {
   refunded_minor: number; disputed_minor: number; dispute_state: string; mine: boolean; payer_user_id: string | null;
   contribution_id: string | null; simulated: boolean; url: string | null; created_at: string;
 }
-export interface CheckoutView extends Topup { owner_kind: string; group_id: string | null; mode: PayMode }
+export interface CheckoutView extends Topup { owner_kind: string; group_id: string | null; mode: PayMode; /** A one-off payment: what it is for ("surveys:<id>"). */ purpose?: string | null }
 export interface CheckoutStart { checkout_id: string; url: string; amount_minor: number; currency: string; simulated: boolean }
 export type SplitMode = "equal" | "single" | "custom";
 export type PlanStatus = "active" | "paused" | "cancelled";

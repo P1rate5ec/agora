@@ -364,7 +364,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "escrow", label: "Escrow deals", group: "Trust and deals", module: "escrow", custom: true,
+    slug: "escrow", label: "Deals", group: "Trust and deals", module: "escrow", custom: true,
     description: "Deal Cards: parties, deliverable, check, price, milestones, licence, arbiter, state and actions.",
     notices: ["Sandbox payments. Agora never holds deal money: the card processor holds funds until acceptance. Not legal advice."],
     sections: [],

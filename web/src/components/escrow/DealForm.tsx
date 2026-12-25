@@ -52,7 +52,7 @@ export function DealForm({ onCreated, onCancel }: { onCreated: (d: Deal) => void
     <form className="card stack" onSubmit={save} aria-label="New deal" noValidate>
       <h2 className="esc-h">New deal</h2>
       <p className="small muted flush">Write the terms, check them, then send them to the other side. Nothing is binding, and nobody pays, before both have signed.</p>
-      <SegmentedControl label="Your side" value={side} onChange={(v) => { setSide(v); setPayer("me"); }} options={[{ value: "buyer", label: "I pay for work" }, { value: "seller", label: "I do the work" }]} />
+      <SegmentedControl label="Your side" value={side} onChange={(v) => { setSide(v); setPayer("me"); set({ ...t, transfer: false, titles: [], share: "" }); }} options={[{ value: "buyer", label: "I pay for work" }, { value: "seller", label: "I do the work" }]} />
       {side === "buyer" && admin.length > 0 && (
         <div className="field"><label htmlFor={`${id}-g`}>Who pays</label>
           <Select id={`${id}-g`} value={payer} onChange={(v) => { setPayer(v); if (v !== "me" && rail === "crypto") pay("card"); }} options={[{ value: "me", label: "I pay myself" }, ...admin.map((g) => ({ value: String(g.id), label: `My group ${g.name}, from its wallet` }))]} />
@@ -65,7 +65,7 @@ export function DealForm({ onCreated, onCancel }: { onCreated: (d: Deal) => void
           <span className="small muted">{bitcoin ? "The coins wait at an address that needs two of three signatures: buyer, seller, arbiter. Each uses their own wallet. Agora holds no key. You need an arbiter for this."
             : "The buyer pays by card into the seller's own account at the payment partner. It is paid out to the seller when the work is accepted."}</span></div>
       )}
-      <TermsFields t={t} set={set} options={options.data} bitcoin={bitcoin} group={!!group} />
+      <TermsFields t={t} set={set} options={options.data} bitcoin={bitcoin} group={!!group} seller={side === "seller"} sellerId={me.data?.user_id} />
       <PersonPicker label={bitcoin ? "Arbiter" : "Arbiter (optional)"} value={arbiter} onChange={setArbiter} exclude={[me.data?.user_id, other?.id]}
         hint="Someone with no tie to either side who decides if you cannot agree. You can also choose one later, or let Agora draw three names." />
       {errs.length > 0 && <div role="alert" className="alert alert-error">{errs.length === 1 ? errs[0] : <ul className="flush">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}</div>}

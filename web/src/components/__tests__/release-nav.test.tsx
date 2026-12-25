@@ -34,7 +34,7 @@ describe("release-driven navigation", () => {
     await within(nav).findByRole("link", { name: "Governance" }); // core tool (governance, non-money)
     expect(PRIMARY_NAV.map((n) => n.href)).toEqual(["/home", "/discover", "/requests", "/questions", "/chats", "/notifications"]);
     for (const name of ["Idea Vault", "Secure messages", "Surveys & polls", "Startups & business",
-      "Connect your AI", "Escrow deals", "Wallet and split plans", "Missing Piece", "Paper Rooms"]) {
+      "Connect your AI", "Deals", "Wallet and split plans", "Missing Piece", "Paper Rooms"]) {
       expect(within(nav).queryByRole("link", { name: new RegExp(name) }), name).toBeNull();
     }
     expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");

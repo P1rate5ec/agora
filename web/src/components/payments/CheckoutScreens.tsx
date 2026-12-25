@@ -13,7 +13,12 @@ import { Problem, useAction, useOpenCheckout } from "./bits";
 import { STATE_LABEL, stateText } from "./TopUps";
 import s from "./payments.module.css";
 
-const back = (c?: CheckoutView) => (c?.group_id ? `/payments?group=${encodeURIComponent(c.group_id)}` : c?.owner_kind === "pool" ? "/payments?tab=pool" : "/payments");
+const back = (c?: CheckoutView) => (c && surveyOf(c) ? `/surveys/${encodeURIComponent(surveyOf(c)!)}` : c?.group_id ? `/payments?group=${encodeURIComponent(c.group_id)}` : c?.owner_kind === "pool" ? "/payments?tab=pool" : "/payments");
+/** A one-off payment names what it was for. */
+const surveyOf = (c: CheckoutView) => (c.purpose?.startsWith("surveys:") ? c.purpose.slice(8) : null);
+const textOf = (c: CheckoutView) => (surveyOf(c) && c.state === "paid" ? "The payment arrived. Your survey is published by itself, or goes to review if it is sponsored."
+  : surveyOf(c) && c.state === "refunded" ? "Your survey could not be published, so the payment is on its way back to your card. Banks can take a few days." : stateText(c));
+const backLabel = (c: CheckoutView) => (surveyOf(c) ? "Open my survey" : c.group_id ? "Open the group's wallet" : c.owner_kind === "pool" ? "Open the shared pool" : "Open my wallet");
 const POLL_MS = 5000, POLLS = 12;
 
 export function ReturnScreen() {
@@ -45,11 +50,11 @@ function Result({ id }: { id: string }) {
         <section className={`card stack ${s.checkout}`} aria-label="Payment">
           <div role="status" className="stack">
             <div className={s.head}><p className={s.big}>{moneyText(c.amount_minor, c.currency)}</p><StatusTag status={c.state} label={STATE_LABEL[c.state]} /></div>
-            <p style={{ margin: 0 }}>{c.state === "waiting" && polls < POLLS ? "Waiting for the payment partner to confirm. This page looks again by itself. If you did not pay, nothing was charged." : stateText(c)}</p>
+            <p style={{ margin: 0 }}>{c.state === "waiting" && polls < POLLS ? "Waiting for the payment partner to confirm. This page looks again by itself. If you did not pay, nothing was charged." : textOf(c)}</p>
           </div>
           <Problem text={err} />
           <div className={s.acts}>
-            <Link className={`btn${c.state === "waiting" ? "" : " btn-primary"}`} href={back(c)}>{c.group_id ? "Open the group's wallet" : c.owner_kind === "pool" ? "Open the shared pool" : "Open my wallet"}</Link>
+            <Link className={`btn${c.state === "waiting" ? "" : " btn-primary"}`} href={back(c)}>{backLabel(c)}</Link>
             {c.state === "waiting" && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => setData(await payments.checkCheckout(id)))}>{busy ? "Checking…" : "Check now"}</button>}
             {c.state === "waiting" && c.url && <button type="button" className="btn btn-ghost" onClick={() => run(async () => go(c.url!))}>Back to the payment page</button>}
           </div>
@@ -81,7 +86,7 @@ export function PracticeScreen() {
           <section className={`card stack ${s.checkout}`} aria-label="Practice payment">
             <p className="notice" role="note" style={{ margin: 0 }}>This page stands in for the payment partner while Agora is being tested. No card is asked for and no money moves.</p>
             <p className={s.big}>{moneyText(c.amount_minor, c.currency)}</p>
-            {c.state !== "waiting" ? <><p style={{ margin: 0 }}>This payment is closed. {stateText(c)}</p><div><Link className="btn btn-primary" href={back(c)}>Back to the wallet</Link></div></>
+            {c.state !== "waiting" ? <><p style={{ margin: 0 }}>This payment is closed. {textOf(c)}</p><div><Link className="btn btn-primary" href={back(c)}>{surveyOf(c) ? "Back to the survey" : "Back to the wallet"}</Link></div></>
               : <div className={s.acts}>
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => finish("paid")}>{busy ? "Working…" : "Pretend to pay"}</button>
                   <button type="button" className="btn" disabled={busy} onClick={() => finish("expired")}>Give up</button>

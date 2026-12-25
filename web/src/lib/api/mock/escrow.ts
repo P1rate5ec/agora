@@ -1,6 +1,6 @@
 /** In-memory mock of the escrow routes. No money moves (none does in the real API either). It follows the real rules
  * closely enough to walk every screen; the server's own tests are the authority on the rules. */
-import type { Deal, DealIn, Milestone, TermChange } from "../escrowTypes";
+import type { Deal, DealIn, FeeLine, Milestone, TermChange } from "../escrowTypes";
 import { at, NAMES, seedDeals, type MockDeal } from "./escrowSeed";
 
 type Obj = Record<string, unknown>;
@@ -27,8 +27,14 @@ function view(d: MockDeal, me: string) {
   const role = roleOf(d, me);
   const rest: Partial<MockDeal> = { ...d };
   delete rest.log;
-  return { ...rest, your_role: role, notice: NOTICE, people: NAMES, open_minor: open(d), terms_digest: digest(d),
+  return { ...rest, your_role: role, notice: NOTICE, people: NAMES, open_minor: open(d), fee_mode: d.rail === "card" && !d.buyer_group_id ? "invoice" as const : "taken" as const, fees: role === "seller" ? feesOf(d) : [], terms_digest: digest(d),
     settlement: role === "arbiter" ? null : d.settlement ?? null, funding_vote: role === "buyer" ? d.funding_vote ?? null : null };
+}
+/** One line per paid step, for card deals that are not paid from a group's wallet. */
+function feesOf(d: MockDeal): FeeLine[] {
+  if (d.rail !== "card" || d.buyer_group_id) return [];
+  return (d.milestones ?? []).filter((m) => SETTLED.includes(m.state) && m.payout?.fee).map((m) => ({ id: `fee_${m.id}`, deal_id: d.id, milestone_id: m.id, amount_minor: m.payout!.fee!, currency: d.currency,
+    status: "due", mode: "invoice", invoice_ref: null, at: d.updated_at ?? null, changed_at: null }));
 }
 function row(d: MockDeal, me: string) {
   const role = roleOf(d, me)!;
@@ -70,8 +76,13 @@ export function escrowMock(method: string, path: string, body: unknown, me: stri
   if (!path.startsWith("/escrow/")) return { hit: false };
   const b = (body ?? {}) as Obj;
   if (method === "GET" && path === "/escrow/options") {
-    return ok({ card_currencies: ["USD", "EUR", "GBP"], rails: ["card", "crypto"], bitcoin_network: "regtest", fee_bps: 300, max_deal_minor: 1_000_000, identity_check_from_minor: 100_000, max_milestones: 50,
+    return ok({ card_currencies: ["USD", "EUR", "GBP", "CAD"], title_transfer: true, rails: ["card", "crypto"], bitcoin_network: "regtest", fee_bps: 300, max_deal_minor: 1_000_000, identity_check_from_minor: 100_000, max_milestones: 50,
       purposes: ["analysis", "other"], conditions: ["both_sign_off", "hash_match", "deadline", "seal_unsealed", "referee_check", "score_threshold"], review_window_hours: 72, grace_hours: 24, arbiter_days: 14, max_change_rounds: 3 });
+  }
+  if (method === "GET" && path === "/escrow/fees") {
+    const lines = deals.filter((d) => d.seller_id === me).flatMap((d) => feesOf(d).map((f) => ({ ...f, deal_title: d.title })));
+    const totals = [...new Set(lines.map((f) => `${f.currency}|${f.status}`))].map((k) => { const [currency, status] = k.split("|"); const x = lines.filter((f) => f.currency === currency && f.status === status); return { currency, status, amount_minor: x.reduce((s, f) => s + f.amount_minor, 0), count: x.length }; });
+    return ok({ totals, lines });
   }
   if (method === "GET" && path === "/escrow/deals") return ok(deals.filter((d) => roleOf(d, me)).map((d) => row(d, me)));
   if (method === "POST" && path === "/escrow/deals") {

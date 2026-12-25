@@ -33,7 +33,7 @@ describe("new deal", () => {
     await user.type(screen.getByLabelText("Title"), "Re-run");
     await user.type(screen.getByLabelText("What is delivered"), "A notebook");
     await user.click(screen.getByLabelText("Currency"));
-    expect(screen.getAllByRole("option").map((o) => o.dataset.value)).toEqual(["USD", "EUR", "GBP"]);
+    expect(screen.getAllByRole("option").map((o) => o.dataset.value)).toEqual(["USD", "EUR", "GBP", "CAD"]);
     await user.keyboard("{Escape}");
     await user.type(screen.getByLabelText("Price in USD"), "100");
     await user.click(screen.getByRole("button", { name: "Add a step" }));
@@ -105,7 +105,7 @@ describe("sums and words", () => {
     expect(sentence({ action: "signed", by: "buyer", from: null, to: null })).toBe("The buyer signed the terms");
     expect(sentence({ action: "signed", by: "buyer", yours: true, from: null, to: null })).toBe("You signed the terms");
     expect(sentence({ action: "funded", by: "system", from: null, to: null })).toBe("The deal was paid");
-    expect([changeWords("milestones.1.amount_minor"), changeWords("card.licence")]).toEqual(["Step 2: price", "Licence"]);
+    expect([changeWords("milestones.1.amount_minor"), changeWords("card.licence")]).toEqual(["Step 2: price", "Licence and ownership"]);
   });
   it("draws a QR code with the three corner marks and refuses what does not fit", () => {
     const m = qrMatrix("bitcoin:bcrt1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qzf4jry?amount=0.0025");
