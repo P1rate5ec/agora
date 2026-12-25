@@ -21,6 +21,7 @@ from . import (
     compliance,
     dealcard,
     fees,
+    practice,
     rules,
     service,
     settlement,
@@ -343,3 +344,4 @@ def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
 
 router.include_router(staff_routes.router)
 router.include_router(case_routes.router)
+router.include_router(practice.router)
