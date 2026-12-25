@@ -26,11 +26,13 @@ def refresh_fingerprint(db: Session, user_id: str) -> None:
 
 
 def fingerprint_vector(db: Session, user_id: str) -> list[float] | None:
-    """The member's text vector as the active embedder makes it (a stale one is rebuilt first); None: nothing to go by."""
+    """The member's own text vector as the active embedder makes it (a stale one is rebuilt first); None: nothing to go
+    by. It counts their private imports, so use it only to rank what that same member is shown."""
     if _fp.get_fingerprint(db, user_id) is None:
         return None
     fp = _fp.current(db, user_id)
-    return list(fp.vector) if fp is not None and fp.vector else None
+    vec = _textsim.own_vector(fp) if fp is not None else None
+    return list(vec) if vec else None
 
 
 def similarity(db: Session, a: str, b: str) -> float:

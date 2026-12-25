@@ -32,6 +32,17 @@ describe("links in members' text", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
+  it("keeps the brackets the address opened and no more", () => {
+    expect(links("[see https://example.org/a[1]] and https://example.org/{x}}.")).toEqual(["https://example.org/a[1]", "https://example.org/%7Bx%7D"]);
+  });
+
+  it("stays quick for an address followed by thousands of brackets", () => {
+    const text = `https://a.co/${")".repeat(100_000)}`;
+    const t = performance.now();
+    expect(links(text)).toEqual(["https://a.co/"]);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+
   it("works in posts but not inside code", () => {
     const { container } = render(<CodeText text={"read https://example.org and `https://in.code.example`"} />);
     expect([...container.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["https://example.org"]);

@@ -92,6 +92,7 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     profile = {} if hidden else (deps.matchable_profile(db, user_id) or {})
     all_works = [] if hidden else deps.works_for(db, user_id)
     works = all_works[:MAX_WORKS]
+    private = [] if hidden else deps.private_works(db, user_id)[:MAX_WORKS]
     public_text = "" if hidden else textsim.without_field_names(deps.public_profile_text(db, user_id))
 
     fields = _norm_list(profile.get("fields"))
@@ -139,6 +140,8 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
         fp = Fingerprint(user_id=user_id)
         db.add(fp)
     fp.vector = embed_one(full_text) if textsim.says_enough(full_text) else None
+    own_text = " ".join([full_text, *(f"{w.get('title') or ''}. {w.get('abstract') or ''}" for w in private)])
+    fp.own_vector = embed_one(own_text) if private and textsim.says_enough(own_text) else None
     # Free-text people search ranks on this vector only: what a signed-out stranger may see (no works, no
     # "matches"-level fields), so a typed query cannot confirm hidden attributes one guess at a time.
     fp.public_vector = embed_one(public_text) if tokenize(public_text) else None

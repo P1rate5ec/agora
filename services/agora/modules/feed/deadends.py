@@ -115,6 +115,9 @@ def search(db: Session, viewer_id: str, text: str = "", method: str | None = Non
         if query is None:  # no word to look for
             return []
         pairs = nearest(db, FeedDeadEnd, FeedDeadEnd.embedding, query, k=500)
+        # A vector made another way says nothing about this query: still listed, unscored, after the others.
+        sig = signature()
+        pairs = sorted(((r, s if r.embed_sig == sig else 0.0) for r, s in pairs), key=lambda t: t[1], reverse=True)
     else:
         rows = db.execute(select(FeedDeadEnd).order_by(FeedDeadEnd.created_at.desc()).limit(500)).scalars().all()
         pairs = [(r, 0.0) for r in rows]

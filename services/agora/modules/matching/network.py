@@ -268,7 +268,7 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     from .fingerprint import _key, current
 
     viewer = current(db, user_id)
-    if viewer is None or not (viewer.vector or viewer.coauthors):
+    if viewer is None or not (textsim.own_vector(viewer) or viewer.coauthors):
         return None
     hidden = recognition.opted_out_ids(db)  # recognition.py: no co-author signal or label, in either direction
     if user_id in hidden:
@@ -312,15 +312,15 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
 
     def load(ids: list[str]) -> None:
         for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(ids))).scalars():
-            pool[fp.user_id] = (fp, textsim.pair_cosine(viewer, fp))
+            pool[fp.user_id] = (fp, textsim.viewer_cosine(viewer, fp))
 
-    cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
+    cap = service.MAX_POOL // 2 if textsim.own_vector(viewer) else service.MAX_POOL
     fresh = sorted((u for u in aa if u not in colleagues), key=lambda u: (-aa[u], u))[:cap * 2]
     users.update(service._active_humans(db, fresh))
     load([u for u in fresh if networkable(u)][:cap])
     room = service.MAX_POOL - len(pool)
-    if viewer.vector and room > 0:
-        near = textsim.nearest(db, viewer.vector, k=room, version=viewer.index_version,
+    if (mine := textsim.own_vector(viewer)) and room > 0:
+        near = textsim.nearest(db, mine, k=room, version=viewer.index_version,
                                where=[Fingerprint.user_id.not_in(excluded | colleagues | set(pool))])
         for fp, sim in near:
             pool[fp.user_id] = (fp, float(sim))

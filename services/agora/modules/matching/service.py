@@ -183,7 +183,7 @@ def _classic(db: Session, user_id: str,
              limit: int) -> tuple[Fingerprint | None, list[tuple[float, Fingerprint, User, dict]]]:
     """The viewer's fingerprint and everyone the classic ranker scored for them, best first."""
     viewer = current(db, user_id)
-    if viewer is None or not viewer.vector:
+    if viewer is None or not textsim.own_vector(viewer):
         return None, []  # cold start: nothing to match on until the profile or works exist
     me = db.get(User, user_id)  # held for the whole call (classic_suggestions says why)
     excluded = excluded_ids(db, user_id)
@@ -197,7 +197,7 @@ def _classic(db: Session, user_id: str,
     # nearest batch (excluding everyone already looked at) until `limit` people pass or MAX_POOL were looked at.
     while len(scored) < limit and len(seen) < MAX_POOL:
         k = min(batch, MAX_POOL - len(seen))
-        pool = textsim.nearest(db, viewer.vector, k=k, version=viewer.index_version,
+        pool = textsim.nearest(db, textsim.own_vector(viewer), k=k, version=viewer.index_version,
                                where=[Fingerprint.user_id.not_in(excluded | seen)])
         seen |= {fp.user_id for fp, _ in pool}
         scored += _eligible(db, viewer, pool, w)
@@ -357,7 +357,7 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
                 "headline": headline(visible), "fields": list((visible or {}).get("fields") or [])}
         other = get_fingerprint(db, r.other_id)
         if viewer is not None and other is not None:
-            feats = ranking.features(viewer, other)
+            feats = ranking.features(viewer, other, textsim.viewer_cosine(viewer, other))
             if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
                 feats = recognition.without_coauthors(feats)
             item["why"] = ranking.why_line(viewer, other, feats, overlap.added_to(visible, common.get(r.other_id)))

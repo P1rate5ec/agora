@@ -5,17 +5,22 @@ import { Fragment } from "react";
 /** Stops at spaces, quotes, angle brackets, backticks and invisible direction or zero-width characters. */
 const URL_RE = /https?:\/\/[^\s<>"'`\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/gi;
 const TRAILING = new Set([".", ",", ";", ":", "!", "?", "…", "*", "_", "»", "”", "’"]);
-const PAIRS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+const PAIRS: Record<string, string> = { ")": "(", "]": "[", "}": "{" }; // closing: opening
 
-/** The address without the punctuation of the sentence around it; a bracket stays when the address opened it. */
+/** The address without the punctuation of the sentence around it; a bracket stays when the address opened it.
+ * One pass to count the brackets and one back from the end, so a very long address costs no more than its length. */
 function trim(raw: string): string {
+  const spare: Record<string, number> = { ")": 0, "]": 0, "}": 0 }; // closing minus opening, per closing bracket
+  for (const c of raw) {
+    if (c in PAIRS) spare[c]!++;
+    else for (const close in PAIRS) if (PAIRS[close] === c) spare[close]!--;
+  }
   let end = raw.length;
   while (end > 0) {
     const c = raw[end - 1]!;
-    const open = PAIRS[c];
-    const head = raw.slice(0, end);
-    if (TRAILING.has(c) || (open && head.split(c).length > head.split(open).length)) end--;
-    else break;
+    if (c in PAIRS && spare[c]! > 0) spare[c]!--;
+    else if (!TRAILING.has(c)) break;
+    end--;
   }
   return raw.slice(0, end);
 }

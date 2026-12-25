@@ -2,8 +2,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Avatar, BottomSheet } from "@/components/kit";
 
-/** Same limit as before the redesign (the API allows 600; the form keeps the stricter 500). */
-export const NOTE_MAX = 500;
+/** What the API allows (requests/router.py), the same as the phone app. */
+export const NOTE_MAX = 600;
 
 /** Three things that make a note worth answering: [button, the line it starts in the note]. */
 const PROMPTS = [

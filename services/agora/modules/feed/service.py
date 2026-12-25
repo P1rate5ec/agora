@@ -269,7 +269,11 @@ def _discussions(db: Session, viewer: User, limit: int) -> list[dict[str, Any]]:
         if sid:
             account = (g.meta or {}).get("author_account_id") or known.get(sid)
             if not account:
-                status = get_social_bridge().get_status(sid, as_account=viewer.mastodon_account_id)
+                try:
+                    status = get_social_bridge().get_status(sid, as_account=viewer.mastodon_account_id)
+                except Exception as exc:  # noqa: BLE001 - one unreadable post must not cost the other suggestions
+                    log.warning("discussion skipped, post unreadable: %s", type(exc).__name__)
+                    continue
                 account = str(status.get("account_id") or "") if status else ""
             if not account or unsuggestable(db, viewer, {account}):
                 continue

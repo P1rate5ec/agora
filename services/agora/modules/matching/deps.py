@@ -143,6 +143,20 @@ def works_for(db: Session, user_id: str) -> list[dict]:
     return [{**w, "unverified": w.get("unverified") is not False} for w in works if isinstance(w, dict)]
 
 
+def private_works(db: Session, user_id: str) -> list[dict]:
+    """The member's private imports (their library, typed DOIs). For the member's own matching only: nothing from them
+    may go into a label, a shown line or anything another member is ranked against. Fails closed: none."""
+    api = _api("integrations")
+    if api is None or not hasattr(api, "is_public_source"):
+        return []
+    try:
+        works = api.works_for(db, user_id, include_private=True) or []
+        return [w for w in works if not api.is_public_source(w.get("source"))]
+    except Exception:
+        log.exception("integrations.works_for failed")
+        return []
+
+
 def own_author_keys(db: Session, user_id: str) -> set[str] | None:
     """The member's own author keys from integrations (connection accounts + signed-in ORCID iD, normalised), or
     None when integrations cannot say (module missing or failing): fingerprint.own_keys then uses its heuristic."""

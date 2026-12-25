@@ -51,11 +51,26 @@ def says_enough(text: str) -> bool:
     return len(set(embeddings.content_words(text))) >= MIN_WORDS
 
 
-def pair_cosine(a: Fingerprint, b: Fingerprint) -> float:
-    """Raw cosine of two members' text; 0.0 when either has no vector or they were made in different ways."""
-    if not a.vector or not b.vector or (getattr(a, "index_version", 0) or 0) != (getattr(b, "index_version", 0) or 0):
+def own_vector(fp: Fingerprint) -> list[float] | None:
+    """What `fp`'s owner is matched with: their private imports count here, and only here."""
+    return getattr(fp, "own_vector", None) or fp.vector
+
+
+def _cosine(vec: Sequence[float] | None, a: Fingerprint, b: Fingerprint) -> float:
+    if not vec or not b.vector or (getattr(a, "index_version", 0) or 0) != (getattr(b, "index_version", 0) or 0):
         return 0.0
-    return cosine(a.vector, b.vector)
+    return cosine(vec, b.vector)
+
+
+def pair_cosine(a: Fingerprint, b: Fingerprint) -> float:
+    """Raw cosine of two members' text; 0.0 when either has no vector or they were made in different ways. Safe for
+    anyone to be ranked by: private imports are in neither side."""
+    return _cosine(a.vector, a, b)
+
+
+def viewer_cosine(viewer: Fingerprint, other: Fingerprint) -> float:
+    """The same for a list shown to `viewer` alone."""
+    return _cosine(own_vector(viewer), viewer, other)
 
 
 def nearest(db: Session, vector: Sequence[float], k: int, version: int, where: Sequence[Any] = (),

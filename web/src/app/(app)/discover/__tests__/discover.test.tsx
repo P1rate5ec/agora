@@ -166,7 +166,7 @@ describe("Discover suggestions", () => {
     page();
     await user.click(within(await sofia()).getByRole("button", { name: "Connect" }));
     const sheet = await screen.findByRole("dialog", { name: "Connect with Sofía Ramírez" });
-    expect(within(sheet).getByLabelText("Short note")).toHaveAttribute("maxLength", "500");
+    expect(within(sheet).getByLabelText("Short note")).toHaveAttribute("maxLength", "600");
     expect(sheet).toHaveTextContent(/AI agents cannot send connect requests/);
     await user.type(within(sheet).getByLabelText("Short note"), "Bayes for counts?");
     await user.click(within(sheet).getByRole("button", { name: "Send request" }));

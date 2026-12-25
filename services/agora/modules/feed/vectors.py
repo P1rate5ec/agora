@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from agora.core.embeddings import embed_one, signature
 
@@ -22,13 +23,19 @@ def vector_of(text: str) -> list[float] | None:
     return vec if any(vec) else None
 
 
+def made_now(model: Any) -> ColumnElement[bool]:
+    """WHERE clause: rows whose vector was made as new ones are. Any other is not comparable until the job rebuilds it."""
+    return model.embed_sig == signature()
+
+
 def dead_end_text(row: FeedDeadEnd) -> str:
     return f"{row.title}\n{row.body}\n{' '.join(row.methods or [])}"
 
 
 def _rebuild(row: Any, text: str, sig: str) -> None:
-    # Vectors from before `embed_sig`: plain ASCII text gives the same words as then, so a real one is only marked.
-    if not (row.embed_sig is None and text.isascii() and any(row.embedding)):
+    # Vectors from before `embed_sig` came from the word-hashing embedder, where plain ASCII text gives the same words
+    # as then, so under it a real one is only marked.
+    if not (row.embed_sig is None and sig.startswith("HashingEmbedder:") and text.isascii() and any(row.embedding)):
         row.embedding = vector_of(text)
     row.embed_sig = sig
 
