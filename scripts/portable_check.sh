@@ -61,4 +61,13 @@ fi
 # ---- 3. syntax
 for f in "${files[@]}"; do "$BASH" -n "$f" || bad "$f does not parse with bash $BASH_VERSION"; done
 echo "ok    parsed with bash $BASH_VERSION"
+# The scripts left out above run on a Linux server only (GNU tools are fine there), but a typo in the one that restores
+# or updates it must not wait for the day it is needed.
+server=0
+while IFS= read -r f; do
+  head -n 1 "$f" | grep -q bash || continue
+  server=$((server + 1)); "$BASH" -n "$f" || bad "$f does not parse with bash $BASH_VERSION"
+done < <(git ls-files -co --exclude-standard -- 'infra/deploy/*.sh' 'infra/backup/*.sh')
+[ "$server" -gt 10 ] || bad "found only $server server scripts to check"
+echo "ok    $server server scripts parse"
 [ "$fails" = 0 ] && echo "portable: ok" || { echo "portable: $fails failed"; exit 1; }
