@@ -1,4 +1,4 @@
-"""Made-up members and groups for web/e2e/collab.live.mjs (scripts/live_collab.sh). Only for an empty throwaway database."""
+"""Made-up members and groups for the live walks in web/e2e/collab/*.live.mjs. Only for an empty throwaway database."""
 from __future__ import annotations
 
 from datetime import timedelta

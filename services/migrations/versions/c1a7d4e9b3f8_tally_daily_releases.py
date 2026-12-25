@@ -8,6 +8,8 @@ Revises: b8c1e5f7a2d4
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -53,9 +55,13 @@ def upgrade() -> None:
     op.add_column("tally_questions", sa.Column("shown", agora.core.db.JSONType(), nullable=True))
     op.add_column("tally_questions", sa.Column("shown_count", sa.Integer(), nullable=False, server_default="0"))
     op.add_column("tally_questions", sa.Column("shown_at", TS, nullable=True))
-    op.execute("UPDATE tally_questions SET routed_at = created_at, expires_at = now() + interval '30 days', "
-               "next_look_at = now(), closed_at = CASE WHEN status <> 'open' THEN updated_at END")
-    op.alter_column("tally_questions", "expires_at", existing_type=TS, nullable=False)
+    now = datetime.now(UTC)
+    op.get_bind().execute(
+        sa.text("UPDATE tally_questions SET routed_at = created_at, expires_at = :later, next_look_at = :now, "
+                "closed_at = CASE WHEN status <> 'open' THEN updated_at END")
+        .bindparams(sa.bindparam("later", now + timedelta(days=30), type_=TS), sa.bindparam("now", now, type_=TS)))
+    with op.batch_alter_table("tally_questions") as batch:
+        batch.alter_column("expires_at", existing_type=TS, nullable=False)
     op.create_index("ix_tally_questions_status", "tally_questions", ["status"])
     op.create_index("ix_tally_questions_next_look_at", "tally_questions", ["next_look_at"])
 

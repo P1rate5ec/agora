@@ -28,7 +28,8 @@ def test_every_module_staff_route_needs_a_person() -> None:
     assert not [f"{r.method} {r.path}" for r in staff_routes() if not (human & r.deps)]
 
 
-def test_member_agent_and_moderator_are_refused(client, make_user) -> None:
+def test_member_agent_and_moderator_are_refused(client, make_user, monkeypatch) -> None:
+    monkeypatch.setenv("AGORA_FLAG_WORKSPACE_SPONSORS", "1")  # off, a signed-in caller would get 404 before the 403
     member, mod = make_user("Member"), make_user("Mod")
     bot = make_user("Bot", is_agent=True, owner_user_id=member.id)
     found = staff_routes()

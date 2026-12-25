@@ -38,9 +38,8 @@ def _columns() -> list[tuple[str, sa.Column]]:
 def upgrade() -> None:
     for table, column in _columns():
         op.add_column(table, column)
-    if op.get_bind().dialect.name != "sqlite":  # SQLite does not enforce the length
-        op.alter_column(_STUDIES, "authorship_rule", type_=sa.String(64), existing_type=sa.String(32),
-                        existing_nullable=False)
+    with op.batch_alter_table(_STUDIES) as batch:
+        batch.alter_column("authorship_rule", type_=sa.String(64), existing_type=sa.String(32), existing_nullable=False)
 
 
 def downgrade() -> None:
