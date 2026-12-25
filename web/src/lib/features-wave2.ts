@@ -452,12 +452,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", flagged: true, needsGroup: true,
-    description: "Pick a rulebook template for how your group shares data, credit and money.",
-    sections: [
-      { title: "Templates", list: "/rulebooks/templates", titleKeys: ["name", "key"], metaKeys: ["description"] },
-      { title: "This group's rulebook", list: "/rulebooks/groups/{group_id}", single: true },
-    ],
+    slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", custom: true, flagged: true,
+    description: "Your group votes on default ownership shares for what it makes. Not legal advice.",
+    sections: [],
   },
   { slug: "tickles", label: "Tickles", group: "Groups", module: "tickles", custom: true, description: "Hypotheticals, world-building and \u201cis sci-fi becoming real?\u201d: your group votes proposals into a shared canon.", sections: [] },
   { slug: "idea-market", label: "Idea Market", group: "Trust and deals", module: "ideamarket", custom: true, flagged: true, description: "Post a sealed idea with a public teaser and match it with a builder.", notices: [LEGAL], sections: [] },

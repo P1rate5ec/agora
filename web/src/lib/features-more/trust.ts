@@ -114,15 +114,6 @@ Object.assign(TRUST, {
       },
     },
   },
-  rulebooks: {
-    sections: [
-      act("Preview how the rules split credit", "Preview", "/rulebooks/groups/{group_id}/preview", [text("subject_id", "Ledger subject (optional)")], { method: "GET", show: true }),
-      act("Propose a rulebook", "Put to a vote", "/rulebooks/groups/{group_id}/propose", [
-        req(text("template", "Template key", { hint: "A key from the templates above.", example: "equal" })), json("params", "Settings", { initial: "{}" }),
-      ], { show: true, hint: "The group votes; nothing changes until the vote passes." }),
-      act("Object to the defaults on a title", "Object", "/rulebooks/titles/{title_id}/object", [idInPath("title_id", "IP registry title id"), req(area("reason", "Why"))]),
-    ],
-  },
   "neutral-ground": {
     patch: {
       Sessions: {
