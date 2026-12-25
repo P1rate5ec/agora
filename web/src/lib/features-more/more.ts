@@ -208,20 +208,6 @@ export const MORE: Record<string, Extension> = {
       act("Read one test", "Open test", "/nearmiss/tests/{test_id}", [idInPath("test_id", "Test id"), req(myGroup("group_id", "Group"))], { method: "GET", show: true }),
     ],
   },
-  "has-anyone-tried": {
-    patch: { "My questions": { detail: [view("Tally", "/tally/questions/{pid}", "Counts only, and only once enough groups answered.")] } },
-    sections: [
-      act("Questions for my group", "Show", "/tally/groups/{group_id}/inbox", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Answer for my group", "Answer", "/tally/inbox/{delivery_id}/respond", [
-        idInPath("delivery_id", "Question id from the list above"), choice("choice", "How to answer", ["answer", "count", "silent"], { required: true }),
-        check("tried", "We tried this", { initial: "off" }), choice("outcome", "What happened", ["worked", "could_not_reproduce", "mixed"]), text("note", "Note"),
-      ], { hint: "\"count\" adds you to the count without details; \"silent\" tells nobody anything." }),
-      act("Draft an answer from our notes", "Draft", "/tally/inbox/{delivery_id}/draft", [idInPath("delivery_id", "Question id")], { show: true, hint: "Drafted by AI from your group's own notes. Nothing is sent until a member answers." }),
-      act("Our notes on what we tried", "Show notes", "/tally/groups/{group_id}/notes", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Add a note", "Save note", "/tally/groups/{group_id}/notes", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, req(area("text", "What you tried and what happened"))]),
-      act("Group settings", "Save", "/tally/groups/{group_id}/settings", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, check("opted_out", "Do not send my group these questions", { initial: "off" }), tags("topics", "Topics we can answer")], { method: "PUT" }),
-    ],
-  },
   payments: {
     patch: {
       "Contributions due": { actions: [button("Cover from the shared pool", "/payments/contributions/{id}/cover-from-pool", { showIf: { key: "status", values: ["due", "overdue"] } })] },

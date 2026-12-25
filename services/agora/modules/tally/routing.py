@@ -159,4 +159,5 @@ def _tell_admins(db: Session, group_ids: list[str]) -> None:
         seen.add(uid)
         if moderation.allow_action(db, uid, "tally.question_notice", 1, rules.DAY):
             notify(db, uid, "tally.question", "Has anyone in your group tried this?",
-                   "An anonymous question is waiting in your group's private inbox.", {"group_id": gid})
+                   "An anonymous question is waiting in your group's private inbox.",
+                   {"group_id": gid, "link": f"/has-anyone-tried?view=answer&group={gid}"})

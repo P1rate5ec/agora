@@ -68,7 +68,7 @@ def look(db: Session, question_id: str, now: datetime) -> None:
     else:
         q.next_look_at = rules.next_midnight(now)
     db.flush()
-    data = {"question_id": q.id}
+    data = {"question_id": q.id, "link": "/has-anyone-tried?view=mine"}
     if changed:
         notify(db, q.asker_id, "tally.released", "Your tally is ready" if first else "Your tally has new answers",
                "Enough groups responded to show the tally." if first else "More groups responded to your question.", data)

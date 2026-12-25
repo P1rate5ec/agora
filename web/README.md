@@ -137,7 +137,7 @@ route group (`AppShell`: auth guard, nav).
 | Blind Spot Report | Discover | `/rosetta` | `rosetta` | wired (generic screen) |
 | Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (generic screen), behind feature flag |
 | Signed Skills | AI | `/signed-skills` | `signedskills` | wired (generic screen), behind feature flag |
-| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (generic screen), behind feature flag |
+| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (own screen), behind feature flag |
 | Front Desk | Publishing | `/front-desk` | `frontdesk` | wired (generic screen) |
 | Second Opinion | AI | `/second-opinion` | `secondopinion` | wired (generic screen) |
 | Cold Read | Publishing | `/cold-read` | `coldread` | wired (dedicated: submit, volunteer, open once with 60-second timer, answer from memory) |

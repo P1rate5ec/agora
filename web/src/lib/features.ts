@@ -484,8 +484,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", flagged: true,
-    description: "Ask a quiet question to people likely to know; get a tally of who tried it and what happened.",
+    slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", custom: true, flagged: true,
+    description: "Ask research groups quietly whether they tried something. You get totals, never names.",
     sections: [{
       title: "My questions", list: "/tally/questions", titleKeys: ["text"], metaKeys: ["status", "released"],
       create: { label: "Ask", path: "/tally/questions", fields: [
