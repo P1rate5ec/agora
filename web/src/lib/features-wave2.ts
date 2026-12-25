@@ -374,20 +374,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "outside-testers", label: "Outside Testers", group: "AI", module: "outsidetesters", flagged: true,
+    slug: "outside-testers", label: "Outside Testers", group: "AI", module: "outsidetesters", flagged: true, custom: true,
     description: "Bounty programmes where outsiders test a group's model under agreed rules.",
-    notices: [SANDBOX],
-    sections: [{ title: "New programme", create: { label: "Create programme", path: "/outsidetesters/programmes", fields: [
-      { name: "owner_group_id", label: "Your group", type: "group", required: true },
-      { name: "title", label: "Title", required: true },
-      { name: "model_label", label: "Model", required: true },
-      { name: "domain", label: "Domain", type: "select", required: true, options: ["factual_correctness", "reasoning", "calculation", "citation_accuracy", "instruction_following", "bias_fairness", "privacy_leakage", "robustness"] },
-      { name: "field", label: "Field", required: true },
-      { name: "finding_definition", label: "What counts as a finding", type: "textarea", required: true },
-      { name: "scope", label: "Scope", type: "textarea", required: true },
-      { name: "rules", label: "Rules", type: "textarea", required: true },
-      { name: "arbiter_id", label: "Named arbiter (not in your group)", type: "person", required: true, example: "$outsider" },
-    ] } }],
+    notices: [SANDBOX], sections: [],
   },
   {
     slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", flagged: true, needsGroup: true,
@@ -416,10 +405,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ] } }],
   },
   {
-    slug: "blind-validation", label: "Blind Validation", group: "Trust and deals", module: "blindvalidation", flagged: true,
-    description: "Pay an independent lab to validate a result blind.",
-    notices: [SANDBOX],
-    sections: [{ title: "Commission a validation", create: { label: "Create study", path: "/blindvalidation/studies", fields: [{ name: "title", label: "Title", required: true }, { name: "field", label: "Field", required: true }, { name: "price_minor", label: "Price (cents)", type: "number", required: true }, { name: "currency", label: "Currency", type: "select", options: ["CAD", "USD"] }] } }],
+    slug: "blind-validation", label: "Blind Validation", group: "Trust and deals", module: "blindvalidation", flagged: true, custom: true,
+    description: "Have an independent lab check a result without knowing what you predicted.",
+    notices: [SANDBOX], sections: [],
   },
   {
     slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true,

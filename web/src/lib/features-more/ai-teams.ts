@@ -4,9 +4,7 @@ import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
 
 const E = "/houseexam/exams/{pid}";
-const P = "/outsidetesters/programmes/{pid}";
 const A = "/byoagent/agents/{pid}";
-const SEV = ["low", "medium", "high", "critical"];
 
 export const AI_TEAMS: Record<string, Extension> = {
   "house-exam": {
@@ -88,33 +86,5 @@ export const AI_TEAMS: Record<string, Extension> = {
         { ...myGroup("group_id", "Group"), required: true, inPath: true }, idInPath("grant_id", "Grant id", "Shown in the list above."),
       ], { method: "DELETE" }),
     ],
-  },
-  "outside-testers": {
-    patch: { "New programme": { showCreate: true, hint: "Keep the programme id from the answer: testers and the arbiter open the programme with it." } },
-    sections: [{
-      title: "Open a programme", lookup: { label: "Programme id", hint: "The owning group shares the programme id with testers." },
-      detail: [
-        view("Programme", P),
-        view("Badge", `${P}/badge`),
-        act("Enrol as a tester", "Enrol", `${P}/enroll`, [{ name: "agree_to_rules", label: "I agree to the programme's rules", type: "checkbox", initial: "off" }]),
-        list("Enrolments", `${P}/enrollments`, { titleKeys: ["tester_name", "tester_id", "id"], metaKeys: ["status"], hint: "Visible to the owning group, which vets each tester.", actions: [
-          button("Approve", `${P}/enrollments/{id}/vet`, { body: { approve: true }, showIf: { key: "status", values: ["pending"] } }),
-          button("Refuse", `${P}/enrollments/{id}/vet`, { body: { approve: false }, danger: true, showIf: { key: "status", values: ["pending"] } }),
-        ] }),
-        act("Testing room", "Open a testing room", `${P}/sessions`, [], { show: true, hint: "Testers reach the model only inside a sealed room. Not available while this server has no sealed-room provider." }),
-        act("Close a testing room", "Close room", `${P}/sessions/{sid}/close`, [idInPath("sid", "Room id")]),
-        { ...list("Findings", `${P}/findings`, { titleKeys: ["title"], metaKeys: ["severity", "status", "bounty_minor"], actions: [
-          button("Accept", `${P}/findings/{id}/triage`, { body: { decision: "accept" }, showIf: { key: "status", values: ["submitted"] } }),
-          button("Reject", `${P}/findings/{id}/triage`, { body: { decision: "reject" }, showIf: { key: "status", values: ["submitted"] } }),
-          button("Mark duplicate", `${P}/findings/{id}/triage`, { body: { decision: "duplicate" }, showIf: { key: "status", values: ["submitted"] } }),
-          button("Dispute", `${P}/findings/{id}/dispute`, { prompt: { key: "statement", label: "Why you disagree" }, showIf: { key: "status", values: ["rejected", "duplicate", "accepted"] } }),
-          button("Arbiter: uphold", `${P}/findings/{id}/arbitrate`, { body: { accept: true }, showIf: { key: "status", values: ["disputed"] } }),
-          button("Arbiter: dismiss", `${P}/findings/{id}/arbitrate`, { body: { accept: false }, showIf: { key: "status", values: ["disputed"] } }),
-        ] }), create: { label: "Report a finding", path: `${P}/findings`, fields: [
-          req(text("title", "Title")), choice("severity", "Severity", SEV, { required: true }), req(area("body", "What you found and how to reproduce it")),
-        ] } },
-        list("Disclosures", `${P}/disclosures`, { titleKeys: ["title"], metaKeys: ["severity", "disclosed_at"] }),
-      ],
-    }],
   },
 };

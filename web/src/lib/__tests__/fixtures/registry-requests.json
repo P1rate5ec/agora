@@ -1565,38 +1565,6 @@
   }
  },
  {
-  "name": "POST outside-testers / New programme",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "factual_correctness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  }
- },
- {
-  "name": "POST outside-testers / New programme (all fields)",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "factual_correctness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  }
- },
- {
   "name": "POST look-then-pay / List a dataset",
   "method": "POST",
   "path": "/lookthenpay/listings",
@@ -1650,28 +1618,6 @@
    ],
    "price_minor": 1,
    "currency": "USD"
-  }
- },
- {
-  "name": "POST blind-validation / Commission a validation",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "CAD"
-  }
- },
- {
-  "name": "POST blind-validation / Commission a validation (all fields)",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "CAD"
   }
  },
  {
@@ -2595,125 +2541,6 @@
   "option": "scope_kind"
  },
  {
-  "name": "POST outside-testers / New programme [domain=reasoning]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "reasoning",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=calculation]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "calculation",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=citation_accuracy]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "citation_accuracy",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=instruction_following]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "instruction_following",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=bias_fairness]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "bias_fairness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=privacy_leakage]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "privacy_leakage",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=robustness]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "robustness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
   "name": "POST look-then-pay / List a dataset [currency=CAD]",
   "method": "POST",
   "path": "/lookthenpay/listings",
@@ -2739,18 +2566,6 @@
    ],
    "price_minor": 1,
    "currency": "CAD"
-  },
-  "option": "currency"
- },
- {
-  "name": "POST blind-validation / Commission a validation [currency=USD]",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "USD"
   },
   "option": "currency"
  },

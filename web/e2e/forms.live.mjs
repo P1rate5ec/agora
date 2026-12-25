@@ -248,7 +248,6 @@ const cases = [
   ["traveling-analysis: submit a package (code SHA-256, manifest)", ada, { slug: "traveling-analysis", form: "Submit a package", values: { owner_group_id: () => st.beaGroup, title: `Count by site ${RUN}`, data_ref: "soil-2026" }, files: { code_sha256: FILE } }],
   ["house-exam: create exam", ada, { slug: "house-exam", form: "Create exam", values: { group_id: G.ada, title: `Exam ${RUN}` } }],
   ["score: propose a scoring (metrics, sheet)", ada, { slug: "score", form: "Propose a scoring", values: { model_group_id: G.ada, data_group_id: () => st.beaGroup, title: `Score ${RUN}`, metrics: "accuracy" } }],
-  ["outside-testers: create programme (domain, field, finding)", ada, { slug: "outside-testers", form: "Create programme", values: { owner_group_id: G.solo, title: `Bounty ${RUN}`, model_label: "soil-model-1", field: "ecology", finding_definition: "A wrong calculation in an answer.", scope: "Calculations about soil water.", rules: "No personal data.", arbiter_id: () => bea.id } }],
   ["look-then-pay: create listing (file hash, assertions)", ada, { slug: "look-then-pay", form: "Create listing", values: { title: `Soil data ${RUN}`, price_minor: 5000 }, files: { artifact_sha256: FILE } }],
   ["if-we-vanish: create deposit (encrypted in the browser)", ada, { slug: "if-we-vanish", form: "Create deposit", values: { title: `Model weights ${RUN}`, ciphertext_location: "https://example.org/deposit.enc", release_agents: () => `${bea.id}, ${cy.id}` }, files: { artifact_sha256: FILE } }],
   ["favor-loops: add an offer", ada, { slug: "favor-loops", form: "Add an offer or ask", values: { title: `Proofread a methods section ${RUN}` } }],
@@ -260,7 +259,7 @@ const cases = [
 const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
   governance: "governance", "paper-rooms": "paperrooms", workspaces: "workspaces", assists: "assists", "neutral-ground": "neutralground",
   "many-hands": "manyhands", "settle-it": "settleit", "pro-am": "proam", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear",
-  "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score", "outside-testers": "outsidetesters",
+  "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score",
   "look-then-pay": "lookthenpay", "if-we-vanish": "ifwevanish", "favor-loops": "favorloops", "anomaly-drawer": "anomaly",
   "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss", publishing: "publishing",
   "making-of": "makingof", "signed-skills": "signedskills" };

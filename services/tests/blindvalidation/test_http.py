@@ -499,3 +499,15 @@ def test_the_job_is_registered_and_one_bad_row_does_not_stop_it(w, db, monkeypat
 
     monkeypatch.setattr(lifecycle, "publish", flaky)
     assert api.advance_due(db, utcnow() + timedelta(days=15))["published"] == 1
+
+
+def test_the_server_opens_what_the_browser_sealed():
+    """The vector was made by the web client (web/src/lib/blindvalidation/seal.ts), whose own test opens it too."""
+    from pathlib import Path
+
+    path = Path(__file__).parents[3] / "web/src/lib/blindvalidation/__tests__/vector.json"
+    if not path.exists():
+        pytest.skip("the web app is not checked out beside the services")
+    v = json.loads(path.read_text())
+    plain = opening.open_prediction_bytes(base64.b64decode(v["payload_b64"]), v["key_b64"], v["commitment"])
+    assert json.loads(plain)["text"] == v["text"] and len(plain) == 4096
