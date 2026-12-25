@@ -137,8 +137,18 @@ def mine(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[di
     return [{**view(o), "mine": True, "open": is_open(o)} for o in rows]
 
 
-def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], name: str = "") -> dict:
-    """Create a group with the creator and invite selected people: public matches, and people who said they are
+def team_group(db: Session, opp_id: str, creator_id: str) -> Group | None:
+    """The newest team this person made for this opportunity and still runs."""
+    for gid in db.scalars(select(TeamInvite.group_id).where(TeamInvite.opportunity_id == opp_id, TeamInvite.inviter_id == creator_id)
+                          .order_by(TeamInvite.created_at.desc())).unique():
+        m = groups.membership(db, gid, creator_id)
+        if m is not None and m.role == "admin":
+            return db.get(Group, gid)
+    return None
+
+
+def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], name: str = "", group_id: str | None = None) -> dict:
+    """Create a group with the creator (or take the team they already made for this) and invite selected people: public matches, and people who said they are
     interested. Each is added only when they accept. Two selected people who blocked each other are nobody's business
     here: nothing is said, and groups.admit lets only the first of them in."""
     o = get(db, opp_id, creator_id)
@@ -149,6 +159,11 @@ def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], na
         raise BadRequest(f"select 1 to {MAX_TEAM} people")
     mp.check_text(name)
     contact.limit(db, creator_id, "team", TEAMS_PER_DAY, "new teams")
+    group = team_group(db, o.id, creator_id) if group_id else None
+    if group_id and (group is None or group.id != group_id):
+        raise NotFound("team not found")
+    if group and db.scalar(select(TeamInvite.id).where(TeamInvite.group_id == group.id, TeamInvite.user_id.in_(selected)).limit(1)):
+        raise Conflict("someone you picked was already invited to this team")
     found = {h["user_id"] for h in _hits(db, o, creator_id, 200)}
     contact.lock_budgets(db)
     said_yes = set(db.scalars(select(OpportunityAsk.user_id).where(
@@ -160,8 +175,8 @@ def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], na
         elif (uid not in found or not contact.may_ask(db, creator_id, uid, opp_text(o))
                 or contact.team_invites_this_week(db, uid) >= contact.WEEKLY_TEAM_INVITE_CAP):
             raise BadRequest(CANNOT_INVITE)
-    group = groups.create_group(db, name.strip() or f"Team: {o.title}"[:200], creator_id, [], description=o.description[:1000],
-                                kind="team", meta={"opportunity_id": o.id})
+    group = group or groups.create_group(db, name.strip() or f"Team: {o.title}"[:200], creator_id, [], description=o.description[:1000],
+                                         kind="team", meta={"opportunity_id": o.id})
     invites = []
     for uid in selected:
         inv = TeamInvite(opportunity_id=o.id, group_id=group.id, inviter_id=creator_id, user_id=uid)

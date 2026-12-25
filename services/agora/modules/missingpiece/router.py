@@ -161,6 +161,7 @@ class OppIn(BaseModel):
 class TeamIn(BaseModel):
     user_ids: list[Id] = Field(max_length=20)
     name: str = Field(default="", max_length=200)
+    group_id: Id | None = None  # the team I already made for this; else a new group
 
 
 class AnswerIn(BaseModel):
@@ -244,7 +245,7 @@ def opp_matches(opp_id: str, p: Principal = Depends(get_principal), db: Session 
 @router.post("/opportunities/{opp_id}/team", status_code=201)
 def opp_team(opp_id: str, body: TeamIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     contact.spend(db, p.user_id, "team_try", opp.TEAM_TRIES_PER_DAY, "new teams")
-    return opp.form_team(db, opp_id, p.user_id, body.user_ids, body.name)
+    return opp.form_team(db, opp_id, p.user_id, body.user_ids, body.name, body.group_id)
 
 
 # ---- replication ---------------------------------------------------------------------------

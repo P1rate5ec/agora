@@ -43,6 +43,10 @@ function seed() {
     invites: [{ invite_id: "ti_1", opportunity_title: "Early-career exchange on extreme events", opportunity_kind: "grant", deadline: day(25), url: "https://example.org/exchange",
       group_id: "g_new", inviter_id: "u_kwame", inviter_name: NAMES.u_kwame, status: "invited", created_at: ago(8) }] as Obj[],
     teams: [] as Obj[],
+    // Private asks: op_2 was asked about before (one yes); others start empty. `asksIn`: what I was asked.
+    asks: { op_2: { asked: 5, next_ask_at: ago(-50), yes: ["u_kwame"] } } as Record<string, { asked: number; next_ask_at: string; yes: string[] }>,
+    asksIn: [{ ask_id: "ta_1", asker_id: "u_sofia", asker_name: NAMES.u_sofia, why: "Shares your methods", status: "asked", created_at: ago(6),
+      opportunity: { id: "op_9", kind: "grant", title: "Cross-field pilot grant", description: "For two or three people from different fields who have not worked together before.", fields: ["Statistics"], deadline: day(30), url: "" } }] as Obj[],
     replications: [
       { id: "rc_1", owner_id: "u_sofia", subject_kind: "paper", subject_id: "10.5555/agora.0142", title: "Soil fungi move nitrogen between unrelated plants", status: "open", required_agreeing: 2, created_at: ago(90),
         description: "Figure 2 only: the 15N transfer after 21 days. The protocol and raw counts are linked.", code_url: "https://example.org/code", data_url: "https://example.org/data",
@@ -123,10 +127,18 @@ function requestsMock(method: string, [area, id, action, uid, sub]: string[], b:
   if (!uid) return page(r.helpers);
   const h = r.helpers.find((x) => x.user_id === uid);
   if (!h) return err(400, "that person has not offered to help");
-  if (sub === "invite") return ok({ group_id: b.group_id, user_id: uid, status: "member" });
+  if (sub === "invite") return ok({ group_id: b.group_id, user_id: uid, status: "invited" });
   if (method === "GET") return ok({ to_user_id: uid, context: "missingpiece", request_id: r.id, message: `Thank you for offering to help with “${String(r.title)}”. Can we talk?` });
   h.connection = "pending";
   return ok({ connect_request_id: "r_new", to_user_id: uid });
+}
+
+function asksView(o: Opp): Obj {
+  const a = st.asks[o.id];
+  const team = st.teams.find((t) => t.opportunity_id === o.id);
+  const invited = (team?.people ?? []) as Obj[];
+  return { opportunity_id: o.id, asked: a?.asked ?? 0, can_ask: !a, next_ask_at: a?.next_ask_at ?? null, team: team ? { group_id: team.group_id, name: team.name } : null,
+    interested: (a?.yes ?? []).map((u) => ({ user_id: u, display_name: NAMES[u], why: "Works on something close to this", invited: invited.some((p) => p.user_id === u) })) };
 }
 
 function teamsMock(method: string, [area, id, action]: string[], b: Obj, me: string, page: Page): Res {
@@ -137,6 +149,14 @@ function teamsMock(method: string, [area, id, action]: string[], b: Obj, me: str
     if (!inv) return err(404, "invite not found");
     inv.status = b.accept ? "accepted" : "declined";
     return ok({ status: inv.status, group_id: b.accept ? "g_plankton" : null });
+  }
+  if (area === "team-asks") {
+    if (id === "sent") return ok(st.opportunities.filter((x) => st.asks[x.id]).map((x) => ({ ...asksView(x), opportunity: oppView(x, me) })));
+    if (!id) return ok(st.asksIn.filter((a) => a.status !== "declined"));
+    const a = st.asksIn.find((x) => x.ask_id === id);
+    if (!a) return err(404, "not found");
+    a.status = b.interested ? "interested" : "declined";
+    return ok({ status: a.status });
   }
   if (area !== "opportunities") return { hit: false };
   if (id === "mine") return page(st.opportunities.filter((o) => o.poster_id === me).map((o) => oppView(o, me)));
@@ -152,10 +172,22 @@ function teamsMock(method: string, [area, id, action]: string[], b: Obj, me: str
     { user_id: "u_lin", display_name: NAMES.u_lin, score: 0.71, why: "Their profile mentions: Stochastic PDEs" },
     { user_id: "u_sofia", display_name: NAMES.u_sofia, score: 0.55, why: "Works on something close to this" },
   ].filter((m) => m.user_id !== o.poster_id));
+  if (action === "ask") {
+    if (method === "POST") {
+      if (st.asks[o.id]) return err(409, "give the people you asked three days to answer first");
+      st.asks[o.id] = { asked: 5, next_ask_at: ago(-72), yes: [] };
+    }
+    return ok(asksView(o));
+  }
   if (action === "team") {
     const ids = (b.user_ids ?? []) as string[];
     if (!ids.length) return err(400, "select 1 to 8 people");
-    st.teams = [{ group_id: "g_plankton", name: String(b.name || `Team: ${String(o.title)}`), opportunity_title: o.title, created_at: ago(0),
+    const mine = b.group_id ? st.teams.find((t) => t.group_id === b.group_id) : undefined;
+    if (mine) {
+      mine.people = [...(mine.people as Obj[]), ...ids.map((u) => ({ user_id: u, display_name: NAMES[u] ?? "A member", status: "invited" }))];
+      return ok({ group_id: mine.group_id, invite_ids: ids.map((u) => `ti_${u}`) });
+    }
+    st.teams = [{ group_id: "g_plankton", opportunity_id: o.id, name: String(b.name || `Team: ${String(o.title)}`), opportunity_title: o.title, created_at: ago(0),
       people: ids.map((u) => ({ user_id: u, display_name: NAMES[u] ?? "A member", status: "invited" })) }, ...st.teams];
     return ok({ group_id: "g_plankton", invite_ids: ids.map((u) => `ti_${u}`) });
   }

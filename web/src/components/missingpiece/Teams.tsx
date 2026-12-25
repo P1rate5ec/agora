@@ -11,18 +11,23 @@ import { invalidate } from "@/lib/queryCache";
 import { useApi } from "@/lib/useApi";
 import { errText, OutLink, PersonLine, useAct } from "./common";
 import { OPP_KIND_LABELS } from "./OpportunityCard";
+import { ReceivedAsks, SentAsks } from "./TeamAsks";
 
+/** What waits for my answer: invites to a team, and private asks whether I would be interested. */
 export function TeamInvites() {
   const state = useApi(() => opportunities.invites(), []);
+  const asks = useApi(() => opportunities.asksReceived(), []);
   const [busy, act] = useAct();
-  if (state.error) return <ErrorState message={errText(new Error(state.error))} onRetry={state.reload} />;
-  if (!state.data) return <Skeleton variant="card" count={2} label="Loading invites" />;
-  if (!state.data.length) return <EmptyState glyph="group" title="No team invites" text="When someone wants you on a team for a call, you answer here." />;
+  const failed = state.error ?? asks.error;
+  if (failed) return <ErrorState message={errText(new Error(failed))} onRetry={() => { state.reload(); asks.reload(); }} />;
+  if (!state.data || !asks.data) return <Skeleton variant="card" count={2} label="Loading invites" />;
+  if (!state.data.length && !asks.data.length) return <EmptyState glyph="group" title="No team invites" text="When someone wants you on a team for a call, you answer here." />;
   const answer = async (id: string, yes: boolean, who: string) => {
     if (await act(() => opportunities.answer(id, yes), yes ? `You joined ${who}'s team. Its group is in Chats.` : "Declined. They see it in their team list.")) { invalidate(["groups"]); state.reload(); }
   };
   return (
-    <ul className="mp-list" aria-label="Team invites">{state.data.map((i) => (
+    <div className="mp">
+    {state.data.length > 0 && <ul className="mp-list" aria-label="Team invites">{state.data.map((i) => (
       <li key={i.invite_id} className="card mp-card">
         <PersonLine id={i.inviter_id} name={i.inviter_name}>wants you on a team · <When at={i.created_at} /></PersonLine>
         <CardTitle as="h2">{i.opportunity_title || "A shared project"}</CardTitle>
@@ -32,25 +37,33 @@ export function TeamInvites() {
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => answer(i.invite_id, true, i.inviter_name)}>Join the team</button>
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => answer(i.invite_id, false, i.inviter_name)}>Decline</button>
         </div>
-      </li>))}</ul>
+      </li>))}</ul>}
+    <ReceivedAsks items={asks.data} onChange={asks.reload} />
+    </div>
   );
 }
 
 const ANSWER = { invited: "Waiting", accepted: "Joined", declined: "Said no" } as const;
 export function MyTeams({ onFind }: { onFind: () => void }) {
   const state = useApi(() => opportunities.teams(), []);
-  if (state.error) return <ErrorState message={errText(new Error(state.error))} onRetry={state.reload} />;
-  if (!state.data) return <Skeleton variant="card" count={2} label="Loading your teams" />;
-  if (!state.data.length) return <EmptyState glyph="group" title="You have not started a team" text="Pick a call, choose people who fit, and we make a group for you." actions={[{ label: "See open calls", onClick: onFind }]} />;
+  const asks = useApi(() => opportunities.asksSent(), []);
+  const reload = () => { state.reload(); asks.reload(); };
+  const failed = state.error ?? asks.error;
+  if (failed) return <ErrorState message={errText(new Error(failed))} onRetry={reload} />;
+  if (!state.data || !asks.data) return <Skeleton variant="card" count={2} label="Loading your teams" />;
+  if (!state.data.length && !asks.data.length) return <EmptyState glyph="group" title="You have not started a team" text="Pick a call, choose people who fit, and we make a group for you." actions={[{ label: "See open calls", onClick: onFind }]} />;
   return (
-    <ul className="mp-list" aria-label="Your teams">{state.data.map((t) => (
+    <div className="mp">
+    <SentAsks items={asks.data} onChange={reload} />
+    {state.data.length > 0 && <ul className="mp-list" aria-label="Your teams">{state.data.map((t) => (
       <li key={t.group_id} className="card mp-card">
         <CardTitle as="h2"><Link href={`/chats/${encodeURIComponent(t.group_id)}`}>{t.name}</Link></CardTitle>
         <p className="mp-meta">{t.opportunity_title && `For ${t.opportunity_title} · `}started <When at={t.created_at} /></p>
         <ul className="mp-list" aria-label={`People asked for ${t.name}`}>{t.people.map((p) => (
           <li key={p.user_id} className="mp-row"><PersonLine id={p.user_id} name={p.display_name} />
             <StatusTag status={p.status === "invited" ? "pending" : p.status} label={ANSWER[p.status] ?? "Waiting"} /></li>))}</ul>
-      </li>))}</ul>
+      </li>))}</ul>}
+    </div>
   );
 }
 

@@ -123,10 +123,10 @@ describe("Request detail", () => {
     expect(connect).toHaveBeenCalledWith("mp_mine", "u_lin", expect.stringContaining("Can we talk?"));
     expect(await screen.findByRole("link", { name: "Connect request waiting" })).toHaveAttribute("href", "/requests");
     const kwame = screen.getByRole("link", { name: "Kwame Mensah" }).closest("li")!;
-    await user.click(within(kwame).getByRole("button", { name: "Add to a group" }));
-    const g = await screen.findByRole("dialog", { name: "Add Kwame Mensah to a group" });
-    await waitFor(() => expect(within(g).getByRole("button", { name: "Add to group" })).toBeEnabled());
-    await user.click(within(g).getByRole("button", { name: "Add to group" }));
+    await user.click(within(kwame).getByRole("button", { name: "Invite to a group" }));
+    const g = await screen.findByRole("dialog", { name: "Invite Kwame Mensah to a group" });
+    await waitFor(() => expect(within(g).getByRole("button", { name: "Send invitation" })).toBeEnabled());
+    await user.click(within(g).getByRole("button", { name: "Send invitation" }));
     expect(invite).toHaveBeenCalledWith("mp_mine", "u_kwame", "g_bayes");
   });
 

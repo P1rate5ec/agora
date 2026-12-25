@@ -63,7 +63,7 @@ function Answer({ v, reload }: { v: Invite; reload: () => void }) {
     <section className="card mp-card" aria-labelledby="pm-answer">
       <SectionHeading id="pm-answer" glyph="promise">Your group&apos;s answer</SectionHeading>
       <label className="check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> I read the terms above and accept them for {v.group_name}</label>
-      <p className="small muted">We keep a copy of these terms for both sides. {v.pilot.statement} The maker then sees your group&apos;s name, never who is in it.</p>
+      <p className="small muted">We keep a copy of these terms for both sides. {v.pilot.statement} The maker then sees your group&apos;s name, never who is in it.{(v.pilot.offers.payment_minor ?? 0) > 0 && " The payment is set up in your name, so the maker also sees yours there."}</p>
       <div className="mp-acts">
         <button type="button" className="btn btn-primary" disabled={busy || !agreed} onClick={async () => { if (await act(() => pilotmatch.accept(v.invite_id), "You are in. The maker was told.")) reload(); }}>Try this tool</button>
         <ConfirmButton label="Decline" danger={false} className="" yesLabel="Decline" question="Say no for the whole group?"

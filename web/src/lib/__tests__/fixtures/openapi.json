@@ -7248,6 +7248,18 @@
    },
    "TeamIn": {
     "properties": {
+     "group_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
      "name": {
       "default": "",
       "maxLength": 200,
@@ -9347,6 +9359,11 @@
    },
    "agora__modules__frontdesk__router__AnswerIn": {
     "properties": {
+     "from_draft": {
+      "default": false,
+      "title": "From Draft",
+      "type": "boolean"
+     },
      "note_title": {
       "default": "",
       "maxLength": 200,
@@ -9398,6 +9415,11 @@
    },
    "agora__modules__frontdesk__router__AskIn": {
     "properties": {
+     "no_ai": {
+      "default": false,
+      "title": "No Ai",
+      "type": "boolean"
+     },
      "text": {
       "maxLength": 2000,
       "title": "Text",
@@ -11240,6 +11262,19 @@
      "title"
     ],
     "title": "CreateIn",
+    "type": "object"
+   },
+   "agora__modules__missingpiece__router__InterestIn": {
+    "properties": {
+     "interested": {
+      "title": "Interested",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "interested"
+    ],
+    "title": "InterestIn",
     "type": "object"
    },
    "agora__modules__missingpiece__router__InviteIn": {
@@ -54916,6 +54951,125 @@
     ]
    }
   },
+  "/v1/missingpiece/opportunities/{opp_id}/ask": {
+   "get": {
+    "operationId": "opp_ask_status_v1_missingpiece_opportunities__opp_id__ask_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "opp_id",
+      "required": true,
+      "schema": {
+       "title": "Opp Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Opp Ask Status V1 Missingpiece Opportunities  Opp Id  Ask Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Opp Ask Status",
+    "tags": [
+     "missingpiece"
+    ]
+   },
+   "post": {
+    "description": "Ask people who fit, in private: how many were asked, and who said yes.",
+    "operationId": "opp_ask_v1_missingpiece_opportunities__opp_id__ask_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "opp_id",
+      "required": true,
+      "schema": {
+       "title": "Opp Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Opp Ask V1 Missingpiece Opportunities  Opp Id  Ask Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Opp Ask",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
   "/v1/missingpiece/opportunities/{opp_id}/close": {
    "post": {
     "operationId": "opp_close_v1_missingpiece_opportunities__opp_id__close_post",
@@ -56318,6 +56472,209 @@
      }
     },
     "summary": "Put Settings",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/team-asks": {
+   "get": {
+    "description": "People looking for a team who asked me, privately, whether I am interested.",
+    "operationId": "team_asks_v1_missingpiece_team_asks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Team Asks V1 Missingpiece Team Asks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Team Asks",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/team-asks/sent": {
+   "get": {
+    "operationId": "team_asks_sent_v1_missingpiece_team_asks_sent_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Team Asks Sent V1 Missingpiece Team Asks Sent Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Team Asks Sent",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/team-asks/{ask_id}/answer": {
+   "post": {
+    "operationId": "team_ask_answer_v1_missingpiece_team_asks__ask_id__answer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ask_id",
+      "required": true,
+      "schema": {
+       "title": "Ask Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__missingpiece__router__InterestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Team Ask Answer V1 Missingpiece Team Asks  Ask Id  Answer Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Team Ask Answer",
     "tags": [
      "missingpiece"
     ]

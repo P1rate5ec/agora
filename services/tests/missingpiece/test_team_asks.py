@@ -77,6 +77,22 @@ def test_only_people_who_say_yes_become_visible_and_can_be_invited(client, db, s
     assert ans.status_code == 200
 
 
+def test_someone_who_says_yes_later_joins_the_same_team(client, db, scene, monkeypatch):
+    _poster, seeker, fits, oid = scene
+    ask(client, seeker, oid)
+    asks = {u.id: client.get(f"{BASE}/team-asks", headers=auth(u)).json()[0]["ask_id"] for u in fits}
+    say_yes = lambda u: client.post(f"{BASE}/team-asks/{asks[u.id]}/answer", json={"interested": True}, headers=auth(u))
+    team = lambda who, u, gid=None: client.post(f"{BASE}/opportunities/{oid}/team", json={"user_ids": [u.id], "group_id": gid}, headers=auth(who))
+    say_yes(fits[0])
+    gid = team(seeker, fits[0]).json()["group_id"]
+    say_yes(fits[1])
+    assert client.get(f"{BASE}/opportunities/{oid}/ask", headers=auth(seeker)).json()["team"]["group_id"] == gid
+    assert team(seeker, fits[1], gid).json()["group_id"] == gid
+    assert team(seeker, fits[1], gid).status_code == 409
+    assert team(seeker, fits[1], "someone-elses").status_code == 404
+    assert len(client.get(f"{BASE}/teams", headers=auth(seeker)).json()[0]["people"]) == 2
+
+
 def test_asks_share_the_weekly_budget_and_the_contact_rule(client, db, scene):
     _poster, seeker, fits, oid = scene
     contact.set_pings_enabled(db, fits[0].id, False)

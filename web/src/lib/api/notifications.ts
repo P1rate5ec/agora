@@ -61,8 +61,8 @@ function labsLink(kind: string, d: Record<string, unknown>): string {
     return invite ? `/pilot-match/invites/${e(invite)}` : "/pilot-match";
   }
   if (challenge) return `/replicate/${e(challenge)}`;
-  if (kind === "missingpiece.team_invite") return "/opportunities?tab=invites";
-  if (kind === "missingpiece.team_answer") return "/opportunities?tab=teams";
+  if (kind === "missingpiece.team_invite" || kind === "missingpiece.team_ask") return "/opportunities?tab=invites";
+  if (kind === "missingpiece.team_answer" || kind === "missingpiece.team_interest") return "/opportunities?tab=teams";
   return request ? `/missing-piece/${e(request)}` : "/missing-piece";
 }
 

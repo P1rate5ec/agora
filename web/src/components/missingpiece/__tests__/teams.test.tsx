@@ -26,7 +26,7 @@ describe("Opportunities", () => {
     await user.click(await within(sheet).findByRole("checkbox", { name: /Lin Haoran/ }));
     expect(await axeViolations(sheet)).toEqual([]);
     await user.click(within(sheet).getByRole("button", { name: "Invite 1" }));
-    expect(team).toHaveBeenCalledWith("op_2", ["u_lin"], "");
+    expect(team).toHaveBeenCalledWith("op_2", ["u_lin"], "", null);
     const people = await screen.findByRole("list", { name: /People asked for/ });
     expect(within(people).getByText("Waiting")).toBeInTheDocument();
   });
@@ -38,7 +38,49 @@ describe("Opportunities", () => {
     render(<OpportunitiesPage />);
     await user.click(await screen.findByRole("button", { name: "Join the team" }));
     expect(answer).toHaveBeenCalledWith("ti_1", true);
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Team invites" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Not for me" }));
     expect(await screen.findByText("No team invites")).toBeInTheDocument();
+  });
+
+  it("asks people in private and names nobody", async () => {
+    const user = userEvent.setup();
+    render(<OpportunitiesPage />);
+    const card = (await screen.findByText("Open Science Seed Fund")).closest("article")!;
+    await user.click(within(card).getByRole("button", { name: "Find a team" }));
+    const sheet = await screen.findByRole("dialog", { name: "Find a team" });
+    await user.click(await within(sheet).findByRole("button", { name: "Ask them for me" }));
+    expect(await within(sheet).findByRole("status")).toHaveTextContent("You asked 5 people. No answer yet.");
+    expect(within(sheet).queryByRole("button", { name: /^Ask / })).toBeNull();
+  });
+
+  it("invites someone who said yes, and the next one to the same team", async () => {
+    query = "tab=teams";
+    const user = userEvent.setup();
+    const team = vi.spyOn(opportunities, "team");
+    const { container } = render(<OpportunitiesPage />);
+    expect(await within(await screen.findByRole("list", { name: /^Interested in/ })).findByText("Interested")).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Invite them" }));
+    let sheet = await screen.findByRole("dialog", { name: "Find a team" });
+    await user.click(await within(sheet).findByRole("checkbox", { name: /Kwame Mensah/ }));
+    await user.click(within(sheet).getByRole("button", { name: "Invite 1" }));
+    expect(team).toHaveBeenLastCalledWith("op_2", ["u_kwame"], "", null);
+    await user.click(await screen.findByRole("button", { name: "Find more people" }));
+    sheet = await screen.findByRole("dialog", { name: "Find a team" });
+    await user.click(await within(sheet).findByRole("checkbox", { name: /Lin Haoran/ }));
+    expect(within(sheet).queryByLabelText("Group name (optional)")).toBeNull();
+    await user.click(within(sheet).getByRole("button", { name: "Invite 1" }));
+    expect(team).toHaveBeenLastCalledWith("op_2", ["u_lin"], "", "g_plankton");
+  });
+
+  it("says yes to a private ask", async () => {
+    query = "tab=invites";
+    const user = userEvent.setup();
+    const { container } = render(<OpportunitiesPage />);
+    await user.click(await screen.findByRole("button", { name: "I'm interested" }));
+    expect(await screen.findByText("You said yes")).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("shares a call and checks the link first", async () => {

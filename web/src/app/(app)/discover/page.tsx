@@ -1,10 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { matching, requests } from "@/lib/api";
 import type { Suggestion } from "@/lib/api/matching";
 import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { Async, PageHeader } from "@/components/ui";
+import { WhenEnabled } from "@/components/WhenEnabled";
 import { PullToRefresh, SectionHeading, prefersReducedMotion, toast } from "@/components/kit";
 import type { LeaveDir } from "@/components/SuggestionCard";
 import { usePhoneWidth } from "@/components/useDeferredCommit";
@@ -238,6 +240,7 @@ export default function DiscoverPage() {
               onConnect={connect} onReload={list.reload} onRestored={restoreSkipped} settled={sending === 0} />
           )}
         </Async>
+        <WhenEnabled module="missingpiece"><p className="muted">Stuck on something? <Link href="/missing-piece/new">Ask the people who can help</Link></p></WhenEnabled>
         <ColleaguesRow state={colleagues} />
         <MatchQuestions state={answers} onSaved={() => { answers.reload(); list.reload(); }} />
         <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />

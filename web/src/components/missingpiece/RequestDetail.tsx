@@ -71,7 +71,7 @@ function HelperSide({ r, reload }: { r: PieceRequest; reload: () => void }) {
     <>
       <section className="card mp-card" aria-label="Your answer">
         {why && <p className="mp-why">Why you: {why}{r.referred_by_name ? ` (${r.referred_by_name})` : ""}</p>}
-        {r.my_status && r.my_status !== "pinged" && <p className="mp-text"><strong>{MY_STATUS_LABELS[r.my_status]}.</strong>{r.my_status === "helping" && ` ${r.author_name ?? "The author"} can now send you a connect request or add you to a group.`}</p>}
+        {r.my_status && r.my_status !== "pinged" && <p className="mp-text"><strong>{MY_STATUS_LABELS[r.my_status]}.</strong>{r.my_status === "helping" && ` ${r.author_name ?? "The author"} can now send you a connect request or invite you to a group.`}</p>}
         {r.my_note && <Facts rows={[["Your note", r.my_note]]} />}
         {r.status === "open" ? <AnswerActions r={r} onChange={reload} /> : <p className="mp-text">This request is closed. Thank you for offering.</p>}
         {r.my_status === "pinged" && <p className="small muted">Saying no is fine. We never ask you more than three times a week. <Link href="/missing-piece?tab=settings">Change what you are asked</Link></p>}

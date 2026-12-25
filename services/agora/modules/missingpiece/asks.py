@@ -47,11 +47,13 @@ def _view(db: Session, o: Opportunity, asker_id: str, rows: list[OpportunityAsk]
     names = contact.shown_to(db, asker_id, [r.user_id for r in yes])
     invited = set(db.scalars(select(TeamInvite.user_id).where(TeamInvite.opportunity_id == o.id, TeamInvite.inviter_id == asker_id)))
     after = _next_at(rows)
+    team = opp.team_group(db, o.id, asker_id)
     return {"opportunity_id": o.id, "asked": len(rows),
             "interested": [{"user_id": r.user_id, "display_name": names[r.user_id], "why": r.why, "invited": r.user_id in invited}
                            for r in yes if r.user_id in names],
             "can_ask": opp.is_open(o) and after is None and len(rows) < MAX_ASKED,
-            "next_ask_at": after.isoformat() if after and len(rows) < MAX_ASKED else None}
+            "next_ask_at": after.isoformat() if after and len(rows) < MAX_ASKED else None,
+            "team": {"group_id": team.id, "name": team.name} if team else None}
 
 
 def status(db: Session, opp_id: str, asker_id: str) -> dict:

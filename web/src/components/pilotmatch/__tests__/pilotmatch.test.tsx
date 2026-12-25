@@ -104,6 +104,8 @@ describe("notifications open the record", () => {
     ["missingpiece.invited", { request_id: "r1", group_id: "g1" }, "/missing-piece/r1"],
     ["missingpiece.team_invite", { invite_id: "t1" }, "/opportunities?tab=invites"],
     ["missingpiece.team_answer", { invite_id: "t1" }, "/opportunities?tab=teams"],
+    ["missingpiece.team_ask", { ask_id: "a1", opportunity_id: "o1" }, "/opportunities?tab=invites"],
+    ["missingpiece.team_interest", { ask_id: "a1", opportunity_id: "o1" }, "/opportunities?tab=teams"],
     ["missingpiece.replication_result", { challenge_id: "c1", result_id: "x" }, "/replicate/c1"],
     ["pilotmatch.invite", { invite_id: "i1" }, "/pilot-match/invites/i1"],
     ["pilotmatch.checkin", { invite_id: "i1", pilot_id: "p1" }, "/pilot-match/p1"],

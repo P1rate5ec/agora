@@ -44,7 +44,7 @@ export const missingpiece = {
   connectDraft: (id: string, userId: string) => http.get<{ message: string }>(`${B}/requests/${e(id)}/helpers/${e(userId)}/connect`),
   connect: (id: string, userId: string, note: string) => http.post<unknown>(`${B}/requests/${e(id)}/helpers/${e(userId)}/connect`, { note }),
   invite: (id: string, userId: string, groupId: string) =>
-    http.post<{ status: "member" | "invited" }>(`${B}/requests/${e(id)}/helpers/${e(userId)}/invite`, { group_id: groupId }),
+    http.post<{ status: "invited" }>(`${B}/requests/${e(id)}/helpers/${e(userId)}/invite`, { group_id: groupId }),
   close: (id: string, body: { helper_id: string | null; outcome: Outcome | null; note: string }) => http.post<unknown>(`${B}/requests/${e(id)}/close`, body),
   settings: () => http.get<PieceSettings>(`${B}/settings`),
   setPings: (on: boolean) => http.put<PieceSettings>(`${B}/settings`, { pings_enabled: on }),
@@ -64,6 +64,19 @@ export interface TeamInvite {
   invite_id: string; opportunity_title: string; opportunity_kind: OppKind | null; deadline: string | null; url: string;
   group_id: string; inviter_id: string; inviter_name: string; status: string; created_at: string;
 }
+/** People asked in private for one call: a count, and only those who said they are interested. */
+export interface TeamAsks {
+  opportunity_id: string; asked: number; interested: { user_id: string; display_name: string; why: string; invited: boolean }[];
+  can_ask: boolean; next_ask_at: string | null;
+  /** The team I already made for this call and still run. */
+  team: { group_id: string; name: string } | null;
+}
+export interface SentAsk extends TeamAsks { opportunity: Opportunity }
+/** Someone looks for a team and my work fits. They do not know I was asked. */
+export interface TeamAsk {
+  ask_id: string; asker_id: string; asker_name: string; why: string; status: "asked" | "interested"; created_at: string;
+  opportunity: Pick<Opportunity, "id" | "kind" | "title" | "description" | "fields" | "deadline" | "url">;
+}
 export interface Team {
   group_id: string; name: string; opportunity_title: string; created_at: string;
   people: { user_id: string; display_name: string; status: "invited" | "accepted" | "declined" }[];
@@ -75,8 +88,13 @@ export const opportunities = {
   create: (body: OpportunityIn) => http.post<Opportunity>(`${B}/opportunities`, body),
   close: (id: string) => http.post<unknown>(`${B}/opportunities/${e(id)}/close`),
   matches: (id: string) => http.get<TeamMatch[]>(`${B}/opportunities/${e(id)}/matches`),
-  team: (id: string, userIds: string[], name: string) =>
-    http.post<{ group_id: string }>(`${B}/opportunities/${e(id)}/team`, { user_ids: userIds, name }),
+  team: (id: string, userIds: string[], name: string, groupId: string | null = null) =>
+    http.post<{ group_id: string }>(`${B}/opportunities/${e(id)}/team`, { user_ids: userIds, name, group_id: groupId }),
+  asks: (id: string) => http.get<TeamAsks>(`${B}/opportunities/${e(id)}/ask`),
+  ask: (id: string) => http.post<TeamAsks>(`${B}/opportunities/${e(id)}/ask`),
+  asksSent: () => http.get<SentAsk[]>(`${B}/team-asks/sent`),
+  asksReceived: () => http.get<TeamAsk[]>(`${B}/team-asks`),
+  answerAsk: (id: string, interested: boolean) => http.post<{ status: string }>(`${B}/team-asks/${e(id)}/answer`, { interested }),
   invites: () => http.get<TeamInvite[]>(`${B}/team-invites`),
   answer: (id: string, accept: boolean) => http.post<{ status: string; group_id: string | null }>(`${B}/team-invites/${e(id)}/answer`, { accept }),
   teams: () => http.get<Team[]>(`${B}/teams`),

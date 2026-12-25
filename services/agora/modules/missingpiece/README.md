@@ -40,7 +40,7 @@ when the profile rules let the reader see them.
   (GET: suggested words, nothing is sent), `POST /requests/{id}/helpers/{uid}/invite` {group_id},
   `POST /requests/{id}/close` {helper_id?, outcome?, note}, `GET|PUT /settings`, `GET /metrics`
 - `POST|GET /opportunities`, `GET /opportunities/mine`, `GET /opportunities/{id}/matches`, `POST /opportunities/{id}/team`
-  {user_ids, name}, `POST /opportunities/{id}/close`, `GET|POST /opportunities/{id}/ask`,
+  {user_ids, name, group_id?} (a team already made for this call), `POST /opportunities/{id}/close`, `GET|POST /opportunities/{id}/ask`,
   `GET /team-asks`, `GET /team-asks/sent`, `POST /team-asks/{id}/answer` {interested}, `GET /teams`, `GET /team-invites`, `POST /team-invites/{id}/answer`
 - `POST|GET /replications` (`mine=true`), `GET /replications/{id}`, `POST /replications/{id}/results|close`,
   `POST /replications/results/{rid}/respond`

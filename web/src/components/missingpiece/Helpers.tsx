@@ -31,7 +31,7 @@ export function Helpers({ r, state }: { r: PieceRequest; state: ApiState<Helper[
                   {h.connection === "none" && <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen({ kind: "connect", h })}>Connect</button>}
                   {h.connection === "pending" && <Link className="btn btn-sm" href="/requests">Connect request waiting</Link>}
                   {h.connection === "connected" && <Link className="btn btn-primary btn-sm" href="/chats">You are connected: open chats</Link>}
-                  <button type="button" className="btn btn-sm" onClick={() => setOpen({ kind: "group", h })}>Add to a group</button>
+                  <button type="button" className="btn btn-sm" onClick={() => setOpen({ kind: "group", h })}>Invite to a group</button>
                 </div>
               </li>))}</ul>}
       {open?.kind === "connect" && <ConnectHelper r={r} h={open.h} onClose={() => setOpen(null)} onDone={() => { setOpen(null); invalidate(["requests"]); state.reload(); }} />}
@@ -64,11 +64,11 @@ function InviteHelper({ r, h, onClose }: { r: PieceRequest; h: Helper; onClose: 
   const group = picked || (run.some((g) => g.id === r.group_id) ? r.group_id! : run.length === 1 ? run[0]!.id : "");
   const [busy, act] = useAct();
   return (
-    <BottomSheet open onClose={onClose} title={`Add ${h.display_name} to a group`} width={520}
-      description="They offered to help, so they join at once and are told about it. They can leave whenever they want."
+    <BottomSheet open onClose={onClose} title={`Invite ${h.display_name} to a group`} width={520}
+      description="They get an invitation and join only if they accept it."
       footer={<div className="mp-acts"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="mp-invite" className="btn btn-primary" disabled={busy || !group}>{busy ? "Adding…" : "Add to group"}</button></div>}>
-      <form id="mp-invite" onSubmit={async (e) => { e.preventDefault(); if (await act(() => missingpiece.invite(r.id, h.user_id, group), `${h.display_name} now has a place in the group.`)) onClose(); }}>
+        <button type="submit" form="mp-invite" className="btn btn-primary" disabled={busy || !group}>{busy ? "Inviting…" : "Send invitation"}</button></div>}>
+      <form id="mp-invite" onSubmit={async (e) => { e.preventDefault(); if (await act(() => missingpiece.invite(r.id, h.user_id, group), `Invitation sent to ${h.display_name}.`)) onClose(); }}>
         {mine.error ? <p className="mp-err" role="alert">Your groups did not load. Close this and try again.</p>
           : mine.data && !run.length ? <p>You do not run a group yet. <Link href="/chats">Start one in Chats</Link>, then come back.</p>
             : <div className="field"><label htmlFor="mp-invite-g">Group</label>
