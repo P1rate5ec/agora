@@ -338,6 +338,19 @@
      "amount_minor": {
       "title": "Amount Minor",
       "type": "integer"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "your own id for this donation: sending it twice donates once",
+      "title": "Request Id"
      }
     },
     "required": [
@@ -2074,8 +2087,8 @@
    "DownloadIn": {
     "properties": {
      "expires": {
-      "default": 900,
-      "maximum": 3600.0,
+      "default": 300,
+      "description": "seconds; at most 900 are given",
       "minimum": 60.0,
       "title": "Expires",
       "type": "integer"
@@ -2347,6 +2360,11 @@
       "maxItems": 200,
       "title": "Admin Keys",
       "type": "array"
+     },
+     "agent_firewall": {
+      "default": false,
+      "title": "Agent Firewall",
+      "type": "boolean"
      },
      "bundles": {
       "default": [],
@@ -2802,6 +2820,25 @@
      "keyword_hashes"
     ],
     "title": "FingerprintIn",
+    "type": "object"
+   },
+   "FirewallIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "FirewallIn",
     "type": "object"
    },
    "FlagIn": {
@@ -6072,6 +6109,7 @@
         "additionalProperties": {
          "type": "integer"
         },
+        "maxProperties": 2000,
         "type": "object"
        },
        {
@@ -6104,6 +6142,20 @@
      "max_monthly_minor"
     ],
     "title": "SponsorIn",
+    "type": "object"
+   },
+   "StaffEndIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 4000,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "StaffEndIn",
     "type": "object"
    },
    "StaffReasonIn": {
@@ -6649,6 +6701,19 @@
       ],
       "title": "Main Ip"
      },
+     "sealed_credentials": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Windows: the first sign-in, age-encrypted (armored) to the task's `recipients`",
+      "title": "Sealed Credentials"
+     },
      "status": {
       "default": "running",
       "maxLength": 64,
@@ -6973,8 +7038,8 @@
    "UploadIn": {
     "properties": {
      "expires": {
-      "default": 900,
-      "maximum": 3600.0,
+      "default": 300,
+      "description": "seconds; at most 900 are given",
       "minimum": 60.0,
       "title": "Expires",
       "type": "integer"
@@ -6983,6 +7048,12 @@
       "maxLength": 500,
       "title": "Key",
       "type": "string"
+     },
+     "overwrite": {
+      "default": true,
+      "description": "false: answer 409 when a file with this name exists",
+      "title": "Overwrite",
+      "type": "boolean"
      },
      "size": {
       "minimum": 0.0,
@@ -7014,6 +7085,7 @@
       "additionalProperties": {
        "type": "integer"
       },
+      "maxProperties": 2000,
       "title": "Usage",
       "type": "object"
      }
@@ -13677,6 +13749,18 @@
       "title": "Admin Keys",
       "type": "array"
      },
+     "agent_firewall": {
+      "default": true,
+      "title": "Agent Firewall",
+      "type": "boolean"
+     },
+     "agent_firewall_reason": {
+      "default": "",
+      "description": "needed to switch it off on a rented server",
+      "maxLength": 20000,
+      "title": "Agent Firewall Reason",
+      "type": "string"
+     },
      "billing_split": {
       "anyOf": [
        {
@@ -13700,6 +13784,18 @@
       "title": "Bundles",
       "type": "array"
      },
+     "expected_price_minor": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "the monthly price the person saw: 409 if it changed",
+      "title": "Expected Price Minor"
+     },
      "fields": {
       "default": [],
       "description": "The group's fields; agora-install shows their bundles",
@@ -13715,6 +13811,13 @@
       "default": 14,
       "title": "Grace Days",
       "type": "integer"
+     },
+     "os": {
+      "default": "linux",
+      "description": "linux | windows (provider price + 20%)",
+      "maxLength": 64,
+      "title": "Os",
+      "type": "string"
      },
      "plan": {
       "maxLength": 64,
@@ -86190,6 +86293,54 @@
     ]
    }
   },
+  "/v1/workspaces/admin/attention": {
+   "get": {
+    "description": "Workspaces that may need a person at Agora: stuck renting or ending, failed, or nobody left in the group.\nIds and states only.",
+    "operationId": "attention_v1_workspaces_admin_attention_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Attention",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/v1/workspaces/admin/operator-tasks": {
    "get": {
     "operationId": "operator_tasks_v1_workspaces_admin_operator_tasks_get",
@@ -86345,6 +86496,73 @@
      }
     },
     "summary": "Run Tick",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/admin/workspaces/{workspace_id}/end": {
+   "post": {
+    "description": "Only for a workspace whose group has no members left.",
+    "operationId": "staff_end_v1_workspaces_admin_workspaces__workspace_id__end_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffEndIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff End",
     "tags": [
      "workspaces"
     ]
@@ -86693,6 +86911,54 @@
     ]
    }
   },
+  "/v1/workspaces/mine": {
+   "get": {
+    "description": "The caller's groups, each with its live workspace or null.",
+    "operationId": "my_workspaces_v1_workspaces_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Workspaces",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/v1/workspaces/own/{workspace_id}/enrol": {
    "post": {
     "description": "Called by the install script (no user session: the one-time token and the key proof are the credentials).",
@@ -86981,6 +87247,72 @@
     ]
    }
   },
+  "/v1/workspaces/{workspace_id}/agent-firewall": {
+   "put": {
+    "operationId": "set_agent_firewall_v1_workspaces__workspace_id__agent_firewall_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FirewallIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Agent Firewall",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/v1/workspaces/{workspace_id}/billing-split": {
    "put": {
     "operationId": "set_split_v1_workspaces__workspace_id__billing_split_put",
@@ -87103,6 +87435,62 @@
     ]
    }
   },
+  "/v1/workspaces/{workspace_id}/end/cancel": {
+   "post": {
+    "operationId": "end_cancel_v1_workspaces__workspace_id__end_cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "End Cancel",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/v1/workspaces/{workspace_id}/end/confirm": {
    "post": {
     "operationId": "end_confirm_v1_workspaces__workspace_id__end_confirm_post",
@@ -87171,6 +87559,7 @@
   },
   "/v1/workspaces/{workspace_id}/events": {
    "get": {
+    "description": "The newest `limit` entries, oldest first. `before`: an entry id, for older ones.",
     "operationId": "audit_trail_v1_workspaces__workspace_id__events_get",
     "parameters": [
      {
@@ -87180,6 +87569,35 @@
       "schema": {
        "title": "Workspace Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
       }
      },
      {
@@ -87281,6 +87699,249 @@
     ]
    }
   },
+  "/v1/workspaces/{workspace_id}/exports": {
+   "get": {
+    "operationId": "export_requests_v1_workspaces__workspace_id__exports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Requests",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/exports/{request_id}/cancel": {
+   "post": {
+    "operationId": "export_cancel_v1_workspaces__workspace_id__exports__request_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Cancel",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/exports/{request_id}/done": {
+   "post": {
+    "operationId": "export_done_v1_workspaces__workspace_id__exports__request_id__done_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Done",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/keys/applied": {
+   "post": {
+    "description": "An admin made the new recovery bundle on the server.",
+    "operationId": "keys_applied_v1_workspaces__workspace_id__keys_applied_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keys Applied",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/v1/workspaces/{workspace_id}/keys/me": {
    "put": {
     "operationId": "register_my_key_v1_workspaces__workspace_id__keys_me_put",
@@ -87342,6 +88003,127 @@
      }
     },
     "summary": "Register My Key",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/keys/recipients": {
+   "get": {
+    "operationId": "key_recipients_v1_workspaces__workspace_id__keys_recipients_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Key Recipients",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/keys/{user_id}": {
+   "delete": {
+    "operationId": "remove_key_v1_workspaces__workspace_id__keys__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Key",
     "tags": [
      "workspaces"
     ]
@@ -87880,6 +88662,60 @@
    }
   },
   "/v1/workspaces/{workspace_id}/sponsors": {
+   "get": {
+    "operationId": "list_sponsors_v1_workspaces__workspace_id__sponsors_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Sponsors",
+    "tags": [
+     "workspaces"
+    ]
+   },
    "post": {
     "operationId": "add_sponsor_v1_workspaces__workspace_id__sponsors_post",
     "parameters": [
@@ -88206,6 +89042,7 @@
       "name": "key",
       "required": true,
       "schema": {
+       "maxLength": 512,
        "title": "Key",
        "type": "string"
       }
@@ -88270,7 +89107,31 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 500,
        "title": "Prefix",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 1000,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 512,
+       "title": "Cursor",
        "type": "string"
       }
      },
@@ -88620,6 +89481,62 @@
      }
     },
     "summary": "Put Usage",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/v1/workspaces/{workspace_id}/windows-sign-in": {
+   "get": {
+    "operationId": "windows_sign_in_v1_workspaces__workspace_id__windows_sign_in_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Windows Sign In",
     "tags": [
      "workspaces"
     ]
