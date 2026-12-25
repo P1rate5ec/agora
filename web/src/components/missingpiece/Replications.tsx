@@ -54,12 +54,12 @@ export function NewReplication({ onDone }: { onDone: (id: string) => void }) {
   return (
     <form className="mp-form" onSubmit={submit} aria-label="Ask for a replication" noValidate>
       <div className="field"><label htmlFor="rp-title">The finding, in one line</label>
-        <input id="rp-title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} placeholder="Warming moves blooms eleven days earlier" /></div>
+        <input id="rp-title" name="title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} placeholder="Warming moves blooms eleven days earlier" /></div>
       <div className="mp-two">
         <div className="field"><label htmlFor="rp-kind">Where is it from?</label>
           <Select id="rp-kind" value={kind} onChange={(v) => setKind(v as SubjectKind)} options={Object.entries(SUBJECT_LABELS).map(([value, label]) => ({ value, label }))} /></div>
         <div className="field"><label htmlFor="rp-id">Which one?</label>
-          <input id="rp-id" value={subject} maxLength={128} required onChange={(e) => setSubject(e.target.value)} aria-describedby="rp-id-h" autoComplete="off" />
+          <input id="rp-id" name="subject_id" value={subject} maxLength={128} required onChange={(e) => setSubject(e.target.value)} aria-describedby="rp-id-h" autoComplete="off" />
           <span className="hint" id="rp-id-h">{SUBJECT_HINT[kind]}</span></div>
       </div>
       <div className="field"><label htmlFor="rp-desc">What exactly should be repeated?</label>

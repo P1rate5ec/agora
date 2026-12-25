@@ -66,7 +66,7 @@ function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onCha
       </div>
       <PlainText text={r.report || "No report text."} />
       {r.artifact_hashes.length > 0 && (
-        <details><summary className="small">Fingerprints of their files ({r.artifact_hashes.length})</summary>
+        <details className="mp-details"><summary className="small">Fingerprints of their files ({r.artifact_hashes.length})</summary>
           {r.artifact_hashes.map((h) => <p key={h} className="mp-hash"><code>{h}</code></p>)}</details>)}
       {r.owner_response && !editing && <div className="mp-why"><strong>{c.mine ? "You answered" : `${c.owner_name} answered`}</strong><PlainText text={r.owner_response} /></div>}
       {c.mine && !editing && <div className="mp-acts"><button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>{r.owner_response ? "Change your answer" : "Answer"}</button></div>}

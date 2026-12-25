@@ -42,12 +42,12 @@ export function PostRequest({ initialTitle = "", onDone, onCancel }: { initialTi
     <form className="mp-form" onSubmit={submit} aria-label="Post a missing piece" noValidate>
       <div className="field">
         <label htmlFor="mp-title">What is missing?</label>
-        <input id="mp-title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} placeholder="Our model diverges when the time step changes" aria-describedby="mp-title-h" />
+        <input id="mp-title" name="title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} placeholder="Our model diverges when the time step changes" aria-describedby="mp-title-h" />
         <span className="hint" id="mp-title-h">One line, one problem.</span>
       </div>
       <div className="field">
         <label htmlFor="mp-desc">Details</label>
-        <textarea id="mp-desc" rows={6} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)}
+        <textarea id="mp-desc" name="description" rows={6} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)}
           placeholder="What you tried, where it stops, what a good answer looks like" aria-describedby="mp-desc-h" />
         <span className="hint" id="mp-desc-h">Leave out anything you cannot share yet. The people we ask will read this.</span>
       </div>

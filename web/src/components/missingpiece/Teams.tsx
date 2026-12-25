@@ -48,7 +48,7 @@ export function MyTeams({ onFind }: { onFind: () => void }) {
         <CardTitle as="h2"><Link href={`/chats/${encodeURIComponent(t.group_id)}`}>{t.name}</Link></CardTitle>
         <p className="mp-meta">{t.opportunity_title && `For ${t.opportunity_title} · `}started <When at={t.created_at} /></p>
         <ul className="mp-list" aria-label={`People asked for ${t.name}`}>{t.people.map((p) => (
-          <li key={p.user_id} className="mp-card-head"><PersonLine id={p.user_id} name={p.display_name} />
+          <li key={p.user_id} className="mp-row"><PersonLine id={p.user_id} name={p.display_name} />
             <StatusTag status={p.status === "invited" ? "pending" : p.status} label={ANSWER[p.status] ?? "Waiting"} /></li>))}</ul>
       </li>))}</ul>
   );
@@ -80,12 +80,12 @@ export function ShareOpportunity({ onDone }: { onDone: () => void }) {
         <div className="field"><label htmlFor="op-deadline">Deadline (optional)</label>
           <input id="op-deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
       </div>
-      <div className="field"><label htmlFor="op-title">Title</label><input id="op-title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} /></div>
+      <div className="field"><label htmlFor="op-title">Title</label><input id="op-title" name="title" value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} /></div>
       <div className="field"><label htmlFor="op-desc">What is it about, and who should apply?</label>
         <textarea id="op-desc" rows={5} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)} /></div>
       <ListInput id="op-fields" label="Fields" hint="Helps us show it to the right people" value={fields} onChange={setFields} max={20} />
       <div className="field"><label htmlFor="op-url">Link (optional)</label>
-        <input id="op-url" type="url" inputMode="url" value={url} maxLength={1000} onChange={(e) => setUrl(e.target.value)} placeholder="https://" /></div>
+        <input id="op-url" name="url" type="url" inputMode="url" value={url} maxLength={1000} onChange={(e) => setUrl(e.target.value)} placeholder="https://" /></div>
       {err && <p className="mp-err" role="alert">{err}</p>}
       <div className="mp-acts"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Sharing…" : "Share it"}</button></div>
     </form>

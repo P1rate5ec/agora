@@ -38,7 +38,7 @@ export function PilotTermsView({ p }: { p: PilotTerms }) {
 /** The frozen copy both sides agreed to. */
 export function AgreementView({ a, dealId, paymentSetUp }: { a: Agreement; dealId?: string | null; paymentSetUp?: boolean | null }) {
   return (
-    <details className="mp-section">
+    <details className="mp-details">
       <summary>What you both agreed on, <When at={a.accepted_at} day /></summary>
       <Facts rows={[["Tool", `${a.title}\n${a.tool}`], ["Lab", a.lab_name], ["What the lab needs", a.requirements], ["Time", a.time_needed], ["When", windowText(a.window[0], a.window[1])],
         ["The lab gets", offerText(a.offers)], ["Where the data stays", a.data_terms.where_data_stays], ["How results are judged", EVALUATION_LABELS[a.data_terms.evaluation ?? "none"]]]} />
