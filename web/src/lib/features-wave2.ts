@@ -13,7 +13,6 @@ const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a
   + "Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. "
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
 const MANY_HANDS_SCHEMA = JSON.stringify({ fields: { effect_size: { type: "number", required: true }, n: { type: "integer", required: true, min: 1 } } }, null, 1);
-const PRO_AM_FORMAT = JSON.stringify({ fields: { region: { type: "string" }, observed_at: { type: "string" }, value: { type: "number" } } }, null, 1);
 const TRAVEL_MANIFEST = JSON.stringify({ language: "python", entrypoint: "main.py", output_schema: { columns: [{ name: "group", type: "category" }, { name: "n", type: "count" }] } }, null, 1);
 const SCORE_SHEET = JSON.stringify({ fields: [{ name: "accuracy", min: 0, max: 1, decimals: 3 }] }, null, 1);
 const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { min: 1000 } }, { kind: "columns_include", params: { columns: ["id", "value"] } }], null, 1);
@@ -141,22 +140,9 @@ export const WAVE2_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam",
+    slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam", custom: true,
     description: "Skilled amateurs with equipment take on data requests from researchers.",
-    sections: [
-      { title: "Open requests", list: "/proam/requests", titleKeys: ["title"], metaKeys: ["kind", "region", "deadline"] },
-      {
-        title: "My requests", list: "/proam/requests/mine", titleKeys: ["title"], metaKeys: ["status"],
-        create: { label: "Post a request", path: "/proam/requests", fields: [
-          { name: "title", label: "Title", required: true },
-          { name: "kind", label: "Kind", type: "select", options: ["observation", "build", "data_collection", "field_recording"], required: true },
-          { name: "specs", label: "Specs", type: "textarea", required: true, hint: "At least 10 characters" },
-          { name: "data_format", label: "Metadata to return (JSON)", type: "json", required: true, initial: PRO_AM_FORMAT },
-          { name: "region", label: "Region (coarse, e.g. CA-ON)", example: "CA-ON" },
-        ] },
-      },
-      { title: "My amateur profile", list: "/proam/profile", single: true },
-    ],
+    sections: [],
   },
   {
     slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder",

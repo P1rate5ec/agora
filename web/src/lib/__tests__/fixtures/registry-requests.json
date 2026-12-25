@@ -294,24 +294,6 @@
   "single": false
  },
  {
-  "name": "GET pro-am / Open requests",
-  "method": "GET",
-  "path": "/proam/requests",
-  "single": false
- },
- {
-  "name": "GET pro-am / My requests",
-  "method": "GET",
-  "path": "/proam/requests/mine",
-  "single": false
- },
- {
-  "name": "GET pro-am / My amateur profile",
-  "method": "GET",
-  "path": "/proam/profile",
-  "single": true
- },
- {
   "name": "GET over-my-shoulder / My help requests",
   "method": "GET",
   "path": "/overmyshoulder/requests/mine",
@@ -1210,53 +1192,6 @@
    "topic": "example text for the contract check",
    "source_kind": "none",
    "source_ref": "example text for the contract check"
-  }
- },
- {
-  "name": "POST pro-am / My requests",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST pro-am / My requests (all fields)",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   },
-   "region": "CA-ON"
   }
  },
  {
@@ -2433,78 +2368,6 @@
    "source_kind": "group"
   },
   "option": "source_kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=build]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "build",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=data_collection]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "data_collection",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=field_recording]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "field_recording",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
  },
  {
   "name": "POST over-my-shoulder / My help requests [urgency=high]",

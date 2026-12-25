@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -43,7 +43,7 @@ class PARequest(Base, IdMixin, TimestampMixin):
     declared_human_subjects: Mapped[bool] = mapped_column(Boolean, default=False)
     declared_protected_species: Mapped[bool] = mapped_column(Boolean, default=False)
     max_takers: Mapped[int] = mapped_column(Integer, default=3)
-    # pending_review | open | blocked | closed
+    # pending_review | open | blocked | closed | expired
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     review_reasons: Mapped[list] = mapped_column(JSONType, default=list)
     review_note: Mapped[str] = mapped_column(String(500), default="")
@@ -52,29 +52,39 @@ class PARequest(Base, IdMixin, TimestampMixin):
 
 class PAClaim(Base, IdMixin, TimestampMixin):
     __tablename__ = "proam_claims"
+    __table_args__ = (Index("uq_proam_claims_live", "request_id", "user_id", unique=True,
+                            postgresql_where=text("status IN ('pending','assigned','accepted') AND user_id <> 'deleted'"),
+                            sqlite_where=text("status IN ('pending','assigned','accepted') AND user_id <> 'deleted'")),)
     request_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     note: Mapped[str] = mapped_column(String(500), default="")
-    # pending | assigned | declined | withdrawn | accepted
+    # pending | assigned | declined | withdrawn | accepted | released | expired | cancelled
     status: Mapped[str] = mapped_column(String(16), default="pending")
     escrow_deal_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class PASubmission(Base, IdMixin):
     __tablename__ = "proam_submissions"
+    __table_args__ = (Index("uq_proam_submissions_open", "claim_id", unique=True,
+                            postgresql_where=text("status = 'submitted'"), sqlite_where=text("status = 'submitted'")),)
     claim_id: Mapped[str] = mapped_column(String(64), index=True)
     request_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
     notes: Mapped[str] = mapped_column(String(3000), default="")
     links: Mapped[list] = mapped_column(JSONType, default=list)
-    status: Mapped[str] = mapped_column(String(16), default="submitted")  # submitted | accepted | rejected
+    # submitted | accepted | rejected | withdrawn | unreviewed (the researcher never answered)
+    status: Mapped[str] = mapped_column(String(16), default="submitted")
+    reminders: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_note: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class PACredit(Base, IdMixin):
     __tablename__ = "proam_credits"
+    __table_args__ = (Index("uq_proam_credits_once", "user_id", "request_id", unique=True,
+                            postgresql_where=text("user_id <> 'deleted'"), sqlite_where=text("user_id <> 'deleted'")),)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     request_id: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(300))
