@@ -25,7 +25,7 @@ practice everywhere; a real backend (`training_torch.py`) trains on a computer o
   model is always the agreed one.
 - **Results**: see "Acceptance". **Request changes** sends the group's remarks to the lab.
 - **Hand-over** (group admin, 18+): the stored weights are hashed again and must equal the accepted SHA-256. Ownership goes
-  to `ipregistry` (group rulebook; each used data source becomes a `derived_from` edge). `registration` says `registered`,
+  to `ipregistry` (as the group's rulebook says, or the group itself without one; each used data source becomes a `derived_from` edge). `registration` says `registered`,
   `unavailable` (ipregistry off) or `failed`; `POST .../handover/register` tries again. The data files are deleted at
   hand-over; the model stays until a group admin removes it (`remove-files`).
 
@@ -35,13 +35,18 @@ when and by whom. Lab staff who open or change a group's engagement are written 
 ## Acceptance
 A group admin always decides, about one exact model: a finished run and the SHA-256 of its weights.
 - `exam`: the plan names one of the group's own House Exams, pinned to its version and questions. An exam needs one
-  earlier run (a baseline) before a plan can name it; so an empty exam cannot be used. A run counts only when it is on
-  that version, answers every question, did not leak, ran after the model was finished, does not use a built-in model, and carries the
-  model's tag (`model_tag`, from the run and its weights) as model name. The latest counting run must reach the pass mark.
-  The tag is typed by whoever runs the exam: House Exam does not itself prove which weights answered.
+  earlier run (a baseline) before a plan can name it; so an empty exam cannot be used. A run can be linked only when it is
+  on that version, answers every question, did not leak, ran after the model was finished, does not use a built-in model,
+  carries the model's tag (`model_tag`, from the run and its weights) as model name, and is the latest such run.
+  The tag is typed by whoever runs the exam: House Exam does not itself prove which weights answered. So the link is a
+  **statement by two people**: one side (a group member or lab staff) adds the run (`evals`), someone from the other side
+  confirms or refuses it (`evals/{id}/confirm|refuse`, a refusal needs a reason). Lab staff always speak for the lab,
+  also when they are in the group. Only a confirmed result counts; the page, the record and the history name both.
 - `manual`: no exam. The admin writes how the group checked the model, and the record says no exam was used.
 
-At acceptance the score goes to the escrow deal, never for practice runs or the tiny test model.
+Neither an exam result nor the acceptance reports anything to the payment deal: its milestone is always "both sides sign
+off", on the deal's own page (escrow's own delivery and review rules apply there).
+At acceptance and at hand-over every file of the model is hashed again and must equal what the run recorded.
 
 ## Without the neighbours
 - `houseexam` off: plans use `manual`. A plan that names an exam needs a new version.
@@ -51,7 +56,10 @@ At acceptance the score goes to the escrow deal, never for practice runs or the 
 ## Training runs in the worker
 Worker job `ftlabs.run_training` (every minute, `jobs.run_due`): claims a row with a 5-minute lease, follows running
 jobs, starts waiting ones while the training computer has room (`AGORA_FTLABS_MAX_RUNNING`, default 1), and finishes
-them. A run whose computer stops answering is tried 3 times; other problems wait for a person. `max_hours` in the spec is the time
+them. A waiting run whose data needs a new confirmation does not start. The end of a run is recorded
+under the engagement's lock and only by the worker that holds the lease, so a stop or a withdrawn permission that came
+first wins, and the files of a run that did not succeed are deleted. A worker that restarts follows the runner it had
+already started. A finished run needs whole safetensors files. A run whose computer stops answering is tried 3 times; other problems wait for a person. `max_hours` in the spec is the time
 limit (default 24). Failures have a code; members see its plain text (`failures.py`), the detail is in the runner's log.
 
 ## Backends
@@ -86,7 +94,7 @@ utilisation of the GPU's dense bf16 peak: order of magnitude only.
 ## Routes (`/v1/ftlabs`)
 `GET /options`, `POST /estimate`, `GET|POST /labs`, `PATCH /labs/{id}`, `POST /labs/{id}/staff`, `DELETE /labs/{id}/staff/{user}`,
 `POST /labs/{id}/engagements`, `GET /engagements`, `GET /engagements/{id}`, `GET .../progress`,
-`POST .../scope|agree|end|cards|sources|jobs|evals|accept|request-changes|handover|handover/register|remove-files`,
+`POST .../scope|agree|end|cards|sources|jobs|evals|evals/{id}/confirm|evals/{id}/refuse|accept|request-changes|handover|handover/register|remove-files`,
 `POST .../milestones/{n}/done|open`, `POST .../sources/{id}/confirm|file`, `GET /my-sources`, `POST /sources/{id}/withdraw`,
 `POST .../jobs/{id}/cancel|retry`, `GET .../jobs/{id}/exam-runs`, `GET .../jobs/{id}/files/{name}`, `GET .../exams`.
 Non-participants get 404.

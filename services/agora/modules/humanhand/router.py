@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable
 from typing import Annotated, Any, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -14,7 +15,7 @@ from agora.core.errors import Forbidden, NotFound
 from agora.fieldlimits import CODE, HASH, ID
 from agora.modules.tripwire.api import exports_open
 
-from . import access, canonical, exports, sealing, service
+from . import access, canonical, exports, sealing, service, verify
 from .models import HHAIUse, HHEntry, HHRecord
 
 
@@ -119,7 +120,15 @@ def verify_key() -> dict:
     return {"algorithm": "ed25519", "public_key": canonical.public_key_b64(), "signed": "agora-human-hand/v1|<sha256>"}
 
 
-@router.post("/verify")
+async def _one_reading(request: Request) -> None:
+    """A file that uses a name twice reads differently in different programs, so it gets no verdict."""
+    try:
+        json.loads(await request.body(), object_pairs_hook=verify.no_repeats)
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(status_code=422, detail="this file cannot be read in one way only") from exc
+
+
+@router.post("/verify", dependencies=[Depends(_one_reading)])
 def verify_record(body: VerifyIn, db: DB) -> dict:
     """Public-safe: says only whether what was sent is what Agora sealed."""
     if body.record is not None:

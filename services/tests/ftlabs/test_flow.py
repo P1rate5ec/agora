@@ -30,10 +30,13 @@ def test_engagement_lifecycle(w):
     assert w.ok(w.post(f"/engagements/{w.eid}/cards", {"kind": "model", "content": {"intended_use": "QA"}}, w.staff))["version"] == 1
     assert w.post(f"/engagements/{w.eid}/handover").status_code == 409
     failing = w.run_exam("5", w.job["model_tag"])
-    assert w.ok(w.post(f"/engagements/{w.eid}/evals", {"run_id": failing["id"]}, w.staff))["passed"] is False
+    v = w.link(failing, w.staff)
+    assert v["passed"] is False and w.ok(w.post(f"/engagements/{w.eid}/evals/{v['id']}/confirm"))["status"] == "confirmed"
     assert w.accept().status_code == 409
     good = w.run_exam("4", w.job["model_tag"])
-    assert w.ok(w.post(f"/engagements/{w.eid}/evals", {"run_id": good["id"]}, w.staff))["passed"]
+    v = w.link(good, w.staff)
+    assert v["passed"] and w.accept().status_code == 409  # one side alone is not enough
+    w.ok(w.post(f"/engagements/{w.eid}/evals/{v['id']}/confirm"))
     assert w.accept(weights_sha256="0" * 64).status_code == 409  # not the model they looked at
     assert w.post(f"/engagements/{w.eid}/accept", {"job_id": w.job["id"], "weights_sha256": "0" * 64}, w.staff).status_code == 403
     assert w.ok(w.accept())["accepted"]["mode"] == "exam"

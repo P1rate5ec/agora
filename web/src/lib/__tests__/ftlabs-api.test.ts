@@ -22,7 +22,7 @@ const CALLS: JsonCalls = {
   agree: () => ftlabs.agree("e", SHA), end: () => ftlabs.end("e", ""), milestone: () => ftlabs.milestone("e", 0, true), addCard: () => ftlabs.addCard("e", "model", { "What it is for": "x" }),
   addSource: () => ftlabs.addSource("e", { descriptor: { name: "n" }, licence: "own-work", licence_note: "", consent_basis: "ours", sha256: null }), confirmSource: () => ftlabs.confirmSource("e", "s", "ours"),
   mySources: () => ftlabs.mySources(), withdraw: () => ftlabs.withdraw("s"), train: () => ftlabs.train("e", null), stop: () => ftlabs.stop("e", "j"), retry: () => ftlabs.retry("e", "j"),
-  exams: () => ftlabs.exams("e"), examRuns: () => ftlabs.examRuns("e", "j"), addResult: () => ftlabs.addResult("e", "r", "j"), accept: () => ftlabs.accept("e", { job_id: "j", weights_sha256: SHA, note: "" }),
+  exams: () => ftlabs.exams("e"), examRuns: () => ftlabs.examRuns("e", "j"), addResult: () => ftlabs.addResult("e", "r", "j"), answerResult: () => ftlabs.answerResult("e", "v", false, "why"), accept: () => ftlabs.accept("e", { job_id: "j", weights_sha256: SHA, note: "" }),
   requestChanges: () => ftlabs.requestChanges("e", "x"), handOver: () => ftlabs.handOver("e", { weights_sha256: "", note: "" }), register: () => ftlabs.register("e"), removeFiles: () => ftlabs.removeFiles("e"),
 };
 afterEach(() => { vi.restoreAllMocks(); });

@@ -46,8 +46,8 @@ def journal_statement(db: Session, r: HHRecord, viewer_id: str | None = None) ->
         by_cat.setdefault(e["category_label"].lower(), []).append(e["name"] + mark)
     for cat, people in by_cat.items():
         parts.append(f"{cat.capitalize()}: {_names(people)}.")
-    parts.append("The human authors reviewed and edited all AI-assisted output and take full responsibility for the "
-                 "content of this work.")
+    parts.append(("The human authors reviewed and edited all AI-assisted output and" if tools else "The human authors")
+                 + " take full responsibility for the content of this work.")
     return {"format": "agora-ai-use-disclosure/v1", "record_id": r.id, "sealed": sealed, "seal_id": d["seal_id"],
             "statement_text": " ".join(parts), "note": JOURNAL_NOTE, "statement": S.STATEMENT}
 

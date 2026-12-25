@@ -51,7 +51,7 @@ def test_an_ai_agent_cannot_record_or_accept(w, db):
 
 def test_a_later_failed_exam_blocks_acceptance(w):
     tag = w.trained(exam=True)["model_tag"]
-    w.ok(_eval(w, w.run_exam("4", tag)))
+    w.result("4", tag)
     assert w.detail()["ready_to_accept"] == [w.job["id"]]
     w.ok(_eval(w, w.run_exam("5", tag)))
     assert w.detail()["ready_to_accept"] == [] and w.accept().status_code == 409
@@ -59,7 +59,7 @@ def test_a_later_failed_exam_blocks_acceptance(w):
 
 def test_a_result_belongs_to_one_model(w):
     first = w.trained(exam=True)
-    w.ok(_eval(w, w.run_exam("4", first["model_tag"])))
+    w.result("4", first["model_tag"])
     w.train()
     w.work()
     w.finish()
@@ -115,9 +115,9 @@ def test_practice_scores_never_reach_a_payment(w, monkeypatch):
     calls = []
     monkeypatch.setattr(escrow_api, "record_score", lambda *a, **k: calls.append(a))
     tag = w.trained(exam=True, price_minor=100000)["model_tag"]
-    w.ok(_eval(w, w.run_exam("4", tag)))
+    w.result("4", tag)
     w.ok(w.accept())
-    assert calls == [] and "payment_not_told" in [h["kind"] for h in w.detail()["history"]]
+    assert calls == [] and "payment_separate" in [h["kind"] for h in w.detail()["history"]]
 
 
 def test_group_can_ask_for_changes(w):

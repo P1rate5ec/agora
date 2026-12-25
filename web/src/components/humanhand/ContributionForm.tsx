@@ -18,7 +18,8 @@ export function EvidencePicker({ picks, value, onChange }: { picks: Pickables; v
   const addSaved = (key: string) => {
     const [type, ref] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
     const label = String(options.find((o) => o.value === key)?.label ?? type);
-    if (!value.some((e) => e.ref === ref)) onChange([...value, { type, ref, label }]);
+    // Other readers of the record see the label, so an item's title is not put in it.
+    if (!value.some((e) => e.ref === ref)) onChange([...value, { type, ref, label: type === "ipregistry" ? "Registered item" : label, title: label }]);
   };
   return (
     <fieldset className="field">
@@ -27,8 +28,8 @@ export function EvidencePicker({ picks, value, onChange }: { picks: Pickables; v
         <ul className="stack" aria-label="Attached evidence">
           {value.map((e, i) => (
             <li key={`${e.ref ?? ""}${e.sha256 ?? ""}`} className="spread">
-              <span>{e.label}</span>
-              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove evidence ${e.label}`} onClick={() => onChange(value.filter((_, n) => n !== i))}>Remove</button>
+              <span>{e.title ?? e.label}</span>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove evidence ${e.title ?? e.label}`} onClick={() => onChange(value.filter((_, n) => n !== i))}>Remove</button>
             </li>
           ))}
         </ul>
@@ -78,7 +79,7 @@ function Form({ record, categories, picks, onAdded }: { record: HumanRecord; cat
       setBusy(true);
       setError("");
       try {
-        await humanhand.addContribution(record.id, { category, happened_at: when, summary, evidence, ...(who ? { user_id: who } : {}) });
+        await humanhand.addContribution(record.id, { category, happened_at: when, summary, evidence: evidence.map(({ type, ref, sha256, label }) => ({ type, ref, sha256, label })), ...(who ? { user_id: who } : {}) });
         setSummary("");
         setEvidence([]);
         onAdded();
@@ -91,7 +92,7 @@ function Form({ record, categories, picks, onAdded }: { record: HumanRecord; cat
       <div className="field">
         <label htmlFor="hh-who">Who did it</label>
         <Select id="hh-who" value={who} onChange={setWho} options={[{ value: "", label: "Me" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
-        <p className="hint">Someone else has to confirm their part before the record can be sealed.</p>
+        <p className="hint">Anyone you name has to confirm their part before the record can be sealed.</p>
       </div>
       <div className="field">
         <label htmlFor="hh-what">What kind of work</label>

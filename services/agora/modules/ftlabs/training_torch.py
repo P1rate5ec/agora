@@ -83,6 +83,11 @@ class TorchTrainingBackend:
     def start(self, run: Run) -> str:
         ref = f"{run.job_id}-{run.attempt}"
         folder = self._folder(ref)
+        for other in self.store.root.glob(f"runs/{run.job_id}-*"):  # an earlier attempt that may still be alive
+            if other.name != ref:
+                self.cancel(other.name)
+        if self._launched(folder):
+            return ref  # the worker stopped after launching and before saving: follow that run, never start a second
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         base = basemodels.get(run.spec["base_model"])
         if base is None:
@@ -97,6 +102,14 @@ class TorchTrainingBackend:
         write_json(folder / "status.json", {"state": "running", "percent": 0, "beat": time.time()})
         self.launcher(folder)
         return ref
+
+    @staticmethod
+    def _launched(folder: Path) -> bool:
+        try:
+            s = json.loads((folder / "status.json").read_text())
+            return s.get("state") != "running" or time.time() - float(s.get("beat") or 0) <= STALE_SECONDS
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False
 
     def poll(self, ref: str, run: Run, now: datetime) -> Progress:
         folder = self._folder(ref)

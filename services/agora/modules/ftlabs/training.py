@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
 
-from .storage import ArtifactStore, LocalArtifactStore, PracticeStore, model_key
+from .storage import ArtifactStore, LocalArtifactStore, PracticeStore, model_key, safetensors_ok
 
 METHODS = ("lora", "qlora", "full")
 GPU_PRESETS = {"a100-80g": 312e12, "h100-80g": 989e12, "l40s": 362e12}  # dense bf16 peak FLOP/s
@@ -156,6 +156,14 @@ def collect_files(store: ArtifactStore, engagement_id: str, job_id: str) -> dict
         name = key.rsplit("/", 1)[-1]
         out[name] = {"size": store.size(key), "sha256": store.sha256(key)}
     return out
+
+
+def weights_readable(store: ArtifactStore, engagement_id: str, job_id: str, files: dict[str, dict]) -> bool:
+    """Every safetensors file is whole: a sane header whose parts lie inside the file and cover it (no truncated or
+    padded file, nothing hidden after the weights). Only the header is read."""
+    names = [n for n in files if n.endswith(".safetensors")]
+    return bool(names) and all(
+        safetensors_ok(store.chunks(model_key(engagement_id, job_id, n)), files[n]["size"]) for n in names)
 
 
 def backend_from_settings() -> TrainingBackend:

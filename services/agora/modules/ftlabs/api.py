@@ -53,7 +53,7 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.flush()
     for col in (Engagement.requested_by, Engagement.agreed_by, Engagement.accepted_by, DataSource.added_by,
                 DataSource.confirmed_by, Card.author_id, TrainingJob.submitted_by, Handover.recorded_by,
-                EvalLink.recorded_by, HistoryEntry.actor_id, Lab.created_by):
+                EvalLink.recorded_by, EvalLink.answered_by, HistoryEntry.actor_id, Lab.created_by):
         db.execute(update(col.class_).where(col == user_id).values({col.key: "deleted"}))
     for e in db.scalars(select(Engagement).where(Engagement.lab_id.in_(
             select(LabStaff.lab_id).where(LabStaff.user_id == user_id)))):

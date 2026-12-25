@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { Async, EmptyState, PageHeader, StatusTag, timeAgo } from "@/components/ui";
 import { CardTitle, Dialog, TabPanel, Tabs } from "@/components/kit";
+import { useStaffRole } from "@/components/staff/staffKit";
 import { RequestForm } from "./RequestForm";
 import { SOURCE_STATUS, STATUS } from "./labels";
 import { ActError, useAct } from "./useAct";
@@ -70,6 +71,7 @@ export function LabsHome() {
   const labs = useApi(() => ftlabs.labs(), []);
   const mine = useApi(() => ftlabs.mine(), []);
   const data = useApi(() => ftlabs.mySources(), []);
+  const { admin } = useStaffRole();
   const [tab, setTab] = useState("labs");
   const [asking, setAsking] = useState<Lab | null>(null);
   const forGroup = (mine.data ?? []).filter((e) => e.as_group);
@@ -78,13 +80,13 @@ export function LabsHome() {
   const waiting = (mine.data ?? []).filter((e) => e.as_staff && e.status === "requested").length;
   return (
     <>
-      <PageHeader title="Fine-tuning labs" subtitle="Experts adapt a language model to your group's own work, with your data and your permission." actions={<PreviewTag />} />
+      <PageHeader title="Fine-tuning labs" subtitle="Experts adapt a language model to your group's own work, with your data and your permission." actions={<div className="row"><PreviewTag />{admin && <Link className="btn btn-sm" href="/feature-queues?tab=ftlabs">Manage labs</Link>}</div>} />
       {options.data?.practice && <p className="notice" role="note">Practice mode: you can go through every step, but the training is only acted out and no real model comes out.</p>}
       <Tabs base="ftl" label="Fine-tuning labs" value={tab} onChange={setTab} items={[
         { id: "labs", label: "Labs" }, { id: "projects", label: "Our projects" }, ...(isTeam ? [{ id: "team", label: "Lab work", count: waiting }] : []), { id: "data", label: "My data" }]} />
       <TabPanel base="ftl" id={tab} className="stack">
         {tab === "labs" && (
-          <Async state={labs} empty={(d) => d.length === 0} emptyState={<EmptyState k="study" title="No lab yet" text="Labs will show here once their experts are ready." />}>
+          <Async state={labs} empty={(d) => d.length === 0} emptyState={<EmptyState k="study" title="No lab yet" text="Labs will show here once their experts are ready." actions={admin ? [{ label: "Open a lab", href: "/feature-queues?tab=ftlabs" }] : []} />}>
             {(d) => <ul className={`${s.plain} stack`} aria-label="Labs">{d.map((l) => <LabCard key={l.id} lab={l} onAsk={() => setAsking(l)} />)}</ul>}
           </Async>
         )}

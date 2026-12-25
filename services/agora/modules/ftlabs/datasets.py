@@ -47,7 +47,7 @@ class DatasetStore:
         p = self.path(engagement_id, source_id)
         p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = p.with_suffix(".part")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
         tmp.replace(p)

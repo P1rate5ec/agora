@@ -3,8 +3,10 @@
 A run counts for a trained model when ALL of this holds: it is on the agreed exam and the agreed version of it, it
 answered every question of that version, the exam did not leak, it was started after the model was finished, and it
 names the model by its model tag (`model_tag`, made from the job and the SHA-256 of the weights). Built-in Agora models
-never count. The tag is typed by the person who runs the exam, so a passing run is evidence, not the decision: a group
-admin accepts the exact model, and the record keeps who linked the run and who accepted.
+never count. The tag is typed by the person who runs the exam, so it proves nothing by itself: one person from the
+group and one from the lab both have to say that the run tested this model (`acceptance.record_eval`, `answer_eval`).
+Then a group admin accepts the exact model. The record keeps who linked, who confirmed and who accepted, and no
+payment follows from any of it.
 
 `houseexam.api.exam_summary` / `exams_for_group` are used when they exist; until then an exam is known by its runs,
 so it must have been run once (a baseline on the starting model) before a plan can name it."""
@@ -105,6 +107,12 @@ def get_run(db: Session, e: Engagement, run_id: str) -> dict:
     if run is None or run.get("group_id") != e.group_id:
         raise NotFound("exam run not found for this group")
     return run
+
+
+def newest_counting(db: Session, e: Engagement, job: TrainingJob) -> str:
+    """Id of the latest run that counts for this model, so nobody picks the best of many tries. "" when none."""
+    rows = [r for r in _runs(db, e.group_id) if r["exam_id"] == e.acceptance_exam_id and not why_not(e, job, r)]
+    return max(rows, key=lambda r: r.get("created_at") or "")["id"] if rows else ""
 
 
 def runs_for(db: Session, e: Engagement, job: TrainingJob) -> list[dict]:

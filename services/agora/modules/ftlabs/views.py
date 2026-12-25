@@ -10,7 +10,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
 from . import basemodels, exams, failures, jobs, sources
-from .acceptance import passing_eval
+from .acceptance import may_answer, passing_eval
 from .common import OPEN, aware, is_group_admin, is_staff, jobs_of, places_free, terms, terms_sha256
 from .models import Card, DataSource, Engagement, EvalLink, Handover, HistoryEntry, Lab, LabStaff, TrainingJob
 
@@ -134,8 +134,11 @@ def engagement_dict(db: Session, e: Engagement, p: Principal | None = None) -> d
         "cards": [{"id": c.id, "kind": c.kind, "version": c.version, "content": c.content, "author": names(c.author_id),
                    "at": _iso(c.created_at)} for c in q(Card)],
         "jobs": [job_dict(db, j, names) for j in all_jobs],
-        "evals": [{"run_id": v.run_id, "job_id": v.job_id, "score": v.score, "passed": v.passed, "at": _iso(v.created_at),
-                   "by": names(v.recorded_by), "current": v.terms_version == e.terms_version} for v in evals],
+        "evals": [{"id": v.id, "run_id": v.run_id, "job_id": v.job_id, "score": v.score, "passed": v.passed, "at": _iso(v.created_at),
+                   "by": names(v.recorded_by), "side": v.recorded_side, "status": v.status,
+                   "answered_by": names(v.answered_by), "answer_note": v.answer_note,
+                   "can_answer": bool(p and may_answer(db, p, e, v)),
+                   "current": v.terms_version == e.terms_version} for v in evals],
         "ready_to_accept": [j.id for j in all_jobs if j.status == "succeeded" and j.spec.get("base_model") == e.base_model
                             and (e.acceptance_mode == "manual" or passing_eval(db, e, j) is not None)]
         if e.status == "trained" else [],

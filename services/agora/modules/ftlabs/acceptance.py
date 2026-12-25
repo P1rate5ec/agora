@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 from agora.core import events
 from agora.core.auth import Principal
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.groups import is_member, require_group_admin
+from agora.core.groups import get_group, is_member, require_group_admin
 from agora.core.ids import utcnow
 
 from . import exams, training
-from .common import jobs_of, lock, record, running, tell_group, tell_staff
+from .common import is_staff, jobs_of, lock, record, running, tell_group, tell_staff
 from .models import DataSource, Engagement, EvalLink, Handover, TrainingJob
 from .service import remove_files
 from .storage import model_key
@@ -32,14 +32,16 @@ def finished_job(db: Session, e: Engagement, job_id: str = "") -> TrainingJob:
 
 
 def verified_sha(e: Engagement, job: TrainingJob) -> str:
-    """The recorded SHA-256, after comparing it with the bytes in the store."""
-    want = (job.result or {}).get("weights_sha256") or ""
-    name = (job.result or {}).get("weights_file") or ""
+    """The recorded SHA-256, after comparing every file of the model with the bytes in the store (a large model has
+    its weights in several files, and its settings and word list change what it does)."""
+    result = job.result or {}
+    want, files = result.get("weights_sha256") or "", result.get("files") or {}
+    ok = bool(want) and (files.get(result.get("weights_file")) or {}).get("sha256") == want
     try:
-        have = training.get_backend().store.sha256(model_key(e.id, job.id, name)) if name else ""
+        ok = ok and training.collect_files(training.get_backend().store, e.id, job.id) == files
     except (OSError, ValueError):
-        have = ""
-    if not want or have != want:
+        ok = False
+    if not ok:
         raise Conflict("The stored model does not match its fingerprint, so it cannot be used. Ask the lab to train it again.")
     return want
 
@@ -58,31 +60,80 @@ def record_eval(db: Session, p: Principal, e: Engagement, run_id: str, job_id: s
     why = exams.why_not(e, job, run)
     if why:
         raise BadRequest(f"This exam run does not count. {why}")
+    if exams.newest_counting(db, e, job) != run_id:
+        raise Conflict("The exam was run on this model again since. Only the latest run counts.")
+    side = _side(db, p, e)
     dup = db.scalars(select(EvalLink).where(EvalLink.engagement_id == e.id, EvalLink.run_id == run_id,
-                                            EvalLink.job_id == job.id, EvalLink.terms_version == e.terms_version)).first()
+                                            EvalLink.job_id == job.id, EvalLink.terms_version == e.terms_version,
+                                            EvalLink.status != "refused")).first()
     if dup is not None:
         return dup
-    passed = run["score"] >= e.acceptance_threshold
     link = EvalLink(engagement_id=e.id, run_id=run_id, job_id=job.id, weights_sha256=job.result["weights_sha256"],
                     terms_version=e.terms_version, exam_version=run["exam_version"], recorded_by=p.user_id,
-                    score=run["score"], passed=passed)
+                    recorded_side=side, score=run["score"], passed=run["score"] >= e.acceptance_threshold)
     db.add(link)
     db.flush()
-    score = f"{round(run['score'] * 100)}%"
-    record(db, e, "exam_passed" if passed else "exam_failed", p.user_id, score)
-    title = f"The model {'passed' if passed else 'did not pass'} the exam ({score})"
-    tell_group(db, e, "result", title, "A group admin can now accept it." if passed else "The lab can train again.", skip=p.user_id)
+    record(db, e, "exam_linked", p.user_id, _score(link))
+    tell, who = (tell_group, "a group member") if side == "lab" else (tell_staff, "the lab")
+    tell(db, e, "result", f"Confirm an exam result ({_score(link)})",
+         f"It counts once {who} confirms that this run really tested the trained model.", skip=p.user_id)
+    return link
+
+
+def _score(link: EvalLink) -> str:
+    return f"{round(link.score * 100)}%"
+
+
+def _side(db: Session, p: Principal, e: Engagement) -> str:
+    """Lab staff speak for the lab, also when they are a member of the group."""
+    return "lab" if is_staff(db, p, e.lab_id) else "group"
+
+
+def may_answer(db: Session, p: Principal, e: Engagement, link: EvalLink) -> bool:
+    return (e.status == "trained" and link.status == "waiting" and link.terms_version == e.terms_version
+            and not p.is_agent and link.recorded_by != p.user_id and link.recorded_side != _side(db, p, e))
+
+
+def answer_eval(db: Session, p: Principal, e: Engagement, link_id: str, confirm: bool, note: str = "") -> EvalLink:
+    """The other side says whether the linked run really tested this model. Only then does the result count."""
+    e = lock(db, e)
+    link = db.get(EvalLink, link_id, populate_existing=True)
+    if link is None or link.engagement_id != e.id:
+        raise NotFound("result not found")
+    if link.status != "waiting":
+        raise Conflict("This result was already answered.")
+    if e.status != "trained" or link.terms_version != e.terms_version:
+        raise Conflict("This result belongs to an earlier plan or an earlier step, so it no longer counts.")
+    if not may_answer(db, p, e, link):
+        raise Forbidden("Someone from the other side, the group or the lab, has to answer this.")
+    if not confirm and not note.strip():
+        raise BadRequest("Say in a sentence why this result does not belong to the model.")
+    link.status, link.answered_by, link.answered_at = "confirmed" if confirm else "refused", p.user_id, utcnow()
+    link.answer_note = note.strip()[:1000]
+    db.flush()
+    if not confirm:
+        record(db, e, "exam_link_refused", p.user_id, link.answer_note)
+        title = "An exam result was refused"
+        tell_group(db, e, "result", title, link.answer_note[:500], skip=p.user_id)
+        tell_staff(db, e, "result", title, link.answer_note[:500], skip=p.user_id)
+        return link
+    record(db, e, "exam_passed" if link.passed else "exam_failed", p.user_id, _score(link))
+    title = f"The model {'passed' if link.passed else 'did not pass'} the exam ({_score(link)})"
+    tell_group(db, e, "result", title, "A group admin can now accept it." if link.passed else "The lab can train again.",
+               skip=p.user_id)
     tell_staff(db, e, "result", title, skip=p.user_id)
-    events.publish(db, "ftlabs.evaluated", {"engagement_id": e.id, "run_id": run_id, "passed": passed})
+    events.publish(db, "ftlabs.evaluated", {"engagement_id": e.id, "run_id": link.run_id, "passed": link.passed})
     return link
 
 
 def passing_eval(db: Session, e: Engagement, job: TrainingJob) -> EvalLink | None:
-    """The latest exam result of exactly this model under the current plan, if it passed."""
+    """The latest exam result of exactly this model under the current plan, if both sides stand behind it and it
+    passed. A newer result that still waits for an answer comes first, so a worse one cannot be left unanswered."""
     last = db.scalars(select(EvalLink).where(
         EvalLink.engagement_id == e.id, EvalLink.job_id == job.id, EvalLink.terms_version == e.terms_version,
-        EvalLink.weights_sha256 == (job.result or {}).get("weights_sha256")).order_by(EvalLink.created_at.desc())).first()
-    return last if last is not None and last.passed else None
+        EvalLink.weights_sha256 == (job.result or {}).get("weights_sha256"), EvalLink.status != "refused")
+        .order_by(EvalLink.created_at.desc(), EvalLink.id.desc())).first()
+    return last if last is not None and last.passed and last.status == "confirmed" else None
 
 
 def accept(db: Session, p: Principal, e: Engagement, job_id: str, weights_sha256: str, note: str = "") -> Engagement:
@@ -98,7 +149,9 @@ def accept(db: Session, p: Principal, e: Engagement, job_id: str, weights_sha256
         raise Conflict("This is not the model you were looking at. Reload the page.")
     result = passing_eval(db, e, job) if e.acceptance_mode == "exam" else None
     if e.acceptance_mode == "exam" and result is None:
-        raise Conflict("This model has not passed the agreed exam yet.")
+        raise Conflict("This model has not passed the agreed exam yet, or the result still waits for the other side.")
+    if result is not None and exams.available() and exams.newest_counting(db, e, job) not in ("", result.run_id):
+        raise Conflict("The exam was run on this model again since. Add the latest result first.")
     if e.acceptance_mode == "manual":
         if len(note.strip()) < 10:
             raise BadRequest("Write in a sentence how your group checked the model.")
@@ -108,29 +161,12 @@ def accept(db: Session, p: Principal, e: Engagement, job_id: str, weights_sha256
     e.accepted_by, e.accepted_at, e.acceptance_note = p.user_id, utcnow(), note.strip()[:2000]
     db.flush()
     record(db, e, "accepted" if result else "accepted_manually", p.user_id, e.acceptance_note)
-    if result is not None:
-        _report_score(db, e, job, result)
-    tell_staff(db, e, "accepted", "The group accepted the model", "Next: the hand-over.", skip=p.user_id)
-    tell_group(db, e, "accepted", "The model is accepted", "Next: a group admin records the hand-over.", skip=p.user_id)
+    if e.deal_id:
+        record(db, e, "payment_separate")  # acceptance never moves money: both sides sign off on the deal itself
+    pay = " Payment is not moved by this: both sides sign off on the payment deal's own page." if e.deal_id else ""
+    tell_staff(db, e, "accepted", "The group accepted the model", "Next: the hand-over." + pay, skip=p.user_id)
+    tell_group(db, e, "accepted", "The model is accepted", "Next: a group admin records the hand-over." + pay, skip=p.user_id)
     return e
-
-
-def _report_score(db: Session, e: Engagement, job: TrainingJob, result: EvalLink) -> None:
-    """Tell the escrow deal the score. Never for a practice or test model: no real money moves for those."""
-    if not e.deal_id:
-        return
-    if job.practice or job.result.get("metrics", {}).get("test_only") or not running("escrow"):
-        record(db, e, "payment_not_told")
-        return
-    from agora.modules.escrow import api as escrow_api
-
-    try:
-        with db.begin_nested():
-            ms = escrow_api.deal_status(db, e.deal_id)["milestones"][0]
-            escrow_api.record_score(db, e.deal_id, ms["id"], result.score, f"houseexam:{result.run_id}")
-    except Exception:
-        log.exception("could not report the exam score to the payment deal")
-        record(db, e, "payment_not_told")
 
 
 def request_changes(db: Session, p: Principal, e: Engagement, note: str) -> Engagement:
@@ -195,6 +231,18 @@ def register_again(db: Session, p: Principal, e: Engagement) -> Handover:
     return h
 
 
+def _owners(db: Session, e: Engagement) -> list[dict] | None:
+    """None when the group's rulebook says who owns what; otherwise the group itself, not the admin who clicked."""
+    try:
+        from agora.modules.rulebooks import api as rulebooks
+
+        if rulebooks.default_owners(db, e.group_id, None):
+            return None
+    except ImportError:
+        pass
+    return [{"user_id": None, "name": get_group(db, e.group_id).name, "share_bps": 10000, "basis": "The group's own model"}]
+
+
 def _register(db: Session, p: Principal, e: Engagement, h: Handover, job: TrainingJob | None) -> None:
     """Clean Title record of the model, with each data source, its licence and its permission as provenance."""
     if not running("ipregistry"):
@@ -206,7 +254,8 @@ def _register(db: Session, p: Principal, e: Engagement, h: Handover, job: Traini
     name = ("Practice model (nothing was trained): " if practice else "Fine-tuned ") + e.base_model
     try:
         with db.begin_nested():
-            t = ip.create_title(db, p.user_id, "model", name, h.weights_sha256, owners=None, group_id=e.group_id,
+            t = ip.create_title(db, p.user_id, "model", name, h.weights_sha256, owners=_owners(db, e),
+                                group_id=e.group_id,
                                 meta={"ftlabs_engagement_id": e.id, "practice": practice})
     except Exception:
         log.exception("could not register ownership of a handed-over model")

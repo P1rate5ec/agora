@@ -4,14 +4,15 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordList, RecordsHome } from "@/components/humanhand/RecordsHome";
 import { RecordView } from "@/components/humanhand/RecordView";
-import { VerifyPanel } from "@/components/humanhand/VerifyPanel";
+import { PublicCheck } from "@/components/humanhand/PublicCheck";
+import { VerifyPanel, verdict } from "@/components/humanhand/VerifyPanel";
 import openapi from "@/lib/__tests__/fixtures/openapi.json";
 import { findOperation, validate, type OpenApi, type Schema } from "@/lib/__tests__/openapiCheck";
 import { humanhand, type HumanRecord } from "@/lib/api/humanhand";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import sample from "@/lib/humanhand/sample.json";
-import { checkExport } from "@/lib/humanhand/verify";
+import { checkExport, hasRepeatedNames } from "@/lib/humanhand/verify";
 import { useApi } from "@/lib/useApi";
 import { chooseOption } from "@/test/select";
 
@@ -102,6 +103,55 @@ describe("Human Hand Record screens", () => {
     expect(await checkExport(JSON.stringify(cut))).toMatchObject({ ok: true, withheld: 1 });
     expect((await checkExport(JSON.stringify({ ...sample, inventor: "x" }))).ok).toBe(false);
     expect((await checkExport("not a record")).ok).toBe(false);
+  });
+
+  it.each<[string, (b: typeof sample & Record<string, unknown>) => unknown]>([
+    ["statement", (b) => ({ ...b, statement: "Granted patent" })],
+    ["format", (b) => ({ ...b, format: "x" })],
+    ["a role beside a name", (b) => ({ ...b, openings: { ...b.openings, contributions: { "1": { ...b.openings.contributions["1"], role: "sole inventor" } } } })],
+    ["a note beside the names", (b) => ({ ...b, openings: { ...b.openings, note: "x" } })],
+    ["a note beside the signature", (b) => ({ ...b, signature: { ...b.signature, approved: true } })],
+    ["another form of the same letters", (b) => JSON.parse(JSON.stringify(b).normalize("NFD"))],
+  ])("notices a changed file: %s", async (what, change) => {
+    // The sample's sealed text holds no how_to_verify; its statement is there.
+    expect((await checkExport(JSON.stringify(change(sample as never)))).ok, what).toBe(false);
+  });
+
+  it("gives no verdict on a file that uses a name twice or holds half a character", async () => {
+    const raw = JSON.stringify(sample);
+    expect(await checkExport(raw.replace('"statement":', '"statement":"A patent.","statement":'))).toMatchObject({ readable: false });
+    expect(await checkExport(raw.replace('"statement":', '"st\\u0061tement":"A patent.","statement":'))).toMatchObject({ readable: false });
+    expect((await checkExport(raw.replace("Zoë", "Zo\\ud800"))).ok).toBe(false);
+    expect(hasRepeatedNames('{"a":{"b":1,"c":[{"b":2},{"b":3}]},"b":"\\"b\\":"}')).toBe(false);
+  });
+
+  it("does not call a file unchanged when its signature, key or timestamp is not Agora's", async () => {
+    const local = await checkExport(JSON.stringify(sample));
+    const server = { known: true, signature_ok: true, superseded: false, sealed_at: null, public_key: sample.signature.public_key, has_timestamp: false, timestamp: null };
+    expect(verdict({ local, server }).good).toBe(true);
+    expect(verdict({ local, server: { ...server, signature_ok: false } }).good).toBe(false);
+    expect(verdict({ local, server: { ...server, public_key: "other" } }).good).toBe(false);
+    const stamped = { ...local, timestamp: { at: "2020-01-01", entry_hash: "a" } };
+    expect(verdict({ local: stamped, server }).good).toBe(false); // Agora made none
+    expect(verdict({ local: stamped, server: { ...server, has_timestamp: true, timestamp: { at: "2026-01-01", entry_hash: "b" } } }).good).toBe(false);
+    expect(verdict({ local: stamped, server: { ...server, has_timestamp: true, timestamp: stamped.timestamp } }).good).toBe(true);
+    expect(verdict({ local: { ...local, badTimestamp: true }, server }).good).toBe(false);
+  });
+
+  it("is open to anyone only when the server has it, without sending a session", async () => {
+    setMockMode(false);
+    const calls: RequestInit[] = [];
+    let status = 404;
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { calls.push(init); return new Response("{}", { status }); }));
+    const { unmount } = render(<PublicCheck />);
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/record/i);
+    unmount();
+    status = 200;
+    render(<PublicCheck />);
+    expect(await screen.findByRole("heading", { name: "Check a record" })).toBeInTheDocument();
+    expect(calls.every((c) => c.credentials === "omit" && !new Headers(c.headers).has("Authorization"))).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it("sends bodies the API accepts", () => {

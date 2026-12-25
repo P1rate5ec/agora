@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.groups import get_group, groups_of, is_member
+from agora.core.groups import get_group, groups_of, is_member, membership
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
@@ -32,6 +32,7 @@ CATEGORIES = {
     "correction": "Correction of an AI agent",
 }
 EVIDENCE_TYPES = ("ledger", "seal", "vault", "chat", "ipregistry", "agents_audit", "file", "other")
+MAX_ENTRIES, MAX_AI_USES = 200, 100
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -66,13 +67,23 @@ def clean_when(value: str) -> str:
 
 # ---- access -------------------------------------------------------------------------------------------------------
 def can_view(db: Session, r: HHRecord, user_id: str) -> bool:
-    if user_id == r.created_by or (r.group_id and is_member(db, r.group_id, user_id)):
+    """Its editors, everyone named in it, and whoever started it. Someone who left the group keeps what was sealed,
+    not the group's open draft."""
+    if can_edit(db, r, user_id) or (user_id == r.created_by and r.status == "sealed"):
         return True
     return db.execute(select(HHEntry.id).where(HHEntry.record_id == r.id, HHEntry.user_id == user_id)).first() is not None
 
 
 def can_edit(db: Session, r: HHRecord, user_id: str) -> bool:
-    return user_id == r.created_by or bool(r.group_id and is_member(db, r.group_id, user_id))
+    """A group's record belongs to its current members; one without a group to whoever started it."""
+    return is_member(db, r.group_id, user_id) if r.group_id else user_id == r.created_by
+
+
+def can_delete(db: Session, r: HHRecord, user_id: str) -> bool:
+    if r.status != "draft" or not can_edit(db, r, user_id):
+        return False
+    m = membership(db, r.group_id, user_id) if r.group_id else None
+    return user_id == r.created_by or bool(m and m.role == "admin")
 
 
 def lock(db: Session, record_id: str) -> HHRecord | None:
@@ -85,7 +96,8 @@ def records_of(db: Session, user_id: str) -> list[HHRecord]:
     named = select(HHEntry.record_id).where(HHEntry.user_id == user_id)
     groups = [g.id for g in groups_of(db, user_id)]
     where = or_(HHRecord.created_by == user_id, HHRecord.id.in_(named), HHRecord.group_id.in_(groups))
-    return list(db.execute(select(HHRecord).where(where).order_by(HHRecord.created_at.desc())).scalars())
+    rows = db.execute(select(HHRecord).where(where).order_by(HHRecord.created_at.desc())).scalars()
+    return [r for r in rows if can_view(db, r, user_id)]
 
 
 def tell(db: Session, r: HHRecord, user_ids: set[str], actor_id: str, kind: str, title: str) -> None:
@@ -120,6 +132,8 @@ def add_entry(db: Session, r: HHRecord, added_by: str, category: str, user_id: s
     draft(r)
     if category not in CATEGORIES:
         raise ValueError(f"category must be one of {', '.join(CATEGORIES)}")
+    if len(entries(db, r.id)) >= MAX_ENTRIES:
+        raise ValueError(f"a record can hold {MAX_ENTRIES} contributions")
     u = db.get(User, user_id)
     if u is None or u.is_agent or u.status == "deleted" or not access.may_name(db, added_by, user_id, r.group_id):
         raise ValueError("name yourself, a member of the record's group or one of your connections (not an AI agent)")
@@ -133,12 +147,20 @@ def add_entry(db: Session, r: HHRecord, added_by: str, category: str, user_id: s
     return e
 
 
+def _still_there(db: Session, e: HHEntry) -> HHRecord:
+    """The record, locked, when it is still a draft and the entry was not removed in the meantime."""
+    r = lock(db, e.record_id)
+    row = db.execute(select(HHEntry.id).where(HHEntry.id == e.id)).first()
+    if r is None or row is None:
+        raise ValueError("this entry was removed; reload the page")
+    draft(r)
+    return r
+
+
 def confirm(db: Session, e: HHEntry, user_id: str) -> HHEntry:
     if e.user_id != user_id:
         raise PermissionError("only the named contributor can confirm their entry")
-    r = lock(db, e.record_id)
-    assert r is not None
-    draft(r)
+    r = _still_there(db, e)
     if e.confirmed_at is None:
         e.confirmed_at, e.disputed_at, e.dispute_note = utcnow(), None, None
         db.flush()
@@ -149,9 +171,7 @@ def confirm(db: Session, e: HHEntry, user_id: str) -> HHEntry:
 def dispute(db: Session, e: HHEntry, user_id: str, reason: str) -> HHEntry:
     if e.user_id != user_id:
         raise PermissionError("only the named contributor can dispute their entry")
-    r = lock(db, e.record_id)
-    assert r is not None
-    draft(r)
+    r = _still_there(db, e)
     e.confirmed_at, e.disputed_at, e.dispute_note = None, utcnow(), reason.strip()[:1000]
     db.flush()
     tell(db, r, {r.created_by, e.added_by}, user_id, "disputed", "A contributor disputes their part")
@@ -173,6 +193,8 @@ def remove_entry(db: Session, r: HHRecord, e: HHEntry, user_id: str) -> None:
 def add_ai_use(db: Session, r: HHRecord, added_by: str | None, agent_or_model: str, tasks: list[str],
                source: str = "declared", detail: dict | None = None) -> HHAIUse:
     draft(r)
+    if len(ai_uses(db, r.id)) >= MAX_AI_USES:
+        raise ValueError(f"a record can hold {MAX_AI_USES} AI uses")
     a = HHAIUse(record_id=r.id, agent_or_model=agent_or_model.strip()[:200] or "unnamed AI tool",
                 tasks=[str(t).strip()[:200] for t in tasks if str(t).strip()][:30], source=source,
                 detail=detail or {}, added_by=added_by)
@@ -220,8 +242,8 @@ def import_agent_audit(db: Session, r: HHRecord, actor_id: str) -> list[HHAIUse]
 
 def delete_draft(db: Session, r: HHRecord, user_id: str) -> None:
     draft(r)
-    if user_id != r.created_by:
-        raise PermissionError("only the person who started the record can delete it")
+    if not can_delete(db, r, user_id):
+        raise PermissionError("only the person who started the record or a group admin can delete it")
     for row in [*entries(db, r.id), *ai_uses(db, r.id)]:
         db.delete(row)
     db.delete(r)
@@ -235,6 +257,8 @@ def amend(db: Session, r: HHRecord, user_id: str) -> HHRecord:
     open_one = db.execute(select(HHRecord).where(HHRecord.previous_id == r.id, HHRecord.status == "draft")).scalars().first()
     if open_one:
         return open_one
+    if db.execute(select(HHRecord.id).where(HHRecord.previous_id == r.id)).first():
+        raise ValueError("a newer version is already sealed; correct that one")
     item = r.item_id if access.item_state(db, r.item_id, user_id)[0] != "hidden" else ""
     new = HHRecord(item_id=item, title=r.title, group_id=r.group_id, created_by=user_id, previous_id=r.id,
                    version=(r.version or 1) + 1)
@@ -276,12 +300,21 @@ def sealed_names(r: HHRecord) -> dict[str, str]:
             for eid, n in (o.get("entries") or {}).items()}
 
 
+def _titled(db: Session, x: dict, viewer_id: str) -> dict:
+    """A registered item is shown by its title, only to someone who can open it."""
+    if x["type"] != "ipregistry" or x.get("private") or not x.get("ref"):
+        return x
+    found = access.item_state(db, x["ref"], viewer_id)[1]
+    return {**x, "title": found["title"]} if found else x
+
+
 def entry_dict(db: Session, e: HHEntry, viewer_id: str | None = None, names: dict[str, str] | None = None) -> dict:
     refs = e.evidence
     if viewer_id is not None:
         refs = [x if access.can_see_evidence(db, x["type"], x.get("ref") or "", viewer_id)
                 else {"type": x["type"], "ref": "", "sha256": None, "private": True,
                       **({"label": x["label"]} if x.get("label") else {})} for x in refs]
+        refs = [_titled(db, x, viewer_id) for x in refs]
     state = "confirmed" if e.confirmed_at else "disputed" if e.disputed_at else "waiting"
     return {"id": e.id, "category": e.category, "category_label": CATEGORIES[e.category], "user_id": e.user_id,
             "name": (names or {}).get(e.id) or access.name_of(db, e.user_id), "happened_at": e.happened_at,
@@ -289,6 +322,13 @@ def entry_dict(db: Session, e: HHEntry, viewer_id: str | None = None, names: dic
             "confirmed_at": e.confirmed_at.isoformat() if e.confirmed_at else None,
             "dispute_note": e.dispute_note or "", "is_me": e.user_id == viewer_id,
             "added_by_me": e.added_by == viewer_id}
+
+
+def _left_out(db: Session, r: HHRecord) -> int:
+    """Contributions of removed accounts that are only in the version before this one."""
+    if not r.previous_id:
+        return 0
+    return sum(db.get(User, e.user_id) is None for e in entries(db, r.previous_id))
 
 
 def ai_dict(a: HHAIUse) -> dict:
@@ -318,15 +358,20 @@ def record_dict(db: Session, r: HHRecord, viewer_id: str | None = None) -> dict[
             seal_id = None
     newer = db.execute(select(HHRecord).where(HHRecord.previous_id == r.id)
                        .order_by(HHRecord.version.desc())).scalars().first()
-    group = get_group(db, r.group_id).name if r.group_id and viewer_id and is_member(db, r.group_id, viewer_id) else None
+    prev = db.get(HHRecord, r.previous_id) if r.previous_id else None
+    in_group = bool(r.group_id and (viewer_id is None or is_member(db, r.group_id, viewer_id)))
+    group = get_group(db, r.group_id).name if in_group and viewer_id and r.group_id else None
     return {
-        "id": r.id, "item_id": item_id, "item": item, "title": r.title, "group_id": r.group_id, "group_name": group,
+        "id": r.id, "item_id": item_id, "item": item, "title": r.title,
+        "group_id": r.group_id if in_group else None, "group_name": group,
         "created_by": r.created_by, "created_by_name": access.name_of(db, r.created_by), "status": r.status,
         "seal_id": seal_id, "has_seal": bool(r.seal_id), "record_sha256": r.record_sha256,
         "sealed_at": r.sealed_at.isoformat() if r.sealed_at else None, "version": r.version or 1,
-        "previous_id": r.previous_id,
+        "previous_id": prev.id if prev and (viewer_id is None or can_view(db, prev, viewer_id)) else None,
+        "left_out": _left_out(db, r),
         "newer_id": newer.id if newer and (viewer_id is None or can_view(db, newer, viewer_id)) else None,
-        "can_edit": edit, "is_creator": viewer_id == r.created_by, "blockers": [] if sealed else blockers(es),
+        "can_edit": edit, "is_creator": viewer_id == r.created_by,
+        "can_delete": viewer_id is not None and can_delete(db, r, viewer_id), "blockers": [] if sealed else blockers(es),
         "can_import_ai": viewer_id is not None and can_import(db, r, viewer_id),
         "human_contributions": es, "ai_involvement": [ai_dict(a) for a in ai_uses(db, r.id)],
         "statement": STATEMENT,

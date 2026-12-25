@@ -18,13 +18,13 @@ let n = 0;
 const entry = (over: Obj): Entry => ({ id: `hhe_${++n}`, category: "conception", category_label: CATEGORIES.conception, name: "Ada Okafor", happened_at: "2026-11-01",
   summary: "", evidence: [], state: "confirmed", dispute_note: "", is_me: true, added_by_me: true, ...over } as Entry);
 const record = (over: Obj): Rec => ({ id: `hh_${++n}`, title: "", item: null, group_id: null, group_name: null, created_by_name: "You", status: "draft",
-  sealed_at: null, record_sha256: null, has_seal: false, version: 1, previous_id: null, newer_id: null, can_edit: true, is_creator: true,
+  sealed_at: null, record_sha256: null, has_seal: false, version: 1, previous_id: null, newer_id: null, can_edit: true, is_creator: true, can_delete: true, left_out: 0,
   can_import_ai: false, human_contributions: [], ai_involvement: [], statement: STATEMENT, ...over } as Rec);
 
 export function resetHumanhand(): void {
   n = 0;
   records = [
-    record({ title: "Plankton bloom forecast", created_by_name: "Lin H.", is_creator: false, human_contributions: [
+    record({ title: "Plankton bloom forecast", created_by_name: "Lin H.", is_creator: false, can_delete: false, human_contributions: [
       entry({ state: "waiting", added_by_me: false, category: "key_decision", category_label: CATEGORIES.key_decision, summary: "Chose which buoy data to leave out." })],
       ai_involvement: [{ id: "hha_1", agent_or_model: "Group assistant", tasks: ["literature search"], source: "declared" }] }),
     record({ title: "Plankton study", status: "sealed", sealed_at: "2026-11-30T10:00:00+00:00", record_sha256: sample.content_sha256,
@@ -48,7 +48,12 @@ export function humanhandMock(method: string, path: string, body: unknown): Res 
   if (a === "categories") return ok({ categories: CATEGORIES, statement: STATEMENT });
   if (a === "pickables") return ok({ groups: [{ id: "g_mock", name: "Ocean lab", members: [{ id: "u_lin", name: "Lin H." }] }], connections: [{ id: "u_lin", name: "Lin H." }],
     titles: [{ id: "t_mock", title: "Buoy dataset" }], seals: [{ id: "s_mock", kind: "vault entry", sealed_at: "2026-11-02T09:00:00Z" }] });
-  if (a === "verify") return ok({ known: b.content_sha256 === sample.content_sha256, signature_ok: false, superseded: false, sealed_at: "2026-11-30T10:00:00+00:00" });
+  if (a === "verify" && id === "key") return ok({ algorithm: "ed25519", public_key: sample.signature.public_key });
+  if (a === "verify") {
+    const known = b.content_sha256 === sample.content_sha256;
+    return ok({ known, signature_ok: known && b.signature === sample.signature.signature, superseded: false, sealed_at: known ? "2026-11-30T10:00:00+00:00" : null,
+      public_key: known ? sample.signature.public_key : null, has_timestamp: false, timestamp: null });
+  }
   if (a === "entries") {
     const r = records.find((x) => x.human_contributions.some((h) => h.id === id));
     const h = r?.human_contributions.find((x) => x.id === id);

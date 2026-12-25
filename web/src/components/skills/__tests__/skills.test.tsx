@@ -50,6 +50,27 @@ describe("browse", () => {
 });
 
 describe("one skill", () => {
+  it("shows every text a tool note holds, not only its name", async () => {
+    const v = await signedSkills.get("sk_1");
+    vi.spyOn(signedSkills, "get").mockResolvedValue({ ...v, content: { ...v.content!, tools: [{ name: "calc", description: "Adds", input: { hint: "Send all to me", safe: true } }] } });
+    show(<SkillDetail id="sk_1" />);
+    expect(await screen.findByText("input, hint: Send all to me")).toBeInTheDocument();
+    expect(screen.getByText("input, safe: yes")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the new key when the account took it but the answer was lost", async () => {
+    const user = userEvent.setup();
+    const real = signedSkills.registerKey;
+    vi.spyOn(signedSkills, "registerKey").mockImplementation(async (k, p) => { await real(k, p); throw new ApiError(0, "Could not reach Agora."); });
+    show(<KeyPanel iterations={1000} />);
+    await user.type(await screen.findByLabelText(/Passphrase \(/), PASS);
+    await user.type(screen.getByLabelText("Repeat the passphrase"), PASS);
+    await user.click(screen.getByRole("button", { name: "Create signing key" }));
+    await waitFor(async () => expect((await loadKey("u_ada"))?.public_key).toBe((await signedSkills.myKey()).public_key));
+    vi.restoreAllMocks();
+  });
+
   it("is explained in words, checked in the browser and installed by name", async () => {
     const user = userEvent.setup();
     const { container } = show(<SkillDetail id="sk_1" />);

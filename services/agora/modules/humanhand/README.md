@@ -19,6 +19,8 @@ Feature flag: `AGORA_FLAG_HUMANHAND=1` (off by default; wording needs legal revi
   its id and fingerprint are not shown to viewers who cannot.
 - Who can be named: yourself, a member of the record's group, or (no group) a connection or group mate. Never an
   AI agent or someone either side has blocked. The person is notified and confirms or disputes their own part.
+  A group's record is edited by the group's current members, and its open draft can be deleted by whoever started it or
+  a group admin; someone who left keeps only what was sealed or names them. At most 200 contributions and 100 AI uses.
   Before sealing, the record's editors, the named person and whoever added an entry can remove it.
 - AI involvement: agent or model name and tasks, declared by members, or imported from the agents log when
   `agents.api.audit_summary(db, group_id) -> [{agent_id, agent_name, actions, count, first_at, last_at}]` exists
@@ -31,11 +33,17 @@ Feature flag: `AGORA_FLAG_HUMANHAND=1` (off by default; wording needs legal revi
   signature, not an independent timestamp; when the seal module is on the fingerprint is also sealed there.
   Signing key: `AGORA_HUMANHAND_SIGNING_KEY` (base64, 32 bytes) if set, else derived from `AGORA_SECRETS_KEY`.
 - A sealed record cannot be edited or deleted. `amend` makes a new draft version that names the previous
-  fingerprint; other people confirm their part again.
-- Verification says `unchanged`, `changed` or `not_recognised`. `POST /verify` takes the exported file, or only its
+  fingerprint; other people confirm their part again. A sealed version has one successor. Contributions of removed
+  accounts stay only in the earlier version, and the new one says how many (`left_out`).
+- Verification says `unchanged`, `changed` or `not_recognised`. Everything in the file is covered: the sealed text, each
+  name, note and reference, the texts beside them (`statement`, `how_to_verify` are also in the sealed text), Agora's
+  signature and public key, and the separate timestamp. An added field, or a name used twice, is never `unchanged`. A
+  copy may leave details or the timestamp out; the answer then says so (`withheld`, `has_timestamp`). `POST /verify` takes the exported file, or only its
   fingerprint and signature (the web page hashes on the device and sends only those). It needs no sign-in (when the
-  module is released to everyone) and returns nothing about a record beyond whether it is known, when it was sealed
-  and whether a newer version exists. `verify.py` checks a file offline with the standard library (not the signature).
+  module is released to everyone) and returns nothing about a record beyond whether it is known, when it was sealed,
+  whether a newer version exists, and the public key and timestamp entry that are already in every copy. The web page
+  `/check-record` uses it without a session and shows "Page not found" until the module is released to everyone.
+  `verify.py` checks a file offline with the standard library (not the signature, and it says so).
 
 ## Exports
 Verifiable record file (`agora-human-hand-export/v1`), printable HTML page (escaped, no scripts), journal AI-use

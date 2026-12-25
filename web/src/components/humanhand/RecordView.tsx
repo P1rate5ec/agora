@@ -1,13 +1,19 @@
 "use client";
 import { useState } from "react";
+import { useApi } from "@/lib/useApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { StatusTag } from "@/components/ui";
 import { downloadJson } from "@/components/vault/download";
-import { humanhand, type Contribution, type HumanRecord } from "@/lib/api/humanhand";
-import { formatDate } from "@/lib/format";
+import { humanhand, publicCheck, type Contribution, type Evidence, type HumanRecord } from "@/lib/api/humanhand";
+import { formatAbsolute } from "@/lib/format";
 import { AiUseForm, ContributionForm } from "./ContributionForm";
+
+const evidenceText = (e: Evidence): string => {
+  if (e.type === "ipregistry") return e.title ? `registered item: ${e.title}` : "a registered item";
+  return e.label || (e.private ? "a private item" : "a reference");
+};
 
 const STATE_LABEL = { confirmed: "Confirmed", waiting: "Waiting for them to confirm", disputed: "Disputed" } as const;
 
@@ -26,6 +32,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
   const [error, setError] = useState("");
   const [journal, setJournal] = useState<{ statement_text: string; note: string } | null>(null);
   const draft = record.status === "draft";
+  const open = useApi(() => (draft ? Promise.resolve(false) : publicCheck.available().catch(() => false)), [draft]);
   const mine = draft ? record.human_contributions.filter((c) => c.is_me && c.state !== "confirmed") : [];
   const run = async (fn: () => Promise<unknown>, after: () => void = onChange) => {
     setError("");
@@ -44,7 +51,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
   return (
     <div className="stack">
       <p className="row">
-        <StatusTag status={record.status} label={draft ? "Draft, not sealed" : `Sealed ${formatDate(record.sealed_at ?? "")}`} />
+        <StatusTag status={record.status} label={draft ? "Draft, not sealed" : `Sealed ${formatAbsolute(record.sealed_at ?? "")}`} />
         {record.version > 1 && <span className="tag">Version {record.version}</span>}
         {record.group_name && <span className="small">Group: {record.group_name}</span>}
         {record.item && <span className="small">Registered item: {record.item.title}</span>}
@@ -52,6 +59,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
       </p>
       {record.previous_id && <p className="small"><Link href={`/human-hand/${record.previous_id}`}>See the earlier version</Link></p>}
       {record.newer_id && <p className="notice" role="note">There is a <Link href={`/human-hand/${record.newer_id}`}>newer version</Link> of this record.</p>}
+      {record.left_out > 0 && <p className="notice" role="note">{record.left_out === 1 ? "One contribution" : `${record.left_out} contributions`} by a removed account {record.left_out === 1 ? "is" : "are"} only in the earlier version.</p>}
       {error && <p role="alert" className="alert alert-error">{error}</p>}
 
       {mine.map((c) => (
@@ -79,7 +87,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
               <span className="small">{c.category_label}, {c.happened_at}</span>
               {c.summary && <span>{c.summary}</span>}
               {c.state === "disputed" && c.dispute_note && <span className="small">Their reason: {c.dispute_note}</span>}
-              {c.evidence.length > 0 && <span className="small">Evidence: {c.evidence.map((e) => e.label || (e.private ? "a private item" : "a reference")).join(", ")}</span>}
+              {c.evidence.length > 0 && <span className="small">Evidence: {c.evidence.map(evidenceText).join(", ")}</span>}
               {removable(c) && (
                 <span className="row">
                   <ConfirmButton label="Remove" question={`Remove this entry about ${c.name}?`} yesLabel="Remove" onConfirm={() => run(() => humanhand.removeContribution(record.id, c.id), losesAccess(c) ? leave : onChange)} />
@@ -114,7 +122,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
           <div className="row">
             <ConfirmButton label="Seal the record" danger={false} disabled={record.blockers.length > 0} className="btn-primary"
               question="Seal it? It can never be edited or deleted afterwards." yesLabel="Seal it" onConfirm={() => run(() => humanhand.seal(record.id))} />
-            {record.is_creator && <ConfirmButton label="Delete draft" question="Delete this draft and everything in it?" yesLabel="Delete"
+            {record.can_delete && <ConfirmButton label="Delete draft" question="Delete this draft and everything in it?" yesLabel="Delete"
               onConfirm={() => run(() => humanhand.remove(record.id), leave)} />}
           </div>
         </section>
@@ -135,7 +143,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
             <p className="small">{journal.note}</p>
           </div>
         )}
-        {!draft && <p className="small">Anyone you give the record file to can check it on the <Link href="/human-hand/verify">verify page</Link>.</p>}
+        {!draft && <p className="small">{open.data ? <>Anyone you give the record file to can check it, without an account, at <Link href="/check-record">{`${window.location.host}/check-record`}</Link>.</> : <>Members can check the record file on the <Link href="/human-hand/verify">check page</Link>.</>}</p>}
         {!draft && record.can_edit && !record.newer_id && (
           <div className="row">
             <ConfirmButton label="Make a corrected version" danger={false} question="Start a new version? Others will confirm their part again." yesLabel="Start"

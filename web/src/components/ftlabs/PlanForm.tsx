@@ -2,6 +2,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { ftlabs, type Engagement, type LabOptions, type TrainingPlace } from "@/lib/api/ftlabs";
 import { useApi } from "@/lib/useApi";
+import { formatAbsolute } from "@/lib/format";
 import { Select } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { CURRENCIES, PLACE } from "./labels";
@@ -97,7 +98,7 @@ export function PlanForm({ e, options, onDone, onCancel }: { e: Engagement; opti
           <div className="field">
             <label htmlFor={`${id}-exam`}>Exam</label>
             <Select id={`${id}-exam`} value={exam} onChange={setExam} options={[{ value: "", label: exams.loading ? "Loading…" : "Choose an exam" },
-              ...examRows.map((x, i) => ({ value: x.id, label: `${x.title || `Exam ${i + 1}`}, version ${x.version}, ${plural(x.questions, "question")}` }))]} />
+              ...examRows.map((x, i) => ({ value: x.id, label: `${x.title || `Exam ${i + 1}`}, version ${x.version}, ${plural(x.questions, "question")}${!x.title && x.last_run_at ? `, last run ${formatAbsolute(x.last_run_at)}` : ""}` }))]} />
             {exams.error && <p role="alert" className="hint">Could not load the exams: {exams.error}</p>}
             {!exams.loading && !exams.error && examRows.length === 0 && <p className="hint">This group has no exam that was run at least once. The group makes one in House Exam and tries it on any model first.</p>}
           </div>
