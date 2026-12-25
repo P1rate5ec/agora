@@ -498,18 +498,6 @@
   "single": false
  },
  {
-  "name": "GET publishing / This group's manuscripts",
-  "method": "GET",
-  "path": "/publishing/manuscripts?group_id=$group",
-  "single": false
- },
- {
-  "name": "GET publishing / Review invitations",
-  "method": "GET",
-  "path": "/publishing/invitations/mine",
-  "single": false
- },
- {
   "name": "GET making-of / Stories",
   "method": "GET",
   "path": "/makingof/stories?group_id=$group",

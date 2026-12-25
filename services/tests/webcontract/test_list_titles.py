@@ -116,15 +116,6 @@ def _data_request(db, client, w) -> None:
                        message="Could we reuse this?"))
 
 
-def _review_invitation(db, client, w) -> None:
-    from agora.modules.publishing.models import PubInvitation, PubManuscript
-
-    ms = PubManuscript(group_id=w["g3"].id, created_by=w["u2"].id, title="Gut microbes and sleep")
-    db.add(ms)
-    db.flush()
-    db.add(PubInvitation(manuscript_id=ms.id, reviewer_id=w["me"].id, invited_by=w["u2"].id))
-
-
 def _grant_loan(db, client, w) -> None:
     from agora.modules.grantshelf.models import GrantApplication, GrantLoan
 
@@ -148,7 +139,6 @@ LIST_SEEDS = {
     "race-radar / Alerts": _race_alert,
     "unfinished-business / Exit interviews": _handover_interview,
     "who-has-this-data / My requests": _data_request,
-    "publishing / Review invitations": _review_invitation,
 }
 
 # Sections whose create form needs state this replay does not build (not checked here; keys reviewed by hand).

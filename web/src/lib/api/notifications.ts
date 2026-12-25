@@ -53,6 +53,16 @@ const CUSTOM: Record<string, string> = {
   reputation: "/reputation",
 };
 
+/** Publishing: a reviewer's own invitation, the editor desk, a journal, or the manuscript (on the tab it is about). */
+function publishingLink(kind: string, d: Record<string, unknown>): string {
+  const [invitation, journal, paper, manuscript] = [str(d.invitation_id), str(d.journal_id), str(d.submission_id), str(d.manuscript_id)];
+  if (invitation) return `/publishing/reviews/${e(invitation)}`;
+  if (journal) return `/publishing/journals/${e(journal)}${paper ? `/papers/${e(paper)}` : ""}`;
+  if (!manuscript || kind === "publishing.draft_deleted" || kind === "publishing.author_removed") return "/publishing";
+  const tab = kind === "publishing.review_submitted" ? "?tab=reviews" : kind === "publishing.author_left" ? "?tab=authors" : paper ? "?tab=journal" : "";
+  return `/publishing/${e(manuscript)}${tab}`;
+}
+
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
 export function notificationLink(n: Notification): string | null {
@@ -71,6 +81,7 @@ export function notificationLink(n: Notification): string | null {
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "publishing") return publishingLink(n.kind, d);
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;

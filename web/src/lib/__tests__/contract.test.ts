@@ -405,6 +405,44 @@ describe("dedicated screens match the API", () => {
     }));
   });
 
+  it("publishing: manuscripts, posting, reviews and journals", async () => {
+    setMockMode(true);
+    resetMock();
+    const { publishing: p } = await import("@/lib/api/publishing");
+    const calls = await record(async () => {
+      const m = await p.create({ group_id: "g_bayes", title: "New", format: "markdown", license: "CC-BY-4.0" });
+      await p.list(); await p.get(m.id);
+      await p.update(m.id, { title: "T", abstract: "A", format: "latex", keywords: ["k"], license: "CC0-1.0", funding: ["f"], references: ["r"] });
+      await p.addVersion(m.id, "One", "note"); await p.addVersion(m.id, "Two", "");
+      await p.version(m.id, 1); await p.diff(m.id, 1, 2); await p.integrity(m.id); await p.figures(m.id);
+      await p.ledgerProjects("g_bayes"); await p.authorsFromLedger(m.id, "bloom-timing"); await p.setAuthors(m.id, [{ user_id: "u_ada", roles: ["Software"] }]);
+      const r = await p.ready(m.id); await p.reopen(m.id); await p.ready(m.id);
+      await p.confirm(m.id, r.versions.at(-1)!.id, true);
+      const d = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, false); await p.cancelDeposit(m.id, d.id);
+      const d2 = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, true); await p.reportPosted(m.id, d2.id, "2701.01234", true);
+      await p.badges(m.id); await p.claimBadge(m.id, { kind: "open_data", url: "https://example.org", ip_record_id: "x" }); await p.claimBadge(m.id, { kind: "open_code", url: "https://example.org", sha256: "a".repeat(64) });
+      await p.suggest(m.id); await p.invite(m.id, "u_mira", 21, "why"); await p.uninvite(m.id, "u_mira"); await p.round(m.id);
+      await p.withdraw(m.id, "A mistake in the data");
+      const done = "ms_review"; const review = (await p.reviews(done))[0]!;
+      await p.reply(review.id, "Thanks"); await p.closeRound(done); await p.revise(done, "Three", "n"); await p.closeRound(done);
+      await p.stepDown("ms_ready"); await p.remove("ms_ready");
+      await p.invitations(); await p.invitation("inv_new"); await p.respond("inv_new", true, true); await p.reviewCopy("inv_new");
+      const draft = { recommendation: "minor" as const, summary: "s", strengths: "", weaknesses: "", comments: "" };
+      await p.saveDraft("inv_new", draft); await p.submitReview("inv_new", draft, false, false);
+      await p.journals(); await p.journal("jn_ocean"); await p.createJournal({ name: "N", field: "F", description: "D" });
+      await p.updateJournal("jn_ocean", { description: "d", policies: { ethics: "e" } }); await p.answerBoard("jn_new", true); await p.addBoard("jn_ocean", "u_li", "board_member");
+      await p.candidates("jn_ocean"); await p.papers("jn_ocean"); await p.desk("jn_ocean", "sub_1");
+      await p.pick("jn_ocean", "ms_draft").catch(() => undefined); const s = await p.submit("jn_ocean", "ms_done"); await p.submissions("ms_done");
+      await p.decide("jn_ocean", s.id, "revise", "Please add the missing figure."); await p.resubmit("jn_ocean", s.id); await p.consent("jn_ocean", s.id);
+      await p.publish("jn_ocean", s.id); await p.withdrawFromJournal("jn_ocean", s.id); await p.activate("jn_ocean", "2049-3630").catch(() => undefined); await p.removeBoard("jn_ocean", "u_li");
+      await p.registryRecords().catch(() => undefined);
+    });
+    check(calls);
+    // The methods that send or fetch a file themselves.
+    for (const path of ["/publishing/manuscripts/x/versions/1/download", "/publishing/manuscripts/x/figures/y"]) expect(concrete(path.endsWith("y") ? "DELETE" : "GET", path)).not.toBeNull();
+    expect(Object.keys(concrete("POST", "/publishing/manuscripts/x/figures")!.requestBody!.content)).toContain("multipart/form-data");
+  });
+
   it("secure messages: device setup, send, fetch, ack, rotate and revoke (both suites)", async () => {
     setMockMode(true);
     resetMock();

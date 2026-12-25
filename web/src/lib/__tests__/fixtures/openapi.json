@@ -67,7 +67,7 @@
      "issn": {
       "anyOf": [
        {
-        "maxLength": 20000,
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -584,16 +584,52 @@
     "title": "AttachIn",
     "type": "object"
    },
-   "AuthorsIn": {
+   "AuthorIn": {
     "properties": {
+     "roles": {
+      "default": [],
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Roles",
+      "type": "array"
+     },
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "AuthorIn",
+    "type": "object"
+   },
+   "AuthorsIn": {
+    "description": "`manual`: the author list in order. Without it the list comes from the group's contribution ledger.",
+    "properties": {
+     "ledger_subject_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ledger Subject Id"
+     },
      "manual": {
       "anyOf": [
        {
         "items": {
-         "additionalProperties": true,
-         "type": "object"
+         "$ref": "#/components/schemas/AuthorIn"
         },
-        "maxItems": 10000,
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -2720,9 +2756,14 @@
    "ExternalIn": {
     "properties": {
      "identifier": {
-      "maxLength": 20000,
+      "maxLength": 2000,
       "title": "Identifier",
       "type": "string"
+     },
+     "post_to_feed": {
+      "default": false,
+      "title": "Post To Feed",
+      "type": "boolean"
      }
     },
     "required": [
@@ -3497,10 +3538,74 @@
     "title": "JobIn",
     "type": "object"
    },
+   "JournalEdit": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "policies": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "maxLength": 20000,
+         "type": "string"
+        },
+        "maxProperties": 5,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Policies"
+     }
+    },
+    "title": "JournalEdit",
+    "type": "object"
+   },
    "JournalIn": {
     "properties": {
-     "field": {
+     "description": {
+      "default": "",
       "maxLength": 20000,
+      "title": "Description",
+      "type": "string"
+     },
+     "field": {
+      "maxLength": 300,
       "title": "Field",
       "type": "string"
      },
@@ -3511,9 +3616,11 @@
      },
      "policies": {
       "additionalProperties": {
+       "maxLength": 20000,
        "type": "string"
       },
       "default": {},
+      "maxProperties": 5,
       "title": "Policies",
       "type": "object"
      }
@@ -3884,6 +3991,18 @@
        }
       ],
       "title": "Abstract"
+     },
+     "format": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Format"
      },
      "funding": {
       "anyOf": [
@@ -5073,7 +5192,7 @@
      },
      "target": {
       "default": "zenodo",
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Target",
       "type": "string"
      },
@@ -11728,34 +11847,21 @@
       "default": false,
       "title": "Orcid Consent",
       "type": "boolean"
+     },
+     "version_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version Id"
      }
     },
     "title": "ConfirmIn",
-    "type": "object"
-   },
-   "agora__modules__publishing__router__InviteIn": {
-    "properties": {
-     "due_days": {
-      "default": 21,
-      "title": "Due Days",
-      "type": "integer"
-     },
-     "reviewer_id": {
-      "maxLength": 128,
-      "title": "Reviewer Id",
-      "type": "string"
-     },
-     "why": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Why",
-      "type": "string"
-     }
-    },
-    "required": [
-     "reviewer_id"
-    ],
-    "title": "InviteIn",
     "type": "object"
    },
    "agora__modules__publishing__router__OpenIn": {
@@ -11796,7 +11902,97 @@
     "title": "OpenIn",
     "type": "object"
    },
-   "agora__modules__publishing__router__RespondIn": {
+   "agora__modules__publishing__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 4000,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_journals__AnswerIn": {
+    "properties": {
+     "accept": {
+      "title": "Accept",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "accept"
+    ],
+    "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__DraftIn": {
+    "properties": {
+     "comments": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Comments",
+      "type": "string"
+     },
+     "recommendation": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Recommendation",
+      "type": "string"
+     },
+     "strengths": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Strengths",
+      "type": "string"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Summary",
+      "type": "string"
+     },
+     "weaknesses": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Weaknesses",
+      "type": "string"
+     }
+    },
+    "title": "DraftIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__InviteIn": {
+    "properties": {
+     "due_days": {
+      "default": 21,
+      "maximum": 120.0,
+      "minimum": 1.0,
+      "title": "Due Days",
+      "type": "integer"
+     },
+     "reviewer_id": {
+      "maxLength": 128,
+      "title": "Reviewer Id",
+      "type": "string"
+     },
+     "why": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reviewer_id"
+    ],
+    "title": "InviteIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__RespondIn": {
     "properties": {
      "accept": {
       "title": "Accept",
@@ -11814,7 +12010,7 @@
     "title": "RespondIn",
     "type": "object"
    },
-   "agora__modules__publishing__router__ReviewIn": {
+   "agora__modules__publishing__router_review__ReviewIn": {
     "properties": {
      "comments": {
       "default": "",
@@ -11828,7 +12024,7 @@
       "type": "boolean"
      },
      "recommendation": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Recommendation",
       "type": "string"
      },
@@ -64719,6 +64915,54 @@
     ]
    }
   },
+  "/v1/publishing/admin/conflicts": {
+   "get": {
+    "description": "Admin: refused invitations and recusals with the exact reason members are not told.",
+    "operationId": "conflict_log_v1_publishing_admin_conflicts_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Conflict Log",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/admin/journals": {
    "get": {
     "description": "Admin: every journal with what still blocks its activation.",
@@ -64814,6 +65058,125 @@
     ]
    }
   },
+  "/v1/publishing/invitations/{inv_id}": {
+   "get": {
+    "description": "Everything the invited person needs to decide, to go on with a draft, or to look back at their review.",
+    "operationId": "one_invitation_v1_publishing_invitations__inv_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "inv_id",
+      "required": true,
+      "schema": {
+       "title": "Inv Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One Invitation",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/invitations/{inv_id}/draft": {
+   "put": {
+    "description": "Keep an unfinished review. Only the reviewer can read it.",
+    "operationId": "save_draft_v1_publishing_invitations__inv_id__draft_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "inv_id",
+      "required": true,
+      "schema": {
+       "title": "Inv Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__DraftIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Draft",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/invitations/{inv_id}/manuscript": {
    "get": {
     "operationId": "review_copy_v1_publishing_invitations__inv_id__manuscript_get",
@@ -64904,7 +65267,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__RespondIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__RespondIn"
        }
       }
      },
@@ -64970,7 +65333,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__ReviewIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__ReviewIn"
        }
       }
      },
@@ -65003,6 +65366,51 @@
    }
   },
   "/v1/publishing/journals": {
+   "get": {
+    "operationId": "journals_for_me_v1_publishing_journals_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journals For Me",
+    "tags": [
+     "publishing"
+    ]
+   },
    "post": {
     "operationId": "create_journal_v1_publishing_journals_post",
     "parameters": [
@@ -65113,6 +65521,71 @@
     "tags": [
      "publishing"
     ]
+   },
+   "patch": {
+    "description": "Name, description and policies: the editor in chief or an admin.",
+    "operationId": "edit_journal_v1_publishing_journals__jid__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JournalEdit"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Journal",
+    "tags": [
+     "publishing"
+    ]
    }
   },
   "/v1/publishing/journals/{jid}/activate": {
@@ -65183,6 +65656,7 @@
   },
   "/v1/publishing/journals/{jid}/board": {
    "post": {
+    "description": "Invite someone to the board, or change a member's role.",
     "operationId": "add_board_v1_publishing_journals__jid__board_post",
     "parameters": [
      {
@@ -65247,8 +65721,242 @@
     ]
    }
   },
-  "/v1/publishing/journals/{jid}/submissions": {
+  "/v1/publishing/journals/{jid}/board/answer": {
    "post": {
+    "operationId": "answer_board_v1_publishing_journals__jid__board_answer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router_journals__AnswerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Answer Board",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/board/{user_id}": {
+   "delete": {
+    "description": "An admin removes a member, or a member leaves the board.",
+    "operationId": "remove_board_v1_publishing_journals__jid__board__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Board",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/candidates": {
+   "get": {
+    "description": "Board: posted, reviewed preprints that no journal is considering.",
+    "operationId": "candidates_v1_publishing_journals__jid__candidates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Candidates",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions": {
+   "get": {
+    "operationId": "board_list_v1_publishing_journals__jid__submissions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Board List",
+    "tags": [
+     "publishing"
+    ]
+   },
+   "post": {
+    "description": "An editor picks a reviewed preprint.",
     "operationId": "select_for_journal_v1_publishing_journals__jid__submissions_post",
     "parameters": [
      {
@@ -65308,6 +66016,72 @@
      }
     },
     "summary": "Select For Journal",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions/{sid}": {
+   "get": {
+    "description": "Board: the paper, its reviews, the screening report and earlier decisions.",
+    "operationId": "desk_v1_publishing_journals__jid__submissions__sid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Desk",
     "tags": [
      "publishing"
     ]
@@ -65518,17 +66292,223 @@
     ]
    }
   },
+  "/v1/publishing/journals/{jid}/submissions/{sid}/resubmit": {
+   "post": {
+    "description": "An author sends the revised, re-reviewed version after a \"revise\" decision.",
+    "operationId": "resubmit_v1_publishing_journals__jid__submissions__sid__resubmit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resubmit",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions/{sid}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_publishing_journals__jid__submissions__sid__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submit": {
+   "post": {
+    "description": "An author sends their reviewed preprint to the journal.",
+    "operationId": "submit_to_journal_v1_publishing_journals__jid__submit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SelectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit To Journal",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts": {
    "get": {
+    "description": "One group's manuscripts, or without `group_id` all the caller can work on. Newest change first.",
     "operationId": "list_mine_v1_publishing_manuscripts_get",
     "parameters": [
      {
       "in": "query",
       "name": "group_id",
-      "required": true,
+      "required": false,
       "schema": {
-       "title": "Group Id",
-       "type": "string"
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
       }
      },
      {
@@ -65630,6 +66610,56 @@
    }
   },
   "/v1/publishing/manuscripts/{ms_id}": {
+   "delete": {
+    "description": "Delete an unposted draft with all its versions.",
+    "operationId": "delete_draft_v1_publishing_manuscripts__ms_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Draft",
+    "tags": [
+     "publishing"
+    ]
+   },
    "get": {
     "operationId": "get_one_v1_publishing_manuscripts__ms_id__get",
     "parameters": [
@@ -65820,6 +66850,58 @@
      }
     },
     "summary": "Confirm",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/authors/step-down": {
+   "post": {
+    "description": "The caller takes themselves off the author list (before posting).",
+    "operationId": "step_down_v1_publishing_manuscripts__ms_id__authors_step_down_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Step Down",
     "tags": [
      "publishing"
     ]
@@ -66069,6 +67151,67 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/deposits/{dep_id}": {
+   "delete": {
+    "description": "Drop a prepared package or a failed deposit.",
+    "operationId": "cancel_deposit_v1_publishing_manuscripts__ms_id__deposits__dep_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dep_id",
+      "required": true,
+      "schema": {
+       "title": "Dep Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Deposit",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/deposits/{dep_id}/confirm": {
    "post": {
     "operationId": "confirm_external_v1_publishing_manuscripts__ms_id__deposits__dep_id__confirm_post",
@@ -66144,7 +67287,135 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/diff": {
+   "get": {
+    "operationId": "diff_v1_publishing_manuscripts__ms_id__diff_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "old",
+      "required": true,
+      "schema": {
+       "title": "Old",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "new",
+      "required": true,
+      "schema": {
+       "title": "New",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Diff",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/figures": {
+   "get": {
+    "operationId": "list_figures_v1_publishing_manuscripts__ms_id__figures_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Figures",
+    "tags": [
+     "publishing"
+    ]
+   },
    "post": {
     "description": "Register a figure image for duplicate detection (hashes only are stored).",
     "operationId": "upload_figure_v1_publishing_manuscripts__ms_id__figures_post",
@@ -66211,6 +67482,66 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/figures/{figure_id}": {
+   "delete": {
+    "operationId": "remove_figure_v1_publishing_manuscripts__ms_id__figures__figure_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "figure_id",
+      "required": true,
+      "schema": {
+       "title": "Figure Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Figure",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/integrity": {
    "get": {
     "description": "Local screening report for the latest version: text overlap, duplicate figures, reference checks.",
@@ -66270,7 +67601,8 @@
   },
   "/v1/publishing/manuscripts/{ms_id}/invitations": {
    "get": {
-    "operationId": "invitations_v1_publishing_manuscripts__ms_id__invitations_get",
+    "description": "How the review round is going, without who answered what.",
+    "operationId": "round_state_v1_publishing_manuscripts__ms_id__invitations_get",
     "parameters": [
      {
       "in": "path",
@@ -66318,7 +67650,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Invitations",
+    "summary": "Round State",
     "tags": [
      "publishing"
     ]
@@ -66356,7 +67688,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__InviteIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__InviteIn"
        }
       }
      },
@@ -66388,8 +67720,70 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/invitations/{reviewer_id}": {
+   "delete": {
+    "description": "Take back an unanswered invitation the caller sent. Always answers the same.",
+    "operationId": "withdraw_invitation_v1_publishing_manuscripts__ms_id__invitations__reviewer_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "reviewer_id",
+      "required": true,
+      "schema": {
+       "title": "Reviewer Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Invitation",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/preprint": {
    "post": {
+    "description": "Post the newest version (also: try a failed deposit again). Status `sending` until the archive has answered.",
     "operationId": "preprint_v1_publishing_manuscripts__ms_id__preprint_post",
     "parameters": [
      {
@@ -66505,6 +67899,63 @@
      }
     },
     "summary": "Ready",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/reopen": {
+   "post": {
+    "description": "Back from ready to draft; confirmations are cleared.",
+    "operationId": "reopen_v1_publishing_manuscripts__ms_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
     "tags": [
      "publishing"
     ]
@@ -66698,6 +68149,62 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/submissions": {
+   "get": {
+    "operationId": "of_manuscript_v1_publishing_manuscripts__ms_id__submissions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Manuscript",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/versions": {
    "post": {
     "operationId": "add_version_v1_publishing_manuscripts__ms_id__versions_post",
@@ -66759,6 +68266,245 @@
      }
     },
     "summary": "Add Version",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/versions/{number}": {
+   "get": {
+    "operationId": "get_version_v1_publishing_manuscripts__ms_id__versions__number__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Version",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/versions/{number}/download": {
+   "get": {
+    "description": "The source text as a file (.md or .tex).",
+    "operationId": "download_v1_publishing_manuscripts__ms_id__versions__number__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/withdraw": {
+   "post": {
+    "description": "Mark a posted paper as withdrawn, with a public reason. It cannot be unpublished.",
+    "operationId": "withdraw_v1_publishing_manuscripts__ms_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/public/papers/{ms_id}": {
+   "get": {
+    "description": "No sign-in: the landing page of a posted paper, its finished reviews and its journal articles.",
+    "operationId": "public_paper_v1_publishing_public_papers__ms_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public Paper",
     "tags": [
      "publishing"
     ]

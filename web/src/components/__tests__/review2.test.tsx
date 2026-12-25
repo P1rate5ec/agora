@@ -28,6 +28,13 @@ describe("notification links (review 736d350 #14)", () => {
     expect(notificationLink(n("group_invite", { group_id: "g9" }))).toBe("/chats/g9");
     expect(notificationLink(n("secondopinion.answered"))).toMatch(/^\/[a-z-]+$/);
     expect(notificationLink(n("publishing.review_invitation"))).toBe("/publishing");
+    expect(notificationLink(n("publishing.review_invitation", { invitation_id: "i1", manuscript_id: "m1" }))).toBe("/publishing/reviews/i1");
+    expect(notificationLink(n("publishing.confirm_authorship", { manuscript_id: "m1" }))).toBe("/publishing/m1");
+    expect(notificationLink(n("publishing.review_submitted", { manuscript_id: "m1", review_id: "r1" }))).toBe("/publishing/m1?tab=reviews");
+    expect(notificationLink(n("publishing.journal_decision", { manuscript_id: "m1", submission_id: "s1" }))).toBe("/publishing/m1?tab=journal");
+    expect(notificationLink(n("publishing.submission_new", { journal_id: "j1", submission_id: "s1" }))).toBe("/publishing/journals/j1/papers/s1");
+    expect(notificationLink(n("publishing.board_invitation", { journal_id: "j1" }))).toBe("/publishing/journals/j1");
+    expect(notificationLink(n("publishing.draft_deleted", { manuscript_id: "m1" }))).toBe("/publishing");
     expect(notificationLink(n("x", { link: "/vault" }))).toBe("/vault");
     expect(notificationLink(n("nothing_known"))).toBeNull();
   });

@@ -1156,28 +1156,6 @@
   ]
  },
  {
-  "section": "publishing / This group's manuscripts",
-  "list": "/publishing/manuscripts?group_id=$group",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "license"
-  ]
- },
- {
-  "section": "publishing / Review invitations",
-  "list": "/publishing/invitations/mine",
-  "titleKeys": [
-   "manuscript_title",
-   "alias"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
   "section": "making-of / Stories",
   "list": "/makingof/stories?group_id=$group",
   "titleKeys": [

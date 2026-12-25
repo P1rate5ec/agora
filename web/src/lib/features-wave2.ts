@@ -389,14 +389,7 @@ export const WAVE2_FEATURES: Feature[] = [
       { name: "arbiter_id", label: "Named arbiter (not in your group)", type: "person", required: true, example: "$outsider" },
     ] } }],
   },
-  {
-    slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", flagged: true, needsGroup: true,
-    description: "Manuscripts, preprints, open review and community journals.",
-    sections: [
-      { title: "This group's manuscripts", list: "/publishing/manuscripts?group_id={group_id}", titleKeys: ["title"], metaKeys: ["status", "license"] },
-      { title: "Review invitations", list: "/publishing/invitations/mine", titleKeys: ["manuscript_title", "alias"], metaKeys: ["status"] },
-    ],
-  },
+  { slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", custom: true, flagged: true, description: "Write papers with your group, post preprints, review in the open, and run journals.", sections: [] },
   {
     slug: "making-of", label: "The Making Of", group: "Publishing", module: "makingof", needsGroup: true,
     description: "The story behind a paper, from the group's own record, published only with everyone's opt-in.",
