@@ -252,7 +252,6 @@ const cases = [
   ["look-then-pay: create listing (file hash, assertions)", ada, { slug: "look-then-pay", form: "Create listing", values: { title: `Soil data ${RUN}`, price_minor: 5000 }, files: { artifact_sha256: FILE } }],
   ["if-we-vanish: create deposit (encrypted in the browser)", ada, { slug: "if-we-vanish", form: "Create deposit", values: { title: `Model weights ${RUN}`, ciphertext_location: "https://example.org/deposit.enc", release_agents: () => `${bea.id}, ${cy.id}` }, files: { artifact_sha256: FILE } }],
   ["favor-loops: add an offer", ada, { slug: "favor-loops", form: "Add an offer or ask", values: { title: `Proofread a methods section ${RUN}` } }],
-  ["anomaly-drawer: file an anomaly", ada, { slug: "anomaly-drawer", form: "File an anomaly", values: { system: "Arabidopsis roots", method: "Confocal imaging of root hairs", conditions: "Drought for 10 days at 22 C", expected: "Shorter root hairs under drought", observed: "Root hairs grew twice as long under drought" } }],
   ["cold-read: submit an abstract", ada, { slug: "cold-read", form: "Submit for a cold read", values: { title: `Soil ${RUN}`, abstract: "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests diversity alone does not guarantee resilience." } }],
   ["missing-piece: post a missing piece", ada, { slug: "missing-piece", form: "Post a missing piece", values: { title: `Need a crystallographer ${RUN}` } }],
   ["payments: new split plan", ada, { slug: "payments", group: G.ada, form: "New split plan", values: { monthly_amount_minor: 2000 } }],
@@ -278,6 +277,21 @@ for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
+await offOrRun("anomaly-drawer: log a result", "anomaly-drawer", async () => {
+  const { page } = ada;
+  await page.goto(`${WEB}/anomaly-drawer/new`);
+  const fill = (label, v) => page.getByLabel(label, { exact: true }).fill(v);
+  await fill("What you studied", "Arabidopsis roots");
+  await fill("What you measured", "Root hair length");
+  await fill("How you measured it", "Confocal imaging");
+  await page.getByLabel("Higher, or more than expected").check();
+  await fill("What you expected", "Shorter root hairs under drought");
+  await fill("What you saw", "Root hairs grew twice as long under drought");
+  const resp = page.waitForResponse((r) => r.url().startsWith(API) && r.request().method() === "POST", { timeout: 30000 });
+  await page.getByRole("button", { name: "Put it in the drawer" }).click();
+  const r = await resp;
+  check(r.status() === 201, `POST ${r.url().slice(API.length)} -> ${r.status()}`);
+});
 for (const slug of ["near-miss", "publishing", "making-of", "signed-skills"])
   await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
