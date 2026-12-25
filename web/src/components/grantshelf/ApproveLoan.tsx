@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { grantshelf, type BorrowerKey, type LentLoan } from "@/lib/api/grantshelf";
 import { formatDay } from "@/lib/format";
-import { unwrapKey, wrapKey, type Identity } from "@/lib/vault/crypto";
+import { unwrapKey, wrapKey, type Envelope, type Identity } from "@/lib/vault/crypto";
 import { fingerprint, formatFingerprint } from "@/lib/vault/fingerprint";
 import { Select, Skeleton } from "@/components/kit";
 import { message, PART_LABELS } from "./shared";
@@ -15,6 +15,8 @@ export function ApproveLoan({ loan, identity, onDone, onCancel }: { loan: LentLo
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** Locked once: the same approval sent again after a lost answer counts as one. */
+  const sent = useRef<{ what: string; key: Envelope } | null>(null);
   useEffect(() => {
     let live = true;
     grantshelf.borrowerKey(loan.id).then((x) => { if (live) setK(x); }).catch((x: unknown) => { if (live) setErr(message(x)); });
@@ -33,10 +35,14 @@ export function ApproveLoan({ loan, identity, onDone, onCancel }: { loan: LentLo
     try {
       const doc = await grantshelf.doc(loan.application.id, loan.part, false);
       const key = await unwrapKey(doc.owner_wrapped_key, identity).catch(() => { throw new Error("This text was locked with an earlier vault key. Put it on the shelf again, then approve."); });
-      await grantshelf.approve(loan.id, { wrapped_key: await wrapKey(key, k.public_key), expires_in_hours: hours, recipient_fingerprint: local,
+      const what = `${doc.sha256}|${k.public_key}`;
+      if (sent.current?.what !== what) sent.current = { what, key: await wrapKey(key, k.public_key) };
+      await grantshelf.approve(loan.id, { wrapped_key: sent.current.key, expires_in_hours: hours, recipient_fingerprint: local,
         acknowledge_key_change: k.recently_changed && ack, doc_sha256: doc.sha256 });
       onDone();
     } catch (x) {
+      const now = await grantshelf.incoming().catch(() => []);
+      if (now.find((l) => l.id === loan.id)?.state === "active") { onDone(); return; } // lent, only the answer got lost
       setErr(message(x));
       setBusy(false);
     }

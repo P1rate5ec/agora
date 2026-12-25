@@ -147,6 +147,8 @@ export function vaultMock(method: string, path: string, body: unknown, me: strin
     if (method === "POST" && sub === "/shares") {
       const no = mockKeyConflict(String(b.recipient_id), b.recipient_fingerprint, !!b.acknowledge_key_change);
       if (no) return { hit: true, status: 409, error: no };
+      const again = shares.find((s) => s.entry_id === e.id && s.recipient_id === b.recipient_id && s.state === "active" && JSON.stringify(s.wrapped_key) === JSON.stringify(b.wrapped_key));
+      if (again) return { hit: true, out: shareOut(again) }; // sent twice
       const hours = Number(b.expires_in_hours ?? 72);
       for (const old of shares) if (old.entry_id === e.id && old.recipient_id === b.recipient_id && old.state === "active") Object.assign(old, { state: "revoked", revoked_at: new Date().toISOString() });
       const s = newShare(e, me, String(b.recipient_id), b.wrapped_key, hours);

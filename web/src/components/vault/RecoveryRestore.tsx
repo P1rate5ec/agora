@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type RecoveryRequest } from "@/lib/api/vaultbackup";
 import {
-  clearTempIdentity, combineShares, decryptBackup, keyCheck, loadTempIdentity, newTempIdentity, parseRecoveryKey, safetyCode, saveTempIdentity,
+  clearTempIdentity, combineShares, decryptBackup, keyCheck, loadTempIdentity, nextTempIdentity, parseRecoveryKey, safetyCode,
 } from "@/lib/crypto/recovery";
 import type { Identity } from "@/lib/vault/crypto";
 import { myRegisteredKey } from "@/lib/vault/keyChange";
 import { ErrorState, Skeleton } from "@/components/kit";
-import { Feedback, isNotFound, NewPassphraseFields, readNewPassphrase, storeEarlierIdentity, storeRecoveredIdentity, useAction } from "./recoveryShared";
+import { Feedback, isNotFound, NewPassphraseFields, outcomeUnknown, readNewPassphrase, storeEarlierIdentity, storeRecoveredIdentity, useAction } from "./recoveryShared";
 
+const SENT = "Request sent. Tell your contacts the safety code below when they call.";
 const STATE = { pending: "has not answered yet", approved: "approved", declined: "declined" };
 
 async function fetchBackup() {
@@ -74,18 +75,35 @@ function SocialRecovery({ userId, memberId, iterations }: Props) {
   const [state, setState] = useState<"loading" | "failed" | "known">("loading");
 
   const refresh = useCallback(async () => {
-    const [r, t] = await Promise.all([vaultBackup.myRequest(), loadTempIdentity(userId)]);
+    const r = await vaultBackup.myRequest();
+    const t = r && (await loadTempIdentity(userId, r.temp_public_key));
     setReq(r);
-    const mineHere = !!(r && t && t.publicKeyB64 === r.temp_public_key);
-    setTemp(mineHere ? t : null);
-    setCode(mineHere ? await safetyCode(r!.temp_public_key) : null);
+    setTemp(t);
+    setCode(t ? await safetyCode(t.publicKeyB64) : null);
     setState("known");
+    return r;
   }, [userId]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the awaited fetch, not synchronously
   useEffect(() => { void refresh().catch(() => setState("failed")); }, [refresh]);
 
   const open = req?.status === "open";
+
+  async function ask(): Promise<string> {
+    const t = await nextTempIdentity(userId).catch(() => {
+      throw new Error("This browser could not keep the key for the request, so nothing was sent. Allow this site to store data and try again.");
+    });
+    try {
+      await vaultBackup.createRequest(t.publicKeyB64);
+    } catch (e) {
+      // Refused, or only the answer got lost: what is open now decides.
+      const now = await refresh().catch(() => { setState("failed"); return null; });
+      if (!outcomeUnknown(e) || now?.status !== "open" || now.temp_public_key !== t.publicKeyB64) throw e;
+      return SENT;
+    }
+    await refresh().catch(() => setState("failed"));
+    return SENT;
+  }
 
   function finish(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -97,10 +115,11 @@ function SocialRecovery({ userId, memberId, iterations }: Props) {
       const key = await combineShares(req.shares, temp, [memberId, userId], backup.key_check);
       const bundle = await decryptBackup(key, [memberId, userId], backup);
       const msg = await storeRecoveredIdentity(userId, bundle, pass, iterations);
-      await vaultBackup.complete(req.id);
-      await clearTempIdentity(userId);
-      await refresh();
-      return `${msg} Set up a new recovery key below, because your contacts have now seen this request.`;
+      // The key is back, whatever happens to the request now.
+      const closed = await vaultBackup.complete(req.id).then(() => true, () => false);
+      if (closed) await clearTempIdentity(userId);
+      await refresh().catch(() => undefined);
+      return `${msg}${closed ? "" : " The request could not be closed: cancel it below."} Set up a new recovery key below, because your contacts have now seen this request.`;
     });
   }
 
@@ -118,18 +137,7 @@ function SocialRecovery({ userId, memberId, iterations }: Props) {
             so you can cancel if it was not you.</p>
           <div>
             <ConfirmButton label="Ask my trusted contacts" question="Start a recovery request from this device?" yesLabel="Start" danger={false}
-              onConfirm={() => run(async () => {
-                const t = await newTempIdentity();
-                const r = await vaultBackup.createRequest(t.publicKeyB64);
-                try {
-                  await saveTempIdentity(userId, t);
-                } catch {
-                  await vaultBackup.cancel(r.id).catch(() => undefined);
-                  throw new Error("This browser could not keep the key for the request, so it was cancelled. Allow this site to store data and try again.");
-                }
-                await refresh();
-                return "Request sent. Tell your contacts the safety code below when they call.";
-              })} />
+              onConfirm={() => run(ask)} />
           </div>
         </>
       )}

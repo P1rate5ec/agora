@@ -35,6 +35,8 @@ export function Feedback({ err, note }: { err: string | null; note: string | nul
   );
 }
 
+/** No answer, or a broken one: what was sent may have been done all the same. A refusal (4xx) says that it was not. */
+export const outcomeUnknown = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
 export const isNotFound = (e: unknown) => e instanceof ApiError && e.status === 404;
 
 /** Two "new passphrase" fields; returns the passphrase or throws. */

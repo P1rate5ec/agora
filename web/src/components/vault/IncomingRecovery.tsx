@@ -1,11 +1,11 @@
 "use client";
 import { formatAbsolute } from "@/lib/format";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type HeldShare, type IncomingRequest } from "@/lib/api/vaultbackup";
 import { rewrapShare, safetyCode } from "@/lib/crypto/recovery";
-import { importIdentity, loadWrappedIdentity } from "@/lib/vault/crypto";
+import { importIdentity, loadWrappedIdentity, type Envelope } from "@/lib/vault/crypto";
 import { Feedback, useAction } from "./recoveryShared";
 import "@/styles/vault.css";
 
@@ -55,6 +55,8 @@ function IncomingItem({ r, userId, onDone }: { r: IncomingRequest; userId: strin
   const { busy, err, run } = useAction();
   const [confirmed, setConfirmed] = useState(false);
   const name = r.display_name || "A connection";
+  /** Locked once: the same piece sent again after a lost answer is not a second answer. */
+  const piece = useRef<Envelope | null>(null);
 
   function approve(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,7 +69,8 @@ function IncomingItem({ r, userId, onDone }: { r: IncomingRequest; userId: strin
       const w = await loadWrappedIdentity(userId);
       if (!w) throw new Error("Your vault key is not on this device. Open this on the device that has your vault.");
       const me = await importIdentity(w, String(fd.get("pass") ?? ""));
-      await vaultBackup.approve(r.id, await rewrapShare(r.my_envelope, me, r.temp_public_key, r.owner_id));
+      piece.current ??= await rewrapShare(r.my_envelope, me, r.temp_public_key, r.owner_id);
+      await vaultBackup.approve(r.id, piece.current);
       await onDone(`Thanks. Your piece was sent to ${name}'s new device.`);
     });
   }
