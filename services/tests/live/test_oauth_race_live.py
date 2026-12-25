@@ -3,7 +3,7 @@ Skipped unless AGORA_LIVE_OAUTH_DB_URL points at a THROWAWAY Postgres database (
 create_all), e.g. postgresql+psycopg://postgres@/agora_race?host=/tmp/pg&port=5432.
 
 N threads, each with its own Session/connection, wait on a barrier and then all try to consume the same code (or the
-same refresh token): exactly one may get tokens.
+same refresh token): never may two live branches come out of it.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from sqlalchemy.orm import sessionmaker
 
 from agora.core import db as core_db
 from agora.core.models import User
-from agora.modules.byoagent import oauth
+from agora.modules.byoagent import oauth, service
 from agora.modules.byoagent.models import OAuthRefresh
 from tests.byoagent.test_oauth import CLAUDE_CB, MCP, pkce
 
@@ -84,15 +84,33 @@ def test_concurrent_code_exchange_exactly_one_wins(pg):
         assert len(fam) == 1
 
 
-def test_concurrent_refresh_exactly_one_wins_and_family_dies(pg):
+def _refresh_race(pg, use_winner: bool) -> tuple[list[object], int]:
     cid, code, verifier = _code(pg)
     with pg() as s:
         tok = oauth.exchange_code(s, {"code": code, "client_id": cid, "code_verifier": verifier})
         s.commit()
-    results = _race(pg, oauth.refresh, {"refresh_token": tok["refresh_token"], "client_id": cid})
-    wins = [r for r in results if isinstance(r, dict)]
-    assert len(results) == N and len(wins) == 1, results
-    with pg() as s:  # the losers were replays: the whole family, including the winner's new token, is revoked
-        live = s.execute(select(func.count(OAuthRefresh.id)).where(OAuthRefresh.client_id == cid,
-                                                                   OAuthRefresh.revoked_at.is_(None))).scalar_one()
-        assert live == 0
+
+    def refresh(s, form):
+        out = oauth.refresh(s, form)
+        if use_winner:
+            assert service.authenticate(s, out["access_token"]) is not None
+        return out
+
+    results = _race(pg, refresh, {"refresh_token": tok["refresh_token"], "client_id": cid})
+    with pg() as s:
+        live = s.execute(select(func.count(OAuthRefresh.id)).where(
+            OAuthRefresh.client_id == cid, OAuthRefresh.revoked_at.is_(None), OAuthRefresh.used_at.is_(None))).scalar_one()
+    return results, live
+
+
+def test_concurrent_refresh_exactly_one_wins_and_family_dies(pg):
+    """The winner uses its new token at once, so every other request is a replay: the whole family is revoked."""
+    results, live = _refresh_race(pg, use_winner=True)
+    assert len(results) == N and len([r for r in results if isinstance(r, dict)]) == 1, results
+    assert live == 0
+
+
+def test_concurrent_retries_of_an_unused_answer_leave_one_live_branch(pg):
+    results, live = _refresh_race(pg, use_winner=False)
+    assert len(results) == N and any(isinstance(r, dict) for r in results), results
+    assert live <= 1

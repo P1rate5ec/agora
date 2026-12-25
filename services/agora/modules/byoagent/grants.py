@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core_groups
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
-from agora.core.models import Group
+from agora.core.models import Group, GroupMember
+from agora.core.notify import notify
 
 from .models import AgentGroupGrant, ByoAgent
 
@@ -90,13 +91,15 @@ def granted_groups(db: Session, agent_id: str) -> list[tuple[Group, list[str]]]:
     return out
 
 
-def grant_out(g: AgentGroupGrant) -> dict:
-    return {"id": g.id, "agent_id": g.agent_id, "owner_id": g.owner_id, "group_id": g.group_id, "scopes": g.scopes,
+def grant_out(db: Session, g: AgentGroupGrant) -> dict:
+    group = db.get(Group, g.group_id)
+    return {"id": g.id, "agent_id": g.agent_id, "owner_id": g.owner_id, "group_id": g.group_id, "group_name": group.name if group else "", "scopes": g.scopes,
             "granted_by": g.granted_by, "created_at": g.created_at, "revoked_at": g.revoked_at, "revoked_by": g.revoked_by}
 
 
 def create_grant(db: Session, owner_id: str, agent_id: str, group_id: str, scopes: list[str]) -> AgentGroupGrant:
-    """Owner (a human, checked by the route) lets one of their agents use one group. Replaces an existing active grant."""
+    """Owner (a human, checked by the route) lets one of their agents use one group, at once, when the group's AI
+    setting allows it. Replaces an existing active grant. The group's admins are told and can remove it."""
     from . import service
 
     require_switch_off(db, "agent_grants")
@@ -122,7 +125,20 @@ def create_grant(db: Session, owner_id: str, agent_id: str, group_id: str, scope
     db.add(g)
     db.flush()
     service.audit(db, agent.id, owner_id, "group_grant.created", detail={"grant_id": g.id, "group_id": group_id, "scopes": scopes})
+    _tell_admins(db, g, agent, group)
     return g
+
+
+def _tell_admins(db: Session, g: AgentGroupGrant, agent: ByoAgent, group: Group) -> None:
+    from .people import owner_label
+
+    may = " and ".join(w for s, w in (("read", "read new messages"), ("draft", "draft posts for its owner"), ("post", "post, labelled as AI")) if s in g.scopes)
+    for admin in db.execute(select(GroupMember.user_id).where(GroupMember.group_id == group.id, GroupMember.role == "admin",
+                                                              GroupMember.left_at.is_(None))).scalars().all():
+        if admin != g.owner_id:
+            notify(db, admin, "byoagent.group_access", f"An AI agent can now use {group.name}",
+                   f"{agent.name}, the AI agent of {owner_label(db, g.owner_id)}, can {may}. You can remove it in the group's settings.",
+                   {"group_id": group.id, "grant_id": g.id})
 
 
 def list_for_agent(db: Session, owner_id: str, agent_id: str, include_revoked: bool = False) -> list[AgentGroupGrant]:
@@ -154,13 +170,15 @@ def owner_revoke(db: Session, owner_id: str, grant_id: str) -> AgentGroupGrant:
 
 def list_for_group(db: Session, admin_id: str, group_id: str) -> list[dict]:
     """Group admins see every active agent grant on their group (agent name, never the owner's private data)."""
+    from .people import owner_label
+
     core_groups.require_group_admin(db, group_id, admin_id)
     rows = db.execute(select(AgentGroupGrant).where(AgentGroupGrant.group_id == group_id, AgentGroupGrant.revoked_at.is_(None))
                       .order_by(AgentGroupGrant.created_at.desc())).scalars().all()
     out = []
     for g in rows:
         a = db.get(ByoAgent, g.agent_id)
-        out.append({**grant_out(g), "agent_name": a.name if a else "", "agent_user_id": a.user_id if a else None, "is_ai": True})
+        out.append({**grant_out(db, g), "agent_name": a.name if a else "", "owner_name": owner_label(db, g.owner_id), "agent_user_id": a.user_id if a else None, "is_ai": True})
     return out
 
 
@@ -169,6 +187,11 @@ def admin_revoke(db: Session, admin_id: str, group_id: str, grant_id: str) -> Ag
     g = db.get(AgentGroupGrant, grant_id)
     if g is None or g.group_id != group_id:
         raise NotFound("grant not found")
+    if g.revoked_at is None and g.owner_id != admin_id:
+        agent, group = db.get(ByoAgent, g.agent_id), db.get(Group, group_id)
+        name = group.name if group else "a group"
+        notify(db, g.owner_id, "byoagent.group_access_removed", f"Your AI can no longer use {name}",
+               f"An admin of {name} removed {agent.name if agent else 'your AI agent'} from the group.", {"group_id": group_id, "agent_id": g.agent_id})
     return _revoke(db, g, admin_id, "group_admin")
 
 

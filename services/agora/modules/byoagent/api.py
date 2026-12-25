@@ -6,9 +6,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service
+from . import a2a, connections, service
 from .models import AgentGroupGrant, ByoAgent, ByoAudit, ByoToken
+from .retention import purge_expired
 from .service import AgentPrincipal
+
+PERIODIC_JOBS = [("byoagent.purge_expired", purge_expired, 86400)]
 
 
 def authenticate_agent_token(db: Session, token: str) -> AgentPrincipal | None:
@@ -36,6 +39,15 @@ def agent_is_active(db: Session, agent_id: str, owner_id: str | None = None) -> 
     if agent is None or agent.status != "active" or agent.revoked_at is not None:
         return False
     return owner_id is None or agent.owner_id == owner_id
+
+
+def agent_name(db: Session, agent_id: str, owner_id: str | None = None) -> str | None:
+    """The name of an outside AI (a byoagent_agents.id or its users.id), or None when there is none or, with
+    `owner_id`, when it belongs to someone else."""
+    from . import grants
+
+    agent = grants._resolve_agent(db, agent_id)
+    return None if agent is None or (owner_id is not None and agent.owner_id != owner_id) else agent.name
 
 
 def revoke_agent(db: Session, agent_id: str, reason: str = "", actor_id: str | None = None) -> bool:
@@ -70,7 +82,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
                         "last_used_at": t.last_used_at} for t in toks],
             "audit": [{"agent_id": a.agent_id, "action": a.action, "outcome": a.outcome, "at": a.created_at} for a in audit],
             "group_grants": [{"id": g.id, "agent_id": g.agent_id, "group_id": g.group_id, "scopes": g.scopes, "created_at": g.created_at,
-                              "revoked_at": g.revoked_at} for g in gg]}
+                              "revoked_at": g.revoked_at} for g in gg],
+            "connected_apps": connections.of_owner(db, user_id), "handshakes": a2a.handshakes(db, user_id)}
 
 
 def revoke_credentials_for_owner(db: Session, owner_id: str) -> dict[str, int]:

@@ -7,7 +7,7 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from agora.core import events
@@ -19,32 +19,44 @@ from agora.core.models import User
 from .models import ByoAgent, ByoAudit, ByoToken
 from .plans import DEFAULT_PLAN, PLANS, limits_for
 
-SCOPES = ("people.search", "groups.read", "groups.post", "profile.read", "connect.draft", "terms.read", "a2a.handshake",
-          "notifications.read", "connections.read", "approvals.read", "drafts.write")
-# What an AI app asks for by default when a member connects it with "Connect your AI". Posting as an AI-labelled
-# member of a group (groups.post) and agent-to-agent pre-screening stay opt-in on the consent screen.
-# Audit N17: who the member is connected with (connections.read) is opt-in too.
-DEFAULT_SCOPES = ("people.search", "groups.read", "profile.read", "connect.draft", "terms.read", "notifications.read",
-                  "approvals.read", "drafts.write")
-SCOPE_TEXT = {
-    "people.search": "Search public profiles to find people for you",
-    "groups.read": "Read your groups that allow AI to read",
-    "groups.post": "Post AI-labelled messages in groups that allow AI to post",
-    "profile.read": "Read the profile fields you chose to share with AI",
-    "connect.draft": "Draft connect requests for you to approve (it can never send them)",
-    "terms.read": "Read the standing terms people and groups publish for agents",
-    "a2a.handshake": "Pre-screen possible matches with other members' agents",
-    "notifications.read": "Read your notifications",
-    "connections.read": "See who you are connected with (pen names only)",
-    "approvals.read": "See what is waiting for your approval",
-    "drafts.write": "Draft group posts for you to approve before they go out",
+# scope -> (short name, what it lets the AI do) as the member reads it on the consent screen, in display order.
+_SCOPES: dict[str, tuple[str, str]] = {
+    "people.search": ("Find people", "Search public profiles to find people for you"),
+    "search.read": ("Search Agora", "Search public groups, public posts and papers for you"),
+    "questions.read": ("Read the question forum", "Search and read questions and answers open to all members, from people who share with AI"),
+    "groups.read": ("Read chosen groups", "Read new messages in the groups you pick, from members who agreed to AI"),
+    "groups.post": ("Post in chosen groups", "Post AI-labelled messages, without asking you each time, in groups you pick that allow it"),
+    "profile.read": ("Read your shared profile", "Read the profile fields you chose to share with AI"),
+    "connect.draft": ("Draft connect requests", "Write connect requests for you to approve. It can never send them"),
+    "drafts.write": ("Draft posts and answers", "Write posts, questions and answers for you to approve before they go out"),
+    "approvals.read": ("See waiting drafts", "See what is waiting for your approval"),
+    "notifications.read": ("Count your notifications", "See how many notifications you have and of what kind, never their text"),
+    "connections.read": ("See your connections", "See who you are connected with (pen names only)"),
+    "requests.read": ("See your connect requests", "See your open connect requests and who they are with"),
+    "terms.read": ("Read standing terms", "Read the terms people and groups publish for AI agents"),
+    "a2a.handshake": ("Compare interests with other AIs", "Tell another member's AI about your interests and learn what you share"),
 }
+SCOPES = tuple(_SCOPES)
+SCOPE_TEXT = {k: v[1] for k, v in _SCOPES.items()}
+# Acts without asking each time, tells others about the member, or shows who the member knows: never pre-ticked, never
+# given unless the member ticked it. The server says so (`sensitive`), so no client has to know the list.
+SENSITIVE_SCOPES = frozenset({"groups.post", "a2a.handshake", "connections.read", "requests.read"})
+# What an AI app asks for by default when a member connects it with "Connect your AI".
+DEFAULT_SCOPES = tuple(s for s in SCOPES if s not in SENSITIVE_SCOPES)
+
+
+def scope_info(scope: str) -> dict:
+    label, text = _SCOPES[scope]
+    return {"scope": scope, "label": label, "text": text, "default": scope in DEFAULT_SCOPES, "sensitive": scope in SENSITIVE_SCOPES}
+
+
 TOKEN_PREFIX = "agt_"
 MAX_TOKEN_DAYS = 365
 # The free (individual) plan's limits, the same dict object as plans.PLANS["individual"]. Live limits per owner come
 # from plans.limits_for(db, owner_id), which picks the owner's plan.
 LIMITS = PLANS[DEFAULT_PLAN]
-DRAFT_TOOLS = ("draft_connect_request", "draft_group_post")
+# Tools that put something in front of a person: each has its own daily cap (`drafts_per_day`).
+DRAFT_TOOLS = ("draft_connect_request", "draft_group_post", "draft_question", "draft_answer", "draft_home_post", "prescreen_person")
 
 
 @dataclass
@@ -176,7 +188,7 @@ def authenticate(db: Session, token: str) -> AgentPrincipal | None:
         scopes &= frozenset(grant.scopes or [])
         if not scopes:
             return None
-    row.last_used_at = now
+    row.last_used_at = agent.last_used_at = now
     db.flush()
     return AgentPrincipal(user_id=user.id, roles=set(), is_agent=True, scopes=scopes,
                           agent_id=agent.id, owner_id=agent.owner_id, token_id=row.id)
@@ -194,9 +206,17 @@ def _count(db: Session, since: datetime, **where: str) -> int:
     return db.execute(stmt).scalar_one()
 
 
+def _one_at_a_time(db: Session, agent_id: str) -> None:
+    """Postgres: an agent's posts and drafts are counted one after the other, so parallel calls cannot pass a cap."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"byoagent.write:{agent_id}"})
+
+
 def check_limits(db: Session, p: AgentPrincipal, action: str) -> str | None:
     """None when allowed, else the reason. Counts calls (any outcome) so denied spam also trips the limit."""
     now = utcnow()
+    if action == "post_group_message" or action in DRAFT_TOOLS:
+        _one_at_a_time(db, p.agent_id)
     lim = limits_for(db, p.owner_id)
     if _count(db, now - timedelta(minutes=1), agent_id=p.agent_id, action="call") >= lim["agent_per_minute"]:
         return "rate limit: too many calls per minute for this agent"
