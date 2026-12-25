@@ -59,8 +59,8 @@ export async function launch() {
   return chromium.launch(env.AGORA_SMOKE_CHROMIUM ? { executablePath: env.AGORA_SMOKE_CHROMIUM } : {});
 }
 
-export async function member(browser, key, name, roles = "") {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, locale: "en-CA", timezoneId: "America/Toronto" });
+export async function member(browser, key, name, roles = "", options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, locale: "en-CA", timezoneId: "America/Toronto", ...options });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
