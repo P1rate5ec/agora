@@ -12,6 +12,7 @@ import { ShareUpdateSheet } from "@/components/groups/GroupShare";
 import { AI_POLICY_CHIP, AiPolicyBadge, members as memberCount } from "@/components/groups/InboxRows";
 import { AiConsentPrompt } from "@/components/groups/GroupAi";
 import { channelUrl } from "@/lib/chatLinks";
+import { ChatLink } from "@/components/chat/ChatLink";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { BotDmButton } from "@/components/BotDmButton";
@@ -22,8 +23,8 @@ import { isEnabled } from "@/lib/release";
 import "@/styles/chats.css";
 
 /** A group (B4): header, one "Open chat" button with an overflow menu, About, Members (five, then a sheet) and Bots.
- * Everything administrative lives behind "Manage group" (/chats/<id>/manage). The chat itself is a separate,
- * Agora-themed web app: "Open chat" opens the group's channel there in a new tab. */
+ * Everything administrative lives behind "Manage group" (/chats/<id>/manage). "Open chat" opens the group's channel
+ * (ChatLink: inside Agora, or in a new tab where that is switched off). */
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const g = useQuery(["groups", groupId], () => groups.get(groupId));
@@ -67,9 +68,7 @@ export default function GroupPage() {
 
       <div className="gprimary">
         {group.chat_channel_id ? (
-          <a className="btn btn-primary gopen" href={channelUrl(group.chat_channel_id)} target="_blank" rel="noreferrer">
-            Open chat<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+          <ChatLink className="btn btn-primary gopen" url={channelUrl(group.chat_channel_id)}>Open chat</ChatLink>
         ) : (
           <button type="button" className="btn btn-primary gopen" disabled aria-describedby="gchat-state">Open chat</button>
         )}
