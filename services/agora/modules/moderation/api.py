@@ -192,12 +192,21 @@ def check_image(user_id: str, data: bytes, surface: str) -> None:
     imagescan.check_image(user_id, data, surface)
 
 
-def before_delete(db: Session, kind: str, target_id: str) -> int:
+def before_delete(db: Session, kind: str, target_id: str, trigger: str = "member_deleted",
+                  item: dict[str, Any] | None = None) -> int:
     """Call before a member's own content is deleted for good (kinds as in `report`): keeps a copy when a serious report
-    about it is open (evidence.py), else does nothing. Never refuses the deletion."""
+    about it is open (evidence.py; off unless the operator turns it on), else does nothing. Never refuses the deletion.
+    `trigger`: "auto_hidden" when Agora itself hides it. `item`: {"text", "written_at", "sender"} if already at hand."""
     from . import evidence
 
-    return evidence.before_delete(db, kind, target_id)
+    return evidence.before_delete(db, kind, target_id, trigger, item)
+
+
+def evidence_held_back(db: Session, user_id: str) -> set[str]:
+    """Ids of kept copies about this member that their own access list must not show yet (staffaudit)."""
+    from . import evidence
+
+    return evidence.held_back(db, user_id)
 
 
 def expire_freezes(db: Session, now: Any = None) -> dict[str, int]:

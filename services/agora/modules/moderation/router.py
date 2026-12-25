@@ -13,10 +13,10 @@ from agora.core.db import get_db
 from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
-from . import freeze, safety_routes, service, staff_actions, staff_routes
+from . import freeze, imagescan, safety_routes, service, staff_actions, staff_routes
 from .models import Appeal, AuditLog, Report
 
-router = APIRouter(prefix="/moderation", tags=["moderation"])
+router = APIRouter(prefix="/moderation", tags=["moderation"], lifespan=imagescan.at_start)
 
 def minimum_age() -> int:
     """The minimum age to join, stated only in the policy, Terms and Privacy, never advertised. Adults only for now

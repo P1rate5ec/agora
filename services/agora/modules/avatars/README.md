@@ -20,6 +20,8 @@ are fine) AND can upload their own picture. Launch core.
   shrunk before the RGBA copy. The route decodes on the avatars' own executor (2 threads per process,
   `DECODE_SLOTS`, never the worker threads shared by every sync route; review M5), with at most `DECODE_QUEUE` (2)
   more waiting; beyond that an upload gets 503 with `Retry-After: 30` at once.
+- `moderation.api.check_image` sees the original bytes before the picture is stored: 400 for a known picture, 503 while the check
+  is on and cannot answer (moderation README, off by default).
 - Mode `builder` or `photo`; members switch freely. Deleting the picture falls back to the builder avatar.
 
 ## Privacy and safety

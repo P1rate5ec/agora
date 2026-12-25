@@ -40,7 +40,8 @@ EVIDENCE_MAX_DAYS = 365
 
 
 def evidence_on() -> bool:
-    return _word("AGORA_EVIDENCE_HOLD", "on") not in ("off", "0", "no", "false")
+    """Off unless switched on: the privacy page has to say first that a copy may be kept."""
+    return _word("AGORA_EVIDENCE_HOLD", "off") in ("on", "1", "yes", "true")
 
 
 def evidence_days() -> int:

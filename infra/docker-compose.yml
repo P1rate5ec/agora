@@ -141,6 +141,22 @@ x-agora-bridges: &agora-bridges
   # Home "For you" ranking (feed/foryou): classic = the launch ranker (default); personal = the personalised
   # pipeline with "Why this post?" (docs/feed/for-you-design.md). Switch back at any time; no data is lost.
   AGORA_FEED_FOR_YOU: ${AGORA_FEED_FOR_YOU:-classic}
+  # Staff tools of the moderation module (services/agora/modules/moderation/README.md; explained in .env.example). All
+  # three are off by default: emergency freeze, a sealed copy before a deletion, known-image check on uploads.
+  AGORA_STAFF_FREEZE: ${AGORA_STAFF_FREEZE:-off}
+  AGORA_STAFF_FREEZE_HOURS: ${AGORA_STAFF_FREEZE_HOURS:-72}
+  AGORA_STAFF_FREEZE_PER_DAY: ${AGORA_STAFF_FREEZE_PER_DAY:-5}
+  AGORA_STAFF_FREEZE_ALL_PER_DAY: ${AGORA_STAFF_FREEZE_ALL_PER_DAY:-20}
+  AGORA_STAFF_FREEZE_REPEAT_DAYS: ${AGORA_STAFF_FREEZE_REPEAT_DAYS:-7}
+  AGORA_EVIDENCE_HOLD: ${AGORA_EVIDENCE_HOLD:-off}
+  AGORA_EVIDENCE_DAYS: ${AGORA_EVIDENCE_DAYS:-30}
+  AGORA_EVIDENCE_REASONS: ${AGORA_EVIDENCE_REASONS:-minor,violence}
+  AGORA_IMAGE_SCAN: ${AGORA_IMAGE_SCAN:-off}
+  AGORA_IMAGE_SCAN_ON_ERROR: ${AGORA_IMAGE_SCAN_ON_ERROR:-hold}
+  AGORA_ARACHNID_USERNAME: ${AGORA_ARACHNID_USERNAME:-}
+  AGORA_ARACHNID_PASSWORD: ${AGORA_ARACHNID_PASSWORD:-}
+  # 0 on a server without the video service: no call links are shown (services/agora/modules/requests/video.py).
+  AGORA_VIDEO_CALLS: ${AGORA_VIDEO_CALLS:-1}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional

@@ -50,9 +50,10 @@ def active_for(db: Session, user_id: str) -> ModAction | None:
                       .order_by(ModAction.created_at.desc())).scalars().first()
 
 
-def _closed_by_two(db: Session, user_id: str) -> bool:
-    return db.execute(select(ModAction.id).where(ModAction.user_id == user_id, ModAction.kind.in_(CLOSING),
-                                                 ModAction.active.is_(True))).first() is not None
+def closing_action(db: Session, user_id: str) -> ModAction | None:
+    """The suspension or ban that keeps this account closed."""
+    return db.scalars(select(ModAction).where(ModAction.user_id == user_id, ModAction.kind.in_(CLOSING), ModAction.active.is_(True))
+                      .order_by(ModAction.created_at.desc())).first()
 
 
 def does_staff_work(db: Session, user_id: str) -> bool:
@@ -159,13 +160,16 @@ def restored_status(user: User, prior: str | None) -> str:
     return "active"
 
 
-def supersede(db: Session, user_id: str) -> str | None:
-    """A confirmed suspension or ban takes over: the freeze no longer ends anything. Returns the status before it."""
+def supersede(db: Session, user_id: str, by: ModAction) -> str | None:
+    """A confirmed suspension or ban takes over: the freeze no longer ends anything, and an appeal against it that nobody
+    answered yet becomes the appeal against `by`. Returns the status before the freeze."""
     prior = None
     for act in db.scalars(select(ModAction).where(ModAction.user_id == user_id, ModAction.kind == KIND,
                                                   ModAction.active.is_(True))):
         act.active, act.lifted_at, prior = False, utcnow(), act.prior_status
         _close_proposal(db, act, "superseded", None)
+        for ap in db.scalars(select(Appeal).where(Appeal.action_id == act.id, Appeal.status == "open")):
+            ap.action_id = by.id
     return prior
 
 
@@ -182,7 +186,7 @@ def _end(db: Session, act: ModAction, by: str, how: str, note: str = "") -> None
     act.active, act.lifted_at = False, utcnow()
     db.flush()
     user = db.get(User, act.user_id, populate_existing=True)  # as it is now, after waiting for the lock
-    if user is not None and user.status == "banned" and not _closed_by_two(db, act.user_id):
+    if user is not None and user.status == "banned" and closing_action(db, act.user_id) is None:
         user.status = restored_status(user, act.prior_status)
         db.flush()
         events.publish(db, "user.unbanned", {"user_id": user.id, "by": by})

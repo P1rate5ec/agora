@@ -4,7 +4,8 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import select, update
 
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -278,3 +279,68 @@ def test_settings_are_clamped(monkeypatch):
     for value, hours in (("100000", 168), ("0", 1), ("-5", 1), ("three", 72), ("", 72)):
         monkeypatch.setenv("AGORA_STAFF_FREEZE_HOURS", value)
         assert settings.freeze().hours == hours
+
+
+def confirm_suspension(client, db, who, member, **kw):
+    rep = db.scalars(select(Report).where(Report.target_user_id == member.id, Report.proposed_action == "suspend",
+                                          Report.status != "resolved")).one()
+    return post(client, f"queue/{rep.id}/resolve", who, json={"action": "suspend", "note": "confirmed"}, **kw)
+
+
+def test_an_appeal_against_the_freeze_moves_to_the_suspension_that_replaces_it(client, db, make_user):
+    m1, m2, m3, u = make_user("M1"), make_user("M2"), make_user("M3"), make_user("U")
+    fz(client, m1, u)
+    aid = freeze.active_for(db, u.id).id
+    ap = client.post(f"/v1/moderation/actions/{aid}/appeal", json={"text": "not me"}, headers=auth(u)).json()["id"]
+    assert confirm_suspension(client, db, m2, u).status_code == 200 and state(db, u) == "banned"
+    act = db.get(ModAction, db.get(Appeal, ap).action_id)
+    assert act.kind == "suspend" and act.active
+    for own in (m1, m2):  # neither of the two who closed the account
+        assert post(client, f"appeals/{ap}/decide", own, json={"overturn": True}).status_code == 403
+    assert post(client, f"appeals/{ap}/decide", m3, json={"overturn": True}).status_code == 200
+    assert state(db, u) == "active" and db.get(Appeal, ap).status == "overturned"
+
+
+def test_an_appeal_against_a_freeze_that_was_replaced_counts_for_the_suspension(client, db, make_user):
+    m1, m2, m3, u = make_user("M1"), make_user("M2"), make_user("M3"), make_user("U")
+    fz(client, m1, u)
+    path = f"/v1/moderation/actions/{freeze.active_for(db, u.id).id}/appeal"  # the address in the first e-mail
+    confirm_suspension(client, db, m2, u)
+    ap = client.post(path, json={"text": "not me"}, headers=auth(u)).json()["id"]
+    assert client.post(path, json={"text": "again"}, headers=auth(u)).status_code == 409
+    assert post(client, f"appeals/{ap}/decide", m3, json={"overturn": True}).status_code == 200 and state(db, u) == "active"
+
+
+def test_a_suspension_holds_when_the_freeze_ends_while_it_is_confirmed(db, make_user, monkeypatch):
+    """The end of the freeze commits while the confirming session waits for its turn, with the old status in memory."""
+    m1, m2, u = make_user("M1"), make_user("M2"), make_user("U")
+    freeze.freeze(db, m1.id, False, u.id, WHY["reason"])
+    db.commit()
+    assert db.get(User, u.id).status == "banned"  # what this session remembers
+    waited = []
+
+    def serialize(session, key):
+        if key == f"moderation.staff_action:{u.id}" and not waited:
+            session.execute(update(User).where(User.id == u.id).values(status="active").execution_options(synchronize_session=False))
+        waited.append(key)
+
+    monkeypatch.setattr(service, "serialize", serialize)
+    service.ban_user(db, u.id, m2.id, "suspend")
+    db.commit()
+    assert f"moderation.staff_action:{u.id}" in waited and state(db, u) == "banned"
+
+
+def test_two_moderators_cannot_unban_what_an_admin_froze(client, db, make_user):
+    m1, m2, admin, u, v = make_user("M1"), make_user("M2"), make_user("Admin", is_admin=True), make_user("U"), make_user("V")
+    fz(client, admin, u, "admin")
+    assert [post(client, f"users/{u.id}/unban", m, json={}).status_code for m in (m1, m2)] == [403, 403]
+    assert state(db, u) == "banned"
+    assert post(client, f"users/{u.id}/unban", admin, "admin", json={}).status_code == 200
+    fz(client, m1, v)  # a moderator's freeze: two moderators may
+    assert [post(client, f"users/{v.id}/unban", m, json={}).status_code for m in (m1, m2)] == [200, 200]
+    assert state(db, v) == "active"
+    with pytest.raises(HTTPException):
+        fz(client, admin, v, "admin")
+        service.unban_user(db, v.id, m2.id)
+    db.rollback()
+    assert state(db, v) == "banned"

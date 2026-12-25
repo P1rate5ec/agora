@@ -8,6 +8,7 @@ import { untilText } from "./FreezeAccount";
 
 const WHY: Record<EvidenceTrigger, string> = {
   content_removed: "Removed by a moderator", account_erased: "The account was deleted", member_deleted: "The member deleted it",
+  auto_hidden: "Hidden automatically",
   moderator: "Kept by a moderator", image_match: "Picture that matched known abuse material",
 };
 const STATE: Record<EvidenceItem["item_state"], string> = {

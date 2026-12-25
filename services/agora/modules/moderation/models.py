@@ -73,7 +73,7 @@ class Evidence(Base, IdMixin, TimestampMixin):
     target_kind: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[str] = mapped_column(String(128))
     user_id: Mapped[str | None] = mapped_column(String(64), index=True)
-    trigger: Mapped[str] = mapped_column(String(24))  # content_removed | account_erased | member_deleted | moderator | image_match
+    trigger: Mapped[str] = mapped_column(String(24))  # content_removed | account_erased | member_deleted | auto_hidden | moderator | image_match
     item_state: Mapped[str] = mapped_column(String(16))  # kept | gone | unreachable | not_supported
     digest: Mapped[str | None] = mapped_column(String(64), index=True)  # of a held picture: one record per member
     sealed: Mapped[str] = mapped_column(Text)

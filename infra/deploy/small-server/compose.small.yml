@@ -19,6 +19,8 @@ services:
   api:
     image: agora/api:${AGORA_IMAGE_TAG:-small}
     mem_limit: 640m
+    environment:
+      AGORA_VIDEO_CALLS: "0"  # no video service on this server (see the top): no call links
     # Keeps the per-member keys (AGORA_KEY_DIR=/app/.cache/agora-keys) across restarts and updates.
     volumes: [agora-keys:/app/.cache]
   worker:
@@ -26,6 +28,7 @@ services:
     mem_limit: 448m
     environment:
       AGORA_WORKER_THREADS: "2"
+      AGORA_VIDEO_CALLS: "0"
     volumes: [agora-keys:/app/.cache]
   web:
     image: agora/web:${AGORA_IMAGE_TAG:-small}

@@ -52,6 +52,7 @@ subreddits): members request them, Agora staff approve them, and each has its ow
 - Edit or delete your own question or post. **No edit history is kept** (OPSEC: an edited-out secret is gone). A
   deleted post leaves "[deleted]" if replies hang under it; a deleted question with other people's answers stays as
   a "[deleted]" page only those answerers can open; without such answers it is removed with its votes and follows.
+  `moderation.api.before_delete` runs first (a sealed copy while a serious report is open, if the operator keeps them).
 
 ## Every script (`scripts.py`)
 Tags, community addresses and field slugs fold accents on Latin and Greek letters ("génétique" = "genetique") and keep other alphabets; ASCII ones are unchanged, and old field links with accents still filter. A community address is 3 to 40 letters or digits (2 in Chinese, Japanese and Korean), one alphabet per word, and may not read the same as an existing or reserved one. Links encode it. "Similar questions" compares the shared word rules of `agora.core.embeddings`.

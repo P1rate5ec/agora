@@ -1,4 +1,4 @@
-"""Evidence kept before a deletion, for serious reports only.
+"""Evidence kept before a deletion, for serious reports only. Off unless the operator turns it on (AGORA_EVIDENCE_HOLD=on).
 
 When a moderator removes reported content, a member's account is erased, or a caller is about to delete a reported item
 (`before_delete`), and the report is serious (AGORA_EVIDENCE_REASONS) and still open, a small copy is kept first: the
@@ -11,7 +11,10 @@ people in the conversation, and never who reported it.
 - It deletes itself after AGORA_EVIDENCE_DAYS. An admin may set a later end, with a reason, for a request from the police or a
   court, up to a year after it was kept. Staff cannot delete it early or change it.
 - A failure to reach the chat or feed service never stops an account erasure: what is known is kept and the gap is
-  recorded. For a removal the moderator is asked to try again, or to go on without a copy.
+  recorded. For a removal the moderator is asked to try again, or to go on without a copy. A member's own deletion always
+  goes through, whatever happens to the copy.
+- For a serious report, "who looked at my data" lists the keeping and opening of a copy only once the copy has expired
+  (`held_back`). The staff log and the public counts show them at once.
 Callers own the transaction.
 """
 from __future__ import annotations
@@ -190,11 +193,12 @@ def on_removal(db: Session, rep: Report, actor_id: str, without_copy: bool = Fal
     return store(db, about[0], "content_removed", actor_id, item)
 
 
-def _keep_or_note(db: Session, rep: Report, trigger: str) -> Evidence | None:
+def _keep_or_note(db: Session, rep: Report, trigger: str, known: dict[str, Any] | None = None) -> Evidence | None:
     if for_report(db, rep.id) is not None:
         return None
     try:
-        item = read_item(db, rep.target_kind, rep.target_id)
+        item = ({"state": KEPT, **known, "text": str(known.get("text") or "")[:TEXT_MAX]} if known is not None
+                else read_item(db, rep.target_kind, rep.target_id))
     except Unreachable:
         item = {"state": UNREACHABLE}
     return store(db, rep, trigger, "system", item)
@@ -221,13 +225,27 @@ def on_erasure(db: Session, user_id: str) -> int:
     return kept
 
 
-def before_delete(db: Session, kind: str, target_id: str) -> int:
+def before_delete(db: Session, kind: str, target_id: str, trigger: str = "member_deleted",
+                  item: dict[str, Any] | None = None) -> int:
     """For modules in which members delete their own content: call before the item is gone. No open serious report about
-    it: nothing is read or kept. Never raises for an engine that does not answer; a member may always delete."""
+    it: nothing is read or kept. Never raises (each copy has its own savepoint); a member may always delete. `item`: what
+    the caller already holds ({"text", "written_at", "sender"}), so that it is not read again."""
     if not settings.evidence_on():
         return 0
-    return sum(_keep_or_note(db, rep, "member_deleted") is not None
-               for rep in _open_serious(db, Report.target_kind == kind, Report.target_id == target_id))
+    kept = 0
+    try:
+        for rep in _open_serious(db, Report.target_kind == kind, Report.target_id == target_id):
+            with db.begin_nested():
+                kept += _keep_or_note(db, rep, trigger, item) is not None
+    except Exception as exc:  # noqa: BLE001 - the deletion goes on without a copy
+        log.error("evidence: no copy kept before a %s was deleted (%s)", kind, type(exc).__name__)
+    return kept
+
+
+def held_back(db: Session, user_id: str) -> set[str]:
+    """Ids of the copies about this member that they are not told about yet: serious reason, not expired."""
+    return set(db.scalars(select(Evidence.id).join(Report, Report.id == Evidence.report_id).where(
+        Evidence.user_id == user_id, Evidence.expires_at > utcnow(), Report.reason.in_(settings.evidence_reasons()))))
 
 
 def keep_for_report(db: Session, report_id: str, actor_id: str, reason: str) -> Evidence:

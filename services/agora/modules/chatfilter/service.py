@@ -11,7 +11,8 @@ speech is never removed by the filter). This module adds the rule for conversati
   -> the message is hidden in the engine (side-effect outbox, after commit), a moderator report with reason `minor`
   is filed, and the younger members get a notice without the text.
 
-Spam-only matches and messages among adults keep the flag-only policy. Nothing here stores or logs message text.
+Spam-only matches and messages among adults keep the flag-only policy. Nothing here stores or logs message text; while
+evidence keeping is on (moderation/evidence.py), the moderation module seals a copy of the hidden message.
 """
 from __future__ import annotations
 
@@ -69,8 +70,13 @@ def screen(db: Session, payload: dict[str, Any]) -> bool:
     if not hits:
         return False
     sideeffects.enqueue(db, HIDE_KIND, {"message_id": message_id}, key=f"chatfilter:hide:{message_id}")
-    moderation.report(db, None, "chat_message", message_id, "minor",  # type: ignore[arg-type]  # None = automatic
-                      details=f"auto-hidden (teen protection) from sender {sender_id}: " + ", ".join(hits))
+    moderation.system_report(db, "chat_message", message_id, "minor", target_user_id=sender_id,
+                             details=f"auto-hidden (teen protection) from sender {sender_id}: " + ", ".join(hits))
+    try:  # the engine deletes the message right after this transaction: a sealed copy first, where the operator keeps them
+        moderation.before_delete(db, "chat_message", message_id, "auto_hidden", {
+            "text": payload.get("text"), "written_at": payload.get("timestamp"), "sender": str(payload.get("sender_zulip_id") or "")})
+    except Exception as exc:  # noqa: BLE001 - hiding the message comes first
+        log.warning("no evidence check before a message was hidden (%s)", type(exc).__name__)
     from agora.core.notify import notify
 
     for uid in minors:

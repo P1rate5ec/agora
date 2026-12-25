@@ -7,7 +7,7 @@ const e = encodeURIComponent;
 export interface FreezeStatus { allowed: boolean; who: "off" | "admin" | "moderator"; hours: number; left_today: number }
 export interface Frozen { user_id: string; status: "frozen"; until: string; content: "hidden"; report_id: string | null }
 
-export type EvidenceTrigger = "content_removed" | "account_erased" | "member_deleted" | "moderator" | "image_match";
+export type EvidenceTrigger = "content_removed" | "account_erased" | "member_deleted" | "auto_hidden" | "moderator" | "image_match";
 export interface EvidenceItem {
   id: string; report_id: string; kind: string; target_id: string; user_id: string | null; trigger: EvidenceTrigger;
   item_state: "kept" | "gone" | "unreachable" | "not_supported"; created_at: string; expires_at: string; extended: boolean;
