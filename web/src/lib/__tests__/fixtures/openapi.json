@@ -4195,7 +4195,7 @@
    "ObjectIn": {
     "properties": {
      "reason": {
-      "maxLength": 4000,
+      "maxLength": 3900,
       "minLength": 1,
       "title": "Reason",
       "type": "string"
@@ -4205,6 +4205,34 @@
      "reason"
     ],
     "title": "ObjectIn",
+    "type": "object"
+   },
+   "OfficeNoteIn": {
+    "properties": {
+     "acknowledged_on": {
+      "format": "date",
+      "title": "Acknowledged On",
+      "type": "string"
+     },
+     "office": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Office",
+      "type": "string"
+     },
+     "statement": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Statement",
+      "type": "string"
+     }
+    },
+    "required": [
+     "office",
+     "statement",
+     "acknowledged_on"
+    ],
+    "title": "OfficeNoteIn",
     "type": "object"
    },
    "OnCallIn": {
@@ -12358,10 +12386,43 @@
     "title": "FeedbackIn",
     "type": "object"
    },
+   "agora__modules__rulebooks__router__PreviewIn": {
+    "properties": {
+     "params": {
+      "additionalProperties": true,
+      "maxProperties": 10,
+      "title": "Params",
+      "type": "object"
+     },
+     "subject_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subject Id"
+     },
+     "template": {
+      "maxLength": 20000,
+      "title": "Template",
+      "type": "string"
+     }
+    },
+    "required": [
+     "template"
+    ],
+    "title": "PreviewIn",
+    "type": "object"
+   },
    "agora__modules__rulebooks__router__ProposeIn": {
     "properties": {
      "params": {
       "additionalProperties": true,
+      "maxProperties": 10,
       "title": "Params",
       "type": "object"
      },
@@ -72394,6 +72455,7 @@
   },
   "/v1/rulebooks/groups/{group_id}": {
    "get": {
+    "description": "The rulebook in force, the open proposal, and a page of history (newest versions first page, listed oldest\nfirst within the page).",
     "operationId": "group_rulebooks_v1_rulebooks_groups__group_id__get",
     "parameters": [
      {
@@ -72403,6 +72465,17 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -72452,6 +72525,75 @@
     ]
    }
   },
+  "/v1/rulebooks/groups/{group_id}/acknowledgements/{ack_id}": {
+   "delete": {
+    "operationId": "delete_ack_v1_rulebooks_groups__group_id__acknowledgements__ack_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "ack_id",
+      "required": true,
+      "schema": {
+       "title": "Ack Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Ack V1 Rulebooks Groups  Group Id  Acknowledgements  Ack Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Ack",
+    "tags": [
+     "rulebooks"
+    ]
+   }
+  },
   "/v1/rulebooks/groups/{group_id}/preview": {
    "get": {
     "operationId": "preview_v1_rulebooks_groups__group_id__preview_get",
@@ -72472,6 +72614,7 @@
       "schema": {
        "anyOf": [
         {
+         "maxLength": 128,
          "type": "string"
         },
         {
@@ -72523,6 +72666,75 @@
      }
     },
     "summary": "Preview",
+    "tags": [
+     "rulebooks"
+    ]
+   },
+   "post": {
+    "description": "What would change: shares now and under these settings. Saves nothing.",
+    "operationId": "preview_change_v1_rulebooks_groups__group_id__preview_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__rulebooks__router__PreviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Preview Change V1 Rulebooks Groups  Group Id  Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview Change",
     "tags": [
      "rulebooks"
     ]
@@ -72599,6 +72811,225 @@
     ]
    }
   },
+  "/v1/rulebooks/groups/{group_id}/rulebooks/{rulebook_id}/acknowledgements": {
+   "post": {
+    "operationId": "add_ack_v1_rulebooks_groups__group_id__rulebooks__rulebook_id__acknowledgements_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rulebook_id",
+      "required": true,
+      "schema": {
+       "title": "Rulebook Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OfficeNoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Add Ack V1 Rulebooks Groups  Group Id  Rulebooks  Rulebook Id  Acknowledgements Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Ack",
+    "tags": [
+     "rulebooks"
+    ]
+   }
+  },
+  "/v1/rulebooks/groups/{group_id}/rulebooks/{rulebook_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_proposal_v1_rulebooks_groups__group_id__rulebooks__rulebook_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rulebook_id",
+      "required": true,
+      "schema": {
+       "title": "Rulebook Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Proposal V1 Rulebooks Groups  Group Id  Rulebooks  Rulebook Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Proposal",
+    "tags": [
+     "rulebooks"
+    ]
+   }
+  },
+  "/v1/rulebooks/groups/{group_id}/titles": {
+   "get": {
+    "operationId": "group_titles_v1_rulebooks_groups__group_id__titles_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Group Titles V1 Rulebooks Groups  Group Id  Titles Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Group Titles",
+    "tags": [
+     "rulebooks"
+    ]
+   }
+  },
   "/v1/rulebooks/templates": {
    "get": {
     "operationId": "templates_v1_rulebooks_templates_get",
@@ -72651,6 +73082,64 @@
    }
   },
   "/v1/rulebooks/titles/{title_id}/object": {
+   "delete": {
+    "operationId": "withdraw_objection_v1_rulebooks_titles__title_id__object_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "title_id",
+      "required": true,
+      "schema": {
+       "title": "Title Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Objection V1 Rulebooks Titles  Title Id  Object Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Objection",
+    "tags": [
+     "rulebooks"
+    ]
+   },
    "post": {
     "description": "Any group member may object to rulebook-computed defaults within the window; this disputes the title.",
     "operationId": "object_to_defaults_v1_rulebooks_titles__title_id__object_post",

@@ -534,18 +534,6 @@
   "single": false
  },
  {
-  "name": "GET rulebooks / Templates",
-  "method": "GET",
-  "path": "/rulebooks/templates",
-  "single": false
- },
- {
-  "name": "GET rulebooks / This group's rulebook",
-  "method": "GET",
-  "path": "/rulebooks/groups/$group",
-  "single": true
- },
- {
   "name": "POST ip-registry / My records",
   "method": "POST",
   "path": "/ipregistry/records",
