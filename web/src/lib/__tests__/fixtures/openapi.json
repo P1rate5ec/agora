@@ -558,6 +558,58 @@
     "title": "ArbitrateIn",
     "type": "object"
    },
+   "AssistCheckIn": {
+    "properties": {
+     "text": {
+      "maxLength": 2000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "AssistCheckIn",
+    "type": "object"
+   },
+   "AssistEditIn": {
+    "properties": {
+     "context_kind": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context Kind"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Link"
+     },
+     "text": {
+      "maxLength": 2000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "AssistEditIn",
+    "type": "object"
+   },
    "AssistantIn": {
     "properties": {
      "enabled": {
@@ -7553,8 +7605,20 @@
       "title": "Accept",
       "type": "boolean"
      },
+     "sha256": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
      "visible": {
-      "default": true,
+      "default": false,
       "title": "Visible",
       "type": "boolean"
      }
@@ -17289,6 +17353,30 @@
     "operationId": "given_v1_assists_given_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -17333,6 +17421,57 @@
      }
     },
     "summary": "Given",
+    "tags": [
+     "assists"
+    ]
+   }
+  },
+  "/v1/assists/limits": {
+   "get": {
+    "operationId": "limits_v1_assists_limits_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Limits V1 Assists Limits Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Limits",
     "tags": [
      "assists"
     ]
@@ -17393,6 +17532,30 @@
    "get": {
     "operationId": "received_v1_assists_received_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -17457,6 +17620,30 @@
       }
      },
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 5,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -17498,6 +17685,147 @@
      }
     },
     "summary": "Profile Summary",
+    "tags": [
+     "assists"
+    ]
+   }
+  },
+  "/v1/assists/{assist_id}": {
+   "patch": {
+    "operationId": "edit_v1_assists__assist_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assist_id",
+      "required": true,
+      "schema": {
+       "title": "Assist Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssistEditIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Edit V1 Assists  Assist Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit",
+    "tags": [
+     "assists"
+    ]
+   }
+  },
+  "/v1/assists/{assist_id}/check": {
+   "post": {
+    "description": "Is a pasted copy of the thank-you the same as the sealed one?",
+    "operationId": "check_v1_assists__assist_id__check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assist_id",
+      "required": true,
+      "schema": {
+       "title": "Assist Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssistCheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check V1 Assists  Assist Id  Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check",
     "tags": [
      "assists"
     ]
@@ -17698,6 +18026,66 @@
      }
     },
     "summary": "Visibility",
+    "tags": [
+     "assists"
+    ]
+   }
+  },
+  "/v1/assists/{assist_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_assists__assist_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "assist_id",
+      "required": true,
+      "schema": {
+       "title": "Assist Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Assists  Assist Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
     "tags": [
      "assists"
     ]
