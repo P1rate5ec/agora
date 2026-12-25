@@ -3,10 +3,10 @@ written messages. What the member writes is passed on later, in fixed rounds (ti
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, NotFound
@@ -31,6 +31,27 @@ DISCLAIMER = ("Private conversation under one-off names. One person's experience
 CHECKED = "Agora checked that this person worked with this lab"  # the same words for everyone, never how it was checked
 _CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.\w|https?://|www\.|(?:\+?\d[\s().-]?){8,}|@\w{3,}", re.IGNORECASE)
 MAX_MESSAGES = 60
+KEEP_THREAD = timedelta(days=30)  # after it ended
+KEEP_REPORTED = timedelta(days=180)
+
+
+def forgotten(now: datetime) -> ColumnElement[bool]:
+    """Conversations past their time. The hourly job erases them (cleanup.py); until it has, nobody is shown them."""
+    old = or_(Thread.expires_at < now - KEEP_THREAD, (Thread.status == "closed") & (Thread.updated_at < now - KEEP_THREAD))
+    return and_(old, Thread.reported_at.is_(None) | (Thread.reported_at < now - KEEP_REPORTED))
+
+
+def kept(db: Session, *where: Any, lock: bool = False) -> list[Thread]:
+    """The conversations that may still be shown. What a member took back is erased here when its time has come and the
+    job has not run yet (it does not while the feature is switched off)."""
+    q = select(Thread).where(~forgotten(utcnow()), *where)
+    if lock:
+        q = q.with_for_update().execution_options(populate_existing=True)
+    rows = list(db.execute(q).scalars())
+    for t in rows:
+        if t.closing_at is not None and aware(t.closing_at) <= utcnow():
+            finish_leaving(db, t)
+    return rows
 
 
 def role_in(t: Thread, user_id: str) -> str:
@@ -39,7 +60,7 @@ def role_in(t: Thread, user_id: str) -> str:
 
 def thread_for(db: Session, user_id: str, thread_id: str, lock: bool = False) -> tuple[Thread, str]:
     """The asker cannot tell a thread that is still held back from one that does not exist."""
-    t = db.get(Thread, thread_id, with_for_update=lock or None, populate_existing=lock)
+    t = next(iter(kept(db, Thread.id == thread_id, lock=lock)), None)
     if t is None or not user_id or user_id not in (t.candidate_id, t.member_id) or (user_id == t.candidate_id and not t.released):
         raise NotFound(service.NOT_FOUND)
     return t, role_in(t, user_id)
@@ -95,8 +116,9 @@ def thread_view(db: Session, user_id: str, thread_id: str) -> dict[str, Any]:
 
 def my_threads(db: Session, user_id: str) -> list[dict[str, Any]]:
     """Conversations where the member answers."""
+    kept(db, Thread.member_id == user_id)
     rows = db.execute(select(Thread, Lab).join(Inquiry, Inquiry.id == Thread.inquiry_id).join(Lab, Lab.id == Inquiry.lab_id)
-                      .where(Thread.member_id == user_id).order_by(Thread.created_at.desc()).limit(50)).all()
+                      .where(Thread.member_id == user_id, ~forgotten(utcnow())).order_by(Thread.created_at.desc()).limit(50)).all()
     return [{"id": t.id, "lab_name": lab.name, "title": f"{t.candidate_persona.get('pen_name', '')} · {lab.name}",
              "status": "open" if is_open(t, "member") else "closed", "answered": bool(t.answers), "ends_on": _day(t.expires_at)}
             for t, lab in rows]
@@ -105,8 +127,8 @@ def my_threads(db: Session, user_id: str) -> list[dict[str, Any]]:
 def inquiry_view(db: Session, user_id: str, inquiry_id: str) -> dict[str, Any]:
     inq = get_inquiry(db, user_id, inquiry_id)
     lab = db.get(Lab, inq.lab_id)
-    threads = db.execute(select(Thread).where(Thread.inquiry_id == inq.id, Thread.released.is_(True))
-                         .order_by(Thread.member_pid)).scalars().all()  # by random id, never by when they said yes
+    threads = sorted(kept(db, Thread.inquiry_id == inq.id, Thread.released.is_(True)),
+                     key=lambda t: t.member_pid)  # by random id, never by when they said yes
     return {"id": inq.id, "lab": service.lab_view(lab) if lab else None, "lab_name": lab.name if lab else "",
             "your_name": inq.alias, "status": "open" if is_running(inq) else "closed", "ends_on": _day(inq.expires_at),
             "threads": [{"id": t.id, "name": t.member_persona.get("pen_name", ""), "status": "open" if is_open(t) else "closed",

@@ -16,7 +16,7 @@ def test_flag_off_is_404_and_the_job_does_nothing(client, db, make_user, monkeyp
     monkeypatch.setenv("AGORA_FLAG_LABREFS", "0")
     r = client.get(f"{BASE}/labs", headers=auth(make_user()))
     assert r.status_code == 404 and r.json() == {"detail": "feature not enabled"}
-    assert cleanup.tick(db) == {"skipped": "off"}
+    assert cleanup.tick(db) == {"skipped": "off", "closed": 0, "forgotten": 0}
 
 
 def test_agents_get_nothing(w):  # noqa: F811
@@ -200,3 +200,44 @@ def test_evidence_is_looked_at_again(w, db):  # noqa: F811
     w.later(hours=1)
     assert [a["verified"] for a in w.ok(w.get(w.alums[0], "/affiliations/me"))] == [False]
     assert [a["verified"] for a in w.ok(w.get(w.alums[1], "/affiliations/me"))] == [True]
+
+
+def _in(monkeypatch, **delta):
+    """Time passes, and no job runs: that is what happens while the feature is switched off."""
+    from agora.modules.labrefs import conversations
+
+    monkeypatch.setattr(conversations, "utcnow", lambda: utcnow() + timedelta(**delta))
+
+
+def test_what_was_taken_back_is_gone_at_its_time_without_the_job(w, db, monkeypatch):  # noqa: F811
+    alum = w.alums[0]
+    _, tid = w.talk()
+    w.ok(w.post(alum, f"/threads/{tid}/end", {"take_back": True}))
+    _in(monkeypatch, hours=61)
+    assert w.ok(w.get(w.asker, "/inquiries"))[0]["threads"][0]["status"] == "closed"
+    seen = w.ok(w.get(w.asker, f"/threads/{tid}"))
+    assert seen["taken_back"] and seen["answers"] is None
+
+
+def test_old_conversations_are_not_shown_without_the_job(w, db, monkeypatch):  # noqa: F811
+    from agora.modules.labrefs import staff
+
+    _, tid = w.talk()
+    _in(monkeypatch, days=80)
+    for who in (w.asker, w.alums[0]):
+        assert w.get(who, f"/threads/{tid}").status_code == 404
+        assert not api.export_user_data(db, who.id)["threads"]
+    assert w.ok(w.get(w.alums[0], "/threads")) == [] and w.ok(w.get(w.asker, "/inquiries"))[0]["threads"] == []
+    _in(monkeypatch)
+    w.ok(w.post(w.asker, f"/threads/{tid}/report", {"reason": "harassment"}))
+    _in(monkeypatch, days=80)
+    assert w.get(w.asker, f"/threads/{tid}").status_code == 200  # staff still look into it
+    monkeypatch.setattr(staff, "utcnow", lambda: utcnow() + timedelta(days=200))
+    assert staff.reported(db) == []
+
+
+def test_old_conversations_are_erased_while_the_feature_is_off(w, db, monkeypatch):  # noqa: F811
+    w.talk()
+    monkeypatch.setenv("AGORA_FLAG_LABREFS", "0")
+    w.later(days=80)
+    assert db.query(Thread).count() == 0
