@@ -133,7 +133,7 @@ def test_one_person_running_both_groups_cannot_sign_for_both(db, make_user, clie
     add_member(db, gd.id, ma.id, role="admin")
     db.commit()
     assert client.post(f"{P}/{pid}/approve", headers=auth(ma)).status_code == 403
-    assert client.post(f"{P}/{pid}/approve", headers=auth(da)).status_code == 400
+    assert client.post(f"{P}/{pid}/approve", headers=auth(da)).status_code == 409
 
 
 def test_failed_runs_count_and_are_capped(db, make_user, client, monkeypatch):

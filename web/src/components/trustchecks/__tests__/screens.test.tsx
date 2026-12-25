@@ -5,6 +5,7 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { referee, type RefereeSession } from "@/lib/api/referee";
 import { score, type ScoreProposal } from "@/lib/api/score";
+import { statusText } from "@/components/score/words";
 import { traveling, type Package } from "@/lib/api/traveling";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), id: "", query: "" }));
@@ -119,7 +120,7 @@ describe("Score", () => {
     await click("Run the score");
     expect(list).toHaveBeenCalledWith("sc_files", "g_bayes", [{ name: "test.csv", sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }]);
     await click("Yes, run it");
-    expect(await screen.findByText("Your turn: read the numbers and sign")).toBeInTheDocument();
+    expect(await screen.findByText("Your turn: sign to open the numbers")).toBeInTheDocument();
   });
 
   it("refuses a file with a name or size the server refuses", async () => {
@@ -132,15 +133,28 @@ describe("Score", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("signs exactly the sheet on screen, then shows it signed", async () => {
+  it("signs the sheet without seeing the numbers, which open once both signed", async () => {
     nav.id = "sc_sign";
     const sign = vi.spyOn(score, "sign");
     render(<ScoreDetailPage />);
-    expect(await screen.findByText("0.914")).toBeInTheDocument();
+    expect(await screen.findByText(/Nobody has seen them yet/)).toBeInTheDocument();
+    expect(screen.queryByText("0.914")).not.toBeInTheDocument();
     await click("Sign for our group");
     await click("Yes, sign");
     expect(await screen.findByText("Signed score sheet")).toBeInTheDocument();
+    expect(screen.getByText("0.914")).toBeInTheDocument();
     expect(sign).toHaveBeenCalledWith("sc_sign", "7f3a".repeat(16));
+  });
+
+  it("stops an open score by erasing the room, and does not call it signed", async () => {
+    nav.id = "sc_files";
+    const wipe = vi.spyOn(score, "wipe");
+    render(<ScoreDetailPage />);
+    await click("Stop this score");
+    await click("Yes, end it");
+    expect(await screen.findByText("This score is over")).toBeInTheDocument();
+    expect(wipe).toHaveBeenCalledWith("sc_files");
+    expect(statusText(await score.get("sc_files"))).toBe("Stopped, files erased");
   });
 
   it("shows a public sheet to somebody from neither group", async () => {
@@ -219,6 +233,16 @@ describe("Traveling Analysis", () => {
     render(<TravelingDetailPage />);
     expect(await screen.findByText(/approved your code/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run|Release/ })).not.toBeInTheDocument();
+  });
+
+  it("does not ask for the code when a plain member of the data's group looks", async () => {
+    nav.id = "ta_review";
+    const p = await traveling.get("ta_review");
+    vi.spyOn(traveling, "get").mockResolvedValue({ ...p, can_act: false, your_turn: false });
+    const code = vi.spyOn(traveling, "code");
+    render(<TravelingDetailPage />);
+    expect(await screen.findByText("Your admins are reading the code")).toBeInTheDocument();
+    expect(code).not.toHaveBeenCalled();
   });
 
   it("warns about hidden characters in code", async () => {

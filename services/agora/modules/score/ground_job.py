@@ -22,6 +22,8 @@ import time
 
 MAX_STDOUT = 65_536
 MAX_BYTES = 1024
+BOOT = ("import runpy,sys;sys.argv=sys.argv[1:];sys.path.insert(0,sys.argv[0].rpartition('/')[0]);"
+        "runpy.run_path(sys.argv[0],run_name='__main__')")  # isolated, but may import the files next to it
 
 
 def canonical(sheet: dict) -> bytes:
@@ -76,7 +78,7 @@ def running() -> bool:
 
 
 def alone(out_dir: str) -> bool:
-    # Kill every other process. Only in the container: never as root and never outside /out.
+    # Kill every other process, only in the container.
     if out_dir != "/out" or os.getuid() == 0:
         return True
     for _ in range(200):
@@ -97,7 +99,7 @@ def main(argv: list[str]) -> int:
         ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE=0: the entrypoint cannot trace or write into us
     except (OSError, AttributeError):  # not Linux
         pass
-    proc = subprocess.Popen([sys.executable, "-I", entry, data_dir], cwd=work_dir, stdout=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, "-I", "-c", BOOT, entry, data_dir], cwd=work_dir, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
 
     def kill() -> None:

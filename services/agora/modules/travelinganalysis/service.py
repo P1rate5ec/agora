@@ -52,7 +52,7 @@ def max_releases() -> int:
 def _owner_admin(db: Session, p: AnalysisPackage, user_id: str) -> None:
     m = membership(db, p.owner_group_id, user_id)
     if m is None:
-        raise NotFound("package not found") if user_id != p.requester_id else Forbidden("data owner admins only")
+        raise NotFound("this request was not found") if user_id != p.requester_id else Forbidden("data owner admins only")
     if m.role != "admin":
         raise Forbidden("data owner admins only")
     if user_id == p.requester_id:
@@ -71,7 +71,7 @@ def _owner_locked(db: Session, pkg_id: str, user_id: str) -> AnalysisPackage:
 def get_package(db: Session, pkg_id: str) -> AnalysisPackage:
     p = db.get(AnalysisPackage, pkg_id)
     if p is None:
-        raise NotFound("package not found")
+        raise NotFound("this request was not found")
     return p
 
 

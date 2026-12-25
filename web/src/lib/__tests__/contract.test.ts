@@ -513,8 +513,9 @@ describe("dedicated screens match the API", () => {
       const s = await referee.propose({ kind: "user", id: "u_ada" }, { kind: "user", id: "u_lin" }, ["Do both agree?"], "why");
       await referee.get(s.session_id); await referee.editQuestions(s.session_id, ["Do both texts agree?"]); await referee.history(s.session_id);
       await referee.cancel(s.session_id); await referee.approve("ref_ask", 1); await referee.submit("ref_texts", "my text");
-      await score.info(); await score.list(); await score.get("sc_ask"); await score.approve("sc_ask"); await score.reject("sc_ask");
-      await score.propose({ model_group_id: "g_bayes", data_group_id: "g_reef", title: "T", metrics: ["m"], sheet_schema: { fields: [{ name: "a", min: 0, max: 1, decimals: 2 }] }, visibility: "parties", price_minor: 0, currency: "EUR" });
+      await score.info(); await score.list(); await score.get("sc_ask"); await score.approve("sc_ask");
+      const sc = await score.propose({ model_group_id: "g_bayes", data_group_id: "g_reef", title: "T", metrics: ["m"], sheet_schema: { fields: [{ name: "a", min: 0, max: 1, decimals: 2 }] }, visibility: "parties", price_minor: 0, currency: "EUR" });
+      await score.reject(sc.id);
       await score.listFiles("sc_files", "g_bayes", [{ name: "d.csv", sha256: sha }]); await score.uploadFile("sc_files", "g_bayes", "d.csv", new Blob(["x"]));
       await score.run("sc_files"); await score.sign("sc_sign", (await score.get("sc_sign")).sheet_sha256!); await score.wipe("sc_done"); await score.publicSheet("sc_done");
       await traveling.info(); await traveling.datasets(); await traveling.datasets("g_reef"); await traveling.list();

@@ -17,17 +17,22 @@ open-weight models only, fixed score-sheet templates.
    (`score.py`, `AGORA_SCORE_ENTRYPOINT`).
 4. `/run` (an admin of either side, when both are ready): the `Scorer` makes the sheet. `GroundScorer`
    (`AGORA_NEUTRALGROUND_PROVIDER=container`, or `AGORA_SCORE_SCORER=ground`) runs `ground_job.py` in the session's sealed
-   container: it runs `python -I /in/a/score.py /in/b`, reads one JSON object from its stdout, validates it **inside the
+   container: it runs `/in/a/score.py /in/b` (isolated Python; it may import the files next to it), reads one JSON object from its stdout, validates it **inside the
    container**, kills every other process there, empties `/out` and writes only `sheet.json`. The sheet is held as a 2-of-2
-   export; admins sign its **hash**, the numbers appear after both signed. `FakeScorer` (dev and tests only) makes
+   export; admins sign its **hash** without seeing the numbers, which open for both groups at once when both have signed. `FakeScorer` (dev and tests only) makes
    numbers up.
 5. `/sign` by an admin of each side (one person cannot act for both; the body's `sheet_sha256` binds the signature to
-   the sheet that was shown). On the second signature the sheet is read back, validated and hash-checked again,
+   the sheet that is held). On the second signature the sheet is read back, validated and hash-checked again,
    released (`GET /score/public/{id}` if public) and the room is wiped. A sheet that no longer matches is never shown
    (`failed`). `/wipe` ends it at any time and destroys an unreleased sheet; if the room cannot be destroyed it says so.
 - **Caps per pair of groups**, checked under a lock at approval and at every run: `AGORA_SCORE_MAX_RUNS_PER_PAIR` (3)
   sheets and `AGORA_SCORE_MAX_ATTEMPTS_PER_PAIR` (10) runs. A failed run still says *how* it failed, so it counts; it
   answers 409 and is saved.
+- Approvals and runs of one pair take turns (`locking.lock_pair`, taken before any row lock). While a run works, other
+  changes to that proposal answer 409 after 5 seconds.
+- If the admin who agreed first has left (or cannot be in contact with the second), another admin of that group stands
+  in when the room opens; not for a priced score, which is a deal with that person.
+- A new file list drops files that were listed but never uploaded; uploaded ones stay until replaced under the same name.
 - Signing, wiping or running out of time directly on Neutral Ground keeps Score in step (event handlers).
 
 ## Routes (`/v1/score`)

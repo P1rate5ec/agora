@@ -4,6 +4,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
+from agora.core.errors import Conflict
 from agora.core.ids import utcnow
 
 from . import store
@@ -18,7 +19,10 @@ def expire_due(db: Session) -> int:
         .order_by(AnalysisPackage.id).limit(500)).scalars().all()
     n = 0
     for pid in ids:
-        p = lock(db, pid)
+        try:
+            p = lock(db, pid)
+        except Conflict:  # a run is going on; the next pass takes it
+            continue
         if is_overdue(p):
             end(db, p, "expired", "system")
             n += 1
@@ -39,7 +43,7 @@ def sweep_code(db: Session) -> int:
 
 def _close(db: Session, *where: object) -> None:
     for pid in db.execute(select(AnalysisPackage.id).where(AnalysisPackage.status.in_(OPEN), *where)).scalars().all():  # type: ignore[arg-type]
-        end(db, lock(db, pid), "closed", "system")
+        end(db, lock(db, pid, wait=True), "closed", "system")
 
 
 def close_for_requester(db: Session, user_id: str) -> None:

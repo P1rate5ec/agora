@@ -7,7 +7,7 @@ import { Async } from "@/components/ui";
 import { ActionError, Deadline, Fingerprint, Steps, Turn, useAction } from "@/components/trustchecks/parts";
 import { FileStep } from "./FileStep";
 import { CopyPublicLink, Measured, SheetTable } from "./Sheet";
-import { groupId, nameOf, otherSide, OVER } from "./words";
+import { groupId, nameOf, otherSide, overText } from "./words";
 
 type Props = { p: ScoreProposal; onChange: (p: ScoreProposal) => void };
 const STEP: Record<string, number> = { proposed: 0, open: 1, scored: 3 };
@@ -24,13 +24,13 @@ export function ScoreDetail({ p, onChange }: Props) {
       {p.status === "open" && <Files p={p} onChange={onChange} side={side} />}
       {p.status === "scored" && <Sign p={p} onChange={onChange} side={side} />}
       {p.released && p.sheet && <Signed p={p} onChange={onChange} />}
-      {OVER[p.status] && <Turn yours={false} title="This score is over"><p>{OVER[p.status]}</p></Turn>}
+      {overText(p) && <Turn yours={false} title="This score is over"><p>{overText(p)}</p></Turn>}
       {!p.released && (
         <section className="card stack">
           <h2 className="kit-card-title">What was agreed</h2>
           <p><strong>{nameOf(p, "model")}</strong> brings the model, <strong>{nameOf(p, "data")}</strong> brings the data.</p>
           <Measured metrics={p.metrics} />
-          {p.status !== "scored" && <SheetTable fields={p.schema.fields} sheet={null} />}
+          <SheetTable fields={p.schema.fields} sheet={null} />
           <p className="small muted">All these numbers together can carry at most {p.max_bits} bits of information, about {Math.max(1, Math.ceil(p.max_bits / 8))} letters&apos; worth, even if a program tried to hide something in them. Once signed, {p.visibility === "public" ? "anyone with the link can see them." : "only the two groups see them."}</p>
           {p.price_minor > 0 && <p>Price: {new Intl.NumberFormat("en", { style: "currency", currency: p.currency }).format(p.price_minor / 100)}, paid by the model&apos;s side to the admin who approved for the data&apos;s group, as a person.</p>}
         </section>
@@ -40,7 +40,7 @@ export function ScoreDetail({ p, onChange }: Props) {
           <Deadline at={p.expires_at} />
           <ActionError error={error} />
           {p.can_act && <div><ConfirmButton label={stop} question="End it for both groups? No numbers come out and the files are erased." yesLabel="Yes, end it" disabled={busy}
-            onConfirm={async () => { await act(async () => onChange(await score.reject(p.id)), "Ended"); }} /></div>}
+            onConfirm={async () => { await act(async () => onChange(await (p.status === "proposed" ? score.reject(p.id) : score.wipe(p.id))), "Ended"); }} /></div>}
         </div>
       )}
     </div>
@@ -101,14 +101,13 @@ function Sign({ p, onChange, side }: Props & { side: ScoreSide }) {
   const { busy, error, act } = useAction();
   const other = nameOf(p, otherSide(side));
   const signed = p.signed_by_groups.includes(groupId(p, side));
-  if (!p.sheet || !p.sheet_sha256) return <Turn yours={false} title="The admins are reading the numbers"><p>You see them once both groups have signed.</p></Turn>;
+  if (!p.can_act || !p.sheet_sha256) return <Turn yours={false} title="The numbers are waiting for both signatures"><p>An admin of each group signs. You see the numbers once both have signed.</p></Turn>;
   return (
-    <Turn yours={p.your_turn} title={signed ? `You signed. Waiting for ${other}` : "Your turn: read the numbers and sign"}>
-      <SheetTable fields={p.schema.fields} sheet={p.sheet} />
-      <p>{signed ? "The numbers count once both groups have signed." : `Signing says: these are the numbers, and they may be ${p.visibility === "public" ? "public" : "shared with both groups"}. You cannot take it back.`}</p>
+    <Turn yours={p.your_turn} title={signed ? `You signed. Waiting for ${other}` : "Your turn: sign to open the numbers"}>
+      <p>{signed ? "The numbers open for both groups as soon as they sign too." : `The program ran and gave only the agreed numbers, inside their limits. Nobody has seen them yet: they open for both groups at the same moment, once both have signed, so neither side can look first and then say no. After that ${p.visibility === "public" ? "anyone with the link" : "both groups"} can see them.`}</p>
       <Fingerprint value={p.sheet_sha256} label="Fingerprint of this sheet" />
       <ActionError error={error} />
-      {!signed && p.can_act && <div className="row"><ConfirmButton className="btn-primary" danger={false} label={busy ? "Signing…" : "Sign for our group"} question="Sign exactly these numbers? You cannot take it back." yesLabel="Yes, sign" disabled={busy}
+      {!signed && <div className="row"><ConfirmButton className="btn-primary" danger={false} label={busy ? "Signing…" : "Sign for our group"} question="Sign without seeing the numbers? You cannot take it back." yesLabel="Yes, sign" disabled={busy}
         onConfirm={async () => { await act(async () => onChange(await score.sign(p.id, p.sheet_sha256!)), "Signed"); }} /></div>}
     </Turn>
   );

@@ -58,7 +58,7 @@ export function ScoreNew({ info, linked }: { info: ScoreInfo; linked: Party | nu
           <ol className="small muted" style={{ margin: 0, paddingLeft: 20 }}>
             <li>Both groups agree on which numbers may come out.</li>
             <li>One adds the model and its scoring program, the other adds the data. Neither sees the other&apos;s files.</li>
-            <li>The program runs in a closed room. Both groups read the numbers and sign before they count.</li>
+            <li>The program runs in a closed room. Both groups sign, and then the numbers open for both at once.</li>
           </ol>
           <div className="field"><span className="small" aria-hidden>What does your group bring?</span><SegmentedControl label="What does your group bring?" value={side} onChange={(v) => setSide(v as ScoreSide)} options={[{ value: "model", label: "The model" }, { value: "data", label: "The data" }]} /></div>
           <div className="field"><label htmlFor="sc-own">Your group</label><MySide id="sc-own" mine={all} value={own} onChange={setOwn} />

@@ -22,7 +22,7 @@ def role_of(db: Session, p: AnalysisPackage, user_id: str) -> str:
         return "requester"
     if membership(db, p.owner_group_id, user_id) is not None:
         return "owner"
-    raise NotFound("package not found")
+    raise NotFound("this request was not found")
 
 
 def results_of(db: Session, p: AnalysisPackage) -> list[AnalysisResult]:

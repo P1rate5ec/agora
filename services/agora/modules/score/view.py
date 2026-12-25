@@ -48,11 +48,32 @@ def _export(db: Session, p: ScoreProposal) -> dict:
     return next((e for e in exports if e["export_id"] == p.export_id), {})
 
 
-def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | None = None) -> dict:
+class Roles:
+    """What one viewer is in each group, asked once per group however many proposals are listed."""
+
+    def __init__(self, db: Session, user_id: str | None) -> None:
+        self.db, self.user_id = db, user_id
+        self._member: dict[str, bool] = {}
+        self._admin: dict[str, bool] = {}
+
+    def member(self, gid: str) -> bool:
+        if gid not in self._member:
+            self._member[gid] = bool(self.user_id) and is_member(self.db, gid, self.user_id or "")
+        return self._member[gid]
+
+    def admin(self, gid: str) -> bool:
+        if gid not in self._admin:
+            self._admin[gid] = bool(self.user_id) and self.user_id in admins(self.db, gid)
+        return self._admin[gid]
+
+
+def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | None = None,
+            roles: Roles | None = None) -> dict:
     names = names or Names(db, [p])
     ids = {s: group_of(p, s) for s in SIDES}
-    your_side = next((s for s in SIDES if user_id and is_member(db, ids[s], user_id)), None)
-    acting = [s for s in SIDES if user_id in admins(db, ids[s])] if user_id else []
+    roles = roles or Roles(db, user_id)
+    your_side = next((s for s in SIDES if roles.member(ids[s])), None)
+    acting = [s for s in SIDES if roles.admin(ids[s])]
     can_act = len(acting) == 1
     export = _export(db, p)
     signed = set(export.get("signed_by_groups", []))
@@ -64,7 +85,7 @@ def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | N
         waiting = [s for s in SIDES if not ready[s]] or list(SIDES)  # all files in: either side may start the run
     elif p.status == "scored":
         waiting = [s for s in SIDES if ids[s] not in signed]
-    show = released(p) or (p.status == "scored" and bool(acting))
+    show = released(p)  # the numbers open for both groups at once, after both signed; until then only the hash
     mine = acting[0] if can_act else None
     return {
         "id": p.id, "title": p.title, "model_group_id": p.model_group_id, "data_group_id": p.data_group_id,
@@ -73,7 +94,7 @@ def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | N
         "visibility": p.visibility, "status": p.status, "approved_by_groups": sorted(p.approvals or {}),
         "session_id": p.session_id, "ready": ready, "all_ready": all(ready.values()),
         "my_files": (p.files or {}).get(ids[your_side], []) if your_side else [],
-        "sheet": p.sheet if show else None, "sheet_sha256": p.sheet_sha256 if show else None,
+        "sheet": p.sheet if show else None, "sheet_sha256": p.sheet_sha256 if show or (p.status == "scored" and acting) else None,
         "signed_by_groups": sorted(signed), "seal_id": export.get("seal_id") if released(p) else None,
         "released_at": export.get("released_at") if released(p) else None, "released": released(p),
         "attempts": p.attempts or 0, "price_minor": p.price_minor, "currency": p.currency, "deal_id": p.deal_id,
@@ -95,7 +116,8 @@ def list_for(db: Session, user_id: str) -> list[dict]:
                       .order_by(ScoreProposal.created_at.desc(), ScoreProposal.id).limit(LIST_LIMIT)).scalars().all()
     rows = [p for p in rows if any(g in gids and shown_to(p, g) for g in (p.model_group_id, p.data_group_id))]
     names = Names(db, rows)
-    return [to_dict(db, p, user_id, names) for p in rows]
+    roles = Roles(db, user_id)
+    return [to_dict(db, p, user_id, names, roles) for p in rows]
 
 
 def public_dict(p: ScoreProposal) -> dict:

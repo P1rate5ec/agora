@@ -52,7 +52,7 @@ class SecretIn(BaseModel):
 def _view(db: Session, s: RefereeSession, user_id: str) -> dict:
     side = service.viewing_side(db, s, user_id)
     if side is None:
-        raise NotFound("session not found")
+        raise NotFound("this check was not found")
     return service.to_dict(db, s, side, user_id)
 
 
@@ -112,5 +112,5 @@ def audit(session_id: str, db: DB, me: Me) -> list[dict]:
     s = service.get_session(db, session_id)
     side = service.viewing_side(db, s, me.user_id)
     if side is None:
-        raise NotFound("session not found")
+        raise NotFound("this check was not found")
     return service.audit_view(db, s, side, me.user_id)

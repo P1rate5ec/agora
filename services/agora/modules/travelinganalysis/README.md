@@ -7,7 +7,8 @@ a small results table comes back after they approve it. Cheap first version per 
 
 ## Flow
 1. The owner group's admins keep **datasets** (`datasets.py`): title, description, files, and whether people outside may see
-   that it exists (`listed`). Outsiders see title and description only.
+   that it exists (`listed`). Outsiders see title and description only (and a
+   private group stays unnamed). Admins still see and can delete the data of an archived group.
 2. A person outside the group picks a listed dataset and submits `code_sha256` + manifest `{language, entrypoint,
    allow_free_text, output_schema: {columns: [{name, type: int|float|count|category|bool|text, values?}], max_rows,
    max_bytes}}`. Numeric columns require a `count` column. Only languages this server really runs are accepted.
@@ -21,6 +22,7 @@ a small results table comes back after they approve it. Cheap first version per 
    hidden, and a row that is the exact total of the others as well. Floats keep 6 significant digits.
 6. An owner admin releases the exact table (sealed) or rejects it. At most `AGORA_TA_MAX_RELEASES` (5) released tables per
    requester and dataset in 90 days: many slightly different tables can be subtracted from each other.
+While a run works, other changes to that package answer 409 after 5 seconds.
 Every step has `AGORA_TA_STEP_DAYS` (30). `/withdraw` ends it for the requester or the owner. However it ends (also: account
 deleted or banned, group archived) the stored code and unreleased rows are deleted; `travelinganalysis.sweep_code` retries.
 
@@ -37,7 +39,7 @@ machine: the same Docker host, a separate locked container per run.
 - Run: `neutralground.api.sealed_job` with the archive at `/in/a/package.tar.gz` and the data at `/in/b` (both
   read-only), `--network none`, read-only root, non-root, cap-drop ALL, CPU/memory/pids limits, wall-clock timeout
   (`AGORA_TA_TIMEOUT_S`, default 1800). `ground_job.py` unpacks the archive into tmpfs (refusing absolute paths, `..`,
-  links and devices), runs `python -I <entrypoint> /in/b`, takes its **stdout** (a JSON object
+  links and devices), runs the entrypoint with `/in/b` as its argument (isolated Python; it may import the files next to it), takes its **stdout** (a JSON object
   `{"columns": [...], "rows": [[...]]}`, capped) as the result, discards stderr, and writes only `/out/result.json`.
   The ground is destroyed after the run. Evidence recorded on the result: image, limits, exit status, duration,
   verified code hash, data file count and digest (never data).

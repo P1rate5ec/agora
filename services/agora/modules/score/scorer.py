@@ -66,13 +66,13 @@ class GroundScorer:
                              self.timeout_s + 30)
         outs = run["outputs"]
         if run["status"] != "succeeded":
-            reason = {3: "the sheet did not match the agreed schema", 4: "the scoring entrypoint failed"}.get(
+            reason = {3: "the program did not print exactly the agreed numbers inside their limits", 4: "the program stopped with an error or took too long"}.get(
                 run["exit_code"], f"run {run['status']}")
-            raise SheetRejected(f"score sheet rejected: {reason}")
+            raise SheetRejected(f"no numbers came out: {reason}")
         if [o["name"] for o in outs] != ["sheet.json"]:
-            raise SheetRejected("score sheet rejected: the run must produce exactly sheet.json")
+            raise SheetRejected("no numbers came out: the run left something other than the sheet")
         if int(outs[0].get("size") or 0) > MAX_BYTES:
-            raise SheetRejected("score sheet rejected: too large")
+            raise SheetRejected("no numbers came out: the sheet is too large")
         return {"run_id": run["run_id"], "export_id": outs[0]["export_id"], "sha256": outs[0]["sha256"]}
 
 

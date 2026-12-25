@@ -15,6 +15,10 @@ export const OVER: Partial<Record<ScoreStatus, string>> = {
   failed: "It could not go on. No numbers were released and the files were erased.",
 };
 
+/** A score that was stopped after the files came in is `wiped` like a signed one, but nothing was released. */
+export const overText = (p: ScoreProposal) => (p.status === "wiped" && !p.released ? OVER.cancelled : OVER[p.status]);
+export const statusText = (p: ScoreProposal) => (p.status === "wiped" && !p.released ? "Stopped, files erased" : STATUS[p.status]);
+
 /** "false_alarms" reads as "False alarms". */
 export const label = (name: string) => { const s = name.replaceAll("_", " "); return s.charAt(0).toUpperCase() + s.slice(1); };
 /** What somebody typed as a number's name, as the name the program has to print. */

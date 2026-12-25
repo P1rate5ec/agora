@@ -57,7 +57,7 @@ def require_human_user(db: Session, user_id: str) -> None:
 def get_session(db: Session, session_id: str) -> RefereeSession:
     s = db.get(RefereeSession, session_id)
     if s is None:
-        raise NotFound("session not found")
+        raise NotFound("this check was not found")
     if s.status in OPEN and is_overdue(s):
         locked = lock(db, session_id)
         if locked is not None and locked.status in OPEN and is_overdue(locked):
@@ -70,7 +70,7 @@ def _open_session(db: Session, session_id: str, user_id: str) -> tuple[RefereeSe
     require_human_user(db, user_id)
     s = lock(db, session_id)
     if s is None:
-        raise NotFound("session not found")
+        raise NotFound("this check was not found")
     side = acting_side(db, s, user_id)
     if s.status in OPEN and is_overdue(s):
         raise Conflict("this check ran out of time")
@@ -109,7 +109,7 @@ def _check_cooldown(db: Session, proposer_id: str, a_id: str, b_id: str) -> None
     if db.execute(select(RefereeSession.id).where(
             RefereeSession.status == "done", RefereeSession.origin == "direct", RefereeSession.ran_at >= since,
             _pairs(ours, b_id)).limit(1)).first():
-        raise _too_many("cool-down: this pair already ran a referee check recently")
+        raise _too_many(f"these two sides had a check in the last {cooldown_days()} days; wait before asking again")
 
 
 # ---- lifecycle ------------------------------------------------------------------------------------------
@@ -337,7 +337,7 @@ def cancel(db: Session, session_id: str, user_id: str) -> RefereeSession:
     require_human_user(db, user_id)
     s = lock(db, session_id)
     if s is None:
-        raise NotFound("session not found")
+        raise NotFound("this check was not found")
     acting_side(db, s, user_id)
     if s.status not in OPEN:
         raise Conflict(f"session is {s.status}")

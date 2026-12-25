@@ -33,7 +33,7 @@ export function PackageDetail({ p, onChange }: Props) {
       {OVER[p.status] && <Turn yours={false} title="This request is over"><p>{OVER[p.status]}</p></Turn>}
       {p.review_note && <section className="card stack"><h2 className="kit-card-title">Note from {groupName(p)}</h2><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{p.review_note}</p></section>}
       <About p={p} />
-      {p.next_step && p.next_step !== "upload" && <CodeViewer p={p} />}
+      {p.can_act && p.next_step && p.next_step !== "upload" && <CodeViewer p={p} />}
       {p.next_step && (
         <div className="stack">
           <Deadline at={p.expires_at} />
