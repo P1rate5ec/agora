@@ -81,10 +81,13 @@ def test_a_message_that_arrives_after_the_last_look_is_unread(client, world, db,
     client.post(f"{V}/conversations/{cid}/messages", json={"body": "One"}, headers=auth(clean))
     client.get(f"{V}/conversations/{cid}", headers=auth(world["req"]))  # looked while it was on its way
     _back(db, conversations.EarMessage, minutes=40)
-    c = db.query(Conversation).one()
-    c.requester_read_at = datetime.now(UTC) - timedelta(minutes=30)
-    db.commit()
-    assert client.get(f"{V}/conversations", headers=auth(world["req"])).json()[0]["unread"] is True
+    msg = db.query(conversations.EarMessage).one()
+    arrived = timing.shown_at(msg.created_at, msg.id)  # on a quarter hour: how long after sending depends on the clock
+    assert arrived < datetime.now(UTC)
+    for looked, unread in ((arrived - timedelta(seconds=1), True), (arrived + timedelta(seconds=1), False)):
+        db.query(Conversation).one().requester_read_at = looked
+        db.commit()
+        assert client.get(f"{V}/conversations", headers=auth(world["req"])).json()[0]["unread"] is unread
 
 
 def test_shown_at_is_stable_and_falls_on_a_quarter_hour():
