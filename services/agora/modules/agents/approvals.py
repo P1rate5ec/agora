@@ -22,12 +22,15 @@ from agora.core import groups as core_groups
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
+from agora.core.release_gate import FeatureUnavailable
 
 from . import runtime as rt
+from .approval_view import listing, public_view
 from .gateway import require_not_paused
 from .models import APPROVAL_POLICY_VERSION, Agent, Approval
 
 log = logging.getLogger("agora.agents")
+__all__ = ["approve", "cancel_pending", "consume", "execute", "listing", "public_view", "reject"]
 
 TARGET_KEY = {"post": "group_id", "intro_note": "target_user_id", "connect_request": "target_user_id",
               "accept_request": "request_id"}
@@ -72,6 +75,7 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
     payload = dict(appr.payload or {})
     if edited_text is not None:
         payload["text"] = edited_text
+    check_length(appr.action, str(payload.get("text") or ""))
     screen_text(str(payload.get("text") or ""))  # audit N9: the approved (possibly edited) text is what goes out
     now = utcnow()
     target = target_of(appr.action, payload)
@@ -86,6 +90,17 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
     if res.rowcount != 1:
         raise Conflict("approval expired" if appr.status == "pending" else "already decided")
     return appr
+
+
+MAX_NOTE = 1000
+
+
+def check_length(action: str, text: str) -> None:
+    """An emptied post or an over-long note is a plain 400 now, not a failure half-way through sending."""
+    if action == "post" and not text.strip():
+        raise BadRequest("the post is empty")
+    if action in ("intro_note", "connect_request") and len(text) > MAX_NOTE:
+        raise BadRequest(f"a note can be at most {MAX_NOTE} characters")
 
 
 def screen_text(text: str) -> None:
@@ -111,6 +126,13 @@ def reject(db: Session, owner_id: str, approval_id: str) -> Approval:
     if res.rowcount != 1:
         raise Conflict("already decided")
     return appr
+
+
+def cancel_pending(db: Session, owner_id: str, agent_ids: list[str]) -> int:
+    """The member switched AI off or removed the agent: its waiting drafts are not kept for later."""
+    return db.execute(update(Approval).where(Approval.owner_id == owner_id, Approval.agent_id.in_(agent_ids),
+                                             Approval.status == "pending")
+                      .values(status="rejected", decided_at=utcnow()).execution_options(synchronize_session=False)).rowcount or 0
 
 
 def consume(db: Session, owner_id: str, approval_id: str) -> Approval:
@@ -140,7 +162,10 @@ def _external_agent_granted(db: Session, agent_id: str, group_id: str) -> bool:
         from agora.modules.byoagent.api import agent_has_group_grant  # type: ignore[attr-defined]
     except (ImportError, AttributeError):
         return True
-    return bool(agent_has_group_grant(db, agent_id, group_id))
+    try:
+        return bool(agent_has_group_grant(db, agent_id, group_id))
+    except FeatureUnavailable:
+        return False
 
 
 def _external_agent_active(db: Session, agent_id: str, owner_id: str) -> bool:
@@ -150,7 +175,10 @@ def _external_agent_active(db: Session, agent_id: str, owner_id: str) -> bool:
         from agora.modules.byoagent.api import agent_is_active  # type: ignore[attr-defined]
     except (ImportError, AttributeError):
         return False
-    return bool(agent_is_active(db, agent_id, owner_id))
+    try:
+        return bool(agent_is_active(db, agent_id, owner_id))
+    except FeatureUnavailable:  # outside agents are switched off: nothing runs in their name
+        return False
 
 
 def reauthorize(db: Session, appr: Approval) -> None:
