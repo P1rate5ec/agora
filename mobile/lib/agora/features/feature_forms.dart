@@ -170,7 +170,7 @@ class Field extends StatelessWidget {
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 12), child: TextField(
     controller: controller, maxLength: maxLength, minLines: lines, maxLines: lines == 1 ? 1 : lines + 8,
     onChanged: onChanged, keyboardType: keyboard ?? (lines > 1 ? TextInputType.multiline : null),
-    decoration: InputDecoration(labelText: label, hintText: hint, helperText: helper,
+    decoration: InputDecoration(labelText: label, hintText: hint, helperText: helper, alignLabelWithHint: lines > 1,
       helperMaxLines: 6, counterText: lines == 1 ? '' : null)));
 }
 

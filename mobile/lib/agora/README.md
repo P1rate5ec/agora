@@ -3,7 +3,7 @@
 One Flutter app for iPhone and Android: Zulip's Flutter app (forked, see `../../UPSTREAM.md`) plus Agora screens.
 All Agora code lives here and in `test/agora/`; upstream files are touched only as listed in `UPSTREAM.md`.
 
-Status (2026-12-23): compiles, `flutter analyze` clean, all tests in `test/agora` pass
+Status (2026-12-25): compiles, `flutter analyze` clean, all tests in `test/agora` pass
 (Flutter `main` at the commit pinned in `pubspec.yaml`). Never run on a device or simulator, and never pointed
 at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
@@ -25,7 +25,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
 | `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
-| `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `features_hub.dart` (Tools screen: Collision card, Over My Shoulder, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
+| `features/` | `features_client.dart` (overmyshoulder, matching/collision, assists, vault, and the way to the six clients below), `features_hub.dart` (Tools screen, Collision card, Over My Shoulder, AssistsBadge), one `*_api.dart` and its screens for each larger tool (see "The larger tools"), `feature_parts.dart` and `feature_forms.dart` (paged list, panels, tags, form pages they share), `vault_screen.dart` |
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
@@ -73,10 +73,8 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   `GET /groups/{id}/members`, `PUT /groups/{id}/ai-policy`; `GET /bots/groups/{id}`; `POST /agents/groups/{id}/ask`
   (summarise = text `summarize`), `GET|PUT /agents/settings`; `GET /moderation/policy`, `GET /moderation/blocks`;
   `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`,
-  `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `secondopinion`: `POST /escalations`, `GET /inbox`;
-  `missingpiece`: `GET /inbox`, `POST /requests/{id}/respond`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
-  `assists`: `GET /user/{id}`; `frontdesk`: `GET /desks/mine`, `GET /desks/{id}/questions`, `POST /desks/{id}/questions/{qid}/answer`;
-  `coldread`: `GET /invitations`, `POST /reads/{id}/open|answer`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
+  `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
+  `assists`: `GET /user/{id}`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
 
 ## Added 2026-12-19 (launch core the phone lacked)
 
@@ -158,7 +156,7 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
-- Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
+- Second Opinion: free questions only, nothing about a price is sent; Over My Shoulder rating/recording consent not on mobile.
 - Workspaces and payments: view-only notice only (purchases on the web by design).
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
@@ -179,6 +177,24 @@ before anything is shown (including the previous owner's vault seed); with no ma
 from a version before the marker) the member is recorded as owner and nothing is wiped. A seed under the old
 unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
 same member came back; a different member is signed out at once and the pending replacement is dropped.
+
+## The larger tools (2026-12-25)
+Each is hidden until `GET /v1/features` lists its module. The routes are in the client file, matched to the module's router.
+
+| Tool | Files (`features/`) | On the phone | Website only (said on the screen) |
+|---|---|---|---|
+| Missing Piece | `missing_piece*.dart` | post, my requests with helpers (connect, add to a group, close with who helped), inbox, open board, ping settings, team invites | sharing calls and starting teams, replications |
+| Second Opinion | `second_opinion*.dart` | ask, follow, accept/refuse/helpful/cancel/report, take and answer, expert profile | |
+| Front Desk | `front_desk*.dart` | open a desk, invitations, queue (drafts, approve, answer, publish, set aside), away mode, what I asked | notes, AI settings, helpers, closing a desk; asking on a public page |
+| Cold Read | `cold_read*.dart` | invitations, the 60 seconds, results, handing in, volunteering | |
+| Paper Rooms | `paper_room*.dart`, `paper_clubs.dart` | open, join, leave, summary, audience; clubs with meetings, votes, suggestions | starting a club and its settings, reading map, translation |
+| Who Has This Data | `data_finder*.dart` | search, ask, my requests, a group's decisions | listing datasets, deals |
+
+- Cold Read: the time left always comes from the server (`GET /reads/{id}` after a restart or on return to the app), the
+  text is dropped at zero, covered while the app is not in front, and never stored. Half-written answers are kept in the
+  secure store for a day (`ColdReadDrafts`).
+- Notifications of these tools open the item itself (`links.dart`, `_toolLink`); while the module is off they say so.
+- `WebNote` shows a link only when the build has `AGORA_WEB_URL`.
 
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second

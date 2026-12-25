@@ -75,6 +75,7 @@ class PaperRoomScreen extends StatelessWidget {
             child: Text('${l.kind == 'code' ? 'Code' : 'Data'}: ${_host(l.url)}')),
         ]),
         if (p.abstract.isNotEmpty) ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('Abstract'),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
           initiallyExpanded: p.abstract.length < 900, children: [ReadText(p.abstract)]),
       ]),
       _Summary(room: r, reload: reload),
