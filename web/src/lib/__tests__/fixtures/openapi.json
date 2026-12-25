@@ -1209,6 +1209,30 @@
       "maxItems": 200,
       "title": "Claims",
       "type": "array"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      }
     },
     "required": [
@@ -1929,23 +1953,6 @@
      "administrator"
     ],
     "title": "Declaration",
-    "type": "object"
-   },
-   "DeclineIn": {
-    "properties": {
-     "note": {
-      "default": "",
-      "maxLength": 300,
-      "title": "Note",
-      "type": "string"
-     },
-     "share_note": {
-      "default": false,
-      "title": "Share Note",
-      "type": "boolean"
-     }
-    },
-    "title": "DeclineIn",
     "type": "object"
    },
    "DecoyIn": {
@@ -7092,26 +7099,6 @@
     "title": "VerifiedImportIn",
     "type": "object"
    },
-   "VersionIn": {
-    "properties": {
-     "content": {
-      "maxLength": 5000000,
-      "title": "Content",
-      "type": "string"
-     },
-     "note": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Note",
-      "type": "string"
-     }
-    },
-    "required": [
-     "content"
-    ],
-    "title": "VersionIn",
-    "type": "object"
-   },
    "VetIn": {
     "properties": {
      "approve": {
@@ -8700,7 +8687,7 @@
    "agora__modules__folklore__router__VoteIn": {
     "properties": {
      "vote": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Vote",
       "type": "string"
      }
@@ -10215,6 +10202,32 @@
      "key_b64"
     ],
     "title": "DepositIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__VersionIn": {
+    "properties": {
+     "version": {
+      "maxLength": 64,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "agora__modules__manyhands__router__JoinIn": {
@@ -11862,6 +11875,26 @@
     "title": "ReviewIn",
     "type": "object"
    },
+   "agora__modules__publishing__router__VersionIn": {
+    "properties": {
+     "content": {
+      "maxLength": 5000000,
+      "title": "Content",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "title": "VersionIn",
+    "type": "object"
+   },
    "agora__modules__questions__community_routes__BanIn": {
     "properties": {
      "kind": {
@@ -12283,6 +12316,23 @@
     "title": "DecideIn",
     "type": "object"
    },
+   "agora__modules__requests__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     },
+     "share_note": {
+      "default": false,
+      "title": "Share Note",
+      "type": "boolean"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
    "agora__modules__requests__router__RateIn": {
     "properties": {
      "good_fit": {
@@ -12332,6 +12382,19 @@
      "to_user_id"
     ],
     "title": "RequestIn",
+    "type": "object"
+   },
+   "agora__modules__rosetta__router__ConsentIn": {
+    "properties": {
+     "search": {
+      "title": "Search",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "search"
+    ],
+    "title": "ConsentIn",
     "type": "object"
    },
    "agora__modules__rosetta__router__FeedbackIn": {
@@ -32430,6 +32493,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 64,
        "title": "Scope Kind",
        "type": "string"
       }
@@ -32440,8 +32504,32 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Scope Name",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -32661,6 +32749,58 @@
      }
     },
     "summary": "Vote",
+    "tags": [
+     "folklore"
+    ]
+   }
+  },
+  "/v1/folklore/scopes": {
+   "get": {
+    "description": "What the member can write about (their verified topics, fields and badges), and the rules of the bar.",
+    "operationId": "scopes_v1_folklore_scopes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Scopes V1 Folklore Scopes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Scopes",
     "tags": [
      "folklore"
     ]
@@ -48299,10 +48439,18 @@
      {
       "in": "query",
       "name": "group_id",
-      "required": true,
+      "required": false,
       "schema": {
-       "title": "Group Id",
-       "type": "string"
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
       }
      },
      {
@@ -48404,6 +48552,60 @@
    }
   },
   "/v1/makingof/stories/{story_id}": {
+   "delete": {
+    "operationId": "delete_story_v1_makingof_stories__story_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Story",
+    "tags": [
+     "makingof"
+    ]
+   },
    "get": {
     "operationId": "get_story_v1_makingof_stories__story_id__get",
     "parameters": [
@@ -48489,6 +48691,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -48581,6 +48793,72 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/decline": {
+   "post": {
+    "operationId": "decline_v1_makingof_stories__story_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__DeclineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/keep-private": {
    "post": {
     "operationId": "keep_private_v1_makingof_stories__story_id__keep_private_post",
@@ -48667,6 +48945,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -48749,6 +49037,62 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/reopen": {
+   "post": {
+    "operationId": "reopen_v1_makingof_stories__story_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/timeline": {
    "get": {
     "description": "Plain timeline export (the cheap first version): evidence only, no narrative.",
@@ -48801,6 +49145,62 @@
      }
     },
     "summary": "Export Timeline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
+  "/v1/makingof/stories/{story_id}/unpublish": {
+   "post": {
+    "operationId": "unpublish_v1_makingof_stories__story_id__unpublish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unpublish",
     "tags": [
      "makingof"
     ]
@@ -66666,7 +67066,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -66732,7 +67132,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -72127,7 +72527,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/DeclineIn"
+          "$ref": "#/components/schemas/agora__modules__requests__router__DeclineIn"
          },
          {
           "type": "null"
@@ -72228,6 +72628,68 @@
     ]
    }
   },
+  "/v1/rosetta/consent": {
+   "put": {
+    "description": "Agree (or withdraw agreement) to send research queries to the outside literature search.",
+    "operationId": "consent_v1_rosetta_consent_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__rosetta__router__ConsentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Consent V1 Rosetta Consent Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Consent",
+    "tags": [
+     "rosetta"
+    ]
+   }
+  },
   "/v1/rosetta/feedback": {
    "post": {
     "operationId": "feedback_v1_rosetta_feedback_post",
@@ -72290,8 +72752,57 @@
    }
   },
   "/v1/rosetta/report": {
+   "delete": {
+    "operationId": "delete_report_v1_rosetta_report_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Report V1 Rosetta Report Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Report",
+    "tags": [
+     "rosetta"
+    ]
+   },
    "get": {
-    "description": "Own report. Generated (an LLM reads the member's profile) only for members who opted in to AI features\n(privacy default: no content used for AI unless opted in); otherwise an empty report says how to opt in.\nA stale report is refreshed only when the last run is old enough; otherwise it is returned marked stale.",
+    "description": "Own report and its state. Written on first read, or refreshed when stale, only for members who opted in to AI\nfeatures AND agreed to the outside literature search; otherwise the answer says what is missing.",
     "operationId": "get_report_v1_rosetta_report_get",
     "parameters": [
      {

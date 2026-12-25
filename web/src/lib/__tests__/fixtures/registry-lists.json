@@ -859,37 +859,6 @@
   ]
  },
  {
-  "section": "folklore / Entries",
-  "list": "/folklore/entries",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "scope_kind",
-   "scope_name",
-   "confirmations"
-  ]
- },
- {
-  "section": "folklore / My statements",
-  "list": "/folklore/statements/mine",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/folklore/statements",
-   "body": {
-    "scope_kind": "field",
-    "scope_name": "example text for the contract check",
-    "text": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "race-radar / Alerts",
   "list": "/raceradar/groups/$group/alerts",
   "titleKeys": [
@@ -1175,29 +1144,6 @@
   ],
   "metaKeys": [
    "status"
-  ]
- },
- {
-  "section": "making-of / Stories",
-  "list": "/makingof/stories?group_id=$group",
-  "titleKeys": [
-   "title",
-   "id"
-  ],
-  "metaKeys": [
-   "status",
-   "group_id"
-  ]
- },
- {
-  "section": "making-of / My opt-ins",
-  "list": "/makingof/optins",
-  "titleKeys": [
-   "item_kind",
-   "id"
-  ],
-  "metaKeys": [
-   "item_id"
   ]
  },
  {

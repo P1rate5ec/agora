@@ -185,11 +185,6 @@ export const MORE: Record<string, Extension> = {
       },
     },
   },
-  rosetta: {
-    sections: [
-      act("Tell us about a suggestion", "Send feedback", "/rosetta/feedback", [req(text("item_key", "Which suggestion", { hint: "The key shown next to it in your report." })), choice("verdict", "It was", ["useful", "not_new", "wrong"], { required: true })]),
-    ],
-  },
   "signed-skills": {
     sections: [
       view("Agora's signing key", "/signedskills/agora-key"),

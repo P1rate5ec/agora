@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { tools } from "@/lib/api/tools";
 import { feed } from "@/lib/api/feed";
 import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { BlindSpotCard, bridgeText } from "../Wave2Cards";
+import { rosetta, type Report } from "@/lib/api/rosetta";
 import HomePage from "@/app/(app)/home/page";
 import { chooseOption } from "@/test/select";
 
@@ -35,12 +35,13 @@ describe("notification links (review 736d350 #14)", () => {
 
 describe("Blind Spot card (review 736d350 #4)", () => {
   it("renders the report's real item shape", async () => {
+    await rosetta.consent(true);
     render(<BlindSpotCard />);
     expect(await screen.findByText(/Tracking cells across frames → Economics: "Optimal transport/)).toBeInTheDocument();
     expect(bridgeText({ problem: "p" })).toEqual({ head: "p", detail: "" });
   });
   it("asks for AI opt-in instead of showing blank bullets", async () => {
-    vi.spyOn(tools, "get").mockResolvedValue({ items: [], needs_ai_opt_in: true });
+    vi.spyOn(rosetta, "report").mockResolvedValue({ items: [], needs_ai_opt_in: true } as unknown as Report);
     render(<BlindSpotCard />);
     expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings/feed#ai-h");
   });

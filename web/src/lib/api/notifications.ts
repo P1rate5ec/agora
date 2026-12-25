@@ -50,7 +50,7 @@ const PLAIN: Record<string, string> = {
 const CUSTOM: Record<string, string> = {
   escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
   requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation",
+  reputation: "/reputation", makingof: "/making-of",
 };
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
@@ -71,6 +71,8 @@ export function notificationLink(n: Notification): string | null {
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "makingof" && str(d.story_id)) return `/making-of/${e(str(d.story_id)!)}`;
+  if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
