@@ -1,7 +1,7 @@
 """humanhand: sealed text, signature, versions and disputes
 
 Revision ID: a7d3e9c1b5f2
-Revises: b8c1e5f7a2d4
+Revises: f7b1c4d9e2a6
 """
 import sqlalchemy as sa
 from alembic import op
@@ -9,7 +9,7 @@ from alembic import op
 import agora.core.db
 
 revision = "a7d3e9c1b5f2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "f7b1c4d9e2a6"
 branch_labels = None
 depends_on = None
 

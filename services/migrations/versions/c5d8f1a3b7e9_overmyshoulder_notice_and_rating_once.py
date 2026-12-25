@@ -1,7 +1,7 @@
 """overmyshoulder: camera notice acknowledgement, helper joined time, one rating per person and session.
 
 Revision ID: c5d8f1a3b7e9
-Revises: b8c1e5f7a2d4
+Revises: e2a7c4d9b1f6
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "c5d8f1a3b7e9"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "e2a7c4d9b1f6"
 branch_labels = None
 depends_on = None
 

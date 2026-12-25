@@ -4,7 +4,7 @@ Skills signed under the earlier format are kept as drafts for their authors to s
 switched on).
 
 Revision ID: c1f7e3a9b5d2
-Revises: b8c1e5f7a2d4
+Revises: d7a4c2e9b613
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c1f7e3a9b5d2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "d7a4c2e9b613"
 branch_labels = None
 depends_on = None
 

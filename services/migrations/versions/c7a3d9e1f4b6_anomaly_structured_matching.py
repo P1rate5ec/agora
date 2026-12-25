@@ -1,7 +1,7 @@
 """anomaly: structured entries (quantity, label, choices, signature), two-step consent on matches. Expand-only.
 
 Revision ID: c7a3d9e1f4b6
-Revises: b8c1e5f7a2d4
+Revises: c4a7d2e9f1b6
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from alembic import op
 import agora.core.db
 
 revision = "c7a3d9e1f4b6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c4a7d2e9f1b6"
 branch_labels = None
 depends_on = None
 

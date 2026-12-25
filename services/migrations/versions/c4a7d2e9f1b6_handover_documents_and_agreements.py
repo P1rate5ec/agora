@@ -1,7 +1,7 @@
 """handover: document versions, filed text, AI consent, board listings, credit agreements
 
 Revision ID: c4a7d2e9f1b6
-Revises: b8c1e5f7a2d4
+Revises: c5d8f1a3b7e9
 Create Date: 2026-12-25
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4a7d2e9f1b6"
-down_revision: str | Sequence[str] | None = "b8c1e5f7a2d4"
+down_revision: str | Sequence[str] | None = "c5d8f1a3b7e9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

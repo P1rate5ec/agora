@@ -1,7 +1,7 @@
 """ftlabs: plan versions, data source status, worker-run training jobs, model-bound results, history
 
 Revision ID: f7b1c4d9e2a6
-Revises: b8c1e5f7a2d4
+Revises: c1f7e3a9b5d2
 Create Date: 2026-12-25 18:00:00
 """
 import sqlalchemy as sa
@@ -10,7 +10,7 @@ from alembic import op
 import agora.core.db
 
 revision = "f7b1c4d9e2a6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c1f7e3a9b5d2"
 branch_labels = None
 depends_on = None
 

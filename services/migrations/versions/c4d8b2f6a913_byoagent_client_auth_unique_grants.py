@@ -4,7 +4,7 @@ Duplicate grants for the same (owner, app) are merged first: the newest usable o
 their agent identities revoked (their tokens stop working because the grant they point to is gone).
 
 Revision ID: c4d8b2f6a913
-Revises: b8c1e5f7a2d4
+Revises: a9d2c4e6f8b1
 Create Date: 2026-12-25 17:30:00
 """
 from datetime import UTC, datetime
@@ -15,7 +15,7 @@ from alembic import op
 import agora.core.db
 
 revision = 'c4d8b2f6a913'
-down_revision = 'b8c1e5f7a2d4'
+down_revision = 'a9d2c4e6f8b1'
 branch_labels = None
 depends_on = None
 

@@ -4,7 +4,7 @@ The feature has never been switched on, so nothing readable is lost: queued item
 devices registered without a proof of their key are marked removed (their owners set up again).
 
 Revision ID: d7a4c2e9b613
-Revises: b8c1e5f7a2d4
+Revises: c7e2a4b91d36
 Create Date: 2026-12-25 17:30:00
 """
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ from alembic import op
 import agora.core.db
 
 revision = "d7a4c2e9b613"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c7e2a4b91d36"
 branch_labels = None
 depends_on = None
 

@@ -1,14 +1,14 @@
 """outsideear: one conversation per question, delayed offers, retention dates, reports, removals
 
 Revision ID: e2a7c4d9b1f6
-Revises: b8c1e5f7a2d4
+Revises: a7d3e9c1b5f2
 Create Date: 2026-12-25 12:00:00
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = 'e2a7c4d9b1f6'
-down_revision = 'b8c1e5f7a2d4'
+down_revision = 'a7d3e9c1b5f2'
 branch_labels = None
 depends_on = None
 

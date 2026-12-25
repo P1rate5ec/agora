@@ -58,11 +58,13 @@ ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
     "agora.modules.agents.handlers:on_ai_policy_changed",  # since when a group allows AI (a consent record, audit N9)
+    "agora.modules.agents.handlers:on_group_created",  # ... from the group's first day
+    "agora.modules.bots.handlers:on_member_left",  # an owner leaving a group takes their bots along
 })
 # Retention jobs that run even when their module is off: what a member was told is deleted after N days is deleted.
 # A name whose module does not define that job (yet) is ignored. Such a job must only delete or expire that module's
 # own rows and must not call another gated module.
-ALWAYS_JOBS = frozenset({"agents.purge_expired", "byoagent.purge_expired", "outsideear.purge_expired",
+ALWAYS_JOBS = frozenset({"agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
                          "securemsg.purge_expired"})
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")

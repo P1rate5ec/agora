@@ -1,7 +1,7 @@
 """bots: delivery outbox and log, members' message sharing, secret rotation overlap, review and stop states. Expand-only.
 
 Revision ID: c7e2a4b91d36
-Revises: b8c1e5f7a2d4
+Revises: c4d8b2f6a913
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c7e2a4b91d36"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c4d8b2f6a913"
 branch_labels = None
 depends_on = None
 

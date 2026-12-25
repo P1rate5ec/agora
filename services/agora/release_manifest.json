@@ -73,7 +73,7 @@
   "securemsg": {"channel": "off", "disposition": "R5 security-reviewed differentiator"},
   "security": {"channel": "core", "disposition": "Core account support"},
   "settleit": {"channel": "off", "disposition": "Later governance experiment"},
-  "signedskills": {"channel": "off", "disposition": "AI/security labs"},
+  "signedskills": {"channel": "off", "disposition": "AI/security labs", "requires": ["agents"]},
   "staffaudit": {"channel": "core", "disposition": "Core security support"},
   "support": {"channel": "core", "disposition": "Core support"},
   "surveys": {"channel": "off", "disposition": "Secondary; paid part gated"},
