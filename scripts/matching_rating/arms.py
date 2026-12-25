@@ -80,11 +80,12 @@ def _boundary(c: Community, connected: dict[str, set[str]], shown: set[str]) -> 
         return c.people[uid].profile() if uid in shown or uid == viewer else None
 
     fakes: dict[str, Any] = {
-        "get_profile": profile, "matchable_profile": profile, "profile_text": text, "public_profile_text": text,
+        "get_profile": profile, "matchable_profile": profile, "public_profile_text": text,
         "hidden_from_matching": lambda db, uid: False, "visible_profile": visible,
         "visible_profiles": lambda db, uids, viewer: {u: visible(db, u, viewer) or {} for u in uids},
         "overlap_profiles": lambda db, uids: {u: c.people[u].profile() for u in uids},
         "works_for": lambda db, uid: [dict(w) for w in c.people[uid].works],
+        "private_works": lambda db, uid: [],
         "own_author_keys": lambda db, uid: set(c.people[uid].keys),
         "reachable_ids": lambda db, uids: set(uids),
         "blocked_ids": lambda db, uid: set(), "is_blocked": lambda db, a, b: False,

@@ -56,9 +56,9 @@ def test_web_and_mobile_use_the_same_stages():
     for lang in ("en", "fr"):
         messages = (ROOT / f"web/src/lib/i18n/{lang}.ts").read_text()
         assert all(f'"ob.career.{s}"' in messages for s in stages.STAGES), lang
-    dart = (ROOT / "mobile/lib/agora/screens/onboarding.dart").read_text()
+    dart = (ROOT / "mobile/lib/agora/career_stages.dart").read_text()
     mobile = re.findall(r"'([a-z]+)':", dart.split("const careerStages", 1)[1].split("};", 1)[0])
-    assert mobile and set(mobile) <= set(stages.STAGES)
+    assert sorted(mobile) == sorted(stages.STAGES)
 
 
 def test_labels():
