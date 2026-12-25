@@ -1,5 +1,6 @@
 // Staff queues of the feature modules. Each belongs to a module that may be switched off (the server then answers 404
 // and GET /v1/features does not list it), so screens ask for a queue only when its module is enabled.
+import type { Lab } from "./ftlabs";
 import { http } from "./http";
 
 const e = encodeURIComponent;
@@ -16,7 +17,6 @@ export interface VerdictModels { models: { id: string; label: string; vendor: st
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
-export interface FtLab { id: string; name: string; field: string; capacity: number; staff: { user_id: string; title: string }[] }
 export type BudgetScope = "owner" | "group" | "system";
 export interface AiBudget { daily_tokens: number; monthly_tokens: number; daily_usd: number; monthly_usd: number }
 export interface BudgetView { budget: AiBudget; used: Record<"day" | "month", { tokens: number; usd: number }> }
@@ -55,9 +55,11 @@ export const staffQueues = {
   operatorTasks: async () => (await http.get<{ tasks: OperatorTask[] }>("/workspaces/admin/operator-tasks")).tasks,
   completeTask: (id: string, r: { status: string; main_ip?: string; instance_ref?: string }) => http.post<unknown>(`/workspaces/admin/operator-tasks/${e(id)}/complete`, r),
   poolGrant: (workspace_id: string, amount_minor: number, reason: string) => http.post<{ ok: boolean }>("/workspaces/pool/grant", { workspace_id, amount_minor, reason }),
-  labs: () => http.get<FtLab[]>("/ftlabs/labs"),
-  createLab: (l: { name: string; field: string; capacity: number }) => http.post<FtLab>("/ftlabs/labs", l),
+  labs: () => http.get<Lab[]>("/ftlabs/labs"),
+  createLab: (l: { name: string; field: string; capacity: number; description: string }) => http.post<Lab>("/ftlabs/labs", l),
+  updateLab: (labId: string, l: { capacity: number; description: string }) => http.patch<Lab>(`/ftlabs/labs/${e(labId)}`, l),
   addLabStaff: (labId: string, user_id: string, title: string) => http.post<unknown>(`/ftlabs/labs/${e(labId)}/staff`, { user_id, title }),
+  removeLabStaff: (labId: string, user_id: string) => http.del<unknown>(`/ftlabs/labs/${e(labId)}/staff/${e(user_id)}`),
   budget: (scope: BudgetScope, id: string) => http.get<BudgetView>(`/agents/budgets/${scope}/${e(id)}`),
   setBudget: (scope: BudgetScope, id: string, b: Partial<AiBudget>) => http.put<AiBudget>(`/agents/budgets/${scope}/${e(id)}`, b),
 };

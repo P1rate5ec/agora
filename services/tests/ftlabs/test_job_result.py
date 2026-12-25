@@ -1,45 +1,32 @@
-"""Stand-in (no torch): a backend that reports a result is stored on the job; the fake backend yields an empty result."""
-from tests.conftest import auth
-from tests.ftlabs.test_flow import SPEC, _setup
+"""What a finished run stores: measured files and whitelisted numbers, and practice runs say that they are practice."""
+import hashlib
+
+from agora.modules.ftlabs.storage import PracticeStore, practice_weights
 
 
-class StubBackend:
-    def submit(self, location, spec):
-        return "stub-1"
-
-    def status(self, ref):
-        return "succeeded"
-
-    def result(self, ref):
-        return {"status": "succeeded", "metrics": {"improved": True}, "weights_sha256": "c" * 64, "secret_extra": "dropped"}
+def test_practice_result_is_complete_and_labelled(w):
+    j = w.trained()
+    r = j["result"]
+    assert j["practice"] and r["metrics"]["practice"] is True and r["metrics"]["improved"]
+    assert [f["name"] for f in r["files"]] == ["adapter_model.safetensors"] and r["files"][0]["sha256"] == r["weights_sha256"]
+    assert set(r) == {"metrics", "weights_sha256", "weights_file", "files"}
 
 
-def _agreed(client, db, make_user):
-    _admin, expert, member, _out, g, lab, exam = _setup(db, make_user, client)
-    staff = auth(expert, "ftlab_staff")
-    eid = client.post(f"/v1/ftlabs/labs/{lab['id']}/engagements", json={"group_id": g.id, "goal": "g", "base_model": "m"},
-                      headers=auth(member)).json()["id"]
-    client.post(f"/v1/ftlabs/engagements/{eid}/scope", json={"acceptance_exam_id": exam["id"], "acceptance_threshold": 0.9},
-                headers=staff)
-    client.post(f"/v1/ftlabs/engagements/{eid}/agree", headers=auth(member))
-    client.post(f"/v1/ftlabs/engagements/{eid}/sources", json={"descriptor": {"name": "t", "kind": "text"},
-                "licence": "own-work", "consent_basis": "ours"}, headers=auth(member))
-    return eid, staff
+def test_practice_file_is_valid_safetensors_and_says_what_it_is():
+    import json
+    import struct
+
+    raw = practice_weights("job")
+    n = struct.unpack("<Q", raw[:8])[0]
+    head = json.loads(raw[8:8 + n])
+    assert head["__metadata__"]["practice"] == "true" and len(raw) == 8 + n + head["practice"]["data_offsets"][1]
+    key = "models/e/job/adapter_model.safetensors"
+    assert PracticeStore().sha256(key) == hashlib.sha256(raw).hexdigest()
 
 
-def test_backend_result_is_stored_and_filtered(client, db, make_user):
-    from agora.modules.ftlabs import training
-
-    eid, staff = _agreed(client, db, make_user)
-    training.set_backend(StubBackend())
-    try:
-        j = client.post(f"/v1/ftlabs/engagements/{eid}/jobs", json={"spec": SPEC}, headers=staff).json()
-    finally:
-        training.set_backend(None)
-    assert j["status"] == "succeeded" and j["result"] == {"metrics": {"improved": True}, "weights_sha256": "c" * 64}
-
-
-def test_fake_backend_has_empty_result(client, db, make_user):
-    eid, staff = _agreed(client, db, make_user)
-    j = client.post(f"/v1/ftlabs/engagements/{eid}/jobs", json={"spec": SPEC}, headers=staff).json()
-    assert j["status"] == "queued" and j["result"] == {}
+def test_two_runs_differ(w):
+    first = w.trained()["result"]["weights_sha256"]
+    w.train()
+    w.work()
+    w.finish()
+    assert w.detail()["jobs"][-1]["result"]["weights_sha256"] != first

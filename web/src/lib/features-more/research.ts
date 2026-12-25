@@ -1,11 +1,10 @@
-// Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
+// Research tools, Discover and AI features: Front Desk (owner side), Grant Shelf loans, Unfinished
 // Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
 // Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
 const F = "/frontdesk/desks/{pid}";
-const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
 const MS = "/makingof/stories/{pid}";
@@ -44,38 +43,6 @@ export const RESEARCH: Record<string, Extension> = {
           act("Let a co-author help", "Add helper", `${F}/staff`, [req(person("user_id", "Member"))]),
           act("Remove a helper", "Remove helper", `${F}/staff/{user_id}`, [{ ...person("user_id", "Member"), required: true, inPath: true }], { method: "DELETE" }),
           act("Prove you are an author", "Verify", `${F}/verify`, [], { show: true }),
-        ],
-      },
-    },
-  },
-  "fine-tuning-labs": {
-    patch: {
-      Labs: {
-        detail: [
-          act("Start an engagement with this lab", "Request engagement", "/ftlabs/labs/{pid}/engagements", [
-            req(myGroup("group_id", "Your group")), req(text("base_model", "Base model")), req(area("goal", "Goal")),
-            choice("training_location", "Where training runs", ["group_workspace", "agora_managed"]),
-          ], { show: true }),
-          act("Lab staff: add an expert", "Add expert", "/ftlabs/labs/{pid}/staff", [req(person("user_id", "Member")), text("title", "Title", { initial: "expert" })]),
-        ],
-      },
-      "My engagements": {
-        hint: "Open an engagement to agree the scope, list data sources, run jobs and take the hand-over.",
-        detail: [
-          view("Engagement", FT),
-          act("Scope and acceptance test", "Propose scope", `${FT}/scope`, [
-            req(text("acceptance_exam_id", "House Exam id used as the acceptance test")), req(num("acceptance_threshold", "Score needed to accept (0 to 1)", { initial: "0.8", example: 0.8 })),
-            num("price_minor", "Price (cents)", { initial: "0" }), choice("currency", "Currency", ["USD", "CAD", "EUR"]),
-          ], { show: true }),
-          act("Agree to the scope", "Agree", `${FT}/agree`),
-          act("Add a data source", "Add source", `${FT}/sources`, [
-            req(json("descriptor", "What the data is", { initial: "{\"name\": \"\", \"rows\": 0}", example: { name: "lab notes", rows: 10 } })), req(text("licence", "Licence")),
-            req(text("consent_basis", "Consent basis", { hint: "Why you may use this data for training." })),
-          ], { show: true, hint: "Only a description and a hash are recorded here. The data stays where training runs." }),
-          act("Start a training job", "Start job", `${FT}/jobs`, [req(json("spec", "Job settings", { initial: "{}", example: { epochs: 1 } }))], { show: true }),
-          act("Score a run on the acceptance test", "Evaluate", `${FT}/evals`, [req(text("run_id", "Run id"))], { show: true }),
-          act("Model or data card", "Save card", `${FT}/cards`, [choice("kind", "Card", ["model", "dataset"], { required: true }), req(json("content", "Content", { initial: "{}", example: { summary: "x" } }))]),
-          act("Hand over the weights", "Hand over", `${FT}/handover`, [sha("weights_sha256", "SHA-256 of the weights"), text("note", "Note")], { show: true }),
         ],
       },
     },

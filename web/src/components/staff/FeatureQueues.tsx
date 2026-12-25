@@ -8,7 +8,8 @@ import { isEnabled } from "@/lib/release";
 import { useFeatures } from "@/lib/useFeatures";
 import { EmptyState, ErrorState, Skeleton, TabPanel, Tabs } from "@/components/kit";
 import { BusinessQueue, DeskQueue, FavorQueue, FolkloreQueue, ProamQueue, SkillQueue, SurveyQueue } from "./queues/CommunityQueues";
-import { BudgetTool, JobQueue, JournalQueue, LabQueue, PaymentQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
+import { BudgetTool, JobQueue, JournalQueue, PaymentQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
+import { LabQueue } from "./queues/LabQueue";
 import { useStaffRole } from "./staffKit";
 
 interface Queue { module: QueueModule; label: string; admin?: boolean; view: (admin: boolean) => ReactNode }

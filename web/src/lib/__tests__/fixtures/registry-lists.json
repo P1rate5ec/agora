@@ -1023,13 +1023,13 @@
   ]
  },
  {
-  "section": "fine-tuning-labs / My engagements",
+  "section": "fine-tuning-labs / Our projects",
   "list": "/ftlabs/engagements",
   "titleKeys": [
-   "goal",
-   "id"
+   "goal"
   ],
   "metaKeys": [
+   "lab_name",
    "status"
   ]
  },

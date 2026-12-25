@@ -426,7 +426,7 @@
   "single": false
  },
  {
-  "name": "GET fine-tuning-labs / My engagements",
+  "name": "GET fine-tuning-labs / Our projects",
   "method": "GET",
   "path": "/ftlabs/engagements",
   "single": false
