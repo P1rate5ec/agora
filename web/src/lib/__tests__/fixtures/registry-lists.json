@@ -1212,25 +1212,6 @@
   ]
  },
  {
-  "section": "human-hand / My records",
-  "list": "/humanhand/records",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "item_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/humanhand/records",
-   "body": {
-    "item_id": "example text for the contract check",
-    "title": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "rulebooks / Templates",
   "list": "/rulebooks/templates",
   "titleKeys": [

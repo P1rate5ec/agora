@@ -443,13 +443,10 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Run a check", create: { label: "Check", path: "/cleantitle/check", fields: [{ name: "item_id", label: "Item (IP registry title id)", required: true }, { name: "purpose", label: "Purpose", type: "select", options: ["research", "commercial", "redistribution"], required: true }, { name: "derivative", label: "Derivative work", type: "checkbox" }] } }],
   },
   {
-    slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true,
+    slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true, custom: true,
     description: "A record of which parts of a work were done by people and which by AI.",
-    sections: [
-      { title: "Categories", list: "/humanhand/categories", titleKeys: ["name", "key"], metaKeys: ["description"] },
-      { title: "My records", list: "/humanhand/records", titleKeys: ["title"], metaKeys: ["status", "item_id"],
-        create: { label: "New record", path: "/humanhand/records", fields: [{ name: "item_id", label: "Item id", required: true }, { name: "title", label: "Title", required: true }] } },
-    ],
+    // Dedicated pages (app/(app)/human-hand). This list only tells the menu whether the server has the feature on.
+    sections: [{ title: "Categories", list: "/humanhand/categories", titleKeys: ["name", "key"], metaKeys: ["description"] }],
   },
   {
     slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", flagged: true, needsGroup: true,

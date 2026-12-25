@@ -139,6 +139,8 @@ def test_verify_spots_every_change(client, world):
     assert _verify(client, names)["verdict"] == "changed"
     assert _verify(client, extra)["verdict"] == "changed"
     assert _verify(client, {"nonsense": True})["verdict"] == "changed"
+    assert _verify(client, {**good, "canonical": "[" * 100_000})["verdict"] == "changed"
+    assert _verify(client, {**good, "openings": ["x"], "signature": "y"})["verdict"] == "changed"
     hashed = client.post(f"{P}/verify", json={"content_sha256": good["content_sha256"],
                                               "signature": good["signature"]["signature"]}).json()
     assert hashed["known"] and hashed["signature_ok"] and set(hashed) == {

@@ -63,7 +63,7 @@ def check(bundle: dict) -> dict:
         extra = sorted(set(bundle) - set(FIELDS))
         if extra:
             add("extra", False, "", "The file has added fields that the seal does not cover.")
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
         add("format", False, "", "This is not a readable Human Hand Record export.")
     return {"ok": bool(checks) and all(c["ok"] for c in checks), "withheld": withheld, "checks": checks}
 
