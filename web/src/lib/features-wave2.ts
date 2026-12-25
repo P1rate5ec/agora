@@ -61,8 +61,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "favor-loops", label: "Favor Loops", group: "Discover", module: "favorloops",
-    description: "Offer and ask for small favours; loops of three or more are proposed for everyone to accept.",
+    slug: "favor-loops", label: "Favor Loops", group: "Discover", module: "favorloops", custom: true,
+    description: "Offer and ask for small favours; loops of two to four people are proposed for everyone to accept.",
     sections: [
       {
         title: "My offers and asks", list: "/favorloops/items/mine", titleKeys: ["title"], metaKeys: ["kind", "category", "status"],
