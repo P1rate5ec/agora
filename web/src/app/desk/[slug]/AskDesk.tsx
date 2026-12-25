@@ -65,7 +65,7 @@ export function AskDesk({ slug, ai = false, allowVisitors = true, away = false }
   async function ask(e: FormEvent) {
     e.preventDefault();
     const question = text.trim();
-    const result = await act.run(() => frontdesk.ask(slug, question));
+    const result = await act.run(() => frontdesk.ask(slug, question, !ai));
     if (!result) return;
     setText("");
     update((all) => [{ id: result.question_id, token: result.asker_token, question, result }, ...all]);

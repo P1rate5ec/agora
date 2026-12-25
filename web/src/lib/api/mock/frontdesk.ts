@@ -9,7 +9,7 @@ const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, out: null, status, error });
 const H = 3600_000;
 const ago = (h: number) => new Date(Date.now() - h * H).toISOString();
-const LABEL: Record<string, string> = { desk: "AI answer from the desk. It may be wrong.", approved: "Written by AI and checked by the author.", author: "Answered by the author" };
+const LABEL: Record<string, string> = { desk: "AI answer from the desk. It may be wrong.", approved: "Written by AI and checked by the author.", assisted: "Written with AI help, approved by the author.", author: "Answered by the author" };
 
 let desks: Desk[] = [];
 let notes: Record<string, Note[]> = {};
@@ -20,7 +20,7 @@ let n = 0;
 
 const q = (id: string, text: string, x: Partial<DeskQuestion> = {}): DeskQuestion => ({
   id, text, status: "escalated", answer: "", answered_by: "", draft_answer: "", escalation_reason: "author_answers", sources: [],
-  ask_count: 1, published: false, asker_is_member: true, asker_ignored: false, created_at: ago(3), answered_at: null, ...x });
+  ask_count: 1, published: false, asker_is_member: true, asker_ignored: false, ai_ok: true, created_at: ago(3), answered_at: null, ...x });
 
 export function resetFrontdesk(): void {
   n = 0;
@@ -43,7 +43,7 @@ export function resetFrontdesk(): void {
     q("q_a", "Which form of 15N did you use, and how much per pot?", { created_at: ago(26), escalation_reason: "needs_approval",
       draft_answer: "15N-ammonium sulphate at 98 atom percent, 5 mg per pot, watered in over two days. [N1]", sources: [{ ref: "N1", title: "15N labelling", quotable: true }] }),
     q("q_b", "Did shading change the fungal community itself, or only the nitrogen flow?", { created_at: ago(5), escalation_reason: "no_notes", ask_count: 3 }),
-    q("q_c", "Can I reuse your photographs of the root windows in a lecture?", { created_at: ago(1), asker_is_member: false }),
+    q("q_c", "Can I reuse your photographs of the root windows in a lecture?", { created_at: ago(1), asker_is_member: false, ai_ok: false }),
     q("q_d", "Was nitrogen labelled with 15N?", { status: "resolved", answered_by: "author", answer: "Yes, 15N-ammonium in all plots.", published: true, created_at: ago(90), answered_at: ago(80), ask_count: 6 }),
     q("q_e", "How long did the pots stay under shade?", { status: "answered", answered_by: "desk", answer: "Six weeks, according to the abstract. [A]", sources: [{ ref: "A", title: "Paper abstract", quotable: true }], created_at: ago(70), answered_at: ago(70) }),
   ] };
@@ -70,7 +70,7 @@ function onQuestion(d: Desk, x: DeskQuestion, action: string, b: Body, query: Bo
   switch (action) {
     case "answer":
       if (done && !b.replace) return err(409, "this question was already answered");
-      Object.assign(x, { status: "resolved", answered_by: "author", answer: b.text, draft_answer: "", sources: [], answered_at: ago(0), published: Boolean(b.publish) || (done && x.published) });
+      Object.assign(x, { status: "resolved", answered_by: b.from_draft ? "assisted" : "author", answer: b.text, draft_answer: "", sources: [], answered_at: ago(0), published: Boolean(b.publish) || (done && x.published) });
       if (b.save_as_note) saveNote(Boolean(b.quotable));
       return ok(x);
     case "approve":
@@ -80,6 +80,7 @@ function onQuestion(d: Desk, x: DeskQuestion, action: string, b: Body, query: Bo
       return ok(x);
     case "draft":
       if (!aiReady) return err(503, "AI drafts are not available right now");
+      if (!d.ai_answers_wanted || !x.ai_ok) return err(409, "this reader was told that no AI answers here");
       Object.assign(x, { draft_answer: "Shading changed the nitrogen flow; plot 7 flooded in week 3 and was left out of figure 2. [N1]", sources: [{ ref: "N1", title: "Plot 7 was flooded", quotable: false }] });
       return ok({ ...x, repeats_private_note: true });
     case "publish":

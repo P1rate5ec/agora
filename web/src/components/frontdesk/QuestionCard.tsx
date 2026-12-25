@@ -12,19 +12,21 @@ import { timeAgo } from "@/components/ui";
 import { AnswerForm } from "./AnswerForm";
 import { AnswerText } from "./AnswerText";
 import { WhoSeesChoice } from "./WhoSees";
-import { WAITING_REASONS } from "./words";
+import { ON_PAGE_SOON, WAITING_REASONS } from "./words";
 
-const LABELS = { desk: "The AI answered this by itself", approved: "Written by AI, approved by you or a helper", author: "Answered by you or a helper" } as const;
+const LABELS = { desk: "The AI answered this by itself", approved: "Written by AI, approved by you or a helper", assisted: "Written with AI help, approved by you or a helper", author: "Answered by you or a helper" } as const;
 
 /** One question with everything its author can do about it. */
 export function QuestionCard({ desk, q, onChange }: { desk: Desk; q: DeskQuestion; onChange: (q: DeskQuestion) => void }) {
   const act = useAction();
   const features = useFeatures();
-  const [form, setForm] = useState<{ text: string } | null>(null);
+  const [form, setForm] = useState<{ text: string; draft?: boolean } | null>(null);
   const [sheet, setSheet] = useState<"menu" | "report" | "note" | null>(null);
   const [quotable, setQuotable] = useState(false);
   const waiting = q.status === "escalated";
   const done = q.status === "resolved" || q.status === "answered";
+  // Readers are told whether an AI may see their question; a desk without AI answers has no drafts either.
+  const aiHere = desk.ai_ready && Boolean(desk.ai_answers);
   const secret = q.sources.some((s) => !s.quotable);
   const run = async (fn: () => Promise<DeskQuestion>, said?: string) => {
     const r = await act.run(fn);
@@ -43,6 +45,7 @@ export function QuestionCard({ desk, q, onChange }: { desk: Desk; q: DeskQuestio
       {waiting && WAITING_REASONS[q.escalation_reason] && <p className="small muted">{WAITING_REASONS[q.escalation_reason]}</p>}
       {q.status === "dismissed" && <p className="small muted">You set this aside.{q.asker_ignored ? " This reader can no longer ask here." : ""}</p>}
       {q.status === "hidden" && <p className="small muted">Moderators removed this from the page.</p>}
+      {waiting && !q.draft_answer && aiHere && !q.ai_ok && <p className="small muted">This reader was told that no AI answers here, so the AI does not see this question.</p>}
       {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
 
       {waiting && q.draft_answer && !form && (
@@ -58,22 +61,24 @@ export function QuestionCard({ desk, q, onChange }: { desk: Desk; q: DeskQuestio
       {done && <p className="small"><span className={`tag${q.published ? " tag-new" : ""}`}>{q.published ? "On the public page" : "Only the reader sees this"}</span></p>}
 
       {form ? (
-        <AnswerForm desk={desk} q={q} initial={form.text} onCancel={() => setForm(null)} onSent={(r) => { setForm(null); onChange(r); toast(done ? "Corrected. The reader sees the new answer." : "Sent to the reader."); }} />
+        <AnswerForm desk={desk} q={q} initial={form.text} fromDraft={form.draft} onCancel={() => setForm(null)}
+          onSent={(r) => { setForm(null); onChange(r); toast([done ? "Corrected. The reader sees the new answer." : "Sent to the reader.", r.published && ON_PAGE_SOON].filter(Boolean).join(" ")); }} />
       ) : (
         <div className="row">
           {waiting && q.draft_answer && (
             <>
               <button type="button" className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => void run(() => frontdesk.approve(desk.id, q.id, false), "Sent to the reader.")}>Send as it is</button>
-              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => setForm({ text: q.draft_answer })}>Edit first</button>
+              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => setForm({ text: q.draft_answer, draft: true })}>Edit first</button>
+              <button type="button" className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => setForm({ text: "" })}>Write my own</button>
             </>
           )}
           {waiting && !q.draft_answer && <button type="button" className="btn btn-primary btn-sm" onClick={() => setForm({ text: "" })}>Answer</button>}
-          {waiting && !q.draft_answer && desk.ai_ready && (
+          {waiting && !q.draft_answer && aiHere && q.ai_ok && (
             <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void run(() => frontdesk.draft(desk.id, q.id))}>{act.busy ? "Writing…" : "Draft with AI"}</button>
           )}
           {q.status === "dismissed" && <button type="button" className="btn btn-sm" onClick={() => setForm({ text: "" })}>Answer after all</button>}
           {done && (
-            <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void run(() => frontdesk.publish(desk.id, q.id, !q.published), q.published ? "Taken off the page." : "Now on the public page.")}>
+            <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void run(() => frontdesk.publish(desk.id, q.id, !q.published), q.published ? "Taken off. It is gone from the public page within about a minute." : `Done. ${ON_PAGE_SOON}`)}>
               {q.published ? "Take off the page" : "Show on the page"}
             </button>
           )}

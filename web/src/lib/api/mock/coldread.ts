@@ -33,7 +33,7 @@ export function resetColdread(): void {
       reading("crr_1", "Reader 1", { about: "How fungi in soil pass nitrogen between plants.", found: "Small plants get more nitrogen than big ones.", matters: "It could change how forests are replanted.", confused: "I did not get what was cut, or why." }, { can_thank_by_name: true }),
       reading("crr_2", "Reader 2", { about: "Nitrogen and seedlings.", found: "The fungi help weak seedlings.", matters: "Not sure. Maybe for farming?", confused: "Whether this was in a forest or in pots." }, { terms_used: ["seedlings", "nitrogen"], terms_missed: ["shade", "pots", "networks"] }),
     ],
-    terms_missed_by_all: ["shade", "networks"], comparison: null, comparison_by: null }];
+    terms_missed_by_all: ["shade", "networks"], comparison: null, comparison_by: null, opened_by: 3, max_opens: 6 }];
 }
 resetColdread();
 export function setMockColdread(o: { aiReady?: boolean; aiOptedIn?: boolean; volunteer?: boolean; openedSecondsAgo?: number }): void {
@@ -87,7 +87,7 @@ export function coldreadMock(method: string, path: string, body: unknown): Res {
   if (path === "/coldread/submissions") {
     if (method === "GET") return ok({ items: subs.map((s) => ({ id: s.id, title: s.title, status: s.status, readers_wanted: s.readers_wanted, readings: s.readings.length, created_at: s.created_at })), more: false });
     const s: Submission = { id: `crs_new${++n}`, title: String(b.title ?? ""), abstract: String(b.abstract), target: (b.target as Submission["target"]) ?? "anyone", target_field: (b.target_field as string) || null,
-      status: "open", seal_id: null, readers_wanted: me.readers_next, pending_readers: 2, created_at: at(0), open_until: at(14 * 24), readings: [], terms_missed_by_all: [], comparison: null, comparison_by: null, invited: 2 };
+      status: "open", seal_id: null, readers_wanted: me.readers_next, pending_readers: 2, created_at: at(0), open_until: at(14 * 24), readings: [], terms_missed_by_all: [], comparison: null, comparison_by: null, invited: 2, opened_by: 0, max_opens: me.readers_next + 2 };
     subs = [s, ...subs];
     return ok(s);
   }

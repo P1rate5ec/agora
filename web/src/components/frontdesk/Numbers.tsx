@@ -14,7 +14,7 @@ export function Numbers({ desk }: { desk: Desk }) {
       emptyState={<EmptyState k="point" title="No numbers yet" text="They appear when the first reader asks something." />}>
       {(s) => {
         const rows: [string, number][] = [["Questions asked", s.asked], ["Waiting for you", s.waiting_for_author], ["Answered by you", s.answered_by_author],
-          ["AI answers you approved", s.approved], ["Answered by AI alone", s.answered_by_desk], ["Shown on the page", s.published]];
+          ["Written with AI, sent by you", s.approved], ["Answered by AI alone", s.answered_by_desk], ["Shown on the page", s.published]];
         const ai = desk.ai_answers_wanted || s.approved > 0 || s.answered_by_desk > 0;
         return (
           <div className="stack">

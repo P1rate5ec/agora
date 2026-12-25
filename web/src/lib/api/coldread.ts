@@ -29,6 +29,8 @@ export interface Submission {
   seal_id: string | null; readers_wanted: number; pending_readers: number; created_at: string; open_until: string;
   readings: Reading[]; terms_missed_by_all: string[]; comparison: string | null; comparison_by: "llm" | "heuristic" | null;
   invited?: number;
+  /** People who saw the text so far, and the most who ever can. */
+  opened_by: number; max_opens: number;
 }
 
 const sub = (id: string) => `/coldread/submissions/${e(id)}`;

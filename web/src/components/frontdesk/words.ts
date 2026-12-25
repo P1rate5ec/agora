@@ -15,6 +15,9 @@ export const WAITING_REASONS: Record<string, string> = {
   ai_failed: "The AI could not answer.",
 };
 
+/** The public page is kept for up to a minute, so a change is not there at once. */
+export const ON_PAGE_SOON = "It appears on the public page within about a minute.";
+
 export const STATUS_LABELS: Record<Desk["status"], string> = {
   active: "Open", pending_verification: "Waiting for proof", taken_down: "Taken down", superseded: "Replaced",
 };

@@ -60,12 +60,14 @@ export type NoteInput = Pick<Note, "title" | "body" | "kind" | "quotable">;
 
 export type QuestionStatus = "escalated" | "resolved" | "answered" | "dismissed" | "hidden";
 export interface DeskQuestion {
-  id: string; text: string; status: QuestionStatus; answer: string; answered_by: "desk" | "approved" | "author" | "" | null;
+  id: string; text: string; status: QuestionStatus; answer: string; answered_by: "desk" | "approved" | "assisted" | "author" | "" | null;
+  /** The reader was told that an AI may see this question. */
+  ai_ok?: boolean;
   draft_answer: string; escalation_reason: string; sources: { ref: string; title: string; quotable: boolean }[];
   ask_count: number; published: boolean; asker_is_member: boolean; asker_ignored: boolean;
   created_at: string | null; answered_at: string | null; repeats_private_note?: boolean;
 }
-export interface AnswerInput { text: string; save_as_note?: boolean; note_title?: string; quotable?: boolean; publish?: boolean; replace?: boolean }
+export interface AnswerInput { text: string; save_as_note?: boolean; note_title?: string; quotable?: boolean; publish?: boolean; replace?: boolean; from_draft?: boolean }
 export interface DeskStats {
   asked: number; answered_by_desk: number; approved: number; escalated: number; waiting_for_author: number;
   answered_by_author: number; published: number; top_unanswered_themes: { term: string; count: number }[];
@@ -162,7 +164,8 @@ export const frontdesk = {
   reportAsker: (id: string, qid: string, reason: ReportReason, details: string) => http.post<unknown>(`${question(id, qid)}/report`, { reason, details }),
   // ---- readers
   asked: (offset = 0) => http.get<{ items: AskedItem[]; more: boolean }>("/frontdesk/asked", { offset: offset || undefined }),
-  ask: (slug: string, text: string) => asReader<AskResult>(`${publicDeskPath(slug)}/ask`, { text }),
+  /** `noAi`: the page said that no AI answers here, so none may see the question even if the desk has changed since. */
+  ask: (slug: string, text: string, noAi = false) => asReader<AskResult>(`${publicDeskPath(slug)}/ask`, { text, no_ai: noAi }),
   /** A visitor without an account proves it asked the question with the token the ask returned (in the body: CORS). */
   poll: (slug: string, questionId: string, askerToken?: string) =>
     asReader<AskResult>(`${publicDeskPath(slug)}/questions/${e(questionId)}/check`, { asker_token: askerToken ?? "" }),

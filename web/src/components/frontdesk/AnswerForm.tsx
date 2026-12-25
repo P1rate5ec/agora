@@ -4,9 +4,10 @@ import { frontdesk, type Desk, type DeskQuestion } from "@/lib/api/frontdesk";
 import { useAction } from "@/lib/useAction";
 import { WhoSeesChoice } from "./WhoSees";
 
-/** Write (or correct) an answer; optionally show it on the page and keep it as a note. */
-export function AnswerForm({ desk, q, initial, onSent, onCancel }: {
-  desk: Desk; q: DeskQuestion; initial: string; onSent: (q: DeskQuestion) => void; onCancel: () => void;
+/** Write (or correct) an answer; optionally show it on the page and keep it as a note. `fromDraft`: it starts from the
+ * AI's draft, and the reader is told so. */
+export function AnswerForm({ desk, q, initial, fromDraft = false, onSent, onCancel }: {
+  desk: Desk; q: DeskQuestion; initial: string; fromDraft?: boolean; onSent: (q: DeskQuestion) => void; onCancel: () => void;
 }) {
   const id = useId();
   const replace = q.status === "resolved" || q.status === "answered";
@@ -17,7 +18,7 @@ export function AnswerForm({ desk, q, initial, onSent, onCancel }: {
   const act = useAction();
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = await act.run(() => frontdesk.answer(desk.id, q.id, { text: text.trim(), publish, save_as_note: keep, quotable: keep && quotable, replace }));
+    const r = await act.run(() => frontdesk.answer(desk.id, q.id, { text: text.trim(), publish, save_as_note: keep, quotable: keep && quotable, replace, from_draft: fromDraft }));
     if (r) onSent(r);
   }
   return (
@@ -26,6 +27,7 @@ export function AnswerForm({ desk, q, initial, onSent, onCancel }: {
         <label htmlFor={`${id}-t`}>Your answer</label>
         <textarea id={`${id}-t`} rows={5} required maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       </div>
+      {fromDraft && <p className="small muted">The reader is told that this was written with AI help and approved by the author.</p>}
       {!(replace && q.published) && (
         <label className="check"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> <span>Show question and answer on the public page</span></label>
       )}

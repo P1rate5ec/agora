@@ -62,6 +62,7 @@ function Detail({ s, reload }: { s: Submission; reload: () => void }) {
               <ul className="cr-terms">{s.terms_missed_by_all.map((t) => <li key={t} className="tag tag-accent">{t}</li>)}</ul>
             </div>
           )}
+          <p className="small muted">{s.opened_by === 0 ? "Nobody has opened it yet." : s.opened_by === 1 ? "1 person has opened it." : `${s.opened_by} people have opened it.`} Never more than {s.max_opens} can.</p>
           {s.seal_id && <p className="small muted">The exact text and date were sealed when you handed it in, so you can show you had it that day.</p>}
         </section>
 

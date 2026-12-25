@@ -55,7 +55,26 @@ describe("Front Desk, the author's side", () => {
     await userEvent.click(within(q).getByLabelText("Keep as a note for next time"));
     expect(within(q).getByRole("radio", { name: /^Private/ })).toBeChecked();
     await userEvent.click(within(q).getByRole("button", { name: "Send answer" }));
-    expect(send).toHaveBeenCalledWith("desk_1", "q_b", { text: "Only the flow.", publish: false, save_as_note: true, quotable: false, replace: false });
+    expect(send).toHaveBeenCalledWith("desk_1", "q_b", { text: "Only the flow.", publish: false, save_as_note: true, quotable: false, replace: false, from_draft: true });
+    await vi.waitFor(() => expect(q).toHaveTextContent("Written with AI help, approved by you or a helper"));
+  });
+
+  it("offers no AI draft for a reader who was told that no AI answers here", async () => {
+    at("desk=desk_1");
+    const q = await card(/Can I reuse/);
+    expect(q).toHaveTextContent("told that no AI answers here");
+    expect(within(q).queryByRole("button", { name: "Draft with AI" })).toBeNull();
+  });
+
+  it("lets me write my own words instead of the draft", async () => {
+    at("desk=desk_1");
+    const q = await card(/Which form of 15N/);
+    await userEvent.click(within(q).getByRole("button", { name: "Write my own" }));
+    await userEvent.type(within(q).getByLabelText("Your answer"), "See the methods.");
+    await userEvent.click(within(q).getByLabelText("Show question and answer on the public page"));
+    const send = vi.spyOn(frontdesk, "answer");
+    await userEvent.click(within(q).getByRole("button", { name: "Send answer" }));
+    expect(send).toHaveBeenCalledWith("desk_1", "q_a", expect.objectContaining({ from_draft: false, publish: true }));
     await vi.waitFor(() => expect(q).toHaveTextContent("Answered by you or a helper"));
   });
 
@@ -141,6 +160,17 @@ describe("the public page", () => {
     expect(poll).toHaveBeenCalledWith("s1", "q1", "tok");
     expect(screen.queryByRole("button", { name: "Check for an answer" })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("tells the server when the page promised that no AI answers", async () => {
+    const ask = vi.spyOn(frontdesk, "ask").mockResolvedValue(base);
+    const { rerender } = render(<AskDesk slug="s3" />);
+    for (const ai of [false, true]) {
+      rerender(<AskDesk slug="s3" ai={ai} />);
+      await userEvent.type(screen.getByLabelText("Your question"), "Why?");
+      await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+      expect(ask).toHaveBeenLastCalledWith("s3", "Why?", !ai);
+    }
   });
 
   it("always shows words for a waiting question, and a failed send keeps the text", async () => {

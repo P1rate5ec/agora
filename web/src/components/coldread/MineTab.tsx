@@ -84,6 +84,7 @@ function SubmitForm() {
           <input id="cr-field" required maxLength={200} value={field} onChange={(e) => setField(e.target.value)} placeholder="Ecology" />
         </div>
       )}
+      {me.data && <p className="small muted">Some people open it and never answer, so up to {me.data.readers_next + 2} people may see your text. You can always see how many did.</p>}
       {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
       <div className="row">
         <button type="submit" className="btn btn-primary" disabled={act.busy || n < MIN}>{act.busy ? "Sending…" : me.data ? `Ask ${me.data.readers_next} readers` : "Ask for readers"}</button>

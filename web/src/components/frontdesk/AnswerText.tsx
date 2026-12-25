@@ -3,7 +3,7 @@ import "@/styles/desks.css";
 
 /** An answer with who wrote it (AI is always named) and what it was based on. */
 export function AnswerText({ answer, label, by, citations = [] }: { answer: string | null; label: string; by: string | null; citations?: AskResult["citations"] }) {
-  const ai = by === "desk" || by === "approved";
+  const ai = by === "desk" || by === "approved" || by === "assisted";
   return (
     <div className="stack fd-answer">
       <p className="fd-text">{answer}</p>
