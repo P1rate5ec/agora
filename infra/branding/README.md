@@ -88,7 +88,7 @@ Both engines emit absolute `https://localhost/...` (Mastodon) and `https://chat.
 
 Status key: **applied** (seen in the harness), **proposed** (written, not applied), **gap** (not coverable by config).
 
-### Feed engine (Mastodon 4.7.3)
+### Feed engine (Mastodon 4.7)
 
 | place | how covered | status |
 |---|---|---|

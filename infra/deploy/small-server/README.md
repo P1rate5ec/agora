@@ -79,14 +79,14 @@ calls (the API's per-member rate limit answered most of them). Caps are `mem_lim
 | web | agora/web (web/Dockerfile, Node 22, user node) | 80 MiB | 320m |
 | agora-db | pgvector/pgvector:pg16 | 45-100 MiB | 512m |
 | agora-redis | redis:7-alpine | 4 MiB | 64m |
-| keycloak (sign-in) | quay.io/keycloak/keycloak:26.8.2 | 550-630 MiB | 768m |
-| zulip (chat engine) | ghcr.io/zulip/zulip-server:12.6-0 | 1.40-1.42 GiB | 2g |
+| keycloak (sign-in) | quay.io/keycloak/keycloak:26.8.4 | 550-630 MiB | 768m |
+| zulip (chat engine) | ghcr.io/zulip/zulip-server:12.7-0 | 1.40-1.42 GiB | 2g |
 | zulip-db | zulip/zulip-postgresql:14 | 45-60 MiB | 384m |
 | zulip-rabbitmq | rabbitmq:4.2 | 115 MiB | 256m |
 | zulip-redis, zulip-memcached | redis:alpine, memcached:alpine | 6, 12 MiB | 64m, 96m |
-| mastodon-web (feed engine) | ghcr.io/mastodon/mastodon:v4.7.3 | 360-410 MiB | 768m |
+| mastodon-web (feed engine) | ghcr.io/mastodon/mastodon:v4.7.7 | 360-410 MiB | 768m |
 | mastodon-sidekiq | same | 320-330 MiB | 512m |
-| mastodon-streaming | ghcr.io/mastodon/mastodon-streaming:v4.7.3 | 62 MiB | 128m |
+| mastodon-streaming | ghcr.io/mastodon/mastodon-streaming:v4.7.7 | 62 MiB | 128m |
 | mastodon-db, mastodon-redis | postgres:16-alpine, redis:7-alpine | 33, 5 MiB | 384m, 96m |
 | minio (media) | bitnamilegacy/minio:2025.7.23 | 78 MiB | 256m |
 | engine-edge (sign-in rate limits) | nginx:1-alpine | 6 MiB | 64m |

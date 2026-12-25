@@ -1,6 +1,6 @@
 # Mastodon configuration notes
 
-Pinned to upstream `v4.7.3` (verified on the GitHub releases page 2026-12-05). We run unmodified upstream images.
+Pinned to upstream `v4.7.7` by tag and index digest (checked 2026-12-25). We run unmodified upstream images.
 Settings live in `mastodon.env` (non-secret) and `docker-compose.yml` (secrets from `infra/.env`). Each setting in
 `mastodon.env` cites the doc page. The reference is https://docs.joinmastodon.org/admin/config/ ; anything marked
 `[UNVERIFIED]` or lacking a citation was not re-read.
