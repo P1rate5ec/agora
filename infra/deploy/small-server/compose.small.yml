@@ -9,7 +9,7 @@
 services:
   agora-db:
     mem_limit: 512m
-    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60"]
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60", "-c", "max_locks_per_transaction=256"]
   agora-redis:
     mem_limit: 64m
   # Prebuilt images (agora-images.tar.gz, install.sh loads them); built from source when missing.

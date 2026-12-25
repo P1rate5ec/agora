@@ -190,6 +190,9 @@ services:
     # [UNVERIFIED] pgvector/pgvector:pg16 is the documented tag form (https://github.com/pgvector/pgvector#docker).
     image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     profiles: [core, id, all]
+    # `migrate` runs in one transaction and holds a lock on every table and index it makes or changes: a new install
+    # takes about 5,500, more than the default (64 per allowed connection) promises.
+    command: ["postgres", "-c", "max_locks_per_transaction=256"]
     environment:
       POSTGRES_USER: ${AGORA_DB_USER}
       POSTGRES_PASSWORD: ${AGORA_DB_PASSWORD}
