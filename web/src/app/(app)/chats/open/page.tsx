@@ -40,7 +40,7 @@ function OpenChat() {
   const own = useApi(() => (wide ? Promise.resolve([]) : chat.conversations().then((r) => r.conversations).catch(() => [])), [wide]);
   const me = status.data?.chat_user_id ?? null;
   const key = conversationKey(at, me);
-  const conv = key ? (wide ? listed : own.data ?? []).find((c) => conversationKey(c.narrow) === key) : undefined;
+  const conv = key ? (wide ? listed : own.data ?? []).find((c) => conversationKey(c.narrow, me) === key) : undefined;
   const title = conv?.title ?? (key ? "Conversation" : "All chats");
   useTopBarTitle(title);
   useTopBarBack({ href: "/chats", label: "Chats" });
@@ -67,7 +67,7 @@ function OpenChat() {
     <div className="copen" data-list={(wide && framed) || undefined}>
       {wide && framed && (
         <aside className="copen-list" aria-label="Your conversations">
-          <ChatList current={key} onLoaded={setListed} />
+          <ChatList current={key} me={me} onLoaded={setListed} />
         </aside>
       )}
       <section className="copen-main" aria-label={title}>

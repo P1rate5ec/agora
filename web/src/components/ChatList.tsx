@@ -61,10 +61,10 @@ export { MoreIcon };
  * under the Direct tab (connections without a conversation yet). `intro` renders right under the tabs (S2: on phones
  * the tabs come first, directly under the top bar). `menu` adds rows to the overflow sheet next to the search field
  * (given a function that closes it). `current` = the key (lib/chatLinks conversationKey) of the conversation open next to
- * the list. Layout (M6): tabs, then one row with search + overflow, then the meta line
+ * the list, `me` the member's own chat id (it is left out of that key). Layout (M6): tabs, then one row with search + overflow, then the meta line
  * (privacy chip, "Mark all read" on the right, S6), then the first conversation. Muted chats (M9) never count. */
-export function ChatList({ focus, current: openKey, onLoaded, groupsTab, directExtra, intro, menu }: {
-  focus?: string | null; current?: string | null; onLoaded?: (conversations: ChatConversation[]) => void;
+export function ChatList({ focus, current: openKey, me, onLoaded, groupsTab, directExtra, intro, menu }: {
+  focus?: string | null; current?: string | null; me?: string | null; onLoaded?: (conversations: ChatConversation[]) => void;
   groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode; menu?: (close: () => void) => ReactNode;
 }) {
   const ov = useApi(() => chat.conversations());
@@ -94,7 +94,7 @@ export function ChatList({ focus, current: openKey, onLoaded, groupsTab, directE
     });
   }
   // The conversation open next to the list is being read: clear its count, also when the member moved to it in the chat.
-  const beside = openKey ? data?.conversations.find((c) => conversationKey(c.narrow) === openKey) : undefined;
+  const beside = openKey ? data?.conversations.find((c) => conversationKey(c.narrow, me) === openKey) : undefined;
   const loaded = data?.conversations;
   useEffect(() => { if (loaded) onLoaded?.(loaded); }, [loaded, onLoaded]);
   useEffect(() => {

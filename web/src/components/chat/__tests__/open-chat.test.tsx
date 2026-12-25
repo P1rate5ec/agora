@@ -65,6 +65,14 @@ describe("links to a conversation", () => {
 });
 
 describe("the page", () => {
+  it("knows a direct conversation by its other member, whether or not the address lists you too", async () => {
+    for (const at of ["narrow/dm/12,99-group", "narrow/dm/99-dm"]) {
+      search = new URLSearchParams({ at });
+      const { unmount } = render(<OpenChatPage />);
+      expect(await screen.findByRole("heading", { level: 1, name: "Lin Haoran" }), at).toBeInTheDocument();
+      unmount();
+    }
+  });
   it("names the conversation, titles the frame and offers a way in for the keyboard", async () => {
     render(<OpenChatPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Bayesian Methods Reading Group" })).toBeInTheDocument();
