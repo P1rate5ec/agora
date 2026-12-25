@@ -42,7 +42,7 @@ function Editor({ m, onChange, start, base }: PanelProps & { start: string; base
     <section className="card stack" aria-label={revision ? "Write the revision" : "Write"}>
       <div className="spread">
         <SectionHeading glyph="write">{revision ? `Revision for round ${m.round + 1}` : "Write"}</SectionHeading>
-        <SegmentedControl size="sm" label="View" value={mode} onChange={setMode} options={[{ value: "write", label: "Write" }, { value: "read", label: "Read" }]} />
+        <SegmentedControl label="View" value={mode} onChange={setMode} options={[{ value: "write", label: "Write" }, { value: "read", label: "Read" }]} />
       </div>
       {restored && <p className="notice" role="status">Your unsaved text from earlier is back. <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setText(start); setRestored(false); }}>Use the saved version instead</button></p>}
       {mode === "read" ? <Reader content={text} format={m.format} label="Preview" /> : (

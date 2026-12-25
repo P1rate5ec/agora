@@ -40,7 +40,7 @@ export function PublicPaperView({ p }: { p: PublicPaper }) {
         </section>
       ))}
       {p.abstract && <section className="card" aria-label="Abstract"><h2 className="pub-h">Abstract</h2><p className="pub-plain">{p.abstract}</p></section>}
-      <section aria-label="Text">{p.content !== null ? <Reader content={p.content} format={p.format} top={2} /> : !p.withdrawn && <p>The text is at the archive that holds it: <Identifier doi={p.doi} isTest={p.is_test} /></p>}</section>
+      <div>{p.content !== null ? <Reader content={p.content} format={p.format} top={2} /> : !p.withdrawn && <p>The text is at the archive that holds it: <Identifier doi={p.doi} isTest={p.is_test} /></p>}</div>
       {p.references.length > 0 && <section aria-label="References"><h2 className="pub-h">References</h2><ol>{p.references.map((r, i) => <li key={i} className="pub-plain">{r}</li>)}</ol></section>}
       <section className="stack" aria-label="Open reviews">
         <h2 className="pub-h">Open reviews</h2>

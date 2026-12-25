@@ -81,7 +81,7 @@ export function ManuscriptList() {
                 {shown.map((m) => (
                   <li key={m.id} className="card">
                     <div className="spread">
-                      <h3 className="pub-h"><Link href={`/publishing/${encodeURIComponent(m.id)}`}>{m.title}</Link></h3>
+                      <h2 className="pub-h"><Link href={`/publishing/${encodeURIComponent(m.id)}`}>{m.title}</Link></h2>
                       <span className={`tag${m.needs_my_confirmation ? " tag-accent" : ""}`}>{STATUS[m.status]}</span>
                     </div>
                     <p>{m.needs_my_confirmation ? <strong>{turn(m)}</strong> : turn(m)}</p>

@@ -16,11 +16,11 @@ function ConfirmAuthorship({ m, onChange, go }: PanelProps) {
   if (!latest) return null;
   return (
     <div className="stack" role="group" aria-label="Confirm your authorship">
-      <p>You are listed as an author. Read version {latest.number}, check your name and role, then confirm.</p>
+      <p>You are listed as an author. Read version {latest.number}, check your name and role, then confirm that you did part of the work and stand behind the text.</p>
       {m.orcid_ready && <label className="check"><input type="checkbox" checked={orcid} onChange={(e) => setOrcid(e.target.checked)} /> When it is posted, also add it to my ORCID record</label>}
       <Problem text={error} />
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(async () => { await publishing.confirm(m.id, latest.id, orcid); onChange(); }, "Confirmed")}>I wrote part of this and agree with version {latest.number}</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(async () => { await publishing.confirm(m.id, latest.id, orcid); onChange(); }, "Confirmed")}>I agree with version {latest.number}</button>
         <button type="button" className="btn btn-ghost" onClick={() => go("text")}>Read it first</button>
       </div>
     </div>
@@ -43,6 +43,7 @@ export function NowCard(p: PanelProps) {
       <Problem text={error} />
       <div className="row">
         {can.has("mark_ready") && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(async () => onChange(await publishing.ready(m.id)), "Every author was asked to confirm")}>Text is final: ask the authors</button>}
+        {can.has("edit") && m.missing.map((k) => <button key={k} type="button" className="btn" onClick={() => go(k === "abstract" ? "details" : k)}>{{ text: "Write the text", abstract: "Add the abstract", authors: "List the authors" }[k]}</button>)}
         {can.has("reopen") && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => onChange(await publishing.reopen(m.id)), "Back to draft")}>Back to draft</button>}
         {can.has("invite") && <button type="button" className="btn" onClick={() => go("reviews")}>{m.status === "preprint_posted" ? "Invite reviewers" : "Reviews and reviewers"}</button>}
         {can.has("close_round") && <ConfirmButton label="Close this round" danger={false} question={`Close round ${m.round}? Open invitations end. Reviewers who said yes can still send theirs until you start a revision.`} yesLabel="Close the round"

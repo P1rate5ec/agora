@@ -49,9 +49,9 @@ export function JournalQueue() {
           {d.map((j) => (
             <StaffRow key={j.id} label={j.name} title={<strong>{j.name}</strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
               actions={<>
-                <StaffAction label="Add to board" name={`Add to board of ${j.name}`} title={`Add someone to the board of ${j.name}?`} confirm="Add" effect={<p>Their membership shows on the journal&apos;s page. Ask them first.</p>}
+                <StaffAction label="Invite to board" name={`Invite to board of ${j.name}`} title={`Invite someone to the board of ${j.name}?`} confirm="Invite" effect={<p>They get a message and are listed on the journal&apos;s page only after they say yes.</p>}
                   fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "role", label: "Role", options: BOARD, required: true }]}
-                  run={async (v) => { await staffQueues.addBoard(j.id, v.user!, v.role!); return "Added to the board."; }} onDone={q.reload} />
+                  run={async (v) => { await staffQueues.addBoard(j.id, v.user!, v.role!); return "Invitation sent."; }} onDone={q.reload} />
                 {j.status !== "active" && <StaffAction label="Activate" name={`Activate ${j.name}`} title={`Activate ${j.name}?`} confirm="Activate" primary disabled={j.activation_problems.length > 0} effect={<p>The journal opens to submissions. This cannot be undone here.</p>}
                   fields={[{ name: "issn", label: "ISSN", maxLength: 9, hint: "Leave empty until one is assigned." }]} run={async (v) => { await staffQueues.activateJournal(j.id, v.issn ?? ""); return "The journal is open."; }} onDone={q.reload} />}
               </>}>

@@ -92,7 +92,7 @@ function WriteReview({ inv, reload }: Props) {
         <ConfirmButton label="Send the review" danger={false} className="btn-primary" disabled={busy || !enough} yesLabel="Send it" question={`Send your review ${anonymous ? "anonymously" : "with your name"}? You cannot change it afterwards.`} onConfirm={send} />
         <ConfirmButton label="I can't review it after all" className="btn-ghost" danger={false} question="Step down from this review? Your draft is deleted." yesLabel="Step down" onConfirm={async () => { await run(async () => { await publishing.respond(inv.id, false, false); reload(); }); }} />
       </div>
-      {!enough && <p className="hint">To send it, write a summary or comments and choose an overall view.</p>}
+      {!enough && <p className="small muted">To send it, write a summary or comments and choose an overall view.</p>}
     </form>
   );
 }

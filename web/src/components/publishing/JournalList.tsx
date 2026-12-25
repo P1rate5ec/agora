@@ -14,7 +14,7 @@ export function JournalList({ rows }: { rows: JournalRow[] }) {
         {rows.map((j) => (
           <li key={j.id} className="card">
             <div className="spread">
-              <h3 className="pub-h"><Link href={`/publishing/journals/${encodeURIComponent(j.id)}`}>{j.name}</Link></h3>
+              <h2 className="pub-h"><Link href={`/publishing/journals/${encodeURIComponent(j.id)}`}>{j.name}</Link></h2>
               {j.status !== "active" && <span className="tag">{j.status === "setup" ? "Being set up" : "Paused"}</span>}
             </div>
             {j.description && <p className="pub-plain">{j.description}</p>}

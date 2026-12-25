@@ -87,7 +87,7 @@ export function ReviewsPanel(p: PanelProps) {
           <p className="small muted">Only you see this list. It does not say who answered, so that a reviewer who wants to stay anonymous can. With few reviewers you may still be able to guess; please don&rsquo;t try to find out.</p>
           <ul className="pub-rows">
             {mine.map((i) => <li key={i.user_id}><span className="pub-row-main">{i.display_name}</span>
-              {i.withdrawn ? <span className="tag">Taken back</span> : m.status === "under_review" && <ConfirmButton label="Take back" question={`Take back the invitation to ${i.display_name}? It only has an effect if they have not answered yet.`} yesLabel="Take back"
+              {i.withdrawn ? <span className="tag">Taken back</span> : m.status === "under_review" && <ConfirmButton label="Take back" danger={false} question={`Take back the invitation to ${i.display_name}? It only has an effect if they have not answered yet.`} yesLabel="Take back"
                 onConfirm={async () => { await run(async () => { await publishing.uninvite(m.id, i.user_id); round.reload(); }, "Taken back, if it was still open"); }} />}</li>)}
           </ul>
           <Problem text={error} />

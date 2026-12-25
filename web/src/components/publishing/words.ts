@@ -60,18 +60,20 @@ export function stageOf(m: Pick<Manuscript, "status" | "versions" | "doi">): num
 }
 
 const people = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`);
-const MISSING = { text: "write the text", abstract: "add a short abstract (Details)", authors: "list the authors (Authors)" } as const;
+const MISSING = { text: "write the text", abstract: "add a short abstract", authors: "list the authors" } as const;
 
 /** One plain sentence or two: where the manuscript is, whose turn it is and what comes next. */
 export function whatNow(m: Manuscript): string {
   const sending = m.deposits.some((d) => d.status === "sending");
   if (sending) return "It is being sent to the archive. This usually takes a minute; nothing can be changed meanwhile.";
+  const mine = m.can.includes("confirm");
+  const waiting = mine && m.waiting_for.length === 1 ? "you" : people(m.waiting_for);
   const newer = !!m.doi && !!m.versions.at(-1) && !m.versions.at(-1)!.doi;
-  const update = newer ? (m.waiting_for.length ? ` The newest version is not posted yet: waiting for ${people(m.waiting_for)} to confirm it.` : " The newest version is not posted yet; an author can post it.") : "";
+  const update = newer ? (m.waiting_for.length ? ` The newest version is not posted yet: waiting for ${waiting} to confirm it.` : " The newest version is not posted yet; an author can post it.") : "";
   switch (m.status) {
     case "draft": return m.missing.length ? `Your group is writing. Before the authors can confirm it, ${m.missing.map((k) => MISSING[k]).join(", ")}.`
       : "Your group is writing. When the text is final, ask every author to confirm it.";
-    case "ready": return m.waiting_for.length ? `Waiting for ${people(m.waiting_for)} to confirm the text and their name on it. Any change to the text starts this step again.`
+    case "ready": return m.waiting_for.length ? `Waiting for ${waiting} to confirm the text and the author list. Any change to the text starts this step again.`
       : "Every author has confirmed. An author can now post it in public.";
     case "preprint_posted": return `It is public. Next, invite people to review it in the open.${update}`;
     case "under_review": return `Reviewers are at work. When you have the reviews you need, close the round and revise.${update}`;
