@@ -8,8 +8,8 @@ envset() { grep -q "^$1=" .env && sudo sed -i "s|^$1=.*|$1=$2|" .env || echo "$1
 kc config credentials --server http://localhost:8080 --realm master \
   --user "$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" --password "$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" >/dev/null
 R=agora
-# Second step on every way in (password, Google/Apple/ORCID, password reset), authenticator-app and passkey policy, session
-# lengths: from infra/keycloak/agora-realm.json. Changes nothing when the realm already matches.
+# Second step on every way in (password, Google/Apple/ORCID, password reset), pages after sign-in, authenticator-app and
+# passkey policy, session lengths: from infra/keycloak/agora-realm.json. Changes nothing when the realm already matches.
 KC_ADMIN_USER="$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" KC_ADMIN_PASSWORD="$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" \
   python3 keycloak/apply_signin.py --container agora-keycloak-1 --realm "$R"
 # Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
@@ -46,16 +46,6 @@ PY
   sudo docker cp /tmp/agora-smtp.json agora-keycloak-1:/tmp/agora-smtp.json && rm -f /tmp/agora-smtp.json
   kc update realms/$R -f /tmp/agora-smtp.json
 fi
-kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
-kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
-for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do
-  d=false; [ "$A" = CONFIGURE_TOTP ] && d=true  # two-step sign-in required for members (the founder 2026-12-10)
-  kc update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=$d 2>/dev/null || echo "required action $A: not registered here (skipped)"
-done
-kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAuthnPolicyPasswordlessSignatureAlgorithms":["ES256","RS256"],
-  "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",
-  "webAuthnPolicyPasswordlessAttestationConveyancePreference":"none","webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister":true,
-  "webAuthnPolicyPasswordlessPasskeysEnabled":true}'
 # Members sign in through the browser flow only: no client of this realm takes a password directly, the built-in
 # admin-cli included. The master realm's admin-cli (staff scripts, kcadm) is another client and stays as it is.
 kc get clients -r $R --fields id,clientId,directAccessGrantsEnabled -l 1000 | python3 -c '

@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
+import pytest
 
 from .signin_browser import App, Browser, Inbox, Key
 
@@ -27,6 +29,10 @@ APPLY = INFRA / "keycloak" / "apply_signin.py"
 APP_URL = "https://app.localhost/auth/callback"
 ADMIN_PASSWORD = "admin-test-only"
 OLD_SUBFLOW = "agora-reset-credentials conditional otp"
+PASSKEY, SECURITY_KEY = "webauthn-register-passwordless", "webauthn-register"
+OLD_APP: dict[str, Member] = {}  # set up an app on the older realm, through the page, before it was brought up to date
+signin_live = pytest.mark.skipif(not os.environ.get("AGORA_LIVE_SIGNIN") or not shutil.which("docker"),
+                                 reason="needs AGORA_LIVE_SIGNIN=1 and Docker")
 
 
 def earlier(realm: dict) -> dict:
@@ -34,8 +40,10 @@ def earlier(realm: dict) -> dict:
     r = copy.deepcopy(realm)
     flows = {f["alias"]: f for f in r["authenticationFlows"]}
     r["otpPolicyAlgorithm"] = "HmacSHA256"
-    for k in ("ssoSessionIdleTimeoutRememberMe", "ssoSessionMaxLifespanRememberMe"):
+    for k in ("ssoSessionIdleTimeoutRememberMe", "ssoSessionMaxLifespanRememberMe", "otpPolicyInitialCounter",
+              "otpPolicyLookAheadWindow", "otpPolicyCodeReusable"):
         r.pop(k)
+    r["requiredActions"] = [a for a in r["requiredActions"] if a["alias"] != "VERIFY_EMAIL"]
     new = {"agora-reset-member-step", "agora-post-broker-member-step", "agora-reset-mfa-admin", "agora-reset-mfa-moderator",
            "agora-reset-factor-admin", "agora-reset-factor-moderator"}
     r["authenticationFlows"] = [f for f in r["authenticationFlows"] if f["alias"] not in new]
@@ -89,6 +97,7 @@ class Stack:
             self._docker("run", "-d", "--name", self.container, "-p", f"127.0.0.1:{port}:{port}",
                          "--add-host", "host.docker.internal:host-gateway", "-e", "KC_BOOTSTRAP_ADMIN_USERNAME=admin",
                          "-e", f"KC_BOOTSTRAP_ADMIN_PASSWORD={ADMIN_PASSWORD}", "-e", f"KC_HOSTNAME=http://localhost:{port}",
+                         "-e", "AGORA_DOMAIN=example.org", "-e", "AGORA_HOST_PREFIX=",
                          "-v", f"{INFRA}/keycloak/themes/agora:/opt/keycloak/themes/agora:ro",
                          image, "start-dev", f"--http-port={port}")
         self.base = f"http://localhost:{port}"
@@ -219,3 +228,36 @@ class Stack:
             "code_verifier": b.verifier})  # type: ignore[attr-defined]
         assert r.status_code == 200, r.text
         return r.json()
+
+
+# ---- what a person does at the pages -----------------------------------------------------------------------------------
+def set_up_app(m: Member, b: Browser) -> Browser:
+    assert b.where == "otp-setup", b.text
+    m.app = App(re.search(r'name="totpSecret" value="([^"]+)"', b.page)[1],
+                "sha256" if "SHA256" in b.link("mode=manual").page else "sha1")
+    return b.send({"totp": m.app.code(), "userLabel": "phone"}, "kc-totp-settings-form")
+
+
+def app_settings(kc: Stack, m: Member) -> dict:
+    return json.loads(kc.credentials(m)["otp"]["credentialData"])
+
+
+def new_password(m: Member, b: Browser) -> Browser:
+    assert b.where == "new-password", b.text
+    m.password += "-new"
+    return b.send({"password-new": m.password, "password-confirm": m.password}, "kc-passwd-update-form")
+
+
+def enter_code(m: Member, b: Browser) -> Browser:
+    assert b.where == "otp", b.text
+    return b.send({"otp": m.app.code()}, "kc-otp-login-form")
+
+
+def recovery_codes(kc: Stack, m: Member, b: Browser | None = None) -> list[str]:
+    """Make recovery codes from Settings (`b`: a browser that is signed in)."""
+    b = b or kc.sign_in(m)
+    kc.open(b, kc_action="CONFIGURE_RECOVERY_AUTHN_CODES")
+    assert b.where == "recovery-setup", b.text
+    codes = re.search(r'name="generatedRecoveryAuthnCodes" value="([^"]+)"', b.page)[1].split(",")
+    assert b.send({"kcRecoveryCodesConfirmationCheck": "on"}, "kc-recovery-codes-settings-form").where == "app", b.text
+    return codes

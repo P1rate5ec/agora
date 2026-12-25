@@ -2,8 +2,8 @@
 """Bring a RUNNING realm's sign-in rules to the state of agora-realm.json (which Keycloak imports only once).
 
 What it covers: the browser, password-reset and after-provider flows with their second-step subflows, the binding of
-every identity provider to the after-provider flow, the authenticator-app policy, the passkey policy and the session
-lengths. Nothing else in the realm is touched: users, their credentials, clients and mail settings stay as they are.
+every identity provider to the after-provider flow, the pages after sign-in (confirm the e-mail address, set up an app,
+...), the authenticator-app and passkey policies and the session lengths. Nothing else in the realm is touched: users, their credentials, clients and mail settings stay as they are.
 
 Idempotent: a second run changes nothing. Each new step is filled in while it is still switched off and the step it
 replaces is removed last, so members can sign in during the run and no moment is laxer than before it.
@@ -26,15 +26,18 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode
 
 FLOWS = {"browserFlow": "agora-browser", "resetCredentialsFlow": "agora-reset-credentials"}
 AFTER_PROVIDER = "agora-post-broker"
-SETTINGS = ("otpPolicyType", "otpPolicyAlgorithm", "otpPolicyDigits", "otpPolicyPeriod", "ssoSessionIdleTimeout",
-            "ssoSessionMaxLifespan", "ssoSessionIdleTimeoutRememberMe", "ssoSessionMaxLifespanRememberMe",
-            "webAuthnPolicyPasswordlessUserVerificationRequirement", "webAuthnPolicyPasswordlessPasskeysEnabled")
+SESSION = ("rememberMe", "ssoSessionIdleTimeout", "ssoSessionMaxLifespan", "ssoSessionIdleTimeoutRememberMe",
+           "ssoSessionMaxLifespanRememberMe")
+# Keycloak reads each of these as one group: what is left out of a write falls back to zero or a default.
+GROUPS = ("otpPolicy", "webAuthnPolicy")
 # Steps earlier versions of the realm file had, removed once their replacement is on. Anything else is only reported.
 RETIRED = {"agora-reset-credentials conditional otp"}
 
@@ -90,42 +93,51 @@ class Realm:
             self.call(method, path, body)
 
     def steps(self, flow: str) -> dict[str, dict[str, Any]]:
-        """The direct steps of a flow by provider id (or by name for a subflow)."""
+        """The direct steps of a flow, see `labelled`."""
         rows = self.get(f"/authentication/flows/{quote(flow)}/executions")
-        return {r["displayName"] if r.get("authenticationFlow") else r["providerId"]: r for r in rows if not r["level"]}
+        return labelled([r for r in rows if not r["level"]],
+                        lambda r: r["displayName"] if r.get("authenticationFlow") else r["providerId"])
 
 
-def name(step: dict[str, Any]) -> str:
-    return step.get("flowAlias") or step["authenticator"]
+def labelled(rows: list[dict[str, Any]], name: Callable[[dict[str, Any]], str]) -> dict[str, dict[str, Any]]:
+    """Steps in their order by provider id (a subflow: by name); the second of a kind is "<provider id> 2"."""
+    seen: Counter[str] = Counter()
+    out = {}
+    for r in sorted(rows, key=lambda r: r["priority"]):
+        seen[name(r)] += 1
+        out[name(r) + (f" {seen[name(r)]}" if seen[name(r)] > 1 else "")] = r
+    return out
 
 
 def sync_flow(kc: Realm, want: dict[str, Any], alias: str) -> None:
     path = f"/authentication/flows/{quote(alias)}/executions"
-    steps = sorted(want["flows"][alias]["authenticationExecutions"], key=lambda s: s["priority"])
+    steps = labelled(want["flows"][alias]["authenticationExecutions"], lambda s: s.get("flowAlias") or s["authenticator"])
     have = kc.steps(alias)
-    missing = [s for s in steps if name(s) not in have]
-    for s in missing:  # a new step starts switched off
-        if sub := s.get("flowAlias"):
+    missing = [label for label in steps if label not in have]
+    for label in missing:  # a new step starts switched off
+        if sub := steps[label].get("flowAlias"):
             flow = want["flows"][sub]
             kc.write(f"{alias}: new subflow {sub}", "POST", f"{path}/flow",
                      {"alias": sub, "description": flow["description"], "type": flow["providerId"]})
         else:
-            kc.write(f"{alias}: new step {name(s)}", "POST", f"{path}/execution", {"provider": name(s)})
+            kc.write(f"{alias}: new step {label}", "POST", f"{path}/execution", {"provider": steps[label]["authenticator"]})
     if missing:
         if kc.check:
             return
         have = kc.steps(alias)
-    for s in steps:
+    for label, s in steps.items():
         if sub := s.get("flowAlias"):
             sync_flow(kc, want, sub)
         if cfg := s.get("authenticatorConfig"):
-            sync_config(kc, f"{alias}: {name(s)}", have[name(s)], cfg, want["configs"][cfg])
-    for s in steps:
-        now = have[name(s)]
-        if (now["requirement"], now.get("priority")) != (s["requirement"], s["priority"]):
-            kc.write(f"{alias}: {name(s)} is {s['requirement']}, place {s['priority']}", "PUT", path,
+            sync_config(kc, f"{alias}: {label}", have[label], cfg, want["configs"][cfg])
+    if missing and not kc.check:
+        have = kc.steps(alias)  # the settings just written are part of a step
+    for label, s in steps.items():
+        now = have[label]
+        if (now["requirement"], now["priority"]) != (s["requirement"], s["priority"]):
+            kc.write(f"{alias}: {label} is {s['requirement']}, place {s['priority']}", "PUT", path,
                      {**now, "requirement": s["requirement"], "priority": s["priority"]})
-    for extra in sorted(set(have) - {name(s) for s in steps}):
+    for extra in sorted(set(have) - set(steps)):
         if extra in RETIRED:
             kc.write(f"{alias}: {extra} removed", "DELETE", f"/authentication/executions/{have[extra]['id']}")
         else:
@@ -142,6 +154,22 @@ def sync_config(kc: Realm, what: str, step: dict[str, Any], alias: str, config: 
                  {"alias": alias, "config": config})
 
 
+def sync_pages(kc: Realm, pages: list[dict[str, Any]]) -> None:
+    """The pages shown after sign-in (confirm the e-mail address, set up an app, ...). Pages this file does not name stay."""
+    have = {p["alias"]: p for p in kc.get("/authentication/required-actions")}
+    for page in pages:
+        alias = page["alias"]
+        if alias not in have:
+            kc.write(f"new page {alias}", "POST", "/authentication/register-required-action",
+                     {"providerId": page["providerId"], "name": page["name"]})
+            if kc.check:
+                continue
+            have[alias] = kc.get(f"/authentication/required-actions/{alias}")
+        rules = {k: page[k] for k in ("enabled", "defaultAction", "priority")}
+        if any(have[alias].get(k) != v for k, v in rules.items()):
+            kc.write(f"page {alias}: {rules}", "PUT", f"/authentication/required-actions/{alias}", {**have[alias], **rules})
+
+
 def apply(kc: Realm, file: dict[str, Any]) -> None:
     want = {"flows": {f["alias"]: f for f in file["authenticationFlows"]},
             "configs": {c["alias"]: c["config"] for c in file["authenticatorConfig"]}}
@@ -152,14 +180,16 @@ def apply(kc: Realm, file: dict[str, Any]) -> None:
                  "Follow keycloak/README.md, \"Running servers\", first.")
     for alias in (*FLOWS.values(), AFTER_PROVIDER):
         sync_flow(kc, want, alias)
+    sync_pages(kc, file["requiredActions"])
     now = kc.get("")
-    differs = {k: file[k] for k in SETTINGS if k in file and now.get(k) != file[k]}
+    differs = {k: v for k, v in file.items() if k.startswith((*GROUPS, *SESSION)) and now.get(k) != v}
     differs |= {k: v for k, v in FLOWS.items() if now.get(k) != v}
     if differs:
-        kc.write(", ".join(f"{k}={v}" for k, v in differs.items()), "PUT", "", differs)
+        kc.write(", ".join(f"{k}={v}" for k, v in differs.items()), "PUT", "",
+                 {k: v for k, v in now.items() if k.startswith(GROUPS)} | differs)
     for idp in kc.get("/identity-provider/instances"):
         if idp.get("postBrokerLoginFlowAlias") != AFTER_PROVIDER:
-            kc.write(f"{idp['alias']}: second step after sign-in", "update",
+            kc.write(f"{idp['alias']}: second step after sign-in", "PUT",
                      f"/identity-provider/instances/{idp['alias']}", {**idp, "postBrokerLoginFlowAlias": AFTER_PROVIDER})
 
 

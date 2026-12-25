@@ -43,7 +43,7 @@
     "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (X-Agora-Timestamp + X-Agora-Signature HMAC, see infra/keycloak/README.md); then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
     "agoraStaffMfaNote": "Staff (admin, moderator) need a security key (WebAuthn) or TOTP on every login and password reset: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-post-broker (third-pass audit N10), resets via flow agora-reset-credentials. The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok).",
-    "agoraSecurityNote": "New members set up an authenticator app at first sign-in (CONFIGURE_TOTP default action). A second step a member has (app, security key, passkey or recovery codes) is asked after a password, after Google/Apple/ORCID and during a password reset; a passkey sign-in counts as both steps. See infra/keycloak/CHANGES-security.md; running realms: infra/keycloak/apply_signin.py."
+    "agoraSecurityNote": "New members set up an authenticator app at first sign-in (CONFIGURE_TOTP default action). A second step a member has (app, security key, passkey or recovery codes) is asked after a password, after Google/Apple/ORCID and during a password reset; a passkey sign-in counts as both steps. The requiredActions list replaces Keycloak's own, so every page it may show (VERIFY_EMAIL included) has to be in it. See infra/keycloak/CHANGES-security.md; running realms: infra/keycloak/apply_signin.py."
   },
   "smtpServer": {
     "host": "${SMTP_HOST}",
@@ -491,6 +491,9 @@
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
   "authenticationFlows": [
     {
       "alias": "agora-browser",
@@ -1534,6 +1537,14 @@
     }
   ],
   "requiredActions": [
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 50
+    },
     {
       "alias": "webauthn-register",
       "name": "Webauthn Register",

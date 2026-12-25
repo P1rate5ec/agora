@@ -133,17 +133,24 @@ class Browser:
         return self.go(urljoin(self.url, action), {**hidden, **fields})
 
     def link(self, pattern: str) -> Browser:
-        m = re.search(rf'href="([^"]*{pattern}[^"]*)"', self.page)
+        m = re.search(rf"""href=["']+([^"']*{pattern}[^"']*)["']""", self.page)
         assert m, f"no link like {pattern} on {self.where}: {self.text}"
         return self.go(urljoin(self.url, html.unescape(m[1])))
 
     def choose(self, wanted: str) -> Browser:
-        """"Try another way", then the method whose title contains `wanted`."""
+        """"Try another way", then the method with the title `wanted`."""
+        choices = self.another_way()
+        return self.go(urljoin(self.url, form(self.page, "kc-select-credential-form")[0]),
+                       {"authenticationExecution": choices[wanted]})
+
+    def another_way(self) -> dict[str, str]:
+        """The other methods the page offers, by title; empty when it offers none."""
         if self.where != "choose":
+            if "kc-select-try-another-way-form" not in self.page:
+                return {}
             action, hidden = form(self.page, "kc-select-try-another-way-form")
             self.go(urljoin(self.url, action), {**hidden, "tryAnotherWay": "on"})
-        return self.go(urljoin(self.url, form(self.page, "kc-select-credential-form")[0]),
-                       {"authenticationExecution": self.choices()[wanted]})
+        return self.choices()
 
     def choices(self) -> dict[str, str]:
         pairs = re.findall(r'name="authenticationExecution" value="([^"]+)".*?select-auth-box-headline[^>]*>\s*([^<]+?)\s*<',
