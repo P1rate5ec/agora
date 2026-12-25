@@ -19,6 +19,5 @@
     "Cancer biology", "Aging", "Language acquisition", "Decision making", "Complex systems", "Diffusion models",
     "Causal discovery", "Pandemic modelling", "Science policy", "Research ethics"
   ],
-  "career_stages": ["student", "phd_student", "postdoc", "faculty", "industry", "independent", "retired", "other"],
   "goals": ["collaborator", "co-author", "mentor", "mentee", "study group", "reading group", "feedback", "learn a method", "teach a method"]
 }

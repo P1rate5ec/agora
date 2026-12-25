@@ -77,7 +77,7 @@ def test_only_recipient_and_listing(client, make_user):
         assert client.post(f"/v1/requests/{rid}/decline", headers=auth(who)).status_code == 404
     assert client.post(f"/v1/requests/{rid}/withdraw", headers=auth(b)).status_code == 404
     assert client.post(f"/v1/requests/{rid}/decline", headers=auth(b)).json()["status"] == "declined"
-    rid2 = client.post("/v1/requests", json={"to_user_id": b.id}, headers=auth(a)).json()["id"]
+    rid2 = client.post("/v1/requests", json={"to_user_id": c.id}, headers=auth(a)).json()["id"]  # b: waiting period
     assert client.post(f"/v1/requests/{rid2}/withdraw", headers=auth(a)).json()["status"] == "withdrawn"
 
 

@@ -204,8 +204,8 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
     if (db.blocks.includes(b.to_user_id)) throw new MockError(403, "blocked");
-    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note,
-      proposed_time: null, status: "pending", created_at: new Date().toISOString() };
+    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note, proposed_time: (b as { proposed_time?: string }).proposed_time ?? null,
+      status: "pending", created_at: new Date().toISOString() };
     db.requests = [...db.requests, r];
     return r;
   }],

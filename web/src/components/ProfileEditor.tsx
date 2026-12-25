@@ -1,4 +1,5 @@
 "use client";
+import { CAREER_STAGES } from "@/lib/careerStages";
 import Link from "next/link";
 import { Select } from "@/components/kit/Select";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -15,7 +16,6 @@ import { AutoTextarea } from "./profile/AutoTextarea";
 import type { EditSection } from "./ProfileView";
 import "@/styles/profile.css";
 
-const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
 const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 const FIRST: Record<EditSection, string> = {
@@ -112,7 +112,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
         {V("topics", "Topics")}
         <div className="field">
           <label htmlFor="pe-career">Career stage</label>
-          <Select id="pe-career" value={p.career_stage ?? ""} onChange={(v) => set({ career_stage: v || null })} options={[{ value: "", label: "Not set" }, ...CAREER.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as never) })), ...(p.career_stage && !CAREER.includes(p.career_stage) ? [{ value: String(p.career_stage), label: p.career_stage }] : [])]} />
+          <Select id="pe-career" value={p.career_stage ?? ""} onChange={(v) => set({ career_stage: v || null })} options={[{ value: "", label: "Not set" }, ...CAREER_STAGES.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as never) })), ...(p.career_stage && !CAREER_STAGES.includes(p.career_stage) ? [{ value: String(p.career_stage), label: p.career_stage }] : [])]} />
           {V("career_stage", "Career stage")}
         </div>
       </Group>

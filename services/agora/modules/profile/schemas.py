@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from agora.fieldlimits import CODE, ITEMS, Text
 
+from .stages import canonical
+
 Level = Literal["public", "followers", "matches", "private"]
 SHORT = Field(default=None, max_length=80)
 
@@ -44,6 +46,11 @@ class ProfileIn(BaseModel):
     @classmethod
     def _lists(cls, v):
         return _clean_list(v)
+
+    @field_validator("career_stage")
+    @classmethod
+    def _stage(cls, v):
+        return None if v is None else canonical(v)
 
     @field_validator("open_questions")
     @classmethod

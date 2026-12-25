@@ -51,3 +51,6 @@ Bridge field keys are assumed (see docs/ASSUMPTIONS.md). Bio and open questions 
   (hourly, 200 members a run, each member about once a day) re-sends to correct engines that missed an update.
 - api: `matchable_profile(db, uid)` (fields not marked private), `hidden_from_matching(db, uid)` (every research field
   private), `public_profile_text(db, uid)` (what a signed-out stranger may see). `profile_text` leaves out private fields.
+
+## Career stages
+`stages.py` is the one list of stage ids and labels. The profile column maps older spellings (`phd_student` is `phd`) on every read and write; `GET /profile/taxonomy?kind=career_stages` serves the same ids, `web/src/lib/careerStages.ts` mirrors them, and `profile.api.stage_label` gives the wording other modules show.
