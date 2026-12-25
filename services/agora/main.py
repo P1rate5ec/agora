@@ -88,12 +88,12 @@ def chat_safety_gate(role: str) -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    from agora.core import release
+    from agora.core import modulekeys, release
     from agora.core.auth import dev_auth_problems
 
     problems = settings.problems() + dev_auth_problems(settings)
     if settings.is_production:  # fail closed: no manifest, an unknown module or channel, or "all" stops startup
-        problems += release.problems()
+        problems += release.problems() + modulekeys.problems()
     for p in release.state().warnings + (() if settings.is_production else release.state().problems):
         log.warning("release: %s", p)
     if problems:  # e.g. dev_auth or the default webhook secret in production: refuse to start

@@ -66,6 +66,26 @@ def test_gen_secrets_adds_missing_settings_and_keeps_every_existing_line(infra):
     assert sorted(p.name for p in infra.iterdir()) == [".env", ".env.example", "env", "scripts"]  # no temp files left
 
 
+def test_gen_secrets_module_keys_have_the_right_shape_and_older_values_are_kept(infra, monkeypatch):
+    from agora.core import modulekeys, release
+
+    monkeypatch.setattr(release, "is_running", lambda name: True)
+    names = ("AGORA_OUTSIDEEAR_KEY", "AGORA_SKILL_SIGNING_KEY")
+    (infra / ".env.example").write_text(EXAMPLE + "".join(f"\n{n}=CHANGE_ME" for n in names))
+    _run(infra)
+    v = _values(infra / ".env")
+    for n in names:
+        monkeypatch.setenv(n, v[n])
+    assert modulekeys.problems() == []
+
+    (infra / ".env").write_text("DOMAIN=agora.example\n")
+    (infra / "env" / "api-transitional.env").write_text("AGORA_OUTSIDEEAR_KEY=older=\nAGORA_SKILL_SIGNING_KEY=\n")
+    out = _run(infra)
+    again = _values(infra / ".env")
+    assert again["AGORA_OUTSIDEEAR_KEY"] == "older=" and "older=" not in out
+    assert len(again["AGORA_SKILL_SIGNING_KEY"]) == 44 and again["AGORA_SKILL_SIGNING_KEY"] != v["AGORA_SKILL_SIGNING_KEY"]
+
+
 def test_gen_secrets_leaves_an_emptied_secret_alone_and_says_so(infra):
     (infra / ".env").write_text("AGORA_CHAT_JWT_KEY=\n")
     out = _run(infra)
