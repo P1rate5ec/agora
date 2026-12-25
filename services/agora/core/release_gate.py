@@ -28,7 +28,7 @@ from . import release
 
 log = logging.getLogger("agora.release")
 
-NOT_FOUND_BODY = json.dumps({"detail": "Not Found"}).encode()
+NOT_FOUND_BODY = json.dumps({"detail": "Not Found"}, separators=(",", ":")).encode()  # as Starlette writes it
 _GUARDED = "__agora_release_guarded__"
 
 
