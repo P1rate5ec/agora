@@ -7,7 +7,9 @@ export const KIND_LABEL: Record<ContributionKind, string> = { idea: "Idea", data
   review: "Review", funding: "Funding", supervision: "Supervision", other: "Other" };
 export interface Contribution {
   id: string; group_id: string; subject_id: string; user_id: string; name: string; kind: ContributionKind; description: string; links: string[];
-  hashes: string[]; credit_roles: string[]; date: string; corrects_id: string | null; corrected_by: string | null; retracted: boolean;
+  hashes: string[]; credit_roles: string[];
+  /** `date`: what the author states. `logged_at`: when Agora wrote it down; nobody can choose it. */
+  date: string; logged_at?: string; corrects_id: string | null; corrected_by: string | null; retracted: boolean;
   status: "unconfirmed" | "confirmed" | "disputed" | "superseded"; mine: boolean; my_verdict: "confirm" | "dispute" | null;
   reviews: { user_id: string; name: string; verdict: "confirm" | "dispute"; note: string; at: string }[];
 }

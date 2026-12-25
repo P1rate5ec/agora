@@ -72,7 +72,7 @@ function Entry({ x, onChange, onFix }: { x: Contribution; onChange: () => void; 
       <Glyph k="ledger" size="lg" />
       <div className={s.body}>
         <h2 className={s.title}>{x.description || KIND_LABEL[x.kind]}</h2>
-        <p className={s.meta}>{x.mine ? "You" : x.name} · {KIND_LABEL[x.kind]} · {x.subject_id} · {formatDay(x.date)}{x.hashes.length ? " · file recorded" : ""}</p>
+        <p className={s.meta}>{x.mine ? "You" : x.name} · {KIND_LABEL[x.kind]} · {x.subject_id} · {formatDay(x.date)}{x.logged_at && x.logged_at.slice(0, 10) !== x.date ? `, logged ${formatDay(x.logged_at)}` : ""}{x.hashes.length ? " · file recorded" : ""}</p>
         {x.links.length > 0 && <p className={s.meta}>{x.links.map((l) => <a key={l} href={l} target="_blank" rel="noreferrer nofollow ugc" style={{ marginRight: 12 }}>{l.replace(/^https?:\/\//, "")}</a>)}</p>}
         <EntryState x={x} />
         {x.status === "disputed" && x.reviews.filter((r) => r.verdict === "dispute").map((r) => <p key={r.user_id} className="small flush"><strong>{r.name}:</strong> {r.note || "No reason given."}</p>)}

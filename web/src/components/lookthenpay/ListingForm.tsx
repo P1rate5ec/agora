@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Skeleton, ErrorState, Select } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
-import { sha256Hex } from "@/lib/browserCrypto";
+import { fingerprintFile } from "@/lib/evidence/fingerprint";
 import { lookThenPay, type Claim, type ClaimCatalogue, type Listing } from "@/lib/api/lookthenpay";
 import { formatNumber } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
@@ -44,7 +44,7 @@ function Form({ cat, was }: { cat: ClaimCatalogue; was?: Listing }) {
     if (f.size > MAX_FILE) { a.setError(`This file is ${fileSize(f.size)}. The largest file you can sell is ${fileSize(MAX_FILE)}.`); return; }
     setReading(true);
     try {
-      const sha = await sha256Hex(f);
+      const sha = await fingerprintFile(f);
       setFile({ name: f.name.slice(-200), size: f.size, sha, look: f.size <= MAX_LOOK ? lookAt(await readFile(f)) : null });
     } catch {
       a.setError("This file could not be read on this device. Choose it again.");

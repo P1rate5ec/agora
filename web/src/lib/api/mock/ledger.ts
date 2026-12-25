@@ -14,7 +14,7 @@ const ROLES = ["Conceptualization", "Data curation", "Formal analysis", "Funding
 const DEFAULT_MAP: Record<string, string[]> = { idea: ["Conceptualization", "Methodology"], data: ["Data curation", "Investigation"], code: ["Software"], writing: ["Writing - original draft"], analysis: ["Formal analysis"],
   review: ["Writing - review & editing", "Validation"], funding: ["Funding acquisition", "Resources"], supervision: ["Supervision", "Project administration"], other: [] };
 
-type C = Pick<Contribution, "id" | "group_id" | "subject_id" | "user_id" | "kind" | "description" | "links" | "hashes" | "credit_roles" | "date" | "corrects_id" | "retracted"> & { reviews: { user_id: string; verdict: "confirm" | "dispute"; note: string; at: string }[] };
+type C = Pick<Contribution, "id" | "group_id" | "subject_id" | "user_id" | "kind" | "description" | "links" | "hashes" | "credit_roles" | "date" | "logged_at" | "corrects_id" | "retracted"> & { reviews: { user_id: string; verdict: "confirm" | "dispute"; note: string; at: string }[] };
 type V = Omit<AgreementVersion, "content_sha256" | "signed_by">;
 type A = Pick<Agreement, "id" | "group_id" | "title" | "status" | "current_version" | "active_version" | "created_by" | "end_reason" | "ended_by" | "ended_at"> & { versions: V[] };
 let work: C[] = [];
@@ -22,7 +22,7 @@ let deals: A[] = [];
 let maps: Record<string, Record<string, string[]>> = {};
 
 const c = (id: string, user_id: string, kind: C["kind"], description: string, days: number, o: Partial<C> = {}): C => ({ id, group_id: "g_bayes", subject_id: "Bloom timing paper", user_id, kind, description, links: [], hashes: [],
-  credit_roles: [], date: ago(days).slice(0, 10), corrects_id: null, retracted: false, reviews: [], ...o });
+  credit_roles: [], date: ago(days).slice(0, 10), logged_at: ago(days), corrects_id: null, retracted: false, reviews: [], ...o });
 const ver = (version: number, status: string, by: string, sections: Sections, o: Partial<V> = {}): V => ({ version, status, sections: { ...TEMPLATE, ...sections }, authorship_order: [], parties: ["u_ada", "u_lin", "u_sofia"], signatures: [],
   change_note: "", sha256: null, seal_id: null, created_by: by, created_at: ago(20), returned: null, ...o });
 export function resetLedger(): void {
