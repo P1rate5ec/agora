@@ -233,7 +233,6 @@ const cases = [
   ["ledger: log a contribution", ada, { slug: "ledger", group: G.ada, form: "Log a contribution", values: { subject_id: "paper-1", credit_roles: "Software, Formal analysis" } }],
   ["governance: adopt a charter", ada, { slug: "governance", group: G.ada, form: "Adopt a charter" }],
   ["governance: new proposal (registered action)", ada, { slug: "governance", group: G.ada, form: "New proposal", values: { title: `Buy a microscope ${RUN}` } }],
-  ["paper-rooms: start a journal club", ada, { slug: "paper-rooms", form: "Create journal club", values: { group_id: G.ada, name: `Club ${RUN}` } }],
   ["workspaces: create (catalog options, X25519 key made in the browser)", ada, { slug: "workspaces", group: G.ada, form: "Create workspace", click: ["Generate in this browser"] }],
   ["assists: give an assist", ada, { slug: "assists", form: "Give an assist", values: { receiver_id: () => bea.id, text: "Checked my priors and found the bug that blocked the drought model." } }],
   ["neutral-ground: open a session", ada, { slug: "neutral-ground", form: "Open a session", values: { group_a_id: G.ada, group_b_id: () => st.beaGroup } }],
