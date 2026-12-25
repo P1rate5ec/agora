@@ -19,6 +19,7 @@ def test_button_link_list_heading_and_footer():
     assert '<h2' in out and ">Feed</h2>" in out and "----" not in out
     assert 'href="https://agora.test/home/post/1"' in out and ">New like</a>" in out
     assert 'href="https://agora.test/u?token=a.b"' in out
+    assert ">3 reports wait</a>" in _html("- 3 reports wait: https://agora.test/moderation")
 
 
 def test_nothing_of_others_becomes_a_link_or_markup():

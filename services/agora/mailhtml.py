@@ -71,6 +71,9 @@ class _Page:
 
     def item(self, first: str, more: list[str]) -> None:
         url = next((m for m in more if _URL.fullmatch(m) and self.own(m)), None)
+        named = _LABELLED.match(first)
+        if named and url is None and self.own(named["url"]):  # "- 3 reports wait: https://..."
+            first, url = named["label"], named["url"]
         title = self.link(url, first, "font-weight:600;") if url else f"<span>{self.inline(first)}</span>"
         detail = "".join(f'<div class="m" style="color:{LIGHT["muted"]};font-size:13px;line-height:20px">{self.inline(m)}</div>'
                          for m in more if m != url)

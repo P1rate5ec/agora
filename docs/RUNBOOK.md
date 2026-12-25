@@ -197,7 +197,18 @@ under Operations > Delivery. Without a mail server, production keeps member e-ma
 counts it as sent. A reply to a signed-out support ticket that failed shows on the ticket with "Send again".
 
 Settings that ship empty or off: `AGORA_NOTIFY_EMAIL_DEFAULT` (e-mail at once for requests, invitations and interviews, for
-members who never chose), `AGORA_STAFF_ALERT_EMAILS`, `AGORA_SAFETY_CONTACT_EMAIL`.
+members who never chose), `AGORA_STAFF_ALERT_EMAILS`, `AGORA_SAFETY_CONTACT_EMAIL`, `AGORA_MAIL_SENDER_NAME` and
+`AGORA_MAIL_SENDER_ADDRESS` (who sends the mail, under every notice and digest; the waitlist's pair is used when these are
+empty).
+
+### Bounces and complaints
+Agora stops writing to an address when the mail server says the mailbox does not exist (answers 5.1.1, 5.1.6, 5.1.10 or
+5.2.1), or when the mail provider reports a bounce or a spam complaint. For the second, set `AGORA_MAIL_EVENTS_SECRET` and
+point the provider's webhook at `POST https://api.DOMAIN/v1/notifications/mail-events` with the secret in the header
+`X-Agora-Mail-Secret` or as the password of HTTP basic auth. Body: `{"type": "bounce" | "complaint", "email": "..."}`, a list
+of these, or `{"events": [...]}`; a provider that sends another shape needs a small adapter. After a complaint only security
+notices go to the address, after a bounce nothing. The member sees it under Settings > Notifications and can ask Agora to
+try again. Only a keyed hash of the address is kept; staff see the number (`suppressed` in mail-health).
 
 ## Access logs: 14 days
 Caddy rolls its access log at midnight and deletes old files itself. Install the daily host job that covers a stopped
