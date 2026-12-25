@@ -5,7 +5,7 @@
 /* ---------- layout ---------- */
 .q-layout { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: var(--space-6); align-items: start; }
 .q-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.q-rail { position: sticky; top: var(--space-5); border-left: 1px solid var(--line-1); padding-left: var(--space-5); min-width: 0; }
+.q-rail { position: sticky; top: calc(var(--under-bar) + var(--space-5)); border-left: 1px solid var(--line-1); padding-left: var(--space-5); min-width: 0; }
 .q-chips-mobile { display: none; min-width: 0; }
 .q-fab { display: none; }
 .q-head .page-header { margin-bottom: var(--space-2); }
@@ -347,6 +347,7 @@
 .q-save { display: inline-flex; position: relative; z-index: 1; }
 .q-save .kit-icon-btn { color: var(--muted); }
 .q-save.is-on .kit-icon-btn { color: var(--primary); }
+.q-save:not(.is-on) .kit-icon-btn .glyph { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .q-vote.q-vote-v { height: auto; }
 .q-card-side { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); position: relative; z-index: 1; }
 @media (max-width: 860px) { .q-main > .q-head + .kit-tabs[data-primary] { margin-top: calc(var(--space-4) * -1); } }

@@ -166,6 +166,7 @@ html:root[data-theme="dusk"] {
   --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
   --nav-top-height: 56px; --nav-bottom-height: 56px; --drawer-width: 280px; --touch-min: 44px; --sidebar-width: 248px;
   --bar-top: calc(var(--nav-top-height) + var(--safe-top));
+  --under-bar: 64px; /* what sticks on a wide screen stops under the desktop top bar (shell.css .topbar) */
   --bar-bottom: calc(var(--nav-bottom-height) + var(--safe-bottom));
   --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "IPAGothic", "IPAPGothic", sans-serif;
   --font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, var(--jp), monospace;
@@ -287,7 +288,7 @@ a:focus-visible { border-radius: var(--radius-xs); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label:not(.check), .field legend { font-size: 13px; line-height: 1.4; font-weight: 500; color: var(--text); }
 .field .hint { font-size: 13px; color: var(--muted); }
-input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="url"], input[type="date"],
+input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="url"], input[type="date"], input[type="datetime-local"],
 input[type="password"], input:not([type]), textarea, select {
   font: inherit; font-size: 15px; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong);
   border-radius: var(--radius-control); padding: 8px 12px; min-height: var(--touch-min); width: 100%;
@@ -534,7 +535,7 @@ svg.glyph { fill: currentColor; overflow: visible; }
 @media (max-width: 860px) {
   /* Touch targets: 44px minimum on the small-screen layout (WCAG 2.5.5); post actions included. */
   .btn, .btn-sm, .post-acts .btn { min-height: 44px; }
-  input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="url"], input[type="date"],
+  input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="url"], input[type="date"], input[type="datetime-local"],
   input[type="password"], input:not([type]), select { min-height: 44px; }
   .tabs button { min-height: 44px; }
   .rule { margin-bottom: var(--space-5); }
@@ -659,7 +660,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 }
 /* Avatar builder */
 .avb { display: grid; gap: var(--space-4); grid-template-columns: minmax(220px, 280px) 1fr; align-items: start; }
-.avb-preview { position: sticky; top: var(--space-4); }
+.avb-preview { position: sticky; top: calc(var(--under-bar) + var(--space-4)); }
 .avb-photo { grid-column: 1 / -1; }
 .avb-stage { display: grid; place-items: center; }
 .avb-stage svg { border-radius: var(--radius); border: 1px solid var(--line-2); }

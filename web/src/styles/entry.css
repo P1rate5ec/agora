@@ -26,8 +26,8 @@
 /* The motto in the page's language leads; アイデアの自由市場 is its accent, in the brand colour. */
 .entry-motto .en { order: -1; font-size: clamp(17px, 4.4vw, 22px); letter-spacing: -0.01em; color: var(--text); }
 .entry-motto .jp { font-size: clamp(14px, 3.4vw, 17px); letter-spacing: 0.1em; color: var(--primary); }
-.entry-lead { margin: var(--space-2) 0 0; font-size: clamp(15px, 3.6vw, 18px); line-height: 1.55; color: var(--text); max-width: 34ch; }
-.entry-sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 52ch; }
+.entry-lead { margin: var(--space-2) 0 0; font-size: clamp(15px, 3.6vw, 18px); line-height: 1.55; color: var(--text); max-width: 34ch; text-wrap: balance; }
+.entry-sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 52ch; text-wrap: balance; }
 .entry-ctas { display: flex; gap: var(--space-3); flex-wrap: wrap; justify-content: center; margin-top: var(--space-3); }
 .entry-ctas .btn { min-width: 200px; }
 .entry-panel { width: 100%; max-width: 440px; margin: var(--space-3) auto 0; display: flex; flex-direction: column; gap: var(--space-3); text-align: left; }

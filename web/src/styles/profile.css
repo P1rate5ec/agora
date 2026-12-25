@@ -220,7 +220,7 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
   .ob-q { padding: var(--space-4); }
   .ob-bar { flex-wrap: wrap; }
   .ob-back { order: 1; padding: 0 var(--space-3); }
-  .ob-later { order: 2; padding: 0 var(--space-3); letter-spacing: 0.08em; }
+  .ob-later { order: 2; padding: 0 var(--space-3); min-height: 44px; }
   .ob-next { order: 3; flex: 1 0 100%; min-height: 52px; }
 }
 .ob .gh { flex-wrap: nowrap; align-items: baseline; }

@@ -7,7 +7,7 @@
 .home-aside:empty { display: none; }
 @media (min-width: 1100px) {
   .home-layout { grid-template-columns: minmax(0, 640px) minmax(240px, 300px); justify-content: start; gap: var(--space-6); }
-  .home-aside { position: sticky; top: var(--space-5); align-self: start; }
+  .home-aside { position: sticky; top: calc(var(--under-bar) + var(--space-5)); align-self: start; }
 }
 .home-main > .card { margin-bottom: var(--space-4); }
 .home-tabs.kit-tabs { margin-bottom: 0; }
@@ -75,7 +75,7 @@
 .pc-main { min-width: 0; }
 
 .pc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--space-2); min-height: 24px; }
-.pc-who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); min-width: 0; max-width: 100%; }
+.pc-who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); min-width: 0; max-width: 100%; }
 .pc-name { font-weight: 600; font-size: 15px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-name a { color: var(--text); text-decoration: none; }
 @media (hover: hover) { .pc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
@@ -116,6 +116,8 @@
 .pc-act-like[aria-pressed="true"], .pc-act-like[aria-pressed="true"] .kit-count { color: var(--pink); }
 .pc-act-repost[aria-pressed="true"], .pc-act-repost[aria-pressed="true"] .kit-count { color: var(--green); }
 .pc-act-save[aria-pressed="true"] { color: var(--primary); }
+/* A star or bookmark is an outline until it is yours: colour alone would not say so. */
+:is(.pc-act-like, .pc-act-save)[aria-pressed="false"] .glyph { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .pc-act-more.kit-icon-btn { font-size: 18px; letter-spacing: 0; }
 .pc-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .pc .fy-why { margin-top: var(--space-2); border-top: 0; }

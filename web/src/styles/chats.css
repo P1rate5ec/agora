@@ -247,6 +247,8 @@ a.inbox-av { text-decoration: none; }
 .cframe[aria-busy="true"] .cframe-frame { visibility: hidden; }
 .cframe-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cframe-over { position: absolute; inset: 0; z-index: 1; overflow: auto; padding: var(--space-4); }
+/* Without the list the bar starts where every page does. */
+@media (min-width: 861px) { .copen:not([data-list]) .copen-head { padding: 0 calc(var(--space-7) - var(--space-3)) 0 var(--space-7); } }
 /* Phones: the top bar already names the conversation. */
 @media (max-width: 860px) {
   .copen-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

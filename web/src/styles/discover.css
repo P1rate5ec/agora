@@ -82,6 +82,7 @@
   background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
   transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast); }
 .dc-act .glyph { font-size: 18px; line-height: 1; }
+.dc-act .glyph[data-glyph="shelf"] { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 @media (hover: hover) { .dc-act:hover { border-color: var(--line-3); background: var(--surface-2); } }
 .dc-act:active { transform: scale(0.94); }
 .dc-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -164,8 +165,10 @@
 .dc-connect .field { display: flex; flex-direction: column; gap: var(--space-1); }
 .dc-connect textarea { min-height: 112px; resize: none; field-sizing: content; max-height: 40vh; }
 .dc-connect .dc-count { align-self: flex-end; }
-.dc-prompts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dc-prompts { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: 2px; }
+.dc-prompts .btn { padding: 4px 9px; border-color: var(--line-2); border-radius: var(--radius-pill); font-size: 12px; font-weight: 400; }
 .dc-connect-info { margin: 0; line-height: 1.5; }
+.dc-sheet-foot > .btn { white-space: nowrap; }
 .dc-sheet-foot { display: flex; gap: var(--space-3); justify-content: flex-end; width: 100%; }
 @media (max-width: 680px) { .dc-sheet-foot > .btn-primary { flex: 1; } }
 
@@ -209,7 +212,7 @@
 
 /* ---------- Search ---------- */
 .sr-page { display: flex; flex-direction: column; gap: var(--space-3); }
-.sr-sticky { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--bg); padding: var(--space-2) 0 0;
+.sr-sticky { position: sticky; top: var(--under-bar); z-index: var(--z-sticky); background: var(--bg); padding: var(--space-2) 0 0;
   display: flex; flex-direction: column; gap: var(--space-1); }
 @media (max-width: 860px) {
   .sr-sticky { top: var(--bar-top); margin: 0 calc(var(--space-4) * -1); padding: var(--space-2) var(--space-4) 0; }

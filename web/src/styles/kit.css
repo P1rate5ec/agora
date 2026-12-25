@@ -109,7 +109,7 @@
 
 /* ---- Tabs ---- */
 .kit-tabs { position: relative; margin-bottom: var(--space-4); border-bottom: 1px solid var(--line-1); }
-.kit-tabs-sticky { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--bg); }
+.kit-tabs-sticky { position: sticky; top: var(--under-bar); z-index: var(--z-sticky); background: var(--bg); }
 @media (max-width: 860px) {
   .kit-tabs-sticky { top: var(--bar-top); margin-left: calc(var(--space-4) * -1); margin-right: calc(var(--space-4) * -1); padding: 0 var(--space-4); }
 }
