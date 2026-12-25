@@ -70,6 +70,13 @@ After changing dependencies in `pyproject.toml`, run `scripts/ci_local.sh lock` 
 `lock-check` job fails otherwise. To move a pinned version, delete its lines from the locks and run `lock` again, or run
 `uv pip compile ... --upgrade-package <name>`.
 
+## Walking the switched-off AI features
+
+`scripts/hidden_ai.sh` starts the API (every module on, SQLite, fake chat and AI) and the web app, then
+`web/e2e/hidden-ai.local.mjs` walks My AI, drafts, pre-screen, study rooms, the group assistant, bots, "connect your AI"
+(official MCP SDK through the consent screen) and signed skills in Chromium, with phone and desktop screenshots. Nothing
+leaves the machine. Needs are listed at the top of the script. Not part of CI. `AGORA_WALK_ONLY=<regex>` runs some steps.
+
 ## Flutter
 
 `mobile/` follows Flutter's main channel and `mobile/pubspec.yaml` names the framework commit. CI checks out exactly that
