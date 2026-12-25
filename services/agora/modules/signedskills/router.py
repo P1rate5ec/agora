@@ -8,13 +8,14 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human, require_recent_auth
 from agora.core.db import get_db
+from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import CODE, ID
 from agora.modules.staffaudit import api as staffaudit
 
 from . import agora_key, crypto, installs, keys, revocations, views
 from . import service as svc
 
-router = APIRouter(prefix="/signedskills", tags=["signedskills"])
+router = APIRouter(prefix="/signedskills", tags=["signedskills"], route_class=SavedRoute)  # saves before it answers
 Text2000 = Field(default="", max_length=2000)
 
 
