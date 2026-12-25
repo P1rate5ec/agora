@@ -7,6 +7,7 @@ Short, stable building blocks every module uses. Changes are additive only (neve
   no `AGORA_SECRETS_KEY`, SQLite DB). New: `cors_origins`, `anon_rate_limit_per_minute`, `secrets_key`.
 - `auth.py` `get_principal`, `require_human`, `require_moderator`, `require_admin`; new `get_principal_allow_banned`
   (appeal routes only), `require_member_human` (passed the 13+ age check) and `require_adult_human` (18+, money and contract routes only). Dev tokens are refused when env is production.
+- `saving.py` every route commits before its answer is sent; a failed commit is an error answer, never a false success.
 - `db.py` Base/mixins/`JSONType`/`EmbeddingType`/`nearest`. On Postgres without the pgvector extension, embeddings fall
   back to JSON text and `nearest` scans in Python (`db.PGVECTOR` tells which; `AGORA_PGVECTOR=0` forces the fallback).
   **The pgvector path is unverified** (extension not installed where this was built).
