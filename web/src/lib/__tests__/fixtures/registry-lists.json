@@ -699,39 +699,6 @@
   }
  },
  {
-  "section": "over-my-shoulder / My help requests",
-  "list": "/overmyshoulder/requests/mine",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "state",
-   "urgency"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/overmyshoulder/requests",
-   "body": {
-    "instrument": "example text for the contract check",
-    "problem": "example text for the contract check",
-    "urgency": "normal"
-   }
-  }
- },
- {
-  "section": "over-my-shoulder / Pings for me",
-  "list": "/overmyshoulder/pings",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "urgency",
-   "ping_status"
-  ]
- },
- {
   "section": "references / Labs",
   "list": "/labrefs/labs",
   "titleKeys": [
