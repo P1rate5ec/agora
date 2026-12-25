@@ -144,7 +144,8 @@ def test_verify_spots_every_change(client, world):
     hashed = client.post(f"{P}/verify", json={"content_sha256": good["content_sha256"],
                                               "signature": good["signature"]["signature"]}).json()
     assert hashed["known"] and hashed["signature_ok"] and set(hashed) == {
-        "known", "signature_ok", "superseded", "sealed_at"}
+        "known", "signature_ok", "superseded", "sealed_at", "public_key", "timestamp", "has_timestamp"}
+    assert set(hashed["timestamp"]) == {"at", "entry_hash"}  # nothing about the record or its people
     assert not client.post(f"{P}/verify", json={"content_sha256": "0" * 64}).json()["known"]
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -14,10 +15,15 @@ from agora.core.release_gate import FeatureUnavailable
 from . import access, canonical, service, verify
 from .models import HHRecord
 
+
+def as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
 HOW = ("`canonical` is the sealed text; content_sha256 is its SHA-256. Each name, note and reference in `openings` "
        "has a salted SHA-256 inside that text. Agora signs 'agora-human-hand/v1|<content_sha256>' with Ed25519 "
        "(Agora's own signature, not an independent timestamp; `seal`, when present, adds one). Check the file on "
-       "Agora's verify page, or offline with verify.py.")
+       "Agora's page for checking records, or offline with verify.py.")
 
 
 def _body(db: Session, r: HHRecord, sealed_at: str) -> tuple[dict, dict]:
@@ -46,7 +52,7 @@ def _body(db: Session, r: HHRecord, sealed_at: str) -> tuple[dict, dict]:
     prev = db.get(HHRecord, r.previous_id) if r.previous_id else None
     body = {"format": canonical.BODY_FORMAT, "record_id": r.id, "version": r.version or 1, "title": r.title,
             "previous": {"record_id": prev.id, "content_sha256": prev.record_sha256} if prev else None,
-            "sealed_at": sealed_at, "statement": service.STATEMENT, "work": work, "contributions": contributions,
+            "sealed_at": sealed_at, "statement": service.STATEMENT, "how_to_verify": HOW, "work": work, "contributions": contributions,
             "ai_involvement": [{k: v for k, v in service.ai_dict(a).items() if k != "id"}
                                for a in service.ai_uses(db, r.id)]}
     return body, openings
@@ -100,6 +106,7 @@ def export(db: Session, r: HHRecord, viewer_id: str) -> dict:
         raise ValueError("this record was sealed without a verifiable copy; make an amended version and seal it")
     o = r.openings or {}
     body = json.loads(r.canonical)
+    texts = {k: body[k] for k in ("how_to_verify", "statement") if k in body}  # as sealed, also after we reword them
     work = o.get("work")
     if work and access.item_state(db, work["item_id"], viewer_id)[0] != "ok" and viewer_id != r.created_by:
         work = None
@@ -115,21 +122,51 @@ def export(db: Session, r: HHRecord, viewer_id: str) -> dict:
     return {"format": canonical.EXPORT_FORMAT, "canonical": r.canonical, "content_sha256": r.record_sha256,
             "signature": {"algorithm": "ed25519", "public_key": r.public_key, "signature": r.signature},
             "openings": {"work": work, "contributions": contributions}, "seal": seal_proof(db, r.seal_id),
-            "how_to_verify": HOW, "statement": service.STATEMENT}
+            "how_to_verify": HOW, "statement": service.STATEMENT, **texts}
+
+
+def _timestamp(db: Session, r: HHRecord) -> dict | None:
+    """{at, entry_hash} of the separate timestamp, to compare a file's copy with. Both are already in every export."""
+    proof = seal_proof(db, r.seal_id)
+    data = next((p["data"] for p in (proof or {}).get("proofs", []) if p["method"] == "local_chain"), None)
+    return {"at": data["at"], "entry_hash": data["entry_hash"]} if data else None
 
 
 def lookup(db: Session, content_sha256: str, signature: str | None) -> dict:
-    """What Agora knows about a fingerprint. Reveals nothing about the record beyond what its holder has."""
+    """What Agora knows about a fingerprint. Reveals nothing about the record beyond what its holder has. A record
+    Agora knows is compared with the signature it was given; any other needs a signature by Agora's current key."""
     content_sha256 = content_sha256.lower()
     r = db.execute(select(HHRecord).where(HHRecord.record_sha256 == content_sha256,
                                           HHRecord.status == "sealed")).scalars().first()
-    keys = [canonical.public_key_b64()] + ([r.public_key] if r and r.public_key else [])
-    signed = bool(signature) and any(canonical.signature_ok(content_sha256, signature or "", k) for k in keys)
     known = bool(r and r.canonical and canonical.sha256(r.canonical) == content_sha256)
+    if known and r and r.signature:
+        key, signed = r.public_key, signature == r.signature
+    else:
+        key = canonical.public_key_b64()
+        signed = bool(signature) and canonical.signature_ok(content_sha256, signature or "", key)
     superseded = bool(r and db.execute(select(HHRecord.id).where(HHRecord.previous_id == r.id,
                                                                  HHRecord.status == "sealed")).first())
+    found = known or signed
     return {"known": known, "signature_ok": signed, "superseded": superseded,
-            "sealed_at": r.sealed_at.isoformat() if known and r and r.sealed_at else None}
+            "sealed_at": as_utc(r.sealed_at).isoformat() if known and r and r.sealed_at else None,
+            "public_key": key if found else None, "has_timestamp": bool(known and r and r.seal_id),
+            "timestamp": _timestamp(db, r) if known and r else None}
+
+
+def _matches_ours(record: dict, known: dict) -> bool:
+    """The parts of a file that only Agora can vouch for: its signature, its public key, the separate timestamp."""
+    sig = record.get("signature")
+    if not known["signature_ok"] or not isinstance(sig, dict):
+        return False
+    if sig.get("algorithm") != "ed25519" or sig.get("public_key") != known["public_key"]:
+        return False
+    seal, ours = record.get("seal"), known["timestamp"]
+    if seal is None:  # left out of this copy
+        return True
+    if ours is None:  # none was made, or the timestamps are switched off and cannot be compared now
+        return known["has_timestamp"]
+    data = next(p["data"] for p in seal["proofs"] if p["method"] == "local_chain")  # shape checked by verify.check
+    return data["entry_hash"] == ours["entry_hash"] and seal["sealed_at"] == ours["at"]
 
 
 def check(db: Session, record: dict) -> dict:
@@ -139,7 +176,17 @@ def check(db: Session, record: dict) -> dict:
     sig = sig.get("signature") if isinstance(sig, dict) else None
     sha = record.get("content_sha256")
     known = lookup(db, sha if isinstance(sha, str) else "", sig if isinstance(sig, str) else None)
-    recognised = known["known"] or known["signature_ok"]
-    verdict = "changed" if not result["ok"] else "unchanged" if recognised else "not_recognised"
-    return {"verdict": verdict, "withheld": result["withheld"], "checks": result["checks"], **known,
+    checks = list(result["checks"])
+    ours = known["known"] or known["signature_ok"]
+    if any(not c["ok"] and (ours or c["name"] != "timestamp") for c in checks):
+        verdict = "changed"
+    elif not ours:  # the text itself is not Agora's, whatever timestamp was put beside it
+        verdict = "not_recognised"
+    elif _matches_ours(record, known):
+        verdict = "unchanged"
+    else:
+        verdict = "changed"
+        checks.append({"name": "signature", "ok": False,
+                       "detail": "The signature, public key or timestamp in the file is not the one Agora made."})
+    return {"verdict": verdict, "withheld": result["withheld"], "checks": checks, **known,
             "statement": service.STATEMENT}

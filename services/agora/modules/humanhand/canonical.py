@@ -16,8 +16,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 
 from agora.core.config import get_settings
 
-BODY_FORMAT = "agora-human-hand-record/v2"
-EXPORT_FORMAT = "agora-human-hand-export/v1"
+from .verify import BODY_FORMAT, EXPORT_FORMAT  # noqa: F401 - one definition, used for sealing and for checking
+
 SIGN_PREFIX = "agora-human-hand/v1|"
 
 
@@ -26,7 +26,7 @@ def dumps(value: Any) -> str:
 
 
 def sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def salted(value: dict[str, Any]) -> tuple[dict[str, Any], str]:
