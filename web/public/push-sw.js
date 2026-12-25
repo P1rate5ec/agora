@@ -19,9 +19,17 @@ self.addEventListener("push", (event) => {
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: typeof data.item_id === "string" ? data.item_id : undefined,
-      data: { url: "/notifications" },
+      data: { url: typeof data.item_id === "string" ? `/notifications?open=${encodeURIComponent(data.item_id)}` : "/notifications" },
     }),
   );
+});
+
+// The browser replaced the subscription: keep one with the same server key. The app reports it the next time it opens
+// (lib/api/notifyprefs.ts refreshBrowserPush); this worker holds no sign-in to do it with.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const options = event.oldSubscription && event.oldSubscription.options;
+  if (event.newSubscription || !options) return;
+  event.waitUntil(self.registration.pushManager.subscribe(options).catch(() => undefined));
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -25,6 +25,7 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
 import { useT } from "@/lib/i18n";
+import { useStaffRole } from "../staff/staffKit";
 import { AiSettingsCard, NotifSection, PrivacySection } from "./SettingsForms";
 import { RowList, SettingsRow } from "./Rows";
 import type { SectionId } from "./sections";
@@ -73,11 +74,12 @@ function Privacy() {
 function Notifications() {
   const prefs = useApi(() => notifications.prefs());
   const features = useFeatures();
+  const { staff } = useStaffRole();
   const newFit = useQuery(["matching", "new-fit"], () => matching.newFit());
   return (
     <>
       <Async state={prefs} skeleton="row" skeletonCount={5}>
-        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} newFit={newFit.data?.enabled === true} />}
+        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} newFit={newFit.data?.enabled === true} staff={staff} />}
       </Async>
       <NewFitCard state={newFit} />
       <NotificationExtrasSection />

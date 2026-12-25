@@ -415,7 +415,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/notifications\/([^/]+)\/read$/, ([id]) => {
     db.notifications = db.notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
-    return { ok: true };
+    return db.notifications.find((n) => n.id === id) ?? { ok: true };
   }],
   ["GET", /^\/notifications\/preferences$/, () => db.prefs],
   ["PUT", /^\/notifications\/preferences$/, (_m, body) => {
