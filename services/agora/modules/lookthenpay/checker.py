@@ -1,22 +1,27 @@
-"""Interfaces: the sealed room (`Ground`) and the `Checker` that answers the Deal Card's questions.
+"""The sealed room (`Ground`): it is given the opened file for one check and answers pass/fail per claim ONLY.
+No values, rows or samples leave it. The claims are simple and countable on purpose (an AI referee can be fooled).
 
-The checker returns pass/fail per assertion ONLY: no values, rows or samples leave the room. Checks are simple
-and countable on purpose (an AI referee can be fooled). Fakes are the defaults; nothing real runs here.
+`FakeGround` (the default in development and tests) runs the same fixed script in this process; the real one is
+`sealed.SealedGround`. Production refuses the fake (agora.core.config).
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from agora.core.ids import new_id
+from . import check_job, claims
 
-ASSERTION_KINDS = ("row_count_at_least", "columns_include", "sha256_equals", "metric_at_least", "format_is")
+ASSERTION_KINDS = claims.KINDS
+
+
+class GroundError(RuntimeError):
+    """The check could not run (nothing was decided)."""
 
 
 class Ground(Protocol):
-    def open(self, listing_id: str, seller_id: str, buyer_id: str) -> str: ...
-    def load(self, session_id: str, artifact_sha256: str, facts: dict[str, Any]) -> None: ...
-    def facts(self, session_id: str) -> dict[str, Any]: ...
+    def check(self, session_id: str, data: bytes, assertions: list[dict], db: Any = None) -> dict[str, bool]: ...
+
     def wipe(self, session_id: str) -> dict: ...
 
 
@@ -26,63 +31,33 @@ class Checker(Protocol):
 
 @dataclass
 class FakeGround:
-    """In-memory sealed room. `facts` stand in for what a fixed script would measure on the sealed copy.
-    The real one is `neutralground.api` (open_session / submit_manifest / wipe) on confidential compute."""
+    """In-process room. `measured` (tests): sha256 -> facts that replace what the script would have measured."""
 
     sessions: dict[str, dict] = field(default_factory=dict)
-    measured: dict[str, dict] = field(default_factory=dict)  # tests: sha256 -> what the script would measure
+    measured: dict[str, dict] = field(default_factory=dict)
     fail_wipe: bool = False
 
-    def open(self, listing_id, seller_id, buyer_id):
-        sid = new_id("ground")
-        self.sessions[sid] = {"listing_id": listing_id, "facts": {}, "wiped": False}
-        return sid
+    def check(self, session_id: str, data: bytes, assertions: list[dict], db: Any = None) -> dict[str, bool]:
+        facts = check_job.measure(data, assertions)
+        self.sessions[session_id] = {"wiped": False}
+        return get_checker().evaluate(assertions, {**facts, **self.measured.get(facts["sha256"], {})})
 
-    def load(self, session_id, artifact_sha256, facts):
-        measured = {**self.measured.get(artifact_sha256, {}), **facts}
-        self.sessions[session_id].update(sha256=artifact_sha256, facts=measured)
-
-    def facts(self, session_id):
-        s = self.sessions[session_id]
-        return {} if s["wiped"] else {**s["facts"], "sha256": s.get("sha256")}
-
-    def wipe(self, session_id):
+    def wipe(self, session_id: str) -> dict:
         if self.fail_wipe:
-            raise RuntimeError("wipe failed")
-        self.sessions[session_id].update(facts={}, wiped=True)
+            raise GroundError("wipe failed")
+        self.sessions[session_id] = {"wiped": True}
         return {"session_id": session_id, "wiped": True}
 
 
 class FakeChecker:
-    """A fixed script: each assertion kind is a plain comparison."""
+    """The fixed script's own comparisons."""
 
-    def evaluate(self, assertions, facts):
-        out: dict[str, bool] = {}
-        for a in assertions:
-            kind, p = a["kind"], a.get("params", {})
-            try:
-                if kind == "row_count_at_least":
-                    ok = int(facts.get("rows", -1)) >= int(p["min"])
-                elif kind == "columns_include":
-                    ok = set(p["columns"]) <= set(facts.get("columns", []))
-                elif kind == "sha256_equals":
-                    ok = facts.get("sha256") == p["sha256"]
-                elif kind == "metric_at_least":
-                    ok = float(facts.get("metrics", {}).get(p["metric"], float("-inf"))) >= float(p["min"])
-                elif kind == "format_is":
-                    ok = facts.get("format") == p["format"]
-                else:
-                    ok = False
-            except (KeyError, TypeError, ValueError):
-                ok = False
-            out[str(a["id"])] = bool(ok)
-        return out
+    def evaluate(self, assertions: list[dict], facts: dict[str, Any]) -> dict[str, bool]:
+        return check_job.evaluate(assertions, facts)
 
 
 def _default_ground() -> Ground:
     """AGORA_LTP_GROUND = fake | sealed | auto (default: sealed when AGORA_NEUTRALGROUND_PROVIDER=container)."""
-    import os
-
     choice = os.environ.get("AGORA_LTP_GROUND", "auto").strip().lower()
     if choice == "sealed" or (choice == "auto" and os.environ.get("AGORA_NEUTRALGROUND_PROVIDER") == "container"):
         from .sealed import SealedGround

@@ -19,7 +19,7 @@ const ROUTES = [
   "/questions", "/questions/q_bloom", "/questions/ask", "/questions?c=replication", "/questions/q_anon",
   "/questions/communities/new", "/questions/communities/replication", "/questions/review",
   "/chats/g_bayes", "/chats/g_bayes/manage", "/account-status", "/moderation", "/support-queue", "/waitlist-staff", "/operations", "/escrow-staff", "/feature-queues", "/invite", "/no-such-page",
-  "/surveys", "/secure", "/reputation", "/profile/avatar", "/profile/u_lin", "/tools", "/connect-ai", "/idea-market", "/escrow", "/business",
+  "/surveys", "/secure", "/reputation", "/profile/avatar", "/profile/u_lin", "/tools", "/connect-ai", "/idea-market", "/look-then-pay", "/escrow", "/business",
   ...STAFF_ROUTES, // last: they switch features and the admin role on (see staff-mock.mjs)
 ];
 const BROKEN = /Application error|Unhandled Runtime Error|Internal Server Error/;

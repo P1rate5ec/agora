@@ -10,6 +10,8 @@ import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
+import { ideaMarketMock, resetIdeaMarket } from "./ideamarket";
+import { lookThenPayMock, resetLookThenPay } from "./lookthenpay";
 import { launchMock } from "./launch";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
@@ -71,6 +73,8 @@ export function resetMock(): void {
   resetVaultBackup();
   resetEscrow();
   resetWave3();
+  resetIdeaMarket();
+  resetLookThenPay();
   resetStaffops();
   resetStaffqueues();
   resetFeedlink();
@@ -434,7 +438,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

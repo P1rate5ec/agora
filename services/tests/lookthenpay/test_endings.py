@@ -1,0 +1,192 @@
+"""Every ending removes the held file and the unused key, and never keeps anybody's money."""
+from datetime import timedelta
+
+import pytest
+
+from agora.core import events, sideeffects
+from agora.core.ids import utcnow
+from agora.modules.escrow import providers
+from agora.modules.lookthenpay import api, checker, held, service
+from agora.modules.seal import api as seal
+from tests.conftest import auth
+from tests.lookthenpay.helpers import KEY_B64, L, ask, bought, deal_of, hand_over, new_listing, ok, pay, see
+
+
+def _refunded_total():
+    return sum(c[1]["amount_minor"] for c in providers.get_card_provider().calls if c[0] == "refund")
+
+
+def _nothing_left(db, pid, tmp_path):
+    p = service.get_purchase(db, pid)
+    db.refresh(p)
+    assert not [f for f in (tmp_path / "held").rglob("*") if f.is_file()]
+    assert p.wiped_at is not None
+    if p.key_seal_id:
+        assert seal.owner_payload(db, p.key_seal_id, service.key_owner(p)) is None
+
+
+@pytest.mark.parametrize("step", ["asked", "key", "half", "deposited", "funded"])
+@pytest.mark.parametrize("who", ["seller", "buyer"])
+def test_walk_away_at_every_step(client, db, make_user, tmp_path, step, who):
+    seller, buyer = make_user(), make_user()
+    pid = ask(client, new_listing(client, seller)["id"], buyer)["id"]
+    if step in ("key", "half"):
+        ok(client.post(f"{L}/purchases/{pid}/deposit", json={"key_b64": KEY_B64}, headers=auth(seller)))
+    if step == "half":
+        ok(client.post(f"{L}/purchases/{pid}/file?offset=0", content=b"abc", headers=auth(seller)))
+    if step in ("deposited", "funded"):
+        ok(hand_over(client, pid, seller)[0])
+    if step == "funded":
+        pay(client, db, pid, buyer)
+    v = ok(client.post(f"{L}/purchases/{pid}/abandon", headers=auth({"seller": seller, "buyer": buyer}[who])))
+    assert v["state"] == ("refunded" if step == "funded" else "cancelled") and v["next"] == "done"
+    assert client.post(f"{L}/purchases/{pid}/abandon", headers=auth(buyer)).status_code == 409
+    assert _refunded_total() == (25_000 if step == "funded" else 0)
+    _nothing_left(db, pid, tmp_path)
+
+
+@pytest.mark.parametrize("step", ["asked", "deposited", "funded"])
+def test_time_runs_out(client, db, make_user, tmp_path, step):
+    seller, buyer = make_user(), make_user()
+    pid = ask(client, new_listing(client, seller)["id"], buyer)["id"]
+    if step != "asked":
+        ok(hand_over(client, pid, seller)[0])
+    if step == "funded":
+        pay(client, db, pid, buyer)
+    db.expire_all()
+    api.sweep(db, utcnow() + timedelta(days=13))
+    assert service.get_purchase(db, pid).state in service.OPEN
+    api.sweep(db, utcnow() + timedelta(days=15))
+    sideeffects.drain(db)
+    db.commit()
+    assert see(client, pid, buyer)["state"] == ("refunded" if step == "funded" else "expired")
+    assert _refunded_total() == (25_000 if step == "funded" else 0)
+    _nothing_left(db, pid, tmp_path)
+
+
+def test_checkout_that_finishes_after_the_end_is_refunded(client, db, make_user, tmp_path):
+    from agora.modules.escrow import api as escrow
+
+    seller, buyer = make_user(), make_user()
+    pid = ask(client, new_listing(client, seller)["id"], buyer)["id"]
+    ok(hand_over(client, pid, seller)[0])
+    ok(client.post(f"{L}/purchases/{pid}/fund", headers=auth(buyer)))
+    ok(client.post(f"{L}/purchases/{pid}/abandon", headers=auth(buyer)))
+    deal_id = see(client, pid, buyer)["deal_id"]
+    if escrow.deal_status(db, deal_id)["state"] == "cancelled":
+        pytest.skip("escrow cancels the deal itself")
+    escrow.mark_funded(db, deal_id)
+    api.sweep(db)
+    sideeffects.drain(db)
+    db.commit()
+    assert _refunded_total() == 25_000 and deal_of(db, pid)["milestones"][0]["state"] == "refunded"
+    assert see(client, pid, buyer)["state"] == "cancelled"
+
+
+def test_decision_on_the_deal_card_reaches_the_purchase(client, db, make_user, tmp_path):
+    from agora.modules.escrow import api as escrow
+
+    seller, buyer = make_user(), make_user()
+    pid = bought(client, db, seller, buyer)
+    p = service.get_purchase(db, pid)
+    escrow.refund_milestone(db, p.deal_id, p.milestone_id, "mutual")
+    sideeffects.drain(db)
+    db.commit()
+    assert see(client, pid, buyer)["state"] == "refunded"
+    _nothing_left(db, pid, tmp_path)
+
+
+def test_download_window_reminder_then_removal(client, db, make_user, tmp_path):
+    seller, buyer = make_user(), make_user()
+    pid = bought(client, db, seller, buyer)
+    ok(client.post(f"{L}/purchases/{pid}/check", headers=auth(buyer)))
+    db.expire_all()
+    api.sweep(db, utcnow() + timedelta(days=26))
+    api.sweep(db, utcnow() + timedelta(days=27))
+    steps = [h["step"] for h in service.get_purchase(db, pid).history]
+    assert steps.count("reminded") == 1 and held.package_path(service.get_purchase(db, pid).ground_session_id)
+    api.sweep(db, utcnow() + timedelta(days=31))
+    db.commit()
+    v = see(client, pid, buyer)
+    assert v["state"] == "exchanged" and v["next"] == "done" and not v["package"]["available"]
+    assert client.get(f"{L}/purchases/{pid}/file", headers=auth(buyer)).status_code == 409
+    _nothing_left(db, pid, tmp_path)
+
+
+def test_failed_wipe_is_retried(client, db, make_user, tmp_path):
+    seller, buyer = make_user(), make_user()
+    pid = bought(client, db, seller, buyer)
+    checker.get_ground().fail_wipe = True
+    v = ok(client.post(f"{L}/purchases/{pid}/abandon", headers=auth(buyer)))
+    assert v["state"] == "refunded" and v["error"] == "wipe pending"
+    checker.get_ground().fail_wipe = False
+    db.expire_all()
+    api.sweep(db)
+    _nothing_left(db, pid, tmp_path)
+
+
+def test_orphan_folders_are_swept(db, tmp_path):
+    import os
+
+    old, young = held.open_dir(), held.open_dir()
+    stranger = held.base() / "keep-me"
+    stranger.mkdir()
+    for d in (held.base() / old, stranger):
+        os.utime(d, (1, 1))
+    assert api.sweep(db)["folders"] == 1
+    assert not (held.base() / old).exists() and (held.base() / young).exists() and stranger.exists()
+
+
+@pytest.mark.parametrize("who", ["seller", "buyer"])
+@pytest.mark.parametrize("step", ["asked", "funded", "exchanged"])
+def test_account_deletion(client, db, make_user, tmp_path, who, step):
+    seller, buyer = make_user(), make_user()
+    lid = new_listing(client, seller)["id"]
+    pid = ask(client, lid, buyer)["id"]
+    if step != "asked":
+        ok(hand_over(client, pid, seller)[0])
+        pay(client, db, pid, buyer)
+    if step == "exchanged":
+        ok(client.post(f"{L}/purchases/{pid}/check", headers=auth(buyer)))
+    db.expire_all()
+    gone, other = (seller, buyer) if who == "seller" else (buyer, seller)
+    assert api.export_user_data(db, gone.id)["purchases"][0]["id"] == pid
+    events.publish(db, "user.deleted", {"user_id": gone.id})
+    sideeffects.drain(db)
+    db.commit()
+    v = see(client, pid, other)
+    assert v["state"] == {"asked": "cancelled", "funded": "refunded", "exchanged": "exchanged"}[step]
+    assert _refunded_total() == (25_000 if step == "funded" else 0)
+    if who == "seller" and step == "exchanged":  # what was paid for stays available
+        assert client.get(f"{L}/purchases/{pid}/file", headers=auth(buyer)).status_code == 200
+        assert ok(client.get(f"{L}/purchases/{pid}/key", headers=auth(buyer))) == {"key_b64": KEY_B64}
+    else:
+        _nothing_left(db, pid, tmp_path)
+    if who == "seller":
+        assert "Clinic" not in str(api.export_user_data(db, seller.id)["listings"])
+        assert "diagnosis" not in str(v["descriptor"])
+
+
+def test_export_has_no_key(client, db, make_user):
+    seller, buyer = make_user(), make_user()
+    bought(client, db, seller, buyer)
+    db.expire_all()
+    for u in (seller, buyer):
+        out = api.export_user_data(db, u.id)
+        assert KEY_B64 not in str(out) and len(out["purchases"]) == 1
+    assert len(api.export_user_data(db, seller.id)["listings"]) == 1
+
+
+def test_seller_cannot_fill_the_disk(client, db, make_user, monkeypatch):
+    seller, a, b = make_user(), make_user(), make_user()
+    monkeypatch.setattr(held, "max_artifact_bytes", lambda: 20_000)
+    monkeypatch.setattr(held, "MAX_PER_SELLER", 0)
+    lid = new_listing(client, seller)["id"]
+    p1, p2 = ask(client, lid, a)["id"], ask(client, lid, b)["id"]
+    ok(hand_over(client, p1, seller)[0])
+    ok(client.post(f"{L}/purchases/{p2}/deposit", json={"key_b64": KEY_B64}, headers=auth(seller)))
+    assert client.post(f"{L}/purchases/{p2}/file?offset=0", content=b"x", headers=auth(seller)).status_code == 409
+    ok(client.post(f"{L}/purchases/{p1}/abandon", headers=auth(a)))
+    ok(client.post(f"{L}/purchases/{p2}/file?offset=0", content=b"x", headers=auth(seller)))
+    r = client.post(f"{L}/purchases/{p2}/file?offset=1", content=b"x" * 20_100, headers=auth(seller))
+    assert r.status_code == 409 and "larger than" in r.json()["detail"]

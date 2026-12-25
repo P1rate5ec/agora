@@ -12,7 +12,8 @@ import pytest
 
 from tests.conftest import auth
 
-SHA = hashlib.sha256(b"dataset.parquet").hexdigest()
+ARTIFACT = b"dataset.parquet"
+SHA = hashlib.sha256(ARTIFACT).hexdigest()
 KEY = base64.b64encode(b"k" * 32).decode()
 LISTING = {"title": "Cohort", "descriptor": {"licence": "internal research"}, "artifact_sha256": SHA,
            "price_minor": 50_000,
@@ -21,7 +22,8 @@ LISTING = {"title": "Cohort", "descriptor": {"licence": "internal research"}, "a
 
 
 @pytest.fixture(autouse=True)
-def _fresh(monkeypatch):
+def _fresh(monkeypatch, tmp_path):
+    monkeypatch.setenv("AGORA_LTP_HELD_DIR", str(tmp_path / "held"))
     from agora.modules.escrow import compliance, providers
     from agora.modules.lookthenpay import checker
 
@@ -47,7 +49,9 @@ def _funded_purchase(client, db, buyer, seller, rows: int) -> dict:
     pid = r.json()["id"]
     assert client.post(f"/v1/lookthenpay/purchases/{pid}/fund", headers=auth(buyer)).status_code == 409  # no deposit yet
     r = client.post(f"/v1/lookthenpay/purchases/{pid}/deposit", headers=auth(seller),
-                    json={"key_b64": KEY, "ciphertext_location": "s3://bucket/cohort.enc"})
+                    json={"key_b64": KEY})
+    assert r.status_code == 200 and r.json()["deal_id"] is None, r.text
+    r = client.post(f"/v1/lookthenpay/purchases/{pid}/artifact", headers=auth(seller), content=ARTIFACT)
     assert r.status_code == 200 and r.json()["state"] == "deposited", r.text
     p = r.json()
     assert client.post(f"/v1/lookthenpay/purchases/{pid}/fund", headers=auth(seller)).status_code == 403
