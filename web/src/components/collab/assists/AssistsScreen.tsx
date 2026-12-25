@@ -24,9 +24,9 @@ async function download() {
   }
 }
 
-/** `to`: a member id to start a thank-you for (the link on their profile). */
-export function AssistsScreen({ to }: { to: string | null }) {
-  const [tab, setTab] = useState<Tab | null>(null);
+/** `to`: a member id to start a thank-you for (the link on their profile). `start`: the tab a notification names. */
+export function AssistsScreen({ to, start = null }: { to: string | null; start?: Tab | null }) {
+  const [tab, setTab] = useState<Tab | null>(start);
   const received = usePages(assists.received);
   const given = usePages(assists.given);
   const who = useApi(() => (to ? profile.get(to).catch(() => null) : Promise.resolve(null)), [to]);

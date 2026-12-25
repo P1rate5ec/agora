@@ -118,7 +118,7 @@ def give(db: Session, giver_id: str, receiver_id: str, body: str, context_kind: 
     if giver_id not in safety.quieted(db, receiver_id):
         notify(db, receiver_id, "assist.received", "Someone thanked you for your help",
                "Open it to accept it and choose whether it shows on your profile.",
-               {"assist_id": row.id, "link": "/assists"})
+               {"assist_id": row.id, "link": "/assists?tab=received"})
     events.publish(db, "assists.given", {"assist_id": row.id, "giver_id": giver_id, "receiver_id": receiver_id})
     return views.to_dict(row)
 
@@ -186,7 +186,7 @@ def respond(db: Session, assist_id: str, user_id: str, accept: bool, visible: bo
         events.publish(db, "assists.accepted", payload | {"weight": a.weight, "same_group": a.same_group,
                                                           "reciprocal": a.reciprocal})
         notify(db, a.giver_id, "assist.accepted", "Your thank-you was accepted", "",
-               {"assist_id": a.id, "link": "/assists"})
+               {"assist_id": a.id, "link": "/assists?tab=given"})
     else:
         events.publish(db, "assists.declined", payload)
     return views.to_dict(a)

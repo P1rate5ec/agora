@@ -200,7 +200,7 @@ def _record_assist(db: Session, leg: FLLeg) -> None:
         from agora.modules.assists import api as assists_api
 
         with db.begin_nested():
-            out = assists_api.give(db, leg.receiver_id, leg.giver_id, leg.note, "other", leg.loop_id)
+            out = assists_api.give(db, leg.receiver_id, leg.giver_id, leg.note, "favorloops", leg.loop_id)
         leg.assist_id, leg.assist_error = out["id"], None
     except HTTPException as exc:  # a rule of assists refused: say which, the favour stays confirmed
         leg.assist_error = str(exc.detail)[:200]

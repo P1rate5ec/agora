@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { setMockMode } from "@/lib/api/http";
+import { ApiError, setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { Toaster, clearToasts } from "@/components/kit";
 import { axeViolations } from "@/test/axe";
 import { AssistsScreen } from "./AssistsScreen";
 import { ProfileBlock } from "./ProfileBlock";
 import { VerifyAssist } from "./VerifyAssist";
-import { linkHref } from "./api";
+import { assists, linkHref } from "./api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/assists" }));
 
@@ -16,7 +16,7 @@ const TEXT = "Found the unit error in my flux calculation, which unblocked the w
 const view = (to: string | null = null) => render(<><AssistsScreen to={to} /><Toaster /></>);
 
 describe("Assists screens", () => {
-  beforeEach(() => { setMockMode(true); resetMock(); });
+  beforeEach(() => { vi.restoreAllMocks(); setMockMode(true); resetMock(); });
   afterEach(() => { setMockMode(null); clearToasts(); });
 
   it("opens on what needs an answer, accepts hidden or shown, and can hide again", async () => {
@@ -32,6 +32,11 @@ describe("Assists screens", () => {
     expect(first).toBeChecked();
     await user.click(first!);
     expect(await screen.findByText("Hidden from your profile.")).toBeInTheDocument();
+  });
+
+  it("opens on the tab a notification names", async () => {
+    render(<AssistsScreen to={null} start="given" />);
+    expect(await screen.findByRole("list", { name: "Thank-yous you wrote" })).toBeInTheDocument();
   });
 
   it("declining asks first", async () => {
@@ -72,6 +77,14 @@ describe("Assists screens", () => {
     await user.type(screen.getByRole("textbox", { name: /What they did/ }), TEXT);
     await user.click(screen.getByRole("button", { name: "Send thank-you" }));
     expect(await screen.findByText("You already thanked this person recently.")).toHaveAttribute("role", "alert");
+  });
+
+  it("says why a thank-you withdrawn meanwhile disappears", async () => {
+    vi.spyOn(assists, "respond").mockRejectedValue(new ApiError(404, "assist not found"));
+    const user = userEvent.setup();
+    view();
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("That thank-you was withdrawn and is no longer here.")).toBeInTheDocument();
   });
 
   it("corrects and withdraws while unanswered", async () => {

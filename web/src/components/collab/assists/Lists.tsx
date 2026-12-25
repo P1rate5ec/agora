@@ -5,6 +5,7 @@ import { SwitchRow, toast } from "@/components/kit";
 import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { When } from "@/lib/format/When";
+import { ApiError } from "@/lib/api/http";
 import { useApi, type ApiState } from "@/lib/useApi";
 import { PAGE, assists, kindLabel, problem, type Mine } from "./api";
 import { DraftFields, LinkOut, Words, lengthNote, type Draft } from "./parts";
@@ -69,7 +70,9 @@ function ReceivedCard({ a, reload }: { a: Mine; reload: () => void }) {
       await fn();
       toast(done);
     } catch (x) {
-      setErr(problem(x));
+      // Gone (withdrawn, or the writer can no longer be reached): the card leaves with the reload, so say it outside it.
+      if (x instanceof ApiError && x.status === 404) toast({ message: "That thank-you was withdrawn and is no longer here.", tone: "error" });
+      else setErr(problem(x));
     } finally {
       setBusy(false);
       reload();  // also after a refusal: the writer may have changed or withdrawn it
