@@ -243,3 +243,19 @@ In mock mode `?mockDoor=invite_only|paused|full` (`off` clears) makes the fixtur
 
 
 Phase 1D: anomaly matches use `POST /anomaly/matches/{id}/connect-data` (opaque handle, id used once to send the connect request); Idea Market builders get a "Run overlap check" form (`POST /ideamarket/matches/{id}/overlap`, enabled once both sides signed). Member-facing text says chat, feed, post; never an engine name.
+
+### Discovery live walk (hidden features against a real API)
+
+`web/e2e/discovery.live.mjs` (flows in `web/e2e/discovery/`) walks the hidden features in Chromium at 390 px and
+1280 px with seeded, made-up members, on Mac or Linux. It needs a throwaway Postgres with pgvector whose database name
+contains `walk` (it is emptied before each width). Start, from the repository root, with
+`AGORA_DEV_AUTH=1 AGORA_FEATURES_ENABLED=all AGORA_FLAG_GRANTSHELF=1 AGORA_FLAG_LABREFS=1`, `AGORA_DATABASE_URL`,
+`AGORA_PUBLIC_BASE_URL=http://localhost:8120`, `AGORA_CORS_ORIGINS=http://localhost:3120` and
+`AGORA_ANON_RATE_LIMIT_PER_MINUTE=0`: `(cd services && .venv/bin/alembic upgrade head)`, then
+`services/.venv/bin/python scripts/discovery_api.py 8120` (the API plus a paper index for the made-up DOIs), and in
+`web/` `NEXT_PUBLIC_API_MOCK=0 NEXT_PUBLIC_DEV_AUTH=1 NEXT_PUBLIC_API_URL=http://localhost:8120 npx next dev --webpack -p 3120`.
+Run `AGORA_LIVE_WEB_URL=http://localhost:3120 AGORA_LIVE_API_URL=http://localhost:8120 node web/e2e/discovery.live.mjs`
+with the same `AGORA_DATABASE_URL` (`scripts/discovery_seed.py` seeds and runs worker jobs). It skips without those
+three variables, exits with the number of failed checks, takes about 15 minutes, and writes screenshots and
+`results.json` to `AGORA_LIVE_WEB_SHOTS` (default `/tmp/agora-discovery`). `AGORA_DISCOVERY_FLOWS=missing,desk` and
+`AGORA_DISCOVERY_WIDTHS=phone` narrow a run.
