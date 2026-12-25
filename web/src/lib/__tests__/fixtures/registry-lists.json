@@ -839,27 +839,6 @@
   ]
  },
  {
-  "section": "unfinished-business / Exit interviews",
-  "list": "/handover/interviews",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "unfinished-business / Projects on offer",
-  "list": "/handover/offers",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "skills",
-   "credit_offered"
-  ]
- },
- {
   "section": "who-has-this-data / My requests",
   "list": "/datafinder/requests",
   "titleKeys": [

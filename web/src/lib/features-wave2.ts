@@ -202,12 +202,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "unfinished-business", label: "Unfinished Business", group: "Research tools", module: "handover",
-    description: "Hand over a stalled project to someone who will finish it, with credit agreed up front.",
-    sections: [
-      { title: "Exit interviews", list: "/handover/interviews", titleKeys: ["title"], metaKeys: ["status"] },
-      { title: "Projects on offer", list: "/handover/offers", titleKeys: ["title"], metaKeys: ["skills", "credit_offered"] },
-    ],
+    slug: "unfinished-business", label: "Unfinished Business", group: "Research tools", module: "handover", custom: true,
+    description: "Hand over a stalled project to someone who will finish it, with credit agreed up front.", sections: [],
   },
   {
     slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder",

@@ -4,9 +4,15 @@ from tests.conftest import auth
 
 def _group(db, make_user):
     admin, leaver = make_user("admin"), make_user("leaver")
-    g = cg.create_group(db, "Lab", admin.id, [leaver.id])
+    g = cg.create_group(db, "Lab", admin.id, [leaver.id], ai_policy="read")
     db.commit()
     return admin, leaver, g.id
+
+
+def _allow_ai(client, user, iid):
+    assert client.put("/v1/agents/settings", json={"ai_opt_in": True}, headers=auth(user)).status_code == 200
+    r = client.put(f"/v1/handover/interviews/{iid}/ai", json={"use_ai": True}, headers=auth(user))
+    assert r.json()["ai"] == {"allowed": True, "available": True, "reason": None}, r.text
 
 
 def test_member_left_starts_private_interview_and_approved_handover(client, db, make_user, fake_llm):
@@ -17,6 +23,7 @@ def test_member_left_starts_private_interview_and_approved_handover(client, db, 
     assert len(ivs) == 1
     iid = ivs[0]["id"]
     assert ivs[0]["current_question"].startswith("What were you working on")
+    _allow_ai(client, leaver, iid)
     # Follow-up from the LLM after a substantial answer; the answer is never in the system prompt.
     fake_llm.responses.append("Where is the analysis notebook stored?")
     r = client.post(f"/v1/handover/interviews/{iid}/answer",
@@ -47,6 +54,7 @@ def test_draft_falls_back_to_template_when_llm_fails(client, db, make_user, monk
     cg.remove_member(db, gid, leaver.id)
     db.commit()
     iid = client.get("/v1/handover/interviews", headers=auth(leaver)).json()[0]["id"]
+    _allow_ai(client, leaver, iid)
     from agora.modules.agents import api as agents
 
     def boom(*a, **k):
@@ -76,7 +84,7 @@ def test_stalled_project_teaser_terms_then_disclosure(client, db, make_user, mon
                         [{"user_id": admin.id, "score": 0.9, "why": ""}, {"user_id": helper.id, "score": 0.8, "why": ""}])
     r = client.post(f"/v1/handover/groups/{gid}/stalled", json={
         "title": "Secret zebrafish screen", "summary": "Half of a CRISPR screen in zebrafish", "skills": ["CRISPR", "zebrafish"],
-        "credit_offered": "middle authorship"}, headers=auth(admin))
+        "credit_offered": "middle authorship", "rights_confirmed": True}, headers=auth(admin))
     assert r.status_code == 200, r.text
     pid = r.json()["id"]
     assert client.post(f"/v1/handover/stalled/{pid}/match", headers=auth(stranger)).status_code == 404
@@ -100,4 +108,4 @@ def test_stalled_project_teaser_terms_then_disclosure(client, db, make_user, mon
     from agora.modules.ledger import api as ledger
 
     entries = ledger.contributions_for(db, "project", pid)
-    assert any(helper.id in e["description"] for e in entries)
+    assert any(helper.display_name in e["description"] and helper.id not in e["description"] for e in entries)
