@@ -1,0 +1,8 @@
+# Stands in for every backend in visitor-test.sh: says who asked (the address of the peer) and what it was told.
+{
+	admin off
+	auto_https off
+}
+:80, :3000, :4000, :8000, :8080, :9000 {
+	respond "for=[{header.X-Forwarded-For}] proto=[{header.X-Forwarded-Proto}] fhost=[{header.X-Forwarded-Host}] peer=[{remote_host}]"
+}

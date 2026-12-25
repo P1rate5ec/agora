@@ -3,6 +3,12 @@
 # make-caddyfile.py --tunnel (http only, no certificates, backends told the visitor used https).
 services:
   caddy:
+    environment:
+      # The one address the tunnel's requests come from; CF-Connecting-IP is believed from there only. cloudflared on
+      # this host reaches the port below through Docker, which hands the connection over from the edge network's gateway
+      # address (install.sh looks it up). Unset: nobody is believed. Never do this in direct mode: there Docker also
+      # hands over IPv6 visitors from that address.
+      AGORA_TUNNEL_PEER: ${AGORA_TUNNEL_PEER:-127.0.0.1}
     ports: !override
       - "127.0.0.1:${AGORA_TUNNEL_PORT:-8480}:80"
     # Containers reach the engines under their public names (x-agora-bridges in docker-compose.yml). Without public
