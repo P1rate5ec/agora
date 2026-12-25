@@ -7,6 +7,7 @@ import 'questions_community.dart';
 import 'questions_community_request.dart';
 import 'questions_detail.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 const _sortLabels = {'hot': 'Hot', 'new': 'New', 'top': 'Top', 'controversial': 'Controversial',
   'unanswered': 'Unanswered'};
@@ -220,7 +221,7 @@ class QuestionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = question;
     final theme = Theme.of(context);
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     final api = AgoraScope.of(context).agora.questions;
     return InkWell(onTap: onTap, child: Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),

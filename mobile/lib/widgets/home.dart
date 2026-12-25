@@ -371,12 +371,16 @@ class _LoadingPlaceholderPageState extends State<_LoadingPlaceholderPage> {
                   children: [
                     const SizedBox(height: 16),
                     Text(textAlign: TextAlign.center,
-                      zulipLocalizations.tryAnotherAccountMessage(account.realmUrl.toString())),
+                      ChatHost.maybeOf(context)?.slowLoadingMessage // AGORA
+                        ?? zulipLocalizations.tryAnotherAccountMessage(account.realmUrl.toString())),
                     const SizedBox(height: 8),
                     ElevatedButton(
-                      onPressed: () => Navigator.push(context,
-                        MaterialWidgetRoute(page: const ChooseAccountPage())),
-                      child: Text(zulipLocalizations.tryAnotherAccountButton)),
+                      onPressed: () {
+                        if (ChatHost.maybeOf(context) case final host?) return host.openAccount(); // AGORA
+                        Navigator.push(context, MaterialWidgetRoute(page: const ChooseAccountPage()));
+                      },
+                      child: Text(ChatHost.maybeOf(context)?.accountTooltip // AGORA
+                        ?? zulipLocalizations.tryAnotherAccountButton)),
                   ]))),
           ])));
   }
@@ -547,7 +551,9 @@ class _MainMenuHeaderState extends State<_MainMenuHeader> {
   }
 
   void _handleSwitchAccount(BuildContext context) {
+    final host = ChatHost.maybeOf(context); // AGORA
     Navigator.pop(context); // Close the main menu.
+    if (host != null) return host.openAccount(); // AGORA
     Navigator.push(context,
       MaterialWidgetRoute(page: const ChooseAccountPage()));
   }
@@ -559,7 +565,8 @@ class _MainMenuHeaderState extends State<_MainMenuHeader> {
     final store = PerAccountStoreWidget.of(context);
 
     return Tooltip(
-      message: zulipLocalizations.switchAccountButtonTooltip,
+      message: ChatHost.maybeOf(context)?.accountTooltip // AGORA
+        ?? zulipLocalizations.switchAccountButtonTooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _handleSwitchAccount(context),
@@ -962,7 +969,8 @@ class _ServerCompatBanner extends StatelessWidget {
           store.realmUrl.toString(), store.zulipVersion)
       : zulipLocalizations.serverCompatBannerUserMessage(
           store.realmUrl.toString(), store.zulipVersion);
-    if (!showCompatBanner) return const SizedBox.shrink();
+    // AGORA: hosted, the chat server is Agora's to keep up to date; members are not told its version.
+    if (!showCompatBanner || ChatHost.maybeOf(context) != null) return const SizedBox.shrink();
     return ZulipBanner(
       intent: .danger,
       label: label,

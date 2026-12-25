@@ -88,6 +88,7 @@ abstract final class AgoraBrand {
   static const radiusSm = 6.0;
   static const radiusMd = 10.0;
   static const radiusLg = 14.0;
+  static const readingSize = 16.0;
 
   /// Kept for older call sites.
   static const primary = Color(0xFFBB9AF7);
@@ -134,7 +135,14 @@ abstract final class AgoraBrand {
       dividerColor: p.border,
       focusColor: p.focus,
     );
+    // Text a member reads is never under 16 px; the phone's text size setting scales it from there.
+    TextStyle? read(TextStyle? s) => s?.copyWith(fontSize: readingSize);
+    final text = base.textTheme.copyWith(
+      bodySmall: read(base.textTheme.bodySmall), bodyMedium: read(base.textTheme.bodyMedium),
+      bodyLarge: read(base.textTheme.bodyLarge), titleSmall: read(base.textTheme.titleSmall),
+      labelSmall: read(base.textTheme.labelSmall), labelMedium: read(base.textTheme.labelMedium));
     return base.copyWith(
+      textTheme: text,
       extensions: [AgoraColors.fromPalette(p)],
       dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
@@ -180,7 +188,7 @@ abstract final class AgoraBrand {
         backgroundColor: p.surface, selectedItemColor: p.primary,
         unselectedItemColor: p.muted),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: p.surface2, contentTextStyle: TextStyle(color: p.text, fontFamily: fontFamily),
+        backgroundColor: p.surface2, contentTextStyle: TextStyle(color: p.text, fontFamily: fontFamily, fontSize: readingSize),
         actionTextColor: p.primary, behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: md, side: BorderSide(color: p.border))),
     );

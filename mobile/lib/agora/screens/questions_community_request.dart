@@ -4,6 +4,7 @@ import '../api/questions.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 /// Addresses the server refuses (kept in step with the questions module's `RESERVED`).
 const reservedCommunitySlugs = {'agora', 'admin', 'admins', 'staff', 'mod', 'mods', 'moderator',
@@ -125,7 +126,7 @@ class _RequestCommunityScreenState extends State<RequestCommunityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     final slugErr = _tried ? communitySlugError(_slug.text) : null;
     final nameErr = _tried ? communityNameError(_name.text) : null;
     final suggestions = [for (final f in _suggested)

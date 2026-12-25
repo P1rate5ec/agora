@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/chat/chat_host.dart';
 import 'package:zulip/agora/chat/chat_people.dart';
 import 'package:zulip/agora/screens/about.dart';
+import 'package:zulip/agora/screens/settings.dart';
 import 'package:zulip/agora/services.dart';
 import 'package:zulip/agora/shell.dart';
 import 'package:zulip/agora/theme.dart';
 import 'package:zulip/api/model/model.dart';
 import 'package:zulip/model/narrow.dart';
 import 'package:zulip/model/store.dart';
+import 'package:zulip/widgets/app.dart';
 import 'package:zulip/widgets/home.dart';
 import 'package:zulip/widgets/icons.dart';
 import 'package:zulip/widgets/inbox.dart';
@@ -142,6 +144,35 @@ void main() {
       await _pump(tester, _backend(), const HomePage(), // an overflow fails the test
         unread: [eg.streamMessage(stream: _channel, sender: _ann)]);
       expect(find.text('Channels'), findsOneWidget);
+    });
+  });
+
+  group('members only ever see Agora', () {
+    testWidgets('the menu header leads to Agora settings, not a list of chat accounts', (tester) async {
+      prepareBoringImageHttpClient();
+      await _pump(tester, _backend(), const HomePage());
+      await tester.tap(find.byIcon(ZulipIcons.menu));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Switch account'), findsNothing);
+      await tester.tap(find.byTooltip('Account settings'));
+      await tester.pumpAndSettle();
+      check(find.byType(SettingsScreen)).findsOne();
+      check(find.byType(ChooseAccountPage)).findsNothing();
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('no list of accounts and no server to log in to', (tester) async {
+      await _pump(tester, _backend(), const ChooseAccountPage());
+      expect(find.byKey(const Key('chats-reopen')), findsOneWidget);
+      expect(find.text('Add an account'), findsNothing);
+      expect(find.textContaining('chat.example'), findsNothing);
+    });
+
+    testWidgets('the engine\'s own emoji is not offered', (tester) async {
+      await _pump(tester, _backend(), const SizedBox());
+      final store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
+      store.setServerEmojiData(eg.serverEmojiDataPopular);
+      check(store.allEmojiCandidates().map((c) => c.emojiName)).not((it) => it.contains('zulip'));
     });
   });
 

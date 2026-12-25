@@ -189,8 +189,11 @@ class _AgoraShellState extends State<AgoraShell> {
       body: SafeArea(top: title == null, bottom: false, child: Column(children: [
         // One note at a time, and none in Chats: that is a whole app with its own bar.
         if (title != null && !_termsHidden && TermsNotice.canShow(widget.terms, webBase: widget.webBase))
-          TermsNotice(terms: widget.terms, webBase: widget.webBase,
-            onAccepted: () => setState(() => _termsHidden = true), onLater: () => setState(() => _termsHidden = true))
+          // Scrolls when large text makes it tall, and leaves the screen under it some room.
+          ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+            child: SingleChildScrollView(child: TermsNotice(terms: widget.terms, webBase: widget.webBase,
+              onAccepted: () => setState(() => _termsHidden = true),
+              onLater: () => setState(() => _termsHidden = true))))
         else if (widget.onFinishProfile case final go? when title != null && !_reminderHidden)
           _ProfileReminder(onContinue: go, onDismiss: () => setState(() => _reminderHidden = true)),
         Expanded(key: const ValueKey('tabs'), child: IndexedStack(

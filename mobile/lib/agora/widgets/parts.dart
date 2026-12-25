@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'errors.dart';
+import 'linked_text.dart';
 
 /// Small pieces shared by the settings, safety and group-management screens.
 
@@ -181,23 +182,28 @@ class ReadText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(constraints: const BoxConstraints(minHeight: 48),
-    child: SelectableText(text));
+    child: LinkedText(text, selectable: true));
 }
 
 /// "Answer anonymously" above the buttons that send: the words are part of what is tapped and read out.
 class AnonymousChoice extends StatelessWidget {
   const AnonymousChoice({super.key, required this.label, required this.value, required this.onChanged,
-    required this.actions});
+    required this.actions, this.note});
 
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
   final List<Widget> actions;
 
+  /// Said beside the buttons (how the post will go out).
+  final String? note;
+
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: Text(label),
       value: value, onChanged: (v) => onChanged(v ?? false)),
+    if (note case final note?) Padding(padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(liveRegion: true, child: Text(note, key: const Key('anonymous-note')))),
     Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 4, children: actions),
   ]);
 }
