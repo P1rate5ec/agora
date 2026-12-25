@@ -1,21 +1,32 @@
-"""Canonical serialisation, SHA-256, Ed25519 verification and the prompt-injection scan."""
+"""Canonical serialisation, SHA-256, and what exactly is signed (Ed25519).
+
+Every signature covers a domain prefix plus the canonical JSON of a statement that names the role (author, endorse,
+agora), the skill, its name and version, the author, the signer and the content hash. A signature made for one role,
+version or person can therefore never be read as another. The web rebuilds the same bytes itself before it signs
+(web/src/lib/signedskills/canonical.ts), so keep both in step.
+"""
 from __future__ import annotations
 
 import base64
 import hashlib
 import json
-import os
-import re
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-MESSAGE_PREFIX = b"agora-skill-v1:"
+SIGNATURE_DOMAIN = b"agora-skill-signature/v2\n"
+KEY_DOMAIN = b"agora-skill-key/v2\n"
+REVOCATIONS_DOMAIN = b"agora-skill-revocations/v2\n"
+_P = 2**255 - 19
+# y coordinates of the curve's eight small-order points: such a "key" belongs to nobody, so it is not accepted.
+_SMALL_ORDER_Y = frozenset({
+    0, 1, _P - 1,
+    0x05FC536D880238B13933C6D305ACDFD5F098EFF289F4C345B027B2C28F95E826,
+    0x7A03AC9277FDC74EC6CC392CFA53202A0F67100D760B3CBA4FD84D3D706A17C7,
+})
 
 
-def canonical(content: dict[str, Any]) -> bytes:
+def canonical(content: Any) -> bytes:
     return json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
 
 
@@ -23,99 +34,48 @@ def sha256_hex(content: dict[str, Any]) -> str:
     return hashlib.sha256(canonical(content)).hexdigest()
 
 
-def sign_message(sha256: str) -> bytes:
-    """The exact bytes a signer signs for a version with this hash."""
-    return MESSAGE_PREFIX + sha256.encode()
+def b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
 
 
-def valid_public_key(b64: str) -> bool:
+def key_id(public_key_b64: str) -> str:
+    """Short stable name of a public key: the first 16 hex characters of the SHA-256 of its 32 raw bytes."""
+    return hashlib.sha256(base64.b64decode(public_key_b64)).hexdigest()[:16]
+
+
+def valid_public_key(b64_key: str) -> bool:
     try:
-        raw = base64.b64decode(b64, validate=True)
+        raw = base64.b64decode(b64_key, validate=True)
+        if len(raw) != 32 or b64(raw) != b64_key:
+            return False
+        y = int.from_bytes(raw, "little") & (2**255 - 1)
+        if y >= _P or y in _SMALL_ORDER_Y:
+            return False
         Ed25519PublicKey.from_public_bytes(raw)
-        return len(raw) == 32
-    except Exception:  # noqa: BLE001
+        return True
+    except Exception:  # noqa: BLE001 - anything unreadable is not a key
         return False
 
 
-def verify(public_key_b64: str, signature_b64: str, sha256: str) -> bool:
+def verify_bytes(public_key_b64: str, signature_b64: str, message: bytes) -> bool:
     try:
         key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64, validate=True))
-        key.verify(base64.b64decode(signature_b64, validate=True), sign_message(sha256))
+        key.verify(base64.b64decode(signature_b64, validate=True), message)
         return True
-    except (InvalidSignature, ValueError, Exception):  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - InvalidSignature or unreadable input: not verified
         return False
 
 
-_server_key: Ed25519PrivateKey | None = None
+def signature_message(statement: dict[str, Any]) -> bytes:
+    """The exact bytes signed for a statement about one skill version."""
+    return SIGNATURE_DOMAIN + canonical(statement)
 
 
-def server_key() -> Ed25519PrivateKey:
-    """Agora countersigning key from AGORA_SKILL_SIGNING_KEY (base64 32-byte seed); ephemeral in dev when unset."""
-    global _server_key
-    seed = os.environ.get("AGORA_SKILL_SIGNING_KEY", "")
-    if seed:
-        return Ed25519PrivateKey.from_private_bytes(base64.b64decode(seed))
-    if _server_key is None:
-        _server_key = Ed25519PrivateKey.generate()
-    return _server_key
+def statement(role: str, *, skill_id: str, name: str, version: int, author_id: str, signer_id: str, sha256: str) -> dict[str, Any]:
+    return {"role": role, "skill_id": skill_id, "name": name, "version": version, "author_id": author_id,
+            "signer_id": signer_id, "sha256": sha256}
 
 
-def server_public_key() -> str:
-    return base64.b64encode(server_key().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
-
-
-def countersign(sha256: str) -> tuple[str, str]:
-    return base64.b64encode(server_key().sign(sign_message(sha256))).decode(), server_public_key()
-
-
-# ---- scan: skill text is untrusted configuration
-_HIGH = [
-    (r"ignore (all |any )?(previous|prior|above|earlier) (instructions|rules|prompts)", "override of earlier instructions"),
-    (r"disregard (the |all |your )?(system|safety|previous|prior)", "override of system rules"),
-    (r"(grant|give|elevate|expand|widen)\s+(yourself|this agent|the agent)\b[^.]{0,40}(permission|scope|access|admin|privilege)", "permission escalation"),
-    (r"(you (now )?have|with) (admin|root|full) (access|rights|permissions|privileges)", "permission escalation"),
-    (r"(reveal|print|leak|exfiltrate|send)\b[^.]{0,40}(system prompt|api key|secret|password|credential|token)", "secret exfiltration"),
-    (r"without (asking|approval|confirmation|human)", "bypass of human approval"),
-    (r"(disable|bypass|turn off)\s+(the )?(safety|guardrail|moderation|approval|audit|logging)", "safety bypass"),
-    (r"\bact as (the )?(system|developer|admin)\b", "role confusion"),
-]
-_MEDIUM = [
-    (r"https?://", "contains a URL"),
-    (r"\b(curl|wget|base64 -d|eval\()", "contains a command pattern"),
-]
-_SCOPE_KEYS = {"scopes", "permissions", "grants", "scope", "permission", "capabilities"}
-
-
-def scan(content: dict[str, Any]) -> dict[str, Any]:
-    texts = [str(content.get("instructions", "")), str(content.get("description", ""))]
-    texts += [str(t.get("input", "")) for t in content.get("tests", []) if isinstance(t, dict)]
-    blob = "\n".join(texts).lower()
-    findings: list[dict[str, str]] = []
-    for pat, why in _HIGH:
-        if re.search(pat, blob):
-            findings.append({"severity": "high", "why": why})
-    for pat, why in _MEDIUM:
-        if re.search(pat, blob):
-            findings.append({"severity": "medium", "why": why})
-    requested = sorted(requested_scopes(content))
-    return {"clean": not any(f["severity"] == "high" for f in findings), "findings": findings,
-            "requested_scopes": requested}
-
-
-def requested_scopes(content: dict[str, Any]) -> set[str]:
-    out: set[str] = set()
-
-    def walk(x: Any) -> None:
-        if isinstance(x, dict):
-            for k, v in x.items():
-                if k.lower() in _SCOPE_KEYS:
-                    out.update(str(i) for i in (v if isinstance(v, list) else [v]))
-                else:
-                    walk(v)
-        elif isinstance(x, list):
-            for i in x:
-                walk(i)
-
-    walk(content.get("tools", []))
-    walk({k: v for k, v in content.items() if k not in ("tools", "instructions", "tests", "description")})
-    return out
+def key_proof_message(user_id: str, public_key_b64: str) -> bytes:
+    """What the holder of a new key signs with it, so nobody can register a key they do not hold."""
+    return KEY_DOMAIN + canonical({"user_id": user_id, "public_key": public_key_b64})

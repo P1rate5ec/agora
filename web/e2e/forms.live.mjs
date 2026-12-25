@@ -263,7 +263,7 @@ const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", rep
   "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score", "outside-testers": "outsidetesters",
   "look-then-pay": "lookthenpay", "if-we-vanish": "ifwevanish", "favor-loops": "favorloops", "anomaly-drawer": "anomaly",
   "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss", publishing: "publishing",
-  "making-of": "makingof", "signed-skills": "signedskills" };
+  "making-of": "makingof" };
 const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
 const skipped = [];
 async function offOrRun(name, slug, run) {
@@ -278,7 +278,7 @@ for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
-for (const slug of ["near-miss", "publishing", "making-of", "signed-skills"])
+for (const slug of ["near-miss", "publishing", "making-of"])
   await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
 await browser.close();

@@ -23,7 +23,6 @@ const seed = () => {
     deskQ: [{ id: "dq_1", desk_id: "fd_1", desk_title: "Bloom timing under warming", text: "Which sites were left out?", answer: "Two with broken sensors.", report_count: 2 }] as Obj[],
     proam: [{ id: "pa_1", requester_id: "u_sofia", title: "Record frog calls at night", kind: "observation", specs: "Ten minutes per evening near a pond.", region: "Ontario", required_equipment: ["phone"], safety_notes: "Stay on the path.", review_reasons: ["night_work"] }] as Obj[],
     surveys: [{ id: "sv_r1", title: "Lab habits", description: "", status: "paused", reports: 5, questions: [{}, {}], sponsored: false }] as Obj[],
-    skills: [{ version_id: "sk_1", name: "Plot checker", version: "1.2.0", description: "Checks axis labels.", installs: 14, status: "active" }] as Obj[],
     hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) }] as Obj[],
     tasks: [{ id: "ot_1", workspace_id: "ws_1", action: "create", details: { region: "yto", plan: "small" } }] as Obj[],
     labs: [{ id: "lab_1", name: "Biology lab", field: "Cell biology", capacity: 3, staff: [] }] as Obj[],
@@ -46,7 +45,6 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
   "/frontdesk/staff/questions": { key: "deskQ" },
   "/proam/review-queue": { key: "proam" },
   "/surveys/moderation/queue": { key: "surveys" },
-  "/signedskills/skills": { key: "skills" },
   "/payments/admin/webhooks": { key: "hooks", keep: (x, q) => x.status === q.status },
   "/workspaces/admin/operator-tasks": { key: "tasks", wrap: (tasks) => ({ tasks }) },
   "/ftlabs/labs": { key: "labs" },
@@ -56,7 +54,7 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
 /** Decisions that take one row off its list. */
 const CLOSES: [RegExp, Key, string][] = [
   [/^\/favorloops\/review\/([^/]+)$/, "favors", "id"], [/^\/proam\/review-queue\/([^/]+)$/, "proam", "id"], [/^\/surveys\/([^/]+)\/moderate$/, "surveys", "id"],
-  [/^\/frontdesk\/desks\/[^/]+\/questions\/([^/]+)\/hide$/, "deskQ", "id"], [/^\/signedskills\/versions\/([^/]+)\/revoke$/, "skills", "version_id"],
+  [/^\/frontdesk\/desks\/[^/]+\/questions\/([^/]+)\/hide$/, "deskQ", "id"],
   [/^\/payments\/admin\/webhooks\/([^/]+)\/retry$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
   [/^\/escrow\/deals\/([^/]+)\/funding-review$/, "held", "deal_id"], [/^\/escrow\/disputes\/([^/]+)\/(?:resolve|apply-split)$/, "disputes", "dispute_id"],
   [/^\/escrow\/deals\/[^/]+\/milestones\/([^/]+)\/retry-payout$/, "payouts", "milestone_id"],
@@ -129,7 +127,7 @@ export function staffqueuesMock(method: string, path: string, body: unknown, _me
   // in mock mode without the switch, so only its staff paths follow it.
   const staffPath = path in LISTS || /\/(admin|staff|review-queue|review|moderation)\//.test(path);
   if (staffPath && !["agents", "account", "moderation"].includes(mod) && !(mod in mockFeatures().modules)) {
-    const memberList = path === "/ftlabs/labs" || path === "/signedskills/skills"; // the member tools use these as well
+    const memberList = path === "/ftlabs/labs"; // the member tools use this as well
     return !memberList && (LISTS[path] || path.startsWith("/escrow/staff/")) ? err(404, "Not found") : { hit: false };
   }
   return route(method, path, (body ?? {}) as Obj, query);

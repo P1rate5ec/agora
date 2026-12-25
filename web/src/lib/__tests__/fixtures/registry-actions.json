@@ -643,14 +643,6 @@
   }
  },
  {
-  "name": "signed-skills / Installed in this group / Uninstall",
-  "section": "signed-skills / Installed in this group",
-  "list": "/signedskills/installs?target_kind=group&target_id=$group",
-  "itemKey": "install_id",
-  "method": "DELETE",
-  "path": "/signedskills/installs/{id}"
- },
- {
   "name": "over-my-shoulder / My help requests / Join video",
   "section": "over-my-shoulder / My help requests",
   "list": "/overmyshoulder/requests/mine",

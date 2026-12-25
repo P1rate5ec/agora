@@ -451,39 +451,6 @@
   }
  },
  {
-  "section": "signed-skills / Skills",
-  "list": "/signedskills/skills",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "author_id"
-  ]
- },
- {
-  "section": "signed-skills / My skills",
-  "list": "/signedskills/skills/mine",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "signed-skills / Installed in this group",
-  "list": "/signedskills/installs?target_kind=group&target_id=$group",
-  "titleKeys": [
-   "name",
-   "skill_id"
-  ],
-  "metaKeys": [
-   "version",
-   "sha256"
-  ]
- },
- {
   "section": "has-anyone-tried / My questions",
   "list": "/tally/questions",
   "titleKeys": [
