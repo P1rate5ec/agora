@@ -76,7 +76,7 @@ describe("wave3 rendering", () => {
   });
   it("idea form states sealed text, default terms and legal notice", () => {
     render(<IdeaForm onDone={() => {}} />);
-    expect(screen.getByText(/until a builder and you have both signed/i)).toBeInTheDocument();
+    expect(screen.getByText(/only after you have both signed/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Share, in %")).toHaveValue("5");
     expect(screen.getByLabelText("For how many years")).toHaveValue("5");
     expect(screen.getByText(/not legal advice/i)).toBeInTheDocument();

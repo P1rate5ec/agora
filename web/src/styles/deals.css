@@ -2,7 +2,7 @@
 .deal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .deal-list > li > .card { margin: 0; }
 .deal-card { display: flex; flex-direction: column; gap: var(--space-2); }
-.deal-card h3 { margin: 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.deal-card h2, .deal-card h3 { margin: 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .deal-card p { margin: 0; }
 .deal-card .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .deal-price { font-weight: 600; white-space: nowrap; }
@@ -50,11 +50,11 @@ a.deal-person { min-height: 32px; }
 
 .deal-money { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: var(--space-2); }
 .deal-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.deal-chips button { text-align: left; }
+.deal-chips button { text-align: left; text-transform: none; letter-spacing: 0; font-size: 13px; }
 .deal-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); max-height: 220px; overflow-y: auto; }
 .deal-checks .check { overflow-wrap: anywhere; min-width: 0; }
 .deal-file { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px dashed var(--line-3); border-radius: var(--radius); }
-.deal-file input[type="file"] { max-width: 100%; }
+.deal-file input[type="file"] { max-width: 100%; font-family: inherit; font-size: 13px; }
 .deal-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .deal-agreement { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 14px; line-height: 1.6; margin: 0; max-height: 420px; overflow-y: auto; }
 .deal-bar { width: 100%; height: 8px; accent-color: var(--primary); }
@@ -66,3 +66,7 @@ a.deal-person { min-height: 32px; }
 .deal-stars dt { font-size: 13px; color: var(--muted); }
 .deal-stars dd { margin: 0; font-size: 20px; font-weight: 600; }
 .deal-stars dd span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.deal-file input[type="file"]::file-selector-button { min-height: 44px; margin-right: var(--space-3); padding: 0 var(--space-4); border: 1px solid var(--line-3); border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.deal-form fieldset legend, .card form fieldset legend { padding: 0; }
+/* the first press of a ConfirmButton that is the main step */
+.btn.deal-go:not(.btn-ghost, .btn-primary, .btn-danger) { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }

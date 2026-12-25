@@ -67,7 +67,7 @@ export function IdeaForm({ was, onDone }: { was?: IdeaDetailWire; onDone: (i: Id
         <h2>The sealed part</h2>
         {was ? <p style={{ margin: 0 }}>The sealed text cannot change: its seal proves what you wrote and when. For a new version, post a new idea.</p> : (
           <>
-            <p className="small muted" style={{ margin: 0 }}>Kept encrypted. Nobody can read it on Agora until a builder and you have both signed the Idea Agreement.</p>
+            <p className="small muted" style={{ margin: 0 }}>Kept encrypted. It is opened to a builder only after you have both signed the Idea Agreement.</p>
             <div className="field"><label htmlFor="id-full">Full idea (sealed)</label><textarea id="id-full" rows={8} maxLength={50_000} value={full} onChange={(e) => { changed(); setFull(e.target.value); }} />
               <span className="hint">You cannot change it after posting.</span></div>
           </>)}

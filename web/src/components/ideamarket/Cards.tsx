@@ -10,7 +10,7 @@ export function IdeaCard({ i, own = false }: { i: Idea; own?: boolean }) {
   return (
     <article className="card deal-card">
       <div className="spread">
-        <h3><Link href={`/idea-market/${encodeURIComponent(i.id)}`}>{i.title}</Link></h3>
+        <h2><Link href={`/idea-market/${encodeURIComponent(i.id)}`}>{i.title}</Link></h2>
         {i.status !== "sealed" && <span className="tag tag-status">{IDEA_STATUS[i.status] ?? i.status}</span>}
       </div>
       <p className="clamp">{i.teaser}</p>
@@ -27,10 +27,11 @@ export function IdeaCard({ i, own = false }: { i: Idea; own?: boolean }) {
 }
 
 export function MatchCard({ m, showIdea = true }: { m: IdeaMatch; showIdea?: boolean }) {
+  const H = showIdea ? "h2" : "h3"; // under the "Builders" heading on an idea's page
   const other = usePersonName(m.role === "owner" ? m.builder_id : m.owner_id);
   return (
     <article className="card deal-card">
-      <h3><Link href={`/idea-market/matches/${encodeURIComponent(m.id)}`}>{showIdea ? m.idea?.title ?? "Idea" : other}</Link></h3>
+      <H><Link href={`/idea-market/matches/${encodeURIComponent(m.id)}`}>{showIdea ? m.idea?.title ?? "Idea" : other}</Link></H>
       <div className="row small">
         {myTurn(m) && <span className="tag tag-accent">Your turn</span>}
         <span className="tag tag-status">{matchStatus(m)}</span>

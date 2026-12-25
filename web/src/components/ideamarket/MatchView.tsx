@@ -4,12 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, toast } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
-import { Async, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { ideaMarket, type IdeaMatch } from "@/lib/api/ideamarket";
 import type { GlyphName } from "@/lib/glyphs";
 import { formatDate } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
-import { Facts, money, NextStep, Person, Problem, Steps, useAction, usePersonName } from "@/components/deals/parts";
+import { Facts, money, NextStep, Person, Problem, Steps, useAction, usePersonName, One } from "@/components/deals/parts";
 import { LegalNotice } from "./IdeaForm";
 import { TermsFields, TermsList, useTerms } from "./TermsFields";
 import { dealOver, iSigned, isOpen, matchSteps, matchStatus, myTurn, nextWords, overlapWords } from "./words";
@@ -37,7 +37,7 @@ export function Agreement({ m, onChange }: { m: IdeaMatch; onChange: Change }) {
           <label className="check"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /> <span>I have read this text and agree to it.</span></label>
           <Problem error={a.error} />
           {a.error && /changed/.test(a.error) && <div><button type="button" className="btn btn-sm" onClick={() => void a.run(async () => { setRead(false); onChange(await ideaMarket.match(m.id)); })}>Show the new text</button></div>}
-          <div>{read ? <ConfirmButton className="" danger={false} label="Sign the agreement" yesLabel="Sign" question="When both have signed, the idea is opened to the builder. A signed agreement cannot be taken back here."
+          <div>{read ? <ConfirmButton className="deal-go" danger={false} label="Sign the agreement" yesLabel="Sign" question="When both have signed, the idea is opened to the builder. A signed agreement cannot be taken back here."
             onConfirm={async () => { await a.run(async () => onChange(await ideaMarket.sign(m.id, m.agreement_sha256 ?? ""))); }} />
             : <button type="button" className="btn btn-primary" disabled>Sign the agreement</button>}</div>
         </>)}
@@ -114,7 +114,7 @@ export function Payment({ m, onChange }: { m: IdeaMatch; onChange: Change }) {
       <p style={{ margin: 0 }}><span className="deal-price">{price}</span> {buyer ? "from you to the originator" : "from the builder to you"}</p>
       {!m.payments_available ? <p className="notice" role="status">Payments are not open yet. Your agreement stands, and the payment can be made here later.</p>
         : link ? <><p className="small" style={{ margin: 0 }}>{dealOver(m) ? "This payment is complete." : buyer ? "Sign and pay on the Deal Card. The card partner holds the payment until it is accepted." : "The builder signs and pays on the Deal Card. Set up your payout account there."}</p><div><Link className="btn btn-primary" href={link}>Open the Deal Card</Link></div></>
-          : <><p className="small" style={{ margin: 0 }}>{again ? "The earlier Deal Card was cancelled." : "A Deal Card holds the payment, with the amount you both signed."} Nothing is paid yet.</p><Problem error={a.error} />
+          : <><p className="small" style={{ margin: 0 }}>{again ? "The earlier Deal Card was cancelled." : "The payment goes through a Deal Card with the amount you both signed."} Nothing is paid yet.</p><Problem error={a.error} />
             <div><button type="button" className="btn btn-primary" disabled={a.busy} onClick={() => void a.run(async () => onChange(await ideaMarket.deal(m.id)))}>{a.busy ? "Opening…" : again ? "Open a new Deal Card" : "Open a Deal Card"}</button></div></>}
     </section>
   );
@@ -158,6 +158,7 @@ function Body({ m, onChange }: { m: IdeaMatch; onChange: Change }) {
           {m.status === "signed" && <div><Link className="btn btn-primary" href={`/idea-market/${encodeURIComponent(m.idea_id)}`}>{m.role === "builder" ? "Read the full idea" : "Open your idea"}</Link></div>}
         </NextStep>
         <Payment m={m} onChange={onChange} />
+        {m.status !== "signed" && m.idea?.teaser && <section className="card stack" aria-label="Teaser"><CardTitle as="h2">The teaser</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.idea.teaser}</p></section>}
         {m.pitch && <section className="card stack" aria-label="The offer"><CardTitle as="h2">{m.role === "owner" ? "What the builder would bring" : "What you offered"}</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.pitch}</p></section>}
         {(isOpen(m) || m.status === "signed") && <TermsBox m={m} onChange={onChange} />}
         {(m.status === "accepted" || m.status === "signed") && <Agreement m={m} onChange={onChange} />}
@@ -188,7 +189,7 @@ export function MatchView({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={m?.idea?.title ?? "Match"} topBarTitle="Match" showTitleOnPhone back={{ href: "/idea-market?tab=matches", label: "Matches" }} actions={m ? <span className="tag tag-status">{matchStatus(m)}</span> : undefined} />
-      <Async state={state} skeletonCount={2}>{(d) => <Body m={d} onChange={state.setData} />}</Async>
+      <One state={state} title="This match is not here" back={{ href: "/idea-market?tab=matches", label: "My matches" }}>{(d) => <Body m={d} onChange={state.setData} />}</One>
     </>
   );
 }

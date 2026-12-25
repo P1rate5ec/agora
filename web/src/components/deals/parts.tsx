@@ -2,15 +2,16 @@
 /** Small pieces the deal screens (Look Then Pay, Idea Market) share: money, people, steps, reports. */
 import Link from "next/link";
 import { useCallback, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Avatar, BottomSheet, Select } from "@/components/kit";
+import { Avatar, BottomSheet, EmptyState, Select } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
+import { Async } from "@/components/ui";
 import { REPORT_REASONS } from "@/lib/api/moderation";
 import { REASON_LABELS } from "@/lib/api/safety";
 import { profile } from "@/lib/api/profile";
 import { getSession } from "@/lib/auth/session";
 import { formatAbsolute, formatDate } from "@/lib/format";
 import type { GlyphName } from "@/lib/glyphs";
-import { useApi } from "@/lib/useApi";
+import { useApi, type ApiState } from "@/lib/useApi";
 import "@/styles/deals.css";
 
 /** "€250.00 EUR": the exact amount, with the currency code because "$" alone is not one currency. */
@@ -155,4 +156,11 @@ export function ReportButton({ what, send }: { what: string; send: (reason: stri
       </BottomSheet>
     </>
   );
+}
+
+/** One record's page: loading, trouble, or a plain word when it is not there (or not for this member). */
+export function One<T>({ state, title, back, children }: { state: ApiState<T>; title: string; back: { href: string; label: string }; children: (d: T) => ReactNode }) {
+  if (!state.data && state.error && /not found/i.test(state.error))
+    return <EmptyState glyph="search" title={title} text="It may have been taken down, or it is not open to you." actions={[{ label: back.label, href: back.href }]} />;
+  return <Async state={state} skeletonCount={2}>{children}</Async>;
 }

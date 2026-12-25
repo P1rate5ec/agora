@@ -8,7 +8,7 @@ import { Async, PageHeader } from "@/components/ui";
 import { ideaMarket, type IdeaDetailWire, type IdeaMatch } from "@/lib/api/ideamarket";
 import { formatDay } from "@/lib/format";
 import { useApi, type ApiState } from "@/lib/useApi";
-import { Facts, NextStep, Person, Problem, ReportButton, useAction } from "@/components/deals/parts";
+import { Facts, NextStep, Person, Problem, ReportButton, useAction, One } from "@/components/deals/parts";
 import { MatchCard, ScoreSummary } from "./Cards";
 import { LegalNotice } from "./IdeaForm";
 import { TermsList } from "./TermsFields";
@@ -185,7 +185,6 @@ function Body({ d, state }: { d: IdeaDetailWire; state: ApiState<IdeaDetailWire>
         <section className="card stack" aria-label="Terms"><CardTitle as="h2">{d.mine ? "Your terms" : "The originator asks for"}</CardTitle><TermsList terms={d.terms} /><p className="small muted" style={{ margin: 0 }}>Both sides can suggest changes before signing. There is no equity.</p></section>
         <section className="card" aria-label="Details"><Facts items={[
           ["Originator", d.mine || !d.owner_id ? null : <Person key="o" id={d.owner_id} />], ["Sealed", d.created_at ? formatDay(d.created_at) : ""],
-          ["Fingerprint of the sealed text", d.sha256 ? <code key="f" className="small" title={d.sha256}>{d.sha256.slice(0, 16)}…</code> : null],
         ]} /></section>
         <LegalNotice />
       </div>
@@ -200,7 +199,7 @@ export function IdeaView({ id }: { id: string }) {
     <>
       <PageHeader title={d?.title ?? "Idea"} topBarTitle="Idea" showTitleOnPhone back={BACK}
         actions={d ? <><span className="tag tag-status">{IDEA_STATUS[d.status] ?? d.status}</span>{!d.mine && <ReportButton what="this idea" send={(r, x) => ideaMarket.report(id, r, x)} />}</> : undefined} />
-      <Async state={state} skeletonCount={2}>{(x) => <Body d={x} state={state} />}</Async>
+      <One state={state} title="This idea is not here" back={{ href: "/idea-market", label: "Look at other ideas" }}>{(x) => <Body d={x} state={state} />}</One>
     </>
   );
 }

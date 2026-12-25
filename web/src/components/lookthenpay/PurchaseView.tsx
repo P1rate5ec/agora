@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, toast } from "@/components/kit";
-import { Async, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { download, encryptFile, sha256Hex } from "@/lib/browserCrypto";
 import { lookThenPay, type Purchase } from "@/lib/api/lookthenpay";
 import { useApi } from "@/lib/useApi";
 import type { GlyphName } from "@/lib/glyphs";
-import { Facts, fileSize, money, NextStep, Person, Problem, Steps, useAction, usePersonName } from "@/components/deals/parts";
+import { Facts, fileSize, money, NextStep, Person, Problem, Steps, useAction, usePersonName, One } from "@/components/deals/parts";
 import { ClaimList } from "./ClaimList";
 import { openPackage, safeName } from "./openPackage";
 import { nextWords, statusOf, timeline, yourTurn } from "./words";
@@ -72,7 +72,7 @@ function Pay({ p, reload }: { p: Purchase; reload: () => void }) {
   return (
     <div className="stack">
       <Problem error={a.error} />
-      <div><ConfirmButton className="" danger={false} label={`Pay ${price}`} yesLabel={`Yes, pay ${price}`} question={`You agree to the claims, the terms of use and the price of ${price}, and go on to the card payment.`}
+      <div><ConfirmButton className="deal-go" danger={false} label={`Pay ${price}`} yesLabel={`Yes, pay ${price}`} question={`You agree to the claims, the terms of use and the price of ${price}, and go on to the card payment.`}
         onConfirm={async () => { await a.run(async () => { const r = await lookThenPay.fund(p.id); setOut({ url: r.checkout_url ?? null }); reload(); }); }} /></div>
       {a.error && p.deal_id && <p className="small">The <Link href={`/escrow/${encodeURIComponent(p.deal_id)}`}>Deal Card</Link> shows whether something is still missing, for example the seller&apos;s payout account.</p>}
     </div>
@@ -86,7 +86,7 @@ function Check({ p, onChange }: { p: Purchase; onChange: Change }) {
     <div className="stack">
       {a.busy && <p role="status" className="small">Checking every claim. This can take some minutes for a large file.</p>}
       <Problem error={a.error} />
-      <div><ConfirmButton className="" danger={false} label={again ? "Try the release again" : "Check the claims"} yesLabel={again ? "Try again" : "Check and settle"}
+      <div><ConfirmButton className="deal-go" danger={false} label={again ? "Try the release again" : "Check the claims"} yesLabel={again ? "Try again" : "Check and settle"}
         question={again ? "The payment and the file are released together." : "This settles the purchase: the payment is released if every claim passes, and returned if one fails. It cannot be undone."}
         onConfirm={async () => { await a.run(async () => onChange(await lookThenPay.check(p.id))); }} /></div>
     </div>
@@ -123,9 +123,9 @@ function StopButton({ p, onChange }: { p: Purchase; onChange: Change }) {
   const paid = p.money === "held" || p.state === "exchange_failed";
   return (
     <div className="stack">
-      <ConfirmButton label={paid ? "Stop and return the money" : "Cancel this purchase"} yesLabel={paid ? "Stop and refund" : "Cancel it"}
+      <div><ConfirmButton label={paid ? "Stop and return the money" : "Cancel this purchase"} yesLabel={paid ? "Stop and refund" : "Cancel it"}
         question={paid ? `The buyer gets ${money(p.price_minor, p.currency)} back and the file is erased. This cannot be undone.` : "Nothing has been paid. Any file that was handed over is erased. This cannot be undone."}
-        onConfirm={async () => { await a.run(async () => onChange(await lookThenPay.stop(p.id))); }} />
+        onConfirm={async () => { await a.run(async () => onChange(await lookThenPay.stop(p.id))); }} /></div>
       <Problem error={a.error} />
     </div>
   );
@@ -183,7 +183,7 @@ export function PurchaseView({ id }: { id: string }) {
     <>
       <PageHeader title={p?.title ?? "Purchase"} topBarTitle="Purchase" showTitleOnPhone back={{ href: `/look-then-pay?tab=${p?.role === "seller" ? "selling" : "buying"}`, label: p?.role === "seller" ? "Selling" : "Buying" }}
         actions={p ? <span className="tag tag-status">{statusOf(p)}</span> : undefined} />
-      <Async state={state} skeletonCount={2}>{(d) => <Body p={d} onChange={state.setData} reload={reload} />}</Async>
+      <One state={state} title="This purchase is not here" back={{ href: "/look-then-pay?tab=buying", label: "My purchases" }}>{(d) => <Body p={d} onChange={state.setData} reload={reload} />}</One>
     </>
   );
 }

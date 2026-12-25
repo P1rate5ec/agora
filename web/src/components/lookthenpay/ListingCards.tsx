@@ -9,7 +9,7 @@ export function ListingCard({ l, own = false }: { l: Listing; own?: boolean }) {
   return (
     <article className="card deal-card">
       <div className="spread">
-        <h3><Link href={`/look-then-pay/${encodeURIComponent(l.id)}`}>{l.title}</Link></h3>
+        <h2><Link href={`/look-then-pay/${encodeURIComponent(l.id)}`}>{l.title}</Link></h2>
         <span className="deal-price">{money(l.price_minor, l.currency)}</span>
       </div>
       {l.descriptor.description && <p className="clamp">{l.descriptor.description}</p>}
@@ -28,7 +28,7 @@ export function PurchaseCard({ p }: { p: Purchase }) {
   return (
     <article className="card deal-card">
       <div className="spread">
-        <h3><Link href={`/look-then-pay/purchases/${encodeURIComponent(p.id)}`}>{p.title}</Link></h3>
+        <h2><Link href={`/look-then-pay/purchases/${encodeURIComponent(p.id)}`}>{p.title}</Link></h2>
         <span className="deal-price">{money(p.price_minor, p.currency)}</span>
       </div>
       <div className="row small">

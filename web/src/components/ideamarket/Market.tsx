@@ -72,7 +72,7 @@ function Scores() {
       {(d) => (
         <ul className="deal-list" aria-label="Ideas I scored">{d.items.map(({ idea, score }) => (
           <li key={idea.id}><article className="card deal-card">
-            <h3><Link href={`/idea-market/${encodeURIComponent(idea.id)}`}>{idea.title}</Link></h3>
+            <h2><Link href={`/idea-market/${encodeURIComponent(idea.id)}`}>{idea.title}</Link></h2>
             <p className="small">Novelty {score.novelty}, specificity {score.specificity}, feasibility {score.feasibility}</p>
             {!score.current && <p className="small"><span className="tag tag-accent">Changed since</span> The teaser was rewritten, so your score no longer counts. Open it to score again.</p>}
           </article></li>))}</ul>)}

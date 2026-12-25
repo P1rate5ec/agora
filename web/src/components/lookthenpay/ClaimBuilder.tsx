@@ -108,7 +108,7 @@ export function ClaimBuilder({ cat, claims, onChange, look, sha256 }: { cat: Cla
       {offers.length > 0 && !full && (
         <div className="stack" role="group" aria-label="Suggested claims">
           <p className="small muted" style={{ margin: 0 }}>True for the file you chose. Tap to promise it:</p>
-          <div className="deal-chips">{offers.map((s) => <button key={describeClaim(s)} type="button" className="btn btn-sm" onClick={() => add(s)}><Glyph k="new" size="sm" /> {describeClaim(s)}</button>)}</div>
+          <div className="deal-chips">{offers.map((s) => <button key={describeClaim(s)} type="button" className="btn btn-sm" onClick={() => add(s)}><span aria-hidden="true">+</span> {describeClaim(s)}</button>)}</div>
         </div>)}
       {adding ? <ClaimForm cat={cat} look={look} onAdd={add} onClose={() => setAdding(false)} />
         : full ? <p className="small muted">A listing can make at most {cat.max_claims} claims.</p>

@@ -7,7 +7,7 @@ import { Async, PageHeader } from "@/components/ui";
 import { lookThenPay, type Listing } from "@/lib/api/lookthenpay";
 import { useApi } from "@/lib/useApi";
 import { formatDay } from "@/lib/format";
-import { Facts, fileSize, money, NextStep, Person, Problem, ReportButton, Steps, useAction } from "@/components/deals/parts";
+import { Facts, fileSize, money, NextStep, Person, Problem, ReportButton, Steps, useAction, One } from "@/components/deals/parts";
 import { ClaimList } from "./ClaimList";
 import { PurchaseCard } from "./ListingCards";
 import { KIND_WORDS } from "./words";
@@ -80,7 +80,7 @@ export function ListingView({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={l?.title ?? "Listing"} back={BACK} showTitleOnPhone actions={l && !l.mine ? <ReportButton what="this listing" send={(r, d) => lookThenPay.report(id, r, d)} /> : undefined} />
-      <Async state={state} skeletonCount={2}>
+      <One state={state} title="This listing is not here" back={{ href: "/look-then-pay", label: "Look at other files" }}>
         {(d) => (
           <div className="deal-cols">
             <div className="stack">
@@ -112,7 +112,7 @@ export function ListingView({ id }: { id: string }) {
             </div>
           </div>
         )}
-      </Async>
+      </One>
     </>
   );
 }
