@@ -555,30 +555,6 @@
   ]
  },
  {
-  "section": "anomaly-drawer / My anomalies",
-  "list": "/anomaly/entries",
-  "titleKeys": [
-   "system",
-   "observed"
-  ],
-  "metaKeys": [
-   "method",
-   "direction",
-   "mode"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/anomaly/entries",
-   "body": {
-    "system": "example text for the contract check",
-    "method": "example text for the contract check",
-    "conditions": "example text for the contract check",
-    "expected": "example text for the contract check",
-    "observed": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "grant-shelf / Search the shelf",
   "list": "/grantshelf/search",
   "titleKeys": [

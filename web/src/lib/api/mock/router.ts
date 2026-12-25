@@ -17,6 +17,7 @@ import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { ftlabsMock, resetFtlabs } from "./ftlabs";
+import { anomalyMock, resetAnomaly } from "./anomaly";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
@@ -77,6 +78,7 @@ export function resetMock(): void {
   resetStaffqueues();
   resetFtlabs();
   resetFeedlink();
+  resetAnomaly();
   resetBusiness();
   resetHandover();
   resetSurveys();
@@ -436,7 +438,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, ftlabsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, ftlabsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

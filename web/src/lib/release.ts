@@ -23,6 +23,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/idea-market": "ideamarket",
   "/tickles": "tickles",
   "/cold-read": "coldread",
+  "/anomaly-drawer": "anomaly",
   "/desk": "frontdesk",
 };
 

@@ -66,7 +66,7 @@ export const staffQueues = {
 
 /** Scheduled jobs staff can start by hand (each also runs on its own in the worker). All are safe to run twice. */
 export const STAFF_JOBS: { module: string; path: string; label: string; does: string; role: "admin" | "moderator" }[] = [
-  { module: "anomaly", path: "/anomaly/jobs/find-matches", label: "Dead ends: find matches", does: "Looks for entries that describe the same odd result and proposes matches.", role: "admin" },
+  { module: "anomaly", path: "/anomaly/jobs/find-matches", label: "Anomaly Drawer: find matches", does: "Looks for entries that describe the same odd result and proposes matches.", role: "admin" },
   { module: "coldread", path: "/coldread/maintenance", label: "Cold reads: maintenance", does: "Expires reading invitations nobody took up and invites new readers.", role: "admin" },
   { module: "favorloops", path: "/favorloops/run", label: "Favor loops: find loops", does: "Looks for closed loops among open offers and needs and invites the people in them.", role: "admin" },
   { module: "folklore", path: "/folklore/admin/maintenance", label: "Folklore: re-check entries", does: "Recounts confirmations and asks reviewers again about old entries.", role: "moderator" },

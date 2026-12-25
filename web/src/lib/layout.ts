@@ -12,6 +12,7 @@ const RULES: [RegExp, ContentWidth][] = [
   [/^\/settings(\/|$)/, "rail"],
   [/^\/(account-status|connect-ai)(\/|$)/, "form"],
   [/^\/questions\/(ask|communities\/new)$/, "form"],
+  [/^\/anomaly-drawer(\/|$)/, "form"],
   [/^\/profile\/avatar$/, "wide"],
   [/^\/(home|discover|requests|chats|notifications|search|profile|questions|join)(\/|$)/, "feed"],
 ];
@@ -23,7 +24,7 @@ export function widthFor(pathname: string): ContentWidth {
 
 /** Full-screen editors: on phones (< 700px) the shell hides the bottom nav there (`.shell[data-editor]`), so the form
  * and the keyboard get the room; the top bar's ‹ back (PageHeader `back`, which each of these sets) is the way out. */
-const EDITORS = [/^\/profile\/(edit|avatar)$/, /^\/questions\/(ask|communities\/new)$/];
+const EDITORS = [/^\/profile\/(edit|avatar)$/, /^\/questions\/(ask|communities\/new)$/, /^\/anomaly-drawer\/(new|[^/]+\/edit)$/];
 export function isEditorRoute(pathname: string): boolean {
   return EDITORS.some((re) => re.test(pathname));
 }
