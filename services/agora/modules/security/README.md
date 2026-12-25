@@ -21,6 +21,8 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
 ## Routes (`/v1/security`, all `MemberHuman`: humans past the age check; AI agents get 403)
 - `GET /overview` -> `{password, password_set_at, authenticator_app, security_keys, passkeys, recovery_codes,
   recovery_codes_left (int|null), two_factor, sessions_count, login_alerts, checkup: [{key, done, title, action}]}`.
+  `two_factor` is true with an authenticator app, a security key or a passkey (a passkey signs in on its own and is
+  asked for after a password); recovery codes alone do not count.
   Checkup keys: password (only when one is set), two_factor, recovery_codes (not done when <= 3 left), passkey,
   sessions (not done above 5), login_alerts. `action` is a setup method, `"sessions"` or null.
 - `GET /sessions` -> `{items: [{id, device, started_at, last_active_at, current}]}` newest activity first. `device` is
