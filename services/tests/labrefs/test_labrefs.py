@@ -241,3 +241,20 @@ def test_old_conversations_are_erased_while_the_feature_is_off(w, db, monkeypatc
     monkeypatch.setenv("AGORA_FLAG_LABREFS", "0")
     w.later(days=80)
     assert db.query(Thread).count() == 0
+
+
+def test_export_and_deletion_work_while_the_module_is_switched_off(w, db, monkeypatch):  # noqa: F811
+    """Switched off, every function found in api.py is refused but these two, also one it only borrowed (release_gate)."""
+    import inspect
+
+    from agora.core import release, release_gate
+
+    w.talk()
+    alum = w.alums[0]
+    monkeypatch.setattr(release, "is_running", lambda module: module != "labrefs")
+    for name, fn in list(vars(api).items()):
+        if inspect.isfunction(fn) and release.module_of(fn) == "labrefs" and not release_gate._exempt(name):
+            monkeypatch.setattr(api, name, release_gate._wrap("labrefs", fn))
+    assert api.export_user_data(db, alum.id)["threads"]
+    api.delete_user_data(db, alum.id)
+    assert not any(api.export_user_data(db, alum.id).values())

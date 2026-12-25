@@ -6,8 +6,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import cleanup, orcid, service
-from .conversations import kept, member_left
+from . import cleanup, conversations, orcid, service
 from .models import Affiliation, Barred, Inquiry, Invite, Lab, Message, Thread
 
 PERIODIC_JOBS = [("labrefs.tick", cleanup.tick, 3600)]
@@ -29,7 +28,7 @@ def verified_labs_of(db: Session, user_id: str) -> list[dict[str, Any]]:
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """Own claims, inquiries, asks and conversations. Only the user's OWN words; nothing about the other person."""
-    threads = kept(db, (Thread.candidate_id == user_id) | (Thread.member_id == user_id))
+    threads = conversations.kept(db, (Thread.candidate_id == user_id) | (Thread.member_id == user_id))
     out_threads = []
     for t in threads:
         candidate = t.candidate_id == user_id
@@ -54,7 +53,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 def delete_user_data(db: Session, user_id: str) -> None:
     for t in db.execute(select(Thread).where(Thread.member_id == user_id)).scalars().all():
-        member_left(db, t, take_back=True)
+        conversations.member_left(db, t, take_back=True)
     mine = select(Inquiry.id).where(Inquiry.candidate_id == user_id)
     threads = list(db.execute(select(Thread.id).where((Thread.candidate_id == user_id) | Thread.inquiry_id.in_(mine))).scalars())
     db.execute(delete(Message).where(Message.thread_id.in_(threads)))
