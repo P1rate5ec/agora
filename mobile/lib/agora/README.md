@@ -25,7 +25,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
 | `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
-| `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `features_hub.dart` (Tools screen: Collision card, Over My Shoulder, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
+| `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `oms_screen.dart`/`oms_card.dart`/`oms_helper_screen.dart` (Over My Shoulder: pings, requests, session actions, rating, helper hours, history), `features_hub.dart` (Tools screen: Collision card, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
@@ -72,7 +72,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - wave 2: `DELETE /requests/connections/{id}`; `GET|PUT /notifications/preferences`, `DELETE /notifications/devices?token=`;
   `GET /groups/{id}/members`, `PUT /groups/{id}/ai-policy`; `GET /bots/groups/{id}`; `POST /agents/groups/{id}/ask`
   (summarise = text `summarize`), `GET|PUT /agents/settings`; `GET /moderation/policy`, `GET /moderation/blocks`;
-  `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`,
+  `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`, helper profile, `/helped`, per-request actions,
   `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `secondopinion`: `POST /escalations`, `GET /inbox`;
   `missingpiece`: `GET /inbox`, `POST /requests/{id}/respond`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
   `assists`: `GET /user/{id}`; `frontdesk`: `GET /desks/mine`, `GET /desks/{id}/questions`, `POST /desks/{id}/questions/{qid}/answer`;
@@ -158,7 +158,7 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
-- Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
+- Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder's written second-opinion conversion is web-only.
 - Workspaces and payments: view-only notice only (purchases on the web by design).
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
