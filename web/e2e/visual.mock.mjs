@@ -17,6 +17,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { staffOn } from "./staff-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -35,8 +36,53 @@ const SCREENS = {
   "chats-new": "/chats?mock=firstday", chats: "/chats", chat: "/chats/g_bayes", groups: "/groups/explore",
   "notifications-new": "/notifications?mock=firstday", notifications: "/notifications",
   "profile-new": "/profile?mock=firstday", profile: "/profile", person: "/profile/u_lin", "profile-edit": "/profile/edit",
-  search: "/search?q=plankton", settings: "/settings",
+  search: "/search?q=plankton", settings: "/settings", "chat-open": "/chats/open?at=narrow/dm/12,99-group",
+  // Screens behind a step: [address, what to do there].
+  connect: ["/discover", async (p) => {
+    await p.locator(".dc-connect-btn").first().click();
+    await p.getByRole("button", { name: "What caught your eye" }).click();
+  }],
+  "connect-wait": ["/requests", async (p) => {
+    await withdraw(p);
+    await p.getByRole("button", { name: /^Connect/ }).first().click();
+    await p.getByRole("button", { name: "Send request" }).click();
+    await p.getByText(/You can ask again on/).first().waitFor();
+  }],
+  "post-link": ["/home", async (p) => {
+    const fab = p.locator(".kit-fab");
+    if (await fab.isVisible()) await fab.click();
+    const box = p.locator("textarea:visible").first();
+    await box.fill("The preprint is up: https://example.org/preprints/2026/bloom-timing-under-warming-supplement.pdf Comments welcome.");
+    await p.getByRole("button", { name: "Post", exact: true }).last().click();
+    await p.locator(".pc-body a").first().waitFor();
+  }],
+  "anon-reply": ["/questions/q_bloom", async (p) => {
+    const write = async () => p.locator(".q-answer-cta").click();
+    await write();
+    await p.locator("textarea:visible").first().fill("We fit the drift per mission and keep the offset as a random effect.");
+    await p.getByRole("switch", { name: /Post anonymously/ }).or(p.getByRole("checkbox", { name: /Post anonymously/ })).first().click();
+    await p.locator(".q-composer-acts .btn-primary").click();
+    await p.locator(".q-composer-acts").waitFor({ state: "detached" });
+    await write();
+    await p.locator(".q-anon-choice").waitFor();
+  }],
+  "staff-freeze": ["/moderation?tab=member", async (p) => {
+    await p.getByLabel("Member id").fill("u_lin");
+    await p.getByRole("button", { name: "Open tools" }).click();
+    await p.getByText("Emergency freeze").first().scrollIntoViewIfNeeded();
+  }, staffOn],
+  "staff-evidence": ["/moderation?tab=evidence", null, staffOn],
 };
+/** Take back the request to Kwame and open their profile: asking again meets the waiting period, as on the server. */
+async function withdraw(p) {
+  await p.getByRole("tab", { name: /^Sent/ }).click();
+  await p.getByRole("button", { name: /^Withdraw/ }).first().click();
+  const sure = p.getByRole("dialog").getByRole("button", { name: /^Withdraw/ });
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await p.waitForTimeout(400);
+  await p.evaluate(() => window.next.router.push("/profile/u_kwame"));
+  await p.waitForURL("**/profile/u_kwame");
+}
 const ROUTES = list("AGORA_VISUAL_ROUTES", Object.keys(SCREENS));
 const WIDTHS = list("AGORA_VISUAL_WIDTHS", ["360", "768", "1280", "1680"]).map(Number);
 const THEMES = list("AGORA_VISUAL_THEMES", ["dark", "light", "sumi"]);
@@ -161,13 +207,16 @@ for (const theme of THEMES) {
       const page = await context.newPage();
       let problems = [];
       try {
-        const res = await page.goto(`${WEB}${SCREENS[name] ?? name}`, { waitUntil: "networkidle", timeout: 60000 });
+        const [address, act, before] = [SCREENS[name] ?? name].flat();
+        if (before) await before(page);
+        const res = await page.goto(`${WEB}${address}`, { waitUntil: "networkidle", timeout: 60000 });
         if (!res || res.status() >= 500) problems.push(`HTTP ${res?.status()}`);
         await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
         // The screen, not its placeholders: wait until the skeletons have given way (a screen that keeps one is reported).
         await page.waitForFunction(() => !document.querySelector("[aria-busy=true], .kit-sk"), null, { timeout: 15000 })
           .catch(() => problems.push("still loading after 15 s"));
-        await page.waitForTimeout(350);
+        if (act) await act(page);
+        await page.waitForTimeout(act ? 700 : 350);
         const m = await page.evaluate(MEASURE, { touch });
         problems.push(...m.out);
         lowest = Math.min(lowest, m.lowest);
