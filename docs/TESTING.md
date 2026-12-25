@@ -38,6 +38,21 @@ in a frame against a stand-in chat server that serves the real `infra/engine-bra
 
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 
+## Sign-in rules
+
+`services/tests/live/test_signin_live.py` and `test_signin_detours_live.py` start one throwaway Keycloak and go through the real
+sign-in pages with an authenticator app, a passkey, a security key, recovery codes, a mail inbox and an outside provider: which
+second step each way in asks for, and that going back, a second tab, another browser or a page asked for by address ends
+nowhere without it. Every test runs on two realms: today's file as imported, and the earlier file brought up to date by
+`infra/keycloak/apply_signin.py`. By hand, about 5 minutes, needs Docker:
+
+```sh
+cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p no:warnings
+```
+
+Run it after changing the realm file, the script, the sign-in theme or the Keycloak version (`AGORA_KEYCLOAK_IMAGE=...` for
+another one). `tests/account/test_signin_rules_config.py` checks the same rules in the file itself, in every run.
+
 ## On a Mac
 
 The same commands work on macOS with its own bash 3.2 and BSD tools; nothing GNU has to be installed. You need Python
