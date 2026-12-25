@@ -1,10 +1,20 @@
 // Matches services/agora/modules/byoagent (oauth_router.py, router.py). "Connect your AI": members add Agora to the AI
-// they already use (Claude, ChatGPT, an IDE) by pasting one link. Free for individuals.
+// they already use (Claude, ChatGPT, an editor) by pasting one link. Free for individuals.
 import { http, isMock } from "./http";
+import { byoagentMock as mock } from "./mock/byoagent";
 
-export interface ScopeInfo { scope: string; text: string; default?: boolean }
+export interface ScopeInfo {
+  scope: string; text: string; label?: string; default?: boolean; sensitive?: boolean;
+  /** Consent only: this app already had it. */
+  granted_before?: boolean;
+}
 export interface Setup { mcp_url: string; free_for_individuals: boolean; scopes: ScopeInfo[] }
-export interface Connection { agent_id: string; app: string; scopes: string[]; connected_at: string; last_used_at: string | null }
+/** One app connected through sign-in. `grant_id` is what "Disconnect" and permission changes take. */
+export interface Connection {
+  grant_id: string; agent_id: string; app: string; verified?: boolean; scopes: string[]; permissions?: ScopeInfo[];
+  groups?: { group_id: string; name: string; scopes: string[] }[]; pending_drafts?: number;
+  connected_at: string; last_used_at: string | null;
+}
 export interface Usage {
   plan: string; metered: boolean; calls: number; by_tool: Record<string, number>;
   limits: { label: string; owner_per_day: number; agent_per_minute: number; max_agents: number };
@@ -14,42 +24,72 @@ export interface ConsentRequest {
   redirect_host: string; loopback: boolean; scopes: ScopeInfo[]; optional_scopes: ScopeInfo[]; expires_at: string;
   /** true only for apps identified by a domain-hosted metadata document; self-registered apps are unverified. */
   verified?: boolean; redirect_uri?: string; warnings?: { code: string; text: string }[];
+  /** Returns to an app on this device (cursor:// or vscode://). */
+  native_app?: boolean;
+}
+export interface AuditRow { id: string; agent_id: string | null; action: string; label?: string; outcome: string; at: string }
+/** One of my groups as an AI sees it. `allowed` is what the group's AI setting permits; `needs_permission` are
+ * permissions the connection still lacks. */
+export interface AgentGroup {
+  group_id: string; name: string; ai_policy: string; allowed: string[]; granted: string[]; grant_id: string | null;
+  needs_permission: string[]; note: string;
+}
+export interface AgentGroups { agent_id: string; groups: AgentGroup[] }
+/** What a group admin sees. */
+export interface GroupAgent {
+  id: string; agent_id: string; agent_name: string; owner_name?: string | null; group_id: string; scopes: string[]; created_at: string;
+}
+export interface OwnAgent { id: string; name: string; description: string; status: string; created_at: string }
+export interface AccessKey {
+  id: string; agent_id: string; label: string; prefix: string; scopes: string[]; created_at: string;
+  expires_at: string | null; revoked_at: string | null; last_used_at: string | null;
+}
+export interface NewAccessKey extends AccessKey { token: string }
+export interface Handshake {
+  id: string; state: string; my_agent_id: string; my_agent_name?: string; started_by_me?: boolean; turns: number;
+  overlap?: Record<string, string[]> | null; at?: string;
 }
 
-const MOCK_SCOPES: ScopeInfo[] = [
-  { scope: "people.search", text: "Search public profiles to find people for you", default: true },
-  { scope: "groups.read", text: "Read your groups that allow AI to read", default: true },
-  { scope: "drafts.write", text: "Draft group posts for you to approve before they go out", default: true },
-  { scope: "connect.draft", text: "Draft connect requests for you to approve (it can never send them)", default: true },
-  { scope: "groups.post", text: "Post AI-labelled messages in groups that allow AI to post", default: false },
-];
-let mockConnections: Connection[] = [
-  { agent_id: "ag_1", app: "Claude", scopes: ["people.search", "groups.read"], connected_at: "2026-12-05T10:00:00Z", last_used_at: "2026-12-06T02:00:00Z" },
-];
-const mock = {
-  setup: (): Setup => ({ mcp_url: "https://api.agora.example/mcp", free_for_individuals: true, scopes: MOCK_SCOPES }),
-  usage: (): Usage => ({ plan: "individual", metered: false, calls: 42, by_tool: { search_people: 30, whoami: 12 },
-    limits: { label: "Free", owner_per_day: 2000, agent_per_minute: 30, max_agents: 10 } }),
-  request: (id: string): ConsentRequest => ({
-    request_id: id, client_name: "Claude", client_id: "cli_mock", client_kind: "dcr", client_host: null, redirect_host: "claude.ai",
-    loopback: false, scopes: MOCK_SCOPES.filter((s) => s.default), optional_scopes: MOCK_SCOPES.filter((s) => !s.default),
-    verified: false, redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-    warnings: [{ code: "unverified", text: "This app registered itself. Agora cannot confirm who made it or that its name is true." }],
-    expires_at: new Date(Date.now() + 600_000).toISOString(),
-  }),
-};
+const enc = encodeURIComponent;
+const post = <T,>(path: string, body: unknown, fake: () => T) =>
+  isMock() ? Promise.resolve().then(fake) : http.post<T>(path, body);
+const get = <T,>(path: string, fake: () => T) => (isMock() ? Promise.resolve().then(fake) : http.get<T>(path));
+const del = (path: string, fake: () => void) => (isMock() ? Promise.resolve().then(fake) : http.del<unknown>(path));
 
 export const byoagent = {
-  setup: () => (isMock() ? Promise.resolve(mock.setup()) : http.get<Setup>("/byoagent/setup")),
-  usage: () => (isMock() ? Promise.resolve(mock.usage()) : http.get<Usage>("/byoagent/usage")),
-  connections: () => (isMock() ? Promise.resolve([...mockConnections]) : http.get<Connection[]>("/byoagent/connections")),
-  disconnect: (agentId: string) => {
-    if (isMock()) { mockConnections = mockConnections.filter((c) => c.agent_id !== agentId); return Promise.resolve(undefined); }
-    return http.del<unknown>(`/byoagent/agents/${encodeURIComponent(agentId)}`);
-  },
-  request: (id: string) => (isMock() ? Promise.resolve(mock.request(id)) : http.get<ConsentRequest>(`/byoagent/oauth/requests/${encodeURIComponent(id)}`)),
-  approve: (id: string, scopes: string[]) => (isMock() ? Promise.resolve({ redirect_to: "about:blank#approved" })
-    : http.post<{ redirect_to: string }>(`/byoagent/oauth/requests/${encodeURIComponent(id)}/approve`, { scopes })),
-  deny: (id: string) => (isMock() ? Promise.resolve({ redirect_to: "about:blank#denied" })
-    : http.post<{ redirect_to: string }>(`/byoagent/oauth/requests/${encodeURIComponent(id)}/deny`, {})),
+  setup: () => get<Setup>("/byoagent/setup", mock.setup),
+  usage: () => get<Usage>("/byoagent/usage", mock.usage),
+  connections: () => get<Connection[]>("/byoagent/connections", mock.connections),
+  /** Takes effect at once, without reconnecting. */
+  setPermissions: (grantId: string, scopes: string[]) =>
+    isMock() ? Promise.resolve().then(() => mock.setPermissions(grantId, scopes))
+      : http.patch<Connection>(`/byoagent/connections/${enc(grantId)}`, { scopes }),
+  disconnect: (grantId: string) => del(`/byoagent/connections/${enc(grantId)}`, () => mock.disconnect(grantId)),
+
+  request: (id: string) => get<ConsentRequest>(`/byoagent/oauth/requests/${enc(id)}`, () => mock.request(id)),
+  approve: (id: string, scopes: string[]) =>
+    post(`/byoagent/oauth/requests/${enc(id)}/approve`, { scopes }, () => ({ redirect_to: "about:blank#approved" })),
+  deny: (id: string) => post(`/byoagent/oauth/requests/${enc(id)}/deny`, {}, () => ({ redirect_to: "about:blank#denied" })),
+
+  /** Drafts waiting for the member's OK; they are reviewed on the shared approvals screen. */
+  pendingApprovals: () => get<{ id: string }[]>("/byoagent/approvals?status=pending", mock.pendingApprovals),
+  activity: (agentId: string) => get<AuditRow[]>(`/byoagent/audit?agent_id=${enc(agentId)}&limit=200`, () => mock.activity(agentId)),
+
+  agentGroups: (agentId: string) => get<AgentGroups>(`/byoagent/agents/${enc(agentId)}/groups`, () => mock.agentGroups(agentId)),
+  /** Replaces the whole set: a group left out is removed. */
+  setAgentGroups: (agentId: string, list: { group_id: string; scopes: string[] }[]) =>
+    isMock() ? Promise.resolve().then(() => mock.setAgentGroups(agentId, list))
+      : http.put<AgentGroups>(`/byoagent/agents/${enc(agentId)}/groups`, { groups: list }),
+  groupAgents: (groupId: string) => get<GroupAgent[]>(`/byoagent/groups/${enc(groupId)}/agent-grants`, () => mock.groupAgents(groupId)),
+  removeGroupAgent: (groupId: string, grantId: string) =>
+    del(`/byoagent/groups/${enc(groupId)}/agent-grants/${enc(grantId)}`, () => mock.removeGroupAgent(grantId)),
+
+  agents: () => get<OwnAgent[]>("/byoagent/agents", mock.agents),
+  createAgent: (name: string) => post<OwnAgent>("/byoagent/agents", { name }, () => mock.createAgent(name)),
+  removeAgent: (agentId: string) => del(`/byoagent/agents/${enc(agentId)}`, () => mock.removeAgent(agentId)),
+  keys: (agentId: string) => get<AccessKey[]>(`/byoagent/agents/${enc(agentId)}/tokens`, () => mock.keys(agentId)),
+  createKey: (agentId: string, body: { scopes: string[]; expires_in_days: number; label: string }) =>
+    post<NewAccessKey>(`/byoagent/agents/${enc(agentId)}/tokens`, body, () => mock.createKey(agentId, body)),
+  revokeKey: (keyId: string) => del(`/byoagent/tokens/${enc(keyId)}`, () => mock.revokeKey(keyId)),
+  handshakes: () => get<Handshake[]>("/byoagent/handshakes", mock.handshakes),
 };
