@@ -18,7 +18,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, User
 from agora.core.notify import notify
 
-from .matching import _people_boost, aware, match, mod  # noqa: F401 - used as service.*
+from .matching import UNSEEN, _people_boost, aware, match, mod, shown_status  # noqa: F401 - used as service.*
 from .models import PMCheckin, PMFeedback, PMInvite, PMOptIn, PMPilot
 
 log = logging.getLogger("agora.pilotmatch")
@@ -150,8 +150,9 @@ def close_pilot(db: Session, pilot: PMPilot) -> PMPilot:
     db.flush()
     # The condition is checked by the UPDATE itself, on the row as it is once a lab's answer has committed: an invite
     # accepted at the same moment is never overwritten.
-    db.execute(update(PMInvite).where(PMInvite.pilot_id == pilot.id, PMInvite.status == "invited").values(status="expired")
-               .execution_options(synchronize_session="fetch"))
+    for was, then in (("invited", "expired"), ("withheld", "lapsed")):
+        db.execute(update(PMInvite).where(PMInvite.pilot_id == pilot.id, PMInvite.status == was).values(status=then)
+                   .execution_options(synchronize_session="fetch"))
     return pilot
 
 
@@ -180,7 +181,7 @@ def invite_for_member(db: Session, invite_id: str, user_id: str, admin: bool = F
     """The invite as a current member of the lab. One the lab has not accepted disappears when its maker can no
     longer be reached (blocked, banned, gone); an accepted one stays: it is the lab's record."""
     inv = _get(db, PMInvite, invite_id, lock)
-    if inv is None or groups.membership(db, inv.group_id, user_id) is None:
+    if inv is None or inv.status in UNSEEN or groups.membership(db, inv.group_id, user_id) is None:
         raise NotFound("invite not found")
     p = get_pilot(db, inv.pilot_id)
     if inv.status not in ("accepted", "completed") and not mod().may_reach(db, user_id, p.maker_id):
@@ -221,7 +222,7 @@ def accept(db: Session, user_id: str, invite_id: str, accept_terms: bool) -> PMI
     inv, p = invite_for_member(db, invite_id, user_id, admin=True, lock=True)
     if not accept_terms:
         raise BadRequest("the terms must be accepted explicitly")
-    if inv.status != "invited" or p.status != "open" or (p.window_end and aware(p.window_end) <= utcnow()):
+    if shown_status(inv) != "invited" or p.status != "open" or (p.window_end and aware(p.window_end) <= utcnow()):
         raise Conflict("invite is not open")
     g = groups.get_group(db, inv.group_id)
     if g.status != "open":
@@ -244,7 +245,7 @@ def _tell_maker(db: Session, p: PMPilot, inv: PMInvite, kind: str, title: str) -
 
 def decline(db: Session, user_id: str, invite_id: str) -> PMInvite:
     inv, _ = invite_for_member(db, invite_id, user_id, admin=True, lock=True)
-    if inv.status != "invited":
+    if shown_status(inv) != "invited":
         raise Conflict("invite is not open")
     inv.status = "declined"
     db.flush()

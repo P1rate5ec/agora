@@ -40,6 +40,7 @@ class PMInvite(Base, IdMixin, TimestampMixin):
     group_id: Mapped[str] = mapped_column(String(64), index=True)
     score: Mapped[float] = mapped_column(Float, default=0.0)
     # invited | accepted | declined | completed | expired (not answered in time, or the pilot closed first)
+    # withheld | lapsed: the same as invited and expired for the maker; the lab never heard of it (matching.py)
     status: Mapped[str] = mapped_column(String(16), default="invited", index=True)
     accepted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     agreement: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

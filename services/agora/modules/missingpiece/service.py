@@ -2,7 +2,7 @@
 the hourly and daily jobs and the outcome counts: followup.py."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -23,10 +23,13 @@ from .reading import (  # noqa: F401 - the module's read side, called as service
     get_visible,
     groups_api,
     inbox,
+    is_open,
     list_mine,
     mine_views,
+    open_now,
     paid_available,
     ping_of,
+    slot_of,
     view,
 )
 
@@ -37,6 +40,7 @@ REFER_PER_DAY = 5
 REFER_TRIES_PER_DAY = 15  # refused ones count here (router.py)
 REFER_PER_REQUEST = 3
 VOLUNTEER_PER_DAY = 10
+INVITE_AGAIN = timedelta(days=14)  # between group invites to one helper, whatever they answered
 NOTE_MAX = 600  # what the connect request accepts
 OFFERS = {"coauthorship", "paid", "acknowledgement", "skill_swap"}
 VISIBILITIES = {"targeted", "board"}
@@ -96,7 +100,7 @@ def create_request(db: Session, author_id: str, title: str, description: str = "
         groups.require_member(db, group_id, author_id)
     check_text(title, description, field, " ".join(skills))
     contact.limit(db, author_id, "create", CREATE_PER_DAY, "new requests")  # also serializes this person's posts
-    mine = db.execute(select(MPRequest.title).where(MPRequest.author_id == author_id, MPRequest.status == "open")).scalars().all()
+    mine = db.execute(select(MPRequest.title).where(MPRequest.author_id == author_id, open_now())).scalars().all()
     if title.casefold() in {t.casefold() for t in mine}:
         raise Conflict("you already have an open request with this title")
     if len(mine) >= MAX_OPEN:
@@ -139,11 +143,10 @@ def ping_next(db: Session, req: MPRequest, now: datetime | None = None, limit: i
         if len(out) >= n:
             break
         uid = hit["user_id"]
-        if uid in exclude or not contact.may_ask(db, req.author_id, uid, about):
+        said = "no" if uid in exclude else contact.verdict(db, req.author_id, uid, about)
+        if said == "no" or contact.pings_this_week(db, uid, now, req.author_id) >= contact.WEEKLY_PING_CAP:
             continue
-        if contact.pings_this_week(db, uid, now) >= contact.WEEKLY_PING_CAP:
-            continue
-        ping = _ping(db, req, uid, hit.get("why", ""), float(hit.get("score", 0.0)), None, now)
+        ping = _ping(db, req, uid, hit.get("why", ""), float(hit.get("score", 0.0)), None, now, said == "ask")
         if ping is not None:
             out.append(ping)
         exclude.add(uid)
@@ -165,11 +168,11 @@ def _add_row(db: Session, row: MPPing) -> MPPing | None:
 
 
 def _ping(db: Session, req: MPRequest, uid: str, why: str, score: float, referred_by: str | None,
-          now: datetime) -> MPPing | None:
+          now: datetime, deliver: bool = True) -> MPPing | None:
     ping = _add_row(db, MPPing(request_id=req.id, user_id=uid, why=why, score=score, referred_by=referred_by, created_at=now,
-                               source="referral" if referred_by else "match"))
-    if ping is None:
-        return None
+                               source="referral" if referred_by else "match", status="pinged" if deliver else contact.WITHHELD))
+    if ping is None or not deliver:
+        return ping
     # The notice never carries the problem itself: it may be shown by e-mail or on a lock screen.
     title = "A colleague thinks you could help with a problem" if referred_by else "Someone may need your skills"
     notify(db, uid, "missingpiece.ping", title, "Open it to read what they need. You can help, pass, or suggest someone.",
@@ -182,10 +185,10 @@ def _answerable(db: Session, request_id: str, user_id: str) -> tuple[MPRequest, 
     """The request as someone who may answer it: asked, or reading it on the board; its author can still be reached."""
     req = locked_request(db, request_id)
     ping = ping_of(db, request_id, user_id)
-    if req.author_id == user_id or (ping is None and (req.visibility != "board" or req.status != "open")) \
+    if req.author_id == user_id or (ping is None and (req.visibility != "board" or not is_open(req))) \
             or contact.one_shown(db, user_id, req.author_id) is None:
         raise NotFound("request not found")
-    if req.status != "open":
+    if not is_open(req):
         raise Conflict("request is no longer open")
     return req, ping
 
@@ -202,7 +205,11 @@ def respond(db: Session, request_id: str, user_id: str, response: str, note: str
         if not contact.mod().may_reach(db, user_id, req.author_id):
             raise NotFound("request not found")
         contact.limit(db, user_id, "volunteer", VOLUNTEER_PER_DAY, "offers to help")
-        ping = _add_row(db, MPPing(request_id=req.id, user_id=user_id, why="Found your request on the board", source="board"))
+        why, ping = "Found your request on the board", slot_of(db, req.id, user_id)
+        if ping is not None:  # an ask that never reached them: their own offer takes its place
+            ping.why, ping.source, ping.status, ping.score = why, "board", "pinged", 0.0
+        else:
+            ping = _add_row(db, MPPing(request_id=req.id, user_id=user_id, why=why, source="board"))
         if ping is None:
             raise Conflict("you already answered; reload the page")
     offers_now = response == "help" and ping.status != "helping"
@@ -236,7 +243,7 @@ def refer(db: Session, request_id: str, referrer_id: str, target_id: str) -> MPP
     if made >= REFER_PER_REQUEST:
         raise Conflict(f"you can suggest {REFER_PER_REQUEST} people for one request")
     contact.lock_budgets(db)
-    if (ping_of(db, request_id, target_id) is not None
+    if (slot_of(db, request_id, target_id) is not None
             or not contact.may_ask(db, req.author_id, target_id, request_text(req))
             or contact.mod().can_request(db, referrer_id, target_id) != (True, "ok")
             or contact.pings_this_week(db, target_id) >= contact.WEEKLY_PING_CAP):
@@ -308,7 +315,7 @@ def connect(db: Session, request_id: str, author_id: str, helper_id: str, note: 
 
 def invite_to_group(db: Session, request_id: str, author_id: str, helper_id: str, group_id: str) -> dict:
     req = _own(db, request_id, author_id)
-    _helper_ping(db, req, helper_id)
+    ping = _helper_ping(db, req, helper_id)
     groups.require_group_admin(db, group_id, author_id)
     if not contact.mod().may_reach(db, author_id, helper_id):
         raise Forbidden(GONE)
@@ -316,6 +323,10 @@ def invite_to_group(db: Session, request_id: str, author_id: str, helper_id: str
         raise Conflict("they are already in this group")
     gapi = groups_api()
     gapi.check_newcomer(db, group_id, helper_id, author_id)
+    last = ping.group_invited_at
+    if last is not None and (last if last.tzinfo else last.replace(tzinfo=UTC)) > utcnow() - INVITE_AGAIN:
+        raise Conflict("you already invited them; give them two weeks before you ask again")
+    ping.group_invited_at = utcnow()
     gapi.offer_invite(db, group_id, helper_id, author_id)  # an offer to help is not a yes to a group: they accept it (it tells them)
     return {"group_id": group_id, "user_id": helper_id, "status": "invited"}
 

@@ -147,9 +147,10 @@ def settle(db: Session, esc: Escalation) -> None:
 
 
 def _may_take(db: Session, esc: Escalation, user_id: str) -> bool:
-    """The contact rule again, at the moment of contact: things may have changed since the person was asked."""
+    """The contact rule again, at the moment of contact: things may have changed since the person was asked. The helper's
+    own block or mute is not looked at: a question that closes when they block someone would tell them who asked it."""
     step = esc.claimed_step if esc.state == "claimed" else esc.state
-    return ladder.can_contact(db, esc.requester_id, user_id) and (step != "team" or ladder.is_teammate(db, esc, user_id))
+    return moderation.may_deliver(db, user_id, esc.requester_id) and (step != "team" or ladder.is_teammate(db, esc, user_id))
 
 
 def claim(db: Session, escalation_id: str, user_id: str, agree_confidentiality: bool = False) -> Escalation:
@@ -160,11 +161,8 @@ def claim(db: Session, escalation_id: str, user_id: str, agree_confidentiality: 
         raise Forbidden("you were not asked for this question")
     if esc.state not in ("team", "experts") or cand.status != "notified":
         raise NoLongerOpen
-    if not _may_take(db, esc, user_id):
-        cand.status = "closed"
-        settle(db, esc)
-        db.flush()
-        raise NoLongerOpen
+    if esc.confidential and not agree_confidentiality:  # before anything that depends on who asked
+        raise BadRequest("agree to confidentiality to claim this question")
     ex = None
     if esc.state == "experts":  # the expert's lock also makes the weekly cap hold across two claims at once
         ex = db.execute(select(Expert).where(Expert.user_id == user_id).with_for_update()).scalar_one_or_none()
@@ -172,8 +170,11 @@ def claim(db: Session, escalation_id: str, user_id: str, agree_confidentiality: 
             raise Conflict("your expert profile is paused")
         if ladder.claims_this_week(db, user_id) >= ex.weekly_cap:
             raise Conflict("you have reached your weekly limit")
-    if esc.confidential and not agree_confidentiality:
-        raise BadRequest("agree to confidentiality to claim this question")
+    if not _may_take(db, esc, user_id):
+        cand.status = "closed"
+        settle(db, esc)
+        db.flush()
+        raise NoLongerOpen
     now = utcnow()
     esc.claimed_step = esc.state
     esc.state, esc.claimed_by, esc.claimed_at = "claimed", user_id, now
@@ -242,7 +243,7 @@ def _reopen(db: Session, esc: Escalation, now: datetime) -> bool:
     waiting = _candidates(db, esc, "waiting")
     if deadline and deadline <= now:
         return False
-    back = [c for c in waiting if ladder.can_contact(db, esc.requester_id, c.user_id)
+    back = [c for c in waiting if moderation.may_deliver(db, c.user_id, esc.requester_id)  # as in _may_take
             and (step != "team" or ladder.is_teammate(db, esc, c.user_id))]
     if not back:
         return False
@@ -282,10 +283,6 @@ def answer(db: Session, escalation_id: str, responder_id: str, text: str, confid
     advance(db, esc)  # a late answer after the claim ran out is refused
     if esc.state != "claimed" or esc.claimed_by != responder_id:
         raise NoLongerOpen
-    if not _may_take(db, esc, responder_id):
-        _back_out(db, esc, "released")
-        db.flush()
-        raise NoLongerOpen
     text = (text or "").strip()
     if not text or len(text) > 20000:
         raise BadRequest("answer must be 1-20000 characters")
@@ -293,6 +290,10 @@ def answer(db: Session, escalation_id: str, responder_id: str, text: str, confid
         raise BadRequest("confidence must be between 0 and 1")
     refs = [str(r).strip()[:500] for r in (references or []) if str(r).strip()][:20]
     _check_text("\n".join([text, *refs]))
+    if not _may_take(db, esc, responder_id):
+        _back_out(db, esc, "released")
+        db.flush()
+        raise NoLongerOpen
     now = utcnow()
     db.add(Answer(escalation_id=esc.id, responder_id=responder_id, text=text, confidence=confidence, references=refs))
     esc.state, esc.answered_at, esc.step_deadline = "answered", now, None

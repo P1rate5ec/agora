@@ -41,11 +41,12 @@ class MPPing(Base, IdMixin):
     referred_by: Mapped[str | None] = mapped_column(String(64))
     why: Mapped[str] = mapped_column(Text, default="")
     score: Mapped[float] = mapped_column(Float, default=0.0)
-    status: Mapped[str] = mapped_column(String(16), default="pinged")  # pinged|helping|declined|referred|withdrawn
+    status: Mapped[str] = mapped_column(String(16), default="pinged")  # pinged|helping|declined|referred|withdrawn|withheld (contact.py)
     source: Mapped[str] = mapped_column(String(16), default="match", server_default="match")  # match|referral|board
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    group_invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # the last one
 
 
 class MPSettings(Base, IdMixin):
@@ -87,7 +88,7 @@ class OpportunityAsk(Base, IdMixin):
     asker_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     why: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="asked")  # asked | interested | declined
+    status: Mapped[str] = mapped_column(String(16), default="asked")  # asked | interested | declined | withheld
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     interested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # the first yes
 

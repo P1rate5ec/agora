@@ -229,3 +229,11 @@ def test_a_stranger_cannot_read_a_circles_names_from_the_preview(client, world):
     ("é#x", "É9X", True), ("(.*)+$", "aaaa", False)])
 def test_patterns_mean_the_same_here_and_in_the_browser(pattern, text, want):
     assert patterns.matches(pattern, text) is want
+
+
+def test_words_to_check_leaves_out_everyday_openers_but_keeps_names():
+    from agora.modules.nearmiss.scrub import look_again
+
+    text = ("Remove the old rows. Overwrite nothing! Priya asked for it. We went to Berlin, then to Remove.\n"
+            "- Archive it\nPlate 7 broke because the plate was new. Emily agreed.")
+    assert look_again(text) == ["Priya", "Berlin", "Remove", "Emily"]

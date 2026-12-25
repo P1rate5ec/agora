@@ -31,7 +31,7 @@ class BackupIn(BaseModel):
     ciphertext: str = Field(max_length=backups.MAX_BACKUP_B64)
     nonce: str = Field(max_length=32)
     key_check: str = Field(max_length=64)
-    key_fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")  # of the vault key inside
+    key_fingerprint: str | None = Field(default=None, max_length=64, pattern=r"^[0-9a-fA-F]{64}$")  # of the vault key inside
     expected_key_check: str | None = Field(default=None, max_length=64)  # of the backup being replaced
 
 

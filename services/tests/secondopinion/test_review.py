@@ -65,10 +65,9 @@ def test_a_helper_cannot_find_the_asker_by_blocking_suspects(client, pair, stage
     before = seen()
     _block(client, ex, alice)
     assert seen() == before
+    # going through with it works exactly as it would have: a refusal here would say who asked
     r = _do(client, ex, eid, "claim") if stage == "asked" else _do(client, ex, eid, "answer", text="x")
-    assert r.status_code == 409 and r.json()["detail"] == "this question is no longer open"
-    assert client.get(f"{U}/{eid}", headers=auth(ex)).json()["state"] == "closed"  # and it stays that way
-    assert client.get(f"{U}/{eid}", headers=auth(alice)).json()["state"] == "expired"
+    assert r.status_code == 200, r.text
 
 
 def test_the_asker_blocking_a_helper_moves_the_question_on(client, db, make_user, pair):

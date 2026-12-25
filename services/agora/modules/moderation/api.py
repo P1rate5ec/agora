@@ -27,6 +27,12 @@ def may_reach(db: Session, a: str, b: str) -> bool:
     return _safety.may_reach(db, a, b)
 
 
+def may_deliver(db: Session, actor: str, other: str) -> bool:
+    """`may_reach` without `actor`'s own block, for features where `other` is still unnamed to `actor`: an answer that
+    changes when you block someone tells you that it is them. `other`'s block counts."""
+    return _safety.may_deliver(db, actor, other)
+
+
 def is_reachable(db: Session, user_id: str) -> bool:
     """May this account be reached or shown to others at all? Active and past the sign-up age check (an owned agent:
     while its owner is). False for banned, deactivated, deleted, age-held, new or never-checked accounts."""
@@ -142,9 +148,10 @@ def contact_prefs(db: Session, user_id: str) -> dict[str, Any]:
     return _safety.contact_prefs(db, user_id)
 
 
-def can_request(db: Session, sender: str, target: str) -> tuple[bool, str]:
-    """(False, blocked|teen_protection|not_accepting) refuse; (True, filtered) silent filtered folder; (True, ok)."""
-    return _safety.can_request(db, sender, target)
+def can_request(db: Session, sender: str, target: str, own_block: bool = True) -> tuple[bool, str]:
+    """(False, blocked|teen_protection|not_accepting) refuse; (True, filtered) silent filtered folder; (True, ok).
+    `own_block=False`: as if `sender` had not blocked `target` (see `may_deliver`)."""
+    return _safety.can_request(db, sender, target, own_block)
 
 
 TEEN_MESSAGE = _safety.TEEN_MESSAGE

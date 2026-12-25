@@ -1,12 +1,15 @@
 """What each person may read of Missing Piece: the author's own requests, the board, and what someone was asked."""
 from __future__ import annotations
 
+from datetime import UTC, timedelta
+
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups, release
 from agora.core.errors import NotFound
+from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
 from . import contact
@@ -18,8 +21,27 @@ def paid_available() -> bool:
     return release.is_running("escrow")
 
 
-def ping_of(db: Session, request_id: str, user_id: str) -> MPPing | None:
+EXPIRE_AFTER = timedelta(days=60)
+
+
+def is_open(req: MPRequest) -> bool:
+    """Open and not past its 60 days, whether or not the daily job has closed it yet."""
+    at = req.created_at if req.created_at.tzinfo else req.created_at.replace(tzinfo=UTC)
+    return req.status == "open" and at > utcnow() - EXPIRE_AFTER
+
+
+def open_now() -> ColumnElement[bool]:
+    return and_(MPRequest.status == "open", MPRequest.created_at > utcnow() - EXPIRE_AFTER)
+
+
+def slot_of(db: Session, request_id: str, user_id: str) -> MPPing | None:
     return db.execute(select(MPPing).where(MPPing.request_id == request_id, MPPing.user_id == user_id)).scalar_one_or_none()
+
+
+def ping_of(db: Session, request_id: str, user_id: str) -> MPPing | None:
+    """The ask or offer as this person knows it: one that was withheld from them does not exist."""
+    row = slot_of(db, request_id, user_id)
+    return row if row is not None and row.status != contact.WITHHELD else None
 
 
 def groups_api():
@@ -33,7 +55,7 @@ def groups_api():
 def view(req: MPRequest, include_private: bool = False) -> dict:
     d = {"id": req.id, "author_id": req.author_id, "title": req.title, "description": req.description, "skills": req.skills,
          "field": req.field, "offers": [o for o in req.offers or [] if o != "paid" or paid_available()],
-         "visibility": req.visibility, "status": req.status, "created_at": req.created_at}
+         "visibility": req.visibility, "status": "expired" if req.status == "open" and not is_open(req) else req.status, "created_at": req.created_at}
     if include_private:
         d.update(group_id=req.group_id, helper_id=req.helper_id, waves=req.waves, outcome=req.outcome,
                  resolution_note=req.resolution_note, closed_at=req.closed_at)
@@ -83,19 +105,19 @@ def list_mine(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> li
 def board(db: Session, viewer_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
     hidden = contact.mod().blocked_ids(db, viewer_id) | contact.mod().muted_ids(db, viewer_id)
     q = select(MPRequest).join(User, User.id == MPRequest.author_id).where(
-        MPRequest.visibility == "board", MPRequest.status == "open", User.status == "active",
+        MPRequest.visibility == "board", open_now(), User.status == "active",
         MPRequest.author_id.not_in(hidden)).order_by(MPRequest.created_at.desc(), MPRequest.id)
     rows = contact.visible_page(lambda at, n: list(db.scalars(q.limit(n).offset(at))),
                                 lambda found: _views(db, found, viewer_id), limit, offset)
     mine = dict(db.execute(select(MPPing.request_id, MPPing.status).where(
-        MPPing.user_id == viewer_id, MPPing.request_id.in_([r["id"] for r in rows]))).all())
+        MPPing.user_id == viewer_id, MPPing.status != contact.WITHHELD, MPPing.request_id.in_([r["id"] for r in rows]))).all())
     return [{**v, "mine": v["author_id"] == viewer_id, "my_status": mine.get(v["id"])} for v in rows]
 
 
 def inbox(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
     """What I was asked, and what I offered to help with. A closed request stays only for those who offered to help."""
     q = select(MPPing, MPRequest).join(MPRequest, MPRequest.id == MPPing.request_id).where(
-        MPPing.user_id == user_id, (MPRequest.status == "open") | (MPPing.status == "helping")).order_by(
+        MPPing.user_id == user_id, MPPing.status != contact.WITHHELD, open_now() | (MPPing.status == "helping")).order_by(
         MPPing.created_at.desc(), MPPing.id)
 
     def show(pairs: list) -> list[dict]:
@@ -118,8 +140,8 @@ def get_visible(db: Session, request_id: str, user_id: str) -> dict:
     if req.author_id == user_id:
         return mine_views(db, [req], user_id)[0]
     ping = ping_of(db, request_id, user_id)
-    allowed = (ping is not None and (req.status == "open" or ping.status == "helping")) \
-        or (req.visibility == "board" and req.status == "open")
+    allowed = (ping is not None and (is_open(req) or ping.status == "helping")) \
+        or (req.visibility == "board" and is_open(req))
     views = _views(db, [req], user_id) if allowed else []
     if not views:
         raise NotFound("request not found")
