@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, TimestampMixin
@@ -17,7 +17,7 @@ class Tickle(Base, IdMixin, TimestampMixin):
     premise: Mapped[str] = mapped_column(Text, default="")
     kind: Mapped[str] = mapped_column(String(16), default="hypothetical")  # hypothetical | worldbuilding | scifi_real
     visibility: Mapped[str] = mapped_column(String(8), default="private", index=True)  # public | private
-    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open (only state for now)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | archived
 
 
 class TickleProposal(Base, IdMixin, TimestampMixin):
@@ -27,10 +27,21 @@ class TickleProposal(Base, IdMixin, TimestampMixin):
     by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
     text: Mapped[str] = mapped_column(Text)
     parent_canon_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | accepted | rejected
-    close_reason: Mapped[str] = mapped_column(String(24), default="")  # threshold | outvoted | expired
+    # open | accepted | rejected | withdrawn | removed
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    close_reason: Mapped[str] = mapped_column(String(24), default="")  # threshold | outvoted | expired | superseded
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     canon_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    branch_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # continues this branch (None = main)
+    branch_name: Mapped[str] = mapped_column(String(80), default="", server_default="")  # name of a new fork
+    replaces_canon_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # rewrites that entry
+    base_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # the count as it stood when voting closed (membership changes later do not rewrite history)
+    final_yes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    final_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    final_threshold: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    final_members: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class TickleVote(Base, IdMixin, TimestampMixin):
@@ -54,6 +65,51 @@ class TickleCanon(Base, IdMixin, TimestampMixin):
     text: Mapped[str] = mapped_column(Text)
     # Light branching: set when this entry forks an alternative continuation after another canon entry.
     parent_canon_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    branch_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    removed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+
+
+class TickleBranch(Base, IdMixin, TimestampMixin):
+    """An alternate canon: the main line up to `from_canon_id`, then its own entries. Born only from a group vote."""
+
+    __tablename__ = "tickles_branches"
+    __table_args__ = (UniqueConstraint("tickle_id", "name"),)
+    tickle_id: Mapped[str] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    from_canon_id: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(64))
+
+
+class TickleRevision(Base, IdMixin, TimestampMixin):
+    __tablename__ = "tickles_revisions"
+    __table_args__ = (UniqueConstraint("canon_id", "revision"),)
+    canon_id: Mapped[str] = mapped_column(String(64), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    author_id: Mapped[str] = mapped_column(String(64), index=True)
+    by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class TickleEvidence(Base, IdMixin, TimestampMixin):
+    """A cited link for the reality meter, added and weighed by humans only."""
+
+    __tablename__ = "tickles_evidence"
+    __table_args__ = (UniqueConstraint("tickle_id", "url"),)
+    tickle_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    title: Mapped[str] = mapped_column(String(200))
+    note: Mapped[str] = mapped_column(String(1000), default="")
+    direction: Mapped[str] = mapped_column(String(8))  # toward | against
+
+
+class TickleEvidenceVote(Base, IdMixin, TimestampMixin):
+    __tablename__ = "tickles_evidence_votes"
+    __table_args__ = (UniqueConstraint("evidence_id", "user_id"),)
+    evidence_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    verdict: Mapped[str] = mapped_column(String(8))  # holds | weak
 
 
 class TickleReality(Base, IdMixin, TimestampMixin):

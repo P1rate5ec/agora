@@ -16,7 +16,7 @@ from tests.conftest import auth
 def world(db, make_user):
     """A group of 4 humans (threshold 2) plus one stranger."""
     members = [make_user(n) for n in ("Ann", "Ben", "Cy", "Di")]
-    g = groups.create_group(db, "Dreamers", members[0].id, [m.id for m in members[1:]], ai_policy="read")
+    g = groups.create_group(db, "Dreamers", members[0].id, [m.id for m in members[1:]], ai_policy="post")
     db.commit()
     return g, members, make_user("Stranger")
 
