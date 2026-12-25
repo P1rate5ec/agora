@@ -119,9 +119,10 @@ def headline(visible: dict | None) -> str:
     """One line under the name: career stage and fields, only what the viewer may see (review #19)."""
     if not visible:
         return ""
-    stage = str(visible.get("career_stage") or "").replace("_", " ")
+    from agora.modules.profile.api import stage_label  # a visible profile exists, so the module does
+
     fields = ", ".join((visible.get("fields") or [])[:2])
-    return " · ".join(x for x in (stage[:1].upper() + stage[1:], fields) if x)
+    return " · ".join(x for x in (stage_label(visible.get("career_stage")), fields) if x)
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:

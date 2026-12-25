@@ -8,13 +8,18 @@ from sqlalchemy.orm import Session
 
 from . import mirror as _mirror
 from . import persona as _persona
-from . import service
+from . import service, stages
 
 
 def get_profile(db: Session, user_id: str) -> dict[str, Any] | None:
     """Raw profile (no visibility filtering) for internal use: matching, agents' owner view. None if never saved."""
     row = service.get_row(db, user_id)
     return service.to_dict(row) if row else None
+
+
+def stage_label(value: object) -> str:
+    """What to show a member for a stored career stage ("" when not set); older spellings read as current ones."""
+    return stages.label(value)
 
 
 def profile_text(db: Session, user_id: str) -> str:

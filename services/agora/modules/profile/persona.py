@@ -12,8 +12,7 @@ from agora.core.models import User
 from .models import Persona, Profile
 from .schemas import PersonaIn
 from .service import get_row
-
-STAGE_LABEL = {"phd_student": "PhD student", "postdoc": "Postdoc", "faculty": "Faculty"}
+from .stages import BADGE_LABELS
 
 
 def candidate_badges(db: Session, user_id: str, persona: Persona) -> dict[str, str]:
@@ -30,8 +29,8 @@ def candidate_badges(db: Session, user_id: str, persona: Persona) -> dict[str, s
     row: Profile | None = get_row(db, user_id)
     if row is not None and persona.career_verified:
         field = (row.fields[0].lower() if row.fields else "")
-        if row.career_stage in STAGE_LABEL:
-            label = STAGE_LABEL[row.career_stage]
+        if row.career_stage in BADGE_LABELS:
+            label = BADGE_LABELS[row.career_stage]
             out["career"] = f"{label}, {field}" if field else label
         if row.career_stage == "industry":
             out["industry"] = "Works in industry"
