@@ -52,7 +52,7 @@ export interface SurveyInput {
   sponsor_name?: string;
 }
 export interface Pricing {
-  group_polls: string; currency: string;
+  group_polls: string; currency: string; paid_available: boolean;
   agora_survey: { price_minor: number; max_responses: number; duration_days: number };
   sponsored_survey: { price_minor: number; max_responses: number; duration_days: number; review: string };
 }
@@ -74,12 +74,20 @@ export type AnswerValue = string | number | string[];
 export interface Cell { option: string | number; count: number | null; label?: string }
 export interface QuestionResult {
   id: string; type: QuestionType; text: string; answered: number; options?: Cell[]; mean?: number | null;
-  median?: number | null; q1?: number | null; q3?: number | null; answers?: string[];
+  median?: number | null; q1?: number | null; q3?: number | null; answers?: string[]; withheld?: boolean;
 }
 export type Results =
   | { survey_id: string; status: string; min_k: number; released: false; message: string }
   | { survey_id: string; status: string; min_k: number; released: true; responses: number;
-      updates_in_batches_of: number | null; questions: QuestionResult[] };
+      updates_in_batches_of: number | null; left_out?: boolean; questions: QuestionResult[] };
+export interface Answered {
+  id: string; title: string; audience: "agora" | "group"; by: string; sponsored: boolean; closes_at: string | null;
+  can_withdraw: boolean;
+}
+export type Reaction = "like" | "dislike" | "none";
+export interface Reactions { likes: number; dislikes: number; mine?: Reaction }
+/** Longest an open group poll can run in all (service.MAX_POLL_DAYS). */
+export const MAX_POLL_DAYS = 90;
 export interface Prefs { opted_in: boolean; interests: string[]; show_sponsored: boolean }
 export interface Comment { id: string; author: string; text: string; created_at: string; mine: boolean }
 export interface QueueItem {
@@ -135,6 +143,9 @@ export const surveys = {
   pricing: () => http.get<Pricing>("/surveys/pricing"),
   create: (s: SurveyInput) => http.post<OwnedSurvey>("/surveys", surveyBody(s)),
   mine: () => http.get<OwnedSurvey[]>("/surveys/mine"),
+  answered: () => http.get<Answered[]>("/surveys/answered"),
+  duplicate: (id: string) => http.post<OwnedSurvey>(`/surveys/${e(id)}/duplicate`),
+  extend: (id: string, days: number) => http.post<OwnedSurvey>(`/surveys/${e(id)}/extend`, { days }),
   get: (id: string) => http.get<OwnedSurvey>(`/surveys/${e(id)}`),
   update: (id: string, s: SurveyInput) => {
     const { audience: _a, group_id: _g, ...rest } = surveyBody(s);
@@ -148,6 +159,7 @@ export const surveys = {
   results: (id: string) => http.get<Results>(`/surveys/${e(id)}/results`),
   exportUrl: (id: string, format: "json" | "csv") => `/surveys/${e(id)}/export?format=${format}`,
   exportJson: (id: string) => http.get<Record<string, unknown>>(`/surveys/${e(id)}/export`, { format: "json" }),
+  exportCsv: (id: string) => http.get<string>(`/surveys/${e(id)}/export`, { format: "csv" }),
   available: () => http.get<AvailableSurvey[]>("/surveys/available"),
   take: (id: string) => http.get<PublicSurvey>(`/surveys/${e(id)}/take`),
   answer: (id: string, consent: boolean, answers: Record<string, AnswerValue>) =>
@@ -156,7 +168,8 @@ export const surveys = {
   report: (id: string, reason: string) => http.post<{ status: string }>(`/surveys/${e(id)}/report`, { reason }),
   prefs: () => http.get<Prefs>("/surveys/prefs"),
   setPrefs: (p: Partial<Prefs>) => http.put<Prefs>("/surveys/prefs", p),
-  react: (id: string, value: "like" | "dislike" | "none") => http.post<{ likes: number; dislikes: number; mine?: string }>(`/surveys/${e(id)}/reaction`, { value }),
+  reaction: (id: string) => http.get<Reactions>(`/surveys/${e(id)}/reaction`),
+  react: (id: string, value: Reaction) => http.post<Reactions>(`/surveys/${e(id)}/reaction`, { value }),
   comments: (id: string) => http.get<Comment[]>(`/surveys/${e(id)}/comments`),
   comment: (id: string, text: string) => http.post<Comment>(`/surveys/${e(id)}/comments`, { text }),
   removeComment: (cid: string) => http.del<Record<string, unknown>>(`/surveys/comments/${e(cid)}`),

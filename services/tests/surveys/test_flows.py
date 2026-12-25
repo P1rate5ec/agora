@@ -197,13 +197,13 @@ def test_free_poll_needs_no_payments_and_pricing_says_billing_is_off(client, db,
     assert client.get("/v1/surveys/pricing", headers=auth(owner)).json()["paid_available"] is True
 
 
-def test_minor_may_run_a_group_poll_but_not_post_across_agora(client, db, make_user, monkeypatch):
+def test_under_18_can_draft_but_not_publish(client, db, make_user, monkeypatch):
     monkeypatch.setenv("AGORA_MIN_AGE", "13")
     teen = make_user("teen", adult_confirmed=False, age_checked=True)
     gid = cg.create_group(db, "Lab", teen.id).id
     db.commit()
     sid = client.post("/v1/surveys", json={"audience": "group", "group_id": gid, "title": "Lunch?",
                                            "questions": POLL_Q}, headers=auth(teen)).json()["id"]
-    assert client.post(f"/v1/surveys/{sid}/publish", headers=auth(teen)).status_code == 200
+    assert client.post(f"/v1/surveys/{sid}/publish", headers=auth(teen)).status_code == 403
     wide = _draft(client, teen)
     assert client.post(f"/v1/surveys/{wide}/publish", headers=auth(teen)).status_code == 403

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import (
     Principal,
     get_principal,
+    require_adult_human,
     require_human,
     require_member_human,
 )
@@ -205,7 +206,7 @@ def reach(survey_id: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/{survey_id}/publish")
-def publish(survey_id: str, response: Response, p: Principal = Depends(require_member_human),  # paid: 18+ inside
+def publish(survey_id: str, response: Response, p: Principal = Depends(require_adult_human),  # paid: 18+
             db: Session = Depends(get_db)) -> dict:
     out = svc.publish(db, survey_id, p.user_id)
     if out.get("status") == "payment_required":

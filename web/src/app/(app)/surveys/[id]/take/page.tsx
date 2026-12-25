@@ -5,7 +5,7 @@ import { surveys } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
-import { TakeSurvey } from "@/components/surveys/TakeSurvey";
+import { AlreadyAnswered, TakeSurvey } from "@/components/surveys/TakeSurvey";
 import { Skeleton, ErrorState } from "@/components/kit";
 
 export default function TakeSurveyPage() {
@@ -14,7 +14,8 @@ export default function TakeSurveyPage() {
   return (
     <>
       <div className="spread" style={{ marginBottom: 16 }}><Link href="/surveys">← Surveys</Link><PreviewTag /></div>
-      {s.error ? <ErrorState message={s.error} onRetry={s.reload} />
+      {s.error?.includes("already answered") ? <AlreadyAnswered id={id} />
+        : s.error ? <ErrorState message={s.error} onRetry={s.reload} />
         : s.loading || !s.data ? <Skeleton variant="field" count={3} label="Loading survey" />
         : (
           <>
