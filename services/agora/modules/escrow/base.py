@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.errors import Conflict, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 
 from .models import EscrowDeal, EscrowEvent, EscrowMilestone
 
@@ -55,11 +55,71 @@ def _is_group_admin(db: Session, group_id: str | None, user_id: str) -> bool:
 
 
 def role_of(db: Session, deal: EscrowDeal, user_id: str) -> str | None:
+    """A group-funded deal is bought by the GROUP: whoever is an admin of it today acts as the buyer. The admin who
+    created the deal loses that role with their admin seat."""
     if user_id == deal.seller_id:
         return "seller"
-    if user_id == deal.buyer_id or _is_group_admin(db, deal.buyer_group_id, user_id):
-        return "buyer"
-    return None
+    if deal.buyer_group_id:
+        return "buyer" if _is_group_admin(db, deal.buyer_group_id, user_id) else None
+    return "buyer" if user_id == deal.buyer_id else None
+
+
+def locked(db: Session, deal_id: str, user_id: str, *roles: str) -> tuple[EscrowDeal, str]:
+    """The deal, row-locked and re-read, and the caller's role. Every step that changes a deal goes through here (or
+    `payout.lock_deal`): two people acting at the same moment are served one after the other, on fresh state."""
+    from .payout import lock_deal
+
+    require_role(db, get_deal(db, deal_id), user_id, *roles)  # outsiders never take the lock
+    deal = lock_deal(db, deal_id)
+    return deal, require_role(db, deal, user_id, *roles)
+
+
+def person_ok(db: Session, user_id: str | None) -> bool:
+    """An active, adult human member: the only kind of person who can be a party, arbiter or mediator."""
+    from agora.core.models import User
+
+    who = db.get(User, user_id) if user_id else None
+    return who is not None and not who.is_agent and who.status == "active" and bool(who.adult_confirmed)
+
+
+def require_people(db: Session, deal: EscrowDeal) -> None:
+    """Before signing and before money is committed: both sides can still take part in a paid deal."""
+    buyer_ok = _group_has_admin(db, deal.buyer_group_id) if deal.buyer_group_id else person_ok(db, deal.buyer_id)
+    if not buyer_ok or not person_ok(db, deal.seller_id):
+        raise Conflict("one side of this deal cannot take part in paid deals any more; cancel it")
+
+
+def _group_admins(db: Session, group_id: str) -> list[str]:
+    from agora.core.models import GroupMember
+
+    return list(db.execute(select(GroupMember.user_id).where(GroupMember.group_id == group_id,
+                                                             GroupMember.role.in_(("admin", "owner")))).scalars())
+
+
+def _group_has_admin(db: Session, group_id: str) -> bool:
+    return any(person_ok(db, uid) for uid in _group_admins(db, group_id))
+
+
+def people_on(db: Session, deal: EscrowDeal, side: str) -> list[str]:
+    """Who to tell for a side: "buyer" (every admin of a buying group), "seller" or "arbiter"."""
+    if side == "seller":
+        return [deal.seller_id]
+    if side == "arbiter":
+        arb = (deal.meta or {}).get("arbiter") or {}
+        return [arb["user_id"]] if arb.get("status") in ("nominated", "accepted") else []
+    if deal.buyer_group_id:
+        return _group_admins(db, deal.buyer_group_id)
+    return [deal.buyer_id] if deal.buyer_id else []
+
+
+def tell(db: Session, deal: EscrowDeal, sides: tuple[str, ...], kind: str, title: str, but: str | None = None) -> None:
+    """Notify the named sides, once per person, never the person who just acted (`but`)."""
+    for uid in dict.fromkeys(u for side in sides for u in people_on(db, deal, side)):
+        if uid != but:
+            _notify(db, uid, kind, title, deal)
+
+
+OTHER = {"buyer": "seller", "seller": "buyer"}
 
 
 def require_role(db: Session, deal: EscrowDeal, user_id: str, *roles: str) -> str:
@@ -126,7 +186,10 @@ def _blocked(db: Session, a: str, b: str) -> bool:
 def _parse_deadline(value: Any) -> datetime | None:
     if value in (None, ""):
         return None
-    dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    try:
+        dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    except ValueError as exc:
+        raise BadRequest("a deadline must be a date and time") from exc
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
@@ -140,6 +203,7 @@ def _notify(db: Session, user_id: str | None, kind: str, title: str, deal: Escro
     try:
         from agora.core.notify import notify
 
-        notify(db, user_id, kind, title, deal.title, {"deal_id": deal.id})
+        # the deal's title is the members' own words: it stays inside the deal, not on a lock screen or in an email
+        notify(db, user_id, kind, title, "Open the deal to see what happens next.", {"deal_id": deal.id})
     except Exception:
         log.exception("escrow notify failed")

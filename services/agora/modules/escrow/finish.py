@@ -1,25 +1,15 @@
-"""Shared by releases, time-outs and disputes: build a crypto spend, and close the deal when all is settled."""
+"""Shared by releases, time-outs and disputes: what is settled, and closing the deal when all of it is."""
 from __future__ import annotations
 
 import logging
 
 from sqlalchemy.orm import Session
 
-from agora.core.errors import Conflict
-
-from .base import milestones, record
+from .base import milestones, record, tell
 from .models import EscrowDeal
-from .providers import build_spend
 
 log = logging.getLogger("agora.escrow")
 SETTLED = ("released", "refunded", "split")
-
-
-def _build(deal: EscrowDeal, outputs: dict[str, int]) -> str:
-    try:
-        return build_spend(deal, outputs)
-    except ValueError as exc:  # psbt.SpendError: no payout address, not enough confirmed funds, ...
-        raise Conflict(f"cannot prepare the crypto spend: {exc}") from exc
 
 
 def _transfer_titles(db: Session, deal: EscrowDeal) -> None:
@@ -55,10 +45,13 @@ def _maybe_finish(db: Session, deal: EscrowDeal, actor: str | None) -> None:
         record(db, deal, actor, "released", "released")
         _transfer_titles(db, deal)
     if deal.state in ("funded", "in_progress"):  # time-outs refunded some or all milestones
-        deal.outcome = "refunded" if all(m.state == "refunded" for m in ms_all) else "mixed"
-        record(db, deal, actor, "settled", "released" if deal.outcome == "mixed" else "refunded")
+        deal.outcome = "refunded" if all(m.state == "refunded" for m in ms_all) else \
+            "split" if deal.outcome == "split" else "mixed"
+        record(db, deal, actor, "settled", "refunded" if deal.outcome == "refunded" else "released")
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
+        tell(db, deal, ("buyer", "seller"), "escrow_closed", "A deal is finished", but=actor)
         return
     if deal.state in ("released", "disputed", "settling"):  # settling: a returned payout was paid again (C4)
         deal.outcome = deal.outcome or "resolved"
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
+        tell(db, deal, ("buyer", "seller"), "escrow_closed", "A deal is finished", but=actor)

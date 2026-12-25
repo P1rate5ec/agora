@@ -4,8 +4,8 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import service
-from .models import EscrowDeal, EscrowEvent
+from . import compliance, service
+from .models import EscrowDeal
 
 
 def create_deal(db: Session, created_by: str, seller_id: str, title: str, milestones: list[dict],
@@ -26,43 +26,43 @@ def create_deal(db: Session, created_by: str, seller_id: str, title: str, milest
 
 
 def deal_status(db: Session, deal_id: str) -> dict:
-    deal = service.get_deal(db, deal_id)
-    return {
-        "id": deal.id, "state": deal.state, "outcome": deal.outcome, "title": deal.title,
-        "description": deal.description, "purpose": deal.purpose, "rail": deal.rail, "currency": deal.currency,
-        "total_minor": deal.total_minor, "fee_bps": deal.fee_bps, "buyer_id": deal.buyer_id,
-        "buyer_group_id": deal.buyer_group_id, "seller_id": deal.seller_id, "created_by": deal.created_by,
-        "buyer_signed": deal.buyer_signed_at is not None, "seller_signed": deal.seller_signed_at is not None,
-        "dispute_id": deal.dispute_id, "network": deal.network, "address": deal.address,
-        "descriptor": deal.descriptor, "witness_script": deal.witness_script,
-        "pubkeys": {"buyer": deal.buyer_pubkey, "seller": deal.seller_pubkey, "agora": deal.agora_pubkey,
-                    "arbiter": ((deal.meta or {}).get("arbiter") or {}).get("pubkey")},
-        "key_mode": (deal.meta or {}).get("key_mode"),
-        "arbiter": {k: v for k, v in ((deal.meta or {}).get("arbiter") or {}).items() if k in ("user_id", "status")}
-        or None,
-        "card": (deal.meta or {}).get("card"),
-        "milestones": [
-            {"id": m.id, "position": m.position, "amount_minor": m.amount_minor, "description": m.description,
-             "condition": m.condition, "params": m.condition_params,
-             "deadline": m.deadline.isoformat() if m.deadline else None, "state": m.state,
-             "evidence": m.evidence, "payout": {k: v for k, v in (m.payout or {}).items()}}
-            for m in service.milestones(db, deal.id)
-        ],
-    }
+    from . import views
+
+    return views.deal_status(db, deal_id)
+
+
+def options() -> dict:
+    """What a new deal can use on this server (for a create form)."""
+    from .creation import CONDITIONS, MAX_MILESTONES, PURPOSES, _node_network
+
+    cfg = compliance.get_config()
+    return {"card_currencies": [c for c in cfg.currencies if c != "BTC"], "rails": ["card", "crypto"],
+            "bitcoin_network": _node_network() or cfg.default_network, "fee_bps": cfg.fee_bps,
+            "max_deal_minor": cfg.max_deal_minor, "identity_check_from_minor": cfg.kyc_threshold_minor,
+            "max_milestones": MAX_MILESTONES, "purposes": list(PURPOSES), "conditions": list(CONDITIONS),
+            "review_window_hours": cfg.default_review_window_hours, "grace_hours": cfg.default_grace_hours,
+            "arbiter_days": cfg.arbiter_days, "max_change_rounds": cfg.max_change_rounds}
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
+    """The member's deals (as buyer, seller, drafter or arbiter) with their history, and what they wrote in disputes."""
+    from . import views
+    from .models import EscrowDisputeNote
+
     deals = db.execute(select(EscrowDeal).where(or_(EscrowDeal.buyer_id == user_id, EscrowDeal.seller_id == user_id,
-                                                    EscrowDeal.created_by == user_id))).scalars().all()
+                                                    EscrowDeal.created_by == user_id, EscrowDeal.arbiter_id == user_id))
+                       ).scalars().all()
     out = []
     for d in deals:
-        status = deal_status(db, d.id)
-        status["audit"] = [{"action": e.action, "from": e.from_state, "to": e.to_state, "actor_is_you": e.actor_id == user_id,
-                            "at": e.created_at.isoformat() if e.created_at else None}
-                           for e in db.execute(select(EscrowEvent).where(EscrowEvent.deal_id == d.id)
-                                               .order_by(EscrowEvent.created_at)).scalars()]
+        status = views.deal_status(db, d.id)
+        status["audit"] = [{"action": e["action"], "from": e["from"], "to": e["to"], "actor_is_you": e["yours"],
+                            "at": e["at"]} for e in views.audit(db, d, user_id)]
         out.append(status)
-    return {"escrow_deals": out}
+    notes = db.scalars(select(EscrowDisputeNote).where(EscrowDisputeNote.author_id == user_id)
+                       .order_by(EscrowDisputeNote.created_at))
+    return {"escrow_deals": out,
+            "escrow_dispute_notes": [{"deal_id": n.deal_id, "text": n.text, "file_hashes": n.file_hashes or [],
+                                      "at": views.iso(n.created_at)} for n in notes]}
 
 
 # --- wave 2 additions (Deal Card, arbiter, release rules); existing functions above are unchanged -----
@@ -181,11 +181,8 @@ def tick(db: Session, now=None) -> list[dict]:
 
 
 def delete_user_data(db: Session, user_id: str) -> None:
-    """user.deleted: deal records are financial records kept for audit; scrub free text the user wrote."""
-    from .models import EscrowDispute
+    """user.deleted: deal records are financial records kept for audit; scrub free text the user wrote, and end what
+    is not paid for yet (departure.py)."""
+    from . import departure
 
-    for d in db.execute(select(EscrowDispute).where(EscrowDispute.opened_by == user_id)).scalars():
-        d.statement = "[deleted]"
-    for d in db.execute(select(EscrowDeal).where(EscrowDeal.created_by == user_id)).scalars():
-        d.description = "[deleted]" if d.description else d.description
-    db.flush()
+    departure.leave(db, user_id)

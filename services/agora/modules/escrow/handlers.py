@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import payout, webhooks  # noqa: F401 - register the escrow.card_payout/payout_poll/funding_refund handlers
+from . import holds, payout, webhooks  # noqa: F401 - register the escrow.* side-effect handlers
 
 
 def _register_funding_vote() -> None:

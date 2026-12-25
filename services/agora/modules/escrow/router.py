@@ -1,22 +1,49 @@
 """HTTP routes for the escrow flow. Money-affecting and signing steps require a human (no AI agents)."""
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
-from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, ROWS, TEXT, Text
 from agora.modules.account.api import Adult, AdultHuman
 from agora.modules.staffaudit import api as staffaudit
 
-from . import api, arbiterdraw, dealcard, rules, service, settlement, staff_routes, staffqueue
+from . import (
+    api,
+    arbiterdraw,
+    case_routes,
+    dealcard,
+    rules,
+    service,
+    settlement,
+    staff_routes,
+    staffqueue,
+    terms,
+    views,
+)
+from .schemas import (
+    ArbiterDecisionIn,
+    ArbiterIn,
+    ArbiterRespondIn,
+    CancelIn,
+    CardIn,
+    ChangesIn,
+    CosignIn,
+    DealIn,
+    DeliverIn,
+    FundIn,
+    PayoutAddressIn,
+    PubkeyIn,
+    SellerAccountIn,
+    SignIn,
+    StrikeIn,
+    TermsIn,
+)
 from .staff_routes import ResolutionIn, StaffReasonIn, commit_payouts, settled
 
 router = APIRouter(prefix="/escrow", tags=["escrow"])
@@ -29,94 +56,16 @@ DISCLAIMER = ("Agora never holds or moves funds. Cards: payment on acceptance (t
               "Agora holds none. This is not legal, tax or financial advice.")
 
 
-class MilestoneIn(BaseModel):
-    amount_minor: int = Field(gt=0)
-    description: str = Field("", max_length=TEXT)
-    condition: str = Field("both_sign_off", max_length=TEXT)
-    params: dict = Field(default_factory=dict)
-    deadline: datetime | None = None
-
-
-class DealIn(BaseModel):
-    seller_id: str = Field(max_length=ID)
-    title: str = Field(min_length=1, max_length=200)
-    description: str = Field("", max_length=TEXT)
-    purpose: str = Field("other", max_length=TEXT)
-    currency: str = Field("USD", max_length=CODE)
-    rail: str = Field("card", max_length=CODE)
-    buyer_id: str | None = Field(None, max_length=ID)
-    buyer_group_id: str | None = Field(None, max_length=ID)
-    fee_bps: int | None = None
-    network: str | None = Field(None, max_length=TEXT)
-    milestones: list[MilestoneIn] = Field(min_length=1, max_length=ITEMS)
-    card: dict | None = None
-    arbiter_id: str | None = Field(None, max_length=ID)
-
-
-class CardIn(BaseModel):
-    deliverable: str | None = Field(None, max_length=TEXT)
-    check: dict | None = None
-    licence: dict | None = None
-    review_window_hours: int | None = None
-    delivery_deadline: datetime | None = None
-    grace_hours: int | None = None
-    expertise: list[Text] | None = Field(None, max_length=ITEMS)
-
-
-class ArbiterIn(BaseModel):
-    arbiter_id: str = Field(max_length=ID)
-
-
-class ArbiterRespondIn(BaseModel):
-    accept: bool
-    pubkey: str | None = Field(None, max_length=HASH)
-
-
-class ArbiterDecisionIn(BaseModel):
-    """Exactly three possible outcomes; any other field (a destination, an address) is rejected."""
-
-    model_config = ConfigDict(extra="forbid")
-    outcome: Literal["pay_seller", "refund_buyer", "split"]
-    buyer_bps: int | None = Field(default=None, ge=0, le=10_000)
-
-
-class PubkeyIn(BaseModel):
-    pubkey: str = Field(max_length=HASH)
-    payout_address: str | None = Field(default=None, max_length=100)
-
-
-class SellerAccountIn(BaseModel):
-    country: str = Field(default="CA", min_length=2, max_length=2)
-    return_url: str = Field(max_length=500)
-    refresh_url: str = Field(max_length=500)
-
-
-class CosignIn(BaseModel):
-    psbt: str | None = Field(default=None, max_length=200_000)  # base64 PSBT signed by the caller's own wallet
-
-
-class FundIn(BaseModel):
-    vote_id: str | None = Field(None, max_length=ID)
-    client: str | None = Field(None, max_length=TEXT)
-
-
-class DeliverIn(BaseModel):
-    file_hashes: list[Text] = Field(default_factory=list, max_length=ROWS)
-    seal_id: str | None = Field(None, max_length=ID)
-    note: str = Field("", max_length=LINE)
-
-
-class DisputeIn(BaseModel):
-    statement: str = Field(min_length=1, max_length=5000)
-
-
 def _view(db: Session, deal_id: str, user_id: str) -> dict:
     deal = service.get_deal(db, deal_id)
-    role = dealcard.viewer_role(db, deal, user_id)  # buyer, seller or the named arbiter; 404 for anyone else
-    out = api.deal_status(db, deal_id)
-    out["your_role"] = role
-    out["notice"] = DISCLAIMER
-    return out
+    role = dealcard.viewer_role(db, deal, user_id)  # buyer, seller, the named arbiter or the drafting agent; else 404
+    return {**views.deal_view(db, deal, user_id, role), "notice": DISCLAIMER}
+
+
+@router.get("/options")
+def options(p: Anyone) -> dict:
+    """What a new deal can use here: currencies, fee, limits, defaults."""
+    return api.options()
 
 
 @router.post("/deals", response_model=None)
@@ -137,16 +86,10 @@ def create(body: DealIn, p: Adult, db: DB) -> dict | JSONResponse:
 
 
 @router.get("/deals")
-def my_deals(p: Anyone, db: DB) -> list[dict]:
-    """Deals where you are the buyer, the seller or the named arbiter (nominated or accepted)."""
-    keys = ("id", "title", "state", "total_minor", "currency", "rail", "buyer_id", "seller_id")
-    out = [{k: d[k] for k in keys} | {"your_role": "seller" if d["seller_id"] == p.user_id else "buyer"}
-           for d in api.export_user_data(db, p.user_id)["escrow_deals"]]
-    seen = {d["id"] for d in out}
-    for deal_id in service.arbiter_deal_ids(db, p.user_id):
-        if deal_id not in seen:
-            out.append({k: v for k, v in api.deal_status(db, deal_id).items() if k in keys} | {"your_role": "arbiter"})
-    return out
+def my_deals(p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=500)] = 200,
+             offset: Annotated[int, Query(ge=0)] = 0) -> list[dict]:
+    """Your deals as buyer (also for a group you run), seller or named arbiter, newest activity first."""
+    return views.deals_of(db, p.user_id, limit, offset)
 
 
 @router.get("/deals/{deal_id}")
@@ -156,14 +99,24 @@ def get_deal(deal_id: str, p: Anyone, db: DB) -> dict:
 
 @router.get("/deals/{deal_id}/audit")
 def audit(deal_id: str, p: Anyone, db: DB) -> list[dict]:
-    from sqlalchemy import select
+    deal = service.get_deal(db, deal_id)
+    dealcard.viewer_role(db, deal, p.user_id)
+    return views.audit(db, deal, p.user_id)
 
-    from .models import EscrowEvent
 
-    dealcard.viewer_role(db, service.get_deal(db, deal_id), p.user_id)
-    rows = db.execute(select(EscrowEvent).where(EscrowEvent.deal_id == deal_id).order_by(EscrowEvent.created_at))
-    return [{"action": e.action, "from": e.from_state, "to": e.to_state, "actor_id": e.actor_id, "data": e.data,
-             "at": e.created_at.isoformat()} for e in rows.scalars()]
+@router.get("/deals/{deal_id}/receipts")
+def receipts(deal_id: str, p: Anyone, db: DB) -> list[dict]:
+    """Every movement of the deal's money: paid in, paid out, sent back, failed."""
+    deal = service.get_deal(db, deal_id)
+    dealcard.viewer_role(db, deal, p.user_id)
+    return views.receipts(db, deal)
+
+
+@router.patch("/deals/{deal_id}/terms")
+def change_terms(deal_id: str, body: TermsIn, p: AdultHuman, db: DB) -> dict:
+    """Either side, before funding. Both signatures fall away and the exact differences are kept."""
+    terms.revise(db, deal_id, p.user_id, body.model_dump(exclude_unset=True))
+    return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/propose")
@@ -173,8 +126,8 @@ def propose(deal_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/sign")
-def sign(deal_id: str, p: AdultHuman, db: DB) -> dict:
-    service.sign(db, deal_id, p.user_id)
+def sign(deal_id: str, p: AdultHuman, db: DB, body: SignIn | None = None) -> dict:
+    service.sign(db, deal_id, p.user_id, body.terms_digest if body else None)
     return _view(db, deal_id, p.user_id)
 
 
@@ -184,14 +137,21 @@ def pubkey(deal_id: str, body: PubkeyIn, p: AdultHuman, db: DB) -> dict:
     return _view(db, deal_id, p.user_id)
 
 
+@router.post("/deals/{deal_id}/payout-address")
+def payout_address(deal_id: str, body: PayoutAddressIn, p: AdultHuman, db: DB) -> dict:
+    """Bitcoin: where your share or refund is paid to. Also after funding, while nothing waits for signatures."""
+    service.set_payout_address(db, deal_id, p.user_id, body.payout_address)
+    return _view(db, deal_id, p.user_id)
+
+
 @router.post("/deals/{deal_id}/seller-account")
 def seller_account(deal_id: str, body: SellerAccountIn, p: AdultHuman, db: DB) -> dict:
     return service.onboard_seller(db, deal_id, p.user_id, body.country, body.return_url, body.refresh_url)
 
 
 @router.post("/deals/{deal_id}/cancel")
-def cancel(deal_id: str, p: AdultHuman, db: DB) -> dict:
-    service.cancel(db, deal_id, p.user_id)
+def cancel(deal_id: str, p: AdultHuman, db: DB, body: CancelIn | None = None) -> dict:
+    service.cancel(db, deal_id, p.user_id, body.reason if body else "")
     return _view(db, deal_id, p.user_id)
 
 
@@ -229,6 +189,13 @@ def approve(deal_id: str, milestone_id: str, p: AdultHuman, db: DB,
     return _view(db, deal_id, p.user_id)
 
 
+@router.post("/deals/{deal_id}/milestones/{milestone_id}/request-changes")
+def request_changes(deal_id: str, milestone_id: str, body: ChangesIn, p: AdultHuman, db: DB) -> dict:
+    """The buyer sends a delivery back with what is missing (a limited number of times)."""
+    service.request_changes(db, deal_id, milestone_id, p.user_id, body.note)
+    return _view(db, deal_id, p.user_id)
+
+
 @router.get("/deals/{deal_id}/milestones/{milestone_id}/psbt")
 def psbt(deal_id: str, milestone_id: str, p: Human, db: DB) -> dict:
     return settlement.spend_for_signing(db, deal_id, milestone_id, p.user_id)
@@ -238,11 +205,6 @@ def psbt(deal_id: str, milestone_id: str, p: Human, db: DB) -> dict:
 def cosign(deal_id: str, milestone_id: str, p: AdultHuman, db: DB, body: CosignIn | None = None) -> dict:
     settlement.cosign(db, deal_id, milestone_id, p.user_id, body.psbt if body else None)
     return _view(db, deal_id, p.user_id)
-
-
-@router.post("/deals/{deal_id}/dispute")
-def dispute(deal_id: str, body: DisputeIn, p: AdultHuman, db: DB) -> dict:
-    return settlement.open_dispute(db, deal_id, p.user_id, body.statement)
 
 
 @router.get("/disputes/mine")
@@ -299,6 +261,7 @@ def name_arbiter(deal_id: str, body: ArbiterIn, p: AdultHuman, db: DB) -> dict:
 @router.post("/deals/{deal_id}/arbiter/respond")
 def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: AdultHuman, db: DB) -> dict:
     dealcard.respond_arbiter(db, deal_id, p.user_id, body.accept, body.pubkey)
+    commit_payouts(db)  # an open payment page is closed at the partner now
     if not body.accept:  # a declined arbiter no longer sees the card
         return {"deal_id": deal_id, "your_role": None, "arbiter": {"user_id": p.user_id, "status": "declined"}}
     return dealcard.build_card(db, deal_id, p.user_id)
@@ -317,10 +280,6 @@ def release_on_check(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> 
     rules.release_on_check(db, deal_id, milestone_id, p.user_id)
     commit_payouts(db)
     return _view(db, deal_id, p.user_id)
-
-
-class StrikeIn(BaseModel):
-    candidate_id: str = Field(max_length=ID)
 
 
 @router.post("/deals/{deal_id}/arbiter/draw")
@@ -368,3 +327,4 @@ def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
 
 
 router.include_router(staff_routes.router)
+router.include_router(case_routes.router)

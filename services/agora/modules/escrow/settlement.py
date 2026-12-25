@@ -1,6 +1,7 @@
 """Releases, refunds and disputes. Card money moves only at the partner; crypto needs 2 of 3 signatures."""
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any
 
@@ -8,18 +9,22 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden
 
-from . import compliance, money, payout
-from .finish import SETTLED, _build, _maybe_finish
+from . import money, payout, spends
+from .finish import SETTLED, _maybe_finish
 from .killswitch import require_payments_open
-from .models import EscrowMilestone
-from .providers import can_spend, get_psbt_coordinator, required_cosigners
+from .models import EscrowDeal, EscrowMilestone, EscrowSpend
+from .providers import get_psbt_coordinator
 from .service import (
     _expect,
     already_done,
     get_deal,
     get_milestone,
+    key_mode,
+    locked,
+    milestones,
     record,
     require_role,
+    tell,
 )
 
 log = logging.getLogger("agora.escrow")
@@ -75,15 +80,15 @@ def approve_release(db: Session, deal_id: str, milestone_id: str, user_id: str,
     runs after commit with the server key `release:{milestone_id}`. Crypto: PSBT, buyer signs, waits for seller.
     `idem_key` (client Idempotency-Key) only dedupes the request; it never reaches the provider."""
     require_payments_open(db)
-    deal = get_deal(db, deal_id)
-    require_role(db, deal, user_id, "buyer")
-    deal = payout.lock_deal(db, deal.id)  # serialises concurrent approvals of this deal
+    deal, _role = locked(db, deal_id, user_id, "buyer")  # serialises concurrent approvals of this deal
     ms = get_milestone(db, deal, milestone_id)
-    if ms.state in ("released", "releasing") or already_done(db, deal.id, idem_key):
+    # the caller's key is hashed with the step it is for: it can neither approve another step nor collide with the
+    # server's own keys in the audit trail (which would block a later payout)
+    key = f"client:{hashlib.sha256(f'{ms.id}:{idem_key}'.encode()).hexdigest()[:40]}" if idem_key else None
+    if ms.state in ("released", "releasing") or already_done(db, deal.id, key):
         return ms
     _expect(deal, "in_progress")
-    if deal.rail == "card" and compliance.kyc_required(deal) and not deal.kyc_cleared:
-        raise Conflict("the payment partner's identity check is still pending")
+    require_payable(db, deal)
     ok, why = condition_met(db, ms)
     if not ok:
         raise Conflict(f"acceptance condition not met: {why}")
@@ -94,42 +99,58 @@ def approve_release(db: Session, deal_id: str, milestone_id: str, user_id: str,
                                ops=[payout.op("release", f"release:{ms.id}", br["gross"], "ref", fee=br["fee"])],
                                event="milestone_released", actor=user_id, event_data=br)
         if claimed:
-            record(db, deal, user_id, "release_approved", None, idem_key=idem_key or f"approve:{ms.id}",
+            record(db, deal, user_id, "release_approved", None, idem_key=key or f"approve:{ms.id}",
                    milestone_id=ms.id)
+            tell(db, deal, ("seller",), "escrow_approved", "Your delivery was accepted", but=user_id)
         return ms
-    key = idem_key or f"release:{ms.id}"
     coord = get_psbt_coordinator()
-    pid = _build(deal, {"seller": br["seller_net"], "agora_fee": br["fee"]})
+    pid = spends.build(db, deal, {"seller": br["seller_net"], "agora_fee": br["fee"]}, "release", [ms.id])
     ms.payout, ms.state = {**br, "psbt_id": pid, "outcome": "release"}, "releasing"
+    row = spends.get(db, deal, pid)
     if getattr(coord, "needs_wallet_signatures", False):
         # real PSBTs: the buyer's approval is recorded; the buyer then signs the PSBT in their own wallet (/cosign)
-        record(db, deal, user_id, "spend_prepared", None, idem_key=key, milestone_id=ms.id, reason="release")
+        record(db, deal, user_id, "spend_prepared", None, idem_key=key or f"release:{ms.id}", milestone_id=ms.id,
+               reason="release")
     else:
-        coord.add_signature(pid, "buyer")
-        record(db, deal, user_id, "release_signed", None, idem_key=key, milestone_id=ms.id, role="buyer")
+        spends.sign(db, deal, row, "buyer", None)
+        record(db, deal, user_id, "release_signed", None, idem_key=key or f"release:{ms.id}", milestone_id=ms.id,
+               role="buyer")
+    spends.ask_signers(db, deal, row, but=user_id)
     _maybe_finish(db, deal, user_id)
     return ms
+
+
+def require_payable(db: Session, deal: EscrowDeal) -> None:
+    """Before money goes to the seller: their identity check is done and the buyer's bank is not contesting the payment."""
+    from .chargebacks import require_uncontested
+    from .funding import kyc_ok
+
+    require_uncontested(deal)
+    if deal.rail == "card" and not kyc_ok(db, deal):
+        raise Conflict("the payment partner's identity check is still pending")
 
 
 def spend_for_signing(db: Session, deal_id: str, milestone_id: str, user_id: str) -> dict:
     """The pending spend of a milestone, as a PSBT for the caller's own wallet to sign (parties and arbiter)."""
     from .dealcard import viewer_role
 
-    deal = get_deal(db, deal_id)
+    viewer_role(db, get_deal(db, deal_id), user_id)
+    deal = payout.lock_deal(db, deal_id)
     viewer_role(db, deal, user_id)
     ms = get_milestone(db, deal, milestone_id)
-    pid = (ms.payout or {}).get("psbt_id")
-    if not pid:
+    if not (ms.payout or {}).get("psbt_id"):
         raise Conflict("nothing to sign")
-    coord = get_psbt_coordinator()
-    from .service import key_mode
+    return spends.describe(deal, spends.ensure(db, deal, ms), with_psbt=True)
 
-    out = {"psbt_id": pid, "psbt": coord.psbt(pid), "outcome": ms.payout["outcome"],
-           "needs": sorted(required_cosigners(ms.payout["outcome"], key_mode(deal))),
-           "signed": sorted(coord.signers(pid)), "txid": ms.payout.get("txid")}
-    if hasattr(coord, "summary"):
-        out["summary"] = coord.summary(pid)
-    return out
+
+def _signing_role(db: Session, deal: EscrowDeal, user_id: str) -> str:
+    from .dealcard import viewer_role
+
+    role = viewer_role(db, deal, user_id)
+    arb = (deal.meta or {}).get("arbiter") or {}
+    if role == "agent" or (role == "arbiter" and (key_mode(deal) != "arbiter" or arb.get("status") != "accepted")):
+        raise Forbidden("your signature is not part of this spend")
+    return role
 
 
 def cosign(db: Session, deal_id: str, milestone_id: str, user_id: str,
@@ -138,51 +159,46 @@ def cosign(db: Session, deal_id: str, milestone_id: str, user_id: str,
 
     With the real coordinator `signed_psbt` is required and every signature in it is verified."""
     require_payments_open(db)
-    from .dealcard import viewer_role
-    from .service import key_mode
-
-    deal = get_deal(db, deal_id)
-    role = viewer_role(db, deal, user_id)
-    deal = payout.lock_deal(db, deal.id)
-    mode = key_mode(deal)
-    if role == "arbiter" and (mode != "arbiter" or (deal.meta.get("arbiter") or {}).get("status") != "accepted"):
-        raise Forbidden("your signature is not part of this spend")
+    _signing_role(db, get_deal(db, deal_id), user_id)
+    deal = payout.lock_deal(db, deal_id)
     ms = get_milestone(db, deal, milestone_id)
     if ms.state in SETTLED:
         return ms
-    pid = (ms.payout or {}).get("psbt_id")
-    if not pid:
+    if not (ms.payout or {}).get("psbt_id"):
         raise Conflict("nothing to sign")
-    needed = required_cosigners(ms.payout["outcome"], mode)
-    if role not in needed:
-        raise Forbidden("your signature is not part of this spend")
-    coord = get_psbt_coordinator()
-    try:
-        coord.add_signature(pid, role, signed_psbt)
-    except ValueError as exc:  # psbt.SpendError: wrong transaction, missing or invalid signature
-        raise BadRequest(str(exc)) from exc
-    sigs = coord.signers(pid)
-    if needed <= sigs and can_spend(sigs, mode):
-        try:
-            txid = coord.finalize(pid)
-        except RuntimeError as exc:  # chain.BroadcastRejected / node errors: nothing was spent
-            raise Conflict(f"the network refused the transaction: {exc}") from exc
-        final = {"release": "released", "dispute_seller_wins": "split", "dispute_buyer_wins": "split",
-                 "check_release": "released", "timeout_release": "released", "timeout_refund": "refunded"}
-        ms.state = final.get(ms.payout["outcome"], "released")
-        if ms.state == "split" and not ms.payout.get("seller_net"):
-            ms.state = "refunded"
-        ms.payout = {**ms.payout, "txid": txid, "signers": sorted(sigs)}
-        record(db, deal, user_id, "milestone_settled", None, milestone_id=ms.id, txid=txid)
-        _maybe_finish(db, deal, user_id)
+    sign_spend(db, deal, spends.ensure(db, deal, ms), user_id, signed_psbt)
     return ms
+
+
+def sign_spend(db: Session, deal: EscrowDeal, row: EscrowSpend, user_id: str, signed_psbt: str | None) -> None:
+    """One signature on a (locked) deal's spend; when it is broadcast, every step it pays for is settled."""
+    role = _signing_role(db, deal, user_id)
+    if not spends.sign(db, deal, row, role, signed_psbt):
+        record(db, deal, user_id, "spend_signed", None, spend_id=row.id, role=role)
+        return
+    signers = sorted((row.data or {}).get("sigs") or [])
+    if not row.milestone_ids:
+        record(db, deal, user_id, "leftover_refunded", None, idem_key=f"leftover:{row.id}", txid=row.txid)
+        return
+    final = {"release": "released", "check_release": "released", "timeout_release": "released",
+             "timeout_refund": "refunded"}.get(row.outcome, "split")
+    for ms in milestones(db, deal.id):
+        if ms.id not in row.milestone_ids or ms.state in SETTLED:
+            continue
+        ms.state = "refunded" if final == "split" and not (ms.payout or {}).get("seller_net") else final
+        ms.payout = {**(ms.payout or {}), "txid": row.txid, "signers": signers}
+        record(db, deal, user_id, "milestone_settled", None, milestone_id=ms.id, txid=row.txid)
+    _maybe_finish(db, deal, user_id)
 
 
 # --- disputes --------------------------------------------------------------------------------------
 def _governance() -> Any:
     """Lazy import of governance.api; raises ImportError when the module is absent (tests patch this)."""
+    from agora.core import release
     from agora.modules.governance import api as governance
 
+    if not release.is_running("governance"):  # switched off: nobody could decide the case there
+        raise ImportError("the governance module is off")
     return governance
 
 
