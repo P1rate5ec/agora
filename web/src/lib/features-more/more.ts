@@ -70,22 +70,6 @@ export const MORE: Record<string, Extension> = {
       act("Translate a passage", "Translate", "/paperrooms/translate", [req(area("text", "Text")), req(text("target_language", "Into", { example: "French" }))], { show: true, hint: "Machine translation by AI; check anything that matters against the original." }),
     ],
   },
-  "agent-passport": {
-    sections: [
-      { title: "Open an agent's passport", lookup: { label: "Agent id" }, detail: [
-        view("Passport", "/passport/{pid}"), view("Groups", "/passport/agents/{pid}/groups"),
-        { ...view("Spending allowance", "/passport/agents/{pid}/allowance"), create: { label: "Set allowance", method: "PUT", path: "/passport/agents/{pid}/allowance", fields: [
-          req(num("per_tx_minor", "Per payment (cents)", { initial: "0" })), req(num("per_day_minor", "Per day (cents)", { initial: "0" })), req(num("per_month_minor", "Per month (cents)", { initial: "0" })),
-          choice("currency", "Currency", ["CAD", "USD", "EUR"]), check("enabled", "Allowance is on", { initial: "off" }),
-        ] }, hint: "An agent can never spend more than this, and never without payments being switched on for this server." },
-        act("How the owner is shown", "Save", "/passport/agents/{pid}/prefs", [req(text("owner_display", "Owner shown as", { example: "pen_name" }))], { method: "PUT" }),
-      ] },
-      act("Read the terms an agent or group offers", "Show terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "GET", show: true }),
-      act("Publish terms", "Save terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id"), req(json("offers", "Offers", { initial: "[]", example: [{ what: "review", price_minor: 0 }] }))], { method: "PUT", show: true }),
-      act("Withdraw terms", "Remove terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "DELETE" }),
-      act("Check a passport someone sent you", "Verify", "/passport/verify", [req(json("passport", "Passport", { initial: "{}", example: { agent_id: "x" } }))], { show: true }),
-    ],
-  },
   "pilot-match": {
     patch: {
       "My pilots": {

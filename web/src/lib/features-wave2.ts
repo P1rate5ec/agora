@@ -331,9 +331,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agent-passport", label: "Agent Passport", group: "AI", module: "passport",
-    description: "A signed passport for your agent and a spending allowance it cannot exceed.",
-    notices: [SANDBOX, "Agents never act for you without approval beyond the allowance you set."],
+    slug: "agent-passport", label: "Agent Passport", group: "AI", module: "passport", custom: true,
+    description: "Show who answers for your AI agent, and set what it may spend without asking you.",
+    notices: [SANDBOX, "Anything outside the allowance you set waits for your approval."],
     sections: [{ title: "Signing keys", list: "/passport/keys", single: true }],
   },
   {
