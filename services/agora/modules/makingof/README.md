@@ -8,7 +8,8 @@ One tap drafts the true, timestamped story behind a paper from evidence Agora al
   (`publishing.api.manuscript_facts`)
 - ledger: contribution entries for the paper's subject (`ledger.api.contributions_for`); disputed/superseded left out
 - ipregistry: records matching hashes found in the ledger and the manuscript versions (`records_for_hash`, visible to the requester)
-- group milestones from the event log (`group.created`, `publishing.preprint_posted`, `paperroom.*` with this group_id)
+- group milestones from the event log (`group.created`, `publishing.preprint_posted`, `paperroom.*` with this group_id);
+  a paper's story leaves out the preprints of the group's other papers
 - private evidence, ONLY with the owner's per-item opt-in for this group: vault entries (timestamp only, never content or
   title) and feed dead ends (title only, never body). Revoking removes the item from open drafts.
 
@@ -33,7 +34,7 @@ One tap drafts the true, timestamped story behind a paper from evidence Agora al
 `POST /stories` {group_id, manuscript_id?, subject_id?}, `GET /stories?group_id=`, `GET|DELETE /stories/{id}`,
 `GET /stories/{id}/timeline`, `PUT /stories/{id}/claims` {claims, title?, version?},
 `POST /stories/{id}/redraft|approve|decline|publish|unpublish|keep-private|reopen`,
-`PUT /optins`, `POST /optins/revoke`, `GET /optins`. Drafts and redrafts: 10 a day per member.
+`GET /dead-ends` (own, to choose from), `PUT /optins`, `POST /optins/revoke`, `GET /optins`. Drafts and redrafts: 10 a day per member.
 
 ## api.py
 `timeline_for(db, group_id, requester_id, manuscript_id=None, subject_id=None) -> list[dict]`,

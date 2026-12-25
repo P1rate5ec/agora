@@ -146,3 +146,28 @@ describe("notification links", () => {
     expect(notificationLink(n("folklore.status", { statement_id: "s" }))).toBe("/folklore?tab=mine");
   });
 });
+
+describe("after the live walk", () => {
+  it("does not ask for permission to a search that is not set up", async () => {
+    const r = await rosetta.report();
+    vi.spyOn(rosetta, "report").mockResolvedValue({ ...r, search_available: false });
+    render(<RosettaPage />);
+    expect(await screen.findByRole("heading", { name: "Not available yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /I agree/ })).toBeNull();
+  });
+
+  it("a second save of old words does not overwrite someone else's newer ones", async () => {
+    const user = userEvent.setup();
+    const seen = (await makingof.get("st_1")).version;
+    render(<StoryView id="st_1" />);
+    await user.click(await screen.findByRole("button", { name: "Edit the words" }));
+    await makingof.edit("st_1", [{ text: "Newer words.", refs: ["T1"] }], "Newer title", seen);
+    const edit = vi.spyOn(makingof, "edit");
+    for (let i = 0; i < 2; i += 1) {
+      await user.click(await screen.findByRole("button", { name: "Save changes" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("changed the story");
+    }
+    expect(edit.mock.calls.map((c) => c[3])).toEqual([seen, seen]);
+    expect((await makingof.get("st_1")).title).toBe("Newer title");
+  });
+});

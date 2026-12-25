@@ -25,8 +25,9 @@ export function RosettaReport() {
       <Async state={state} skeletonCount={3}>
         {(r) => {
           const written = r.report_id !== null;
-          const remove = written && <ConfirmButton label="Delete this report" question="Delete this report and your feedback?" yesLabel="Delete"
-            onConfirm={async () => { await apply(rosetta.remove, "Report deleted."); }} />;
+          const remove = (written || r.sent_queries.length > 0) && <ConfirmButton label={written ? "Delete this report" : "Clear this list"}
+            question={written ? "Delete this report and your feedback?" : "Clear the list of sent queries?"} yesLabel="Delete"
+            onConfirm={async () => { await apply(rosetta.remove, "Deleted."); }} />;
           if (r.needs_ai_opt_in) {
             return (
               <section className="card stack" aria-labelledby="ro-ai">
@@ -36,16 +37,24 @@ export function RosettaReport() {
               </section>
             );
           }
+          if (r.needs_search_consent && !r.search_available && !written) {
+            return (
+              <section className="card stack" aria-labelledby="ro-off">
+                <h2 id="ro-off">Not available yet</h2>
+                <p>The literature search is not set up here yet, so no report can be written. Nothing was sent. Please look again later.</p>
+              </section>
+            );
+          }
           return (
             <>
-              {r.needs_search_consent && (
+              {r.needs_search_consent && r.search_available && (
                 <section className="card stack" aria-labelledby="ro-ok">
                   <h2 id="ro-ok">{written ? "Searches are off" : "Before your first report"}</h2>
                   <p>{r.search_notice}</p>
                   <p className="small muted">You can withdraw this at any time on this page. The queries that were sent are listed under your report.</p>
                   <div>
                     <button type="button" className="btn btn-primary" disabled={action.busy}
-                      onClick={() => apply(async () => { await rosetta.consent(true); return rosetta.report(); }, "Done.")}>
+                      onClick={() => apply(async () => { await rosetta.consent(true); return rosetta.report(); }, "")}>
                       {action.busy ? "Working…" : written ? "I agree, allow new searches" : "I agree, write my report"}
                     </button>
                   </div>
@@ -73,7 +82,7 @@ export function RosettaReport() {
                   <div className="row">
                     {!r.needs_search_consent && (
                       <button type="button" className="btn btn-primary" disabled={action.busy || r.generating || !r.search_available || r.runs_left === 0}
-                        onClick={() => apply(rosetta.regenerate, "Your report was rewritten.")}>
+                        onClick={() => apply(rosetta.regenerate, "Finished looking.")}>
                         {action.busy ? "Working…" : written ? "Write a new report" : "Write my report"}
                       </button>
                     )}
@@ -83,10 +92,10 @@ export function RosettaReport() {
                   <section className="card stack" aria-labelledby="ro-privacy">
                     <h2 id="ro-privacy" className="gh">What left Agora</h2>
                     {r.sent_queries.length > 0 ? (
-                      <details><summary>Search queries sent for this report ({r.sent_queries.length})</summary>
+                      <details><summary>Search queries sent ({r.sent_queries.length})</summary>
                         <ul>{r.sent_queries.map((q) => <li key={q} style={{ overflowWrap: "anywhere" }}>{q}</li>)}</ul>
                       </details>
-                    ) : <p className="small muted">Nothing has been sent for the report shown here.</p>}
+                    ) : <p className="small muted">No search query has been sent.</p>}
                     <div className="row">
                       {remove}
                       {!r.needs_search_consent && <ConfirmButton label="Stop sending searches" question="Stop new searches? Your current report stays until you delete it." yesLabel="Stop" danger={false}

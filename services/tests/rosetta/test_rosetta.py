@@ -36,7 +36,7 @@ def setup(db, make_user, fake_llm, monkeypatch):
 def script(fake_llm, picks):
     fake_llm.responses[:] = [
         json.dumps({"problems": [{"problem": "spread on contact networks", "method": "simulation"}]}),
-        json.dumps({"queries": ["threshold of connectivity in random graphs"]}),
+        json.dumps({"rewrites": [{"n": 1, "queries": ["threshold of connectivity in random graphs"]}]}),
         json.dumps({"picks": picks}),
     ]
 

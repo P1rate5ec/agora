@@ -137,7 +137,7 @@ def edit(db: Session, story_id: str, user_id: str, claims: list[dict[str, Any]],
     if st.status not in EDITABLE:
         raise Conflict(f"story is {st.status}")
     if seen and seen != version(st):
-        raise Conflict("someone else changed the story; reload and try again")
+        raise Conflict("someone else changed the story meanwhile. Copy your words, press Cancel and edit the new version")
     known = {i["id"] for i in st.timeline}
     by_ref = {i["ref"]: i["id"] for i in st.timeline}  # display refs (T3) are accepted too
     clean = []
@@ -235,7 +235,11 @@ def notice(st: MakingofStory) -> str:
 
 def story_text(st: MakingofStory) -> str:
     when = {i["id"]: i["at"][:10] for i in st.timeline}
-    lines = [f"- {c['text']} [{', '.join(sorted({when.get(r, '?') for r in c['refs']}))}]" for c in st.claims]
+    lines = []
+    for c in st.claims:
+        days = sorted({when.get(r, "?") for r in c["refs"]} - {"?"})
+        new = [d for d in days if d not in c["text"]]  # a plain dated line already says its day
+        lines.append(f"- {c['text']}" + (f" [{', '.join(new)}]" if new else ""))
     return "\n".join([st.title, *lines, notice(st)])
 
 

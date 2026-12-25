@@ -43,7 +43,7 @@ def script(fake_llm, picks=PICK, queries=("connectivity threshold in random grap
         if "extract" in system:
             return json.dumps({"problems": [{"problem": "spread on networks", "method": "simulation"}]})
         if "rewrite" in system:
-            return json.dumps({"queries": list(queries)})
+            return json.dumps({"rewrites": [{"n": 1, "queries": list(queries)}]})
         return json.dumps({"picks": picks})
 
     fake_llm.responder = respond

@@ -152,3 +152,44 @@ def test_one_review_and_one_report_per_person_in_the_database(db):
         db.flush()
     db.rollback()
     assert TEXT
+
+
+def test_the_name_check_does_not_tell_who_is_a_member(client, world, make_user):
+    """A refusal that depends on whether a name is a member's must not be free to ask."""
+    make_user("Hidden Person")
+    outsider = make_user("Olu Stone")
+    known, unknown = "watch out for hidden person at the scope", "watch out for nobody atall at the scope"
+    a, b = (_submit(client, outsider, text=t) for t in (known, unknown))
+    assert (a.status_code, a.json()) == (b.status_code, b.json()) and a.status_code == 403
+    for n in range(5):
+        assert _submit(client, world["sub"], text=f"Number {n}: {unknown}").status_code == 201
+    a, b = (_submit(client, world["sub"], text=t) for t in (known, f"Again: {unknown}"))
+    assert (a.status_code, a.json()) == (b.status_code, b.json()) and a.status_code == 409
+
+
+def test_a_refused_name_does_not_use_up_the_day(client, world):
+    for _ in range(6):
+        assert _submit(client, world["sub"], text="Ask dr. okafor before you book the scope.").status_code == 400
+    assert _submit(client, world["sub"]).status_code == 201
+
+
+def test_one_broken_statement_does_not_stop_the_daily_run(client, db, world, monkeypatch):
+    from agora.modules.folklore import api
+
+    first = _submit(client, world["sub"]).json()["id"]
+    second = _submit(client, world["sub"], text="Freeze the grids twice or they crack in the scope.").json()["id"]
+    for u in world["insiders"][:5]:
+        for r in client.get("/v1/folklore/reviews", headers=auth(u)).json():
+            client.post(f"/v1/folklore/reviews/{r['review_id']}", json={"vote": "confirm"}, headers=auth(u))
+    real = service.evaluate
+
+    def evaluate(db_, st):
+        if st.id == min(first, second):
+            raise RuntimeError("broken row")
+        return real(db_, st)
+
+    monkeypatch.setattr(service, "evaluate", evaluate)
+    db.expire_all()
+    assert api.run_maintenance(db)["checked"] == 2
+    db.commit()
+    assert {db.get(Statement, i).status for i in (first, second)} == {"pending", "visible"}

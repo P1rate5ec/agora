@@ -25,14 +25,15 @@ export function StoryView({ id }: { id: string }) {
 function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: Story) => void; reload: () => void }) {
   const router = useRouter();
   const action = useAction();
-  const [editing, setEditing] = useState(false);
+  // The version the words were taken from: saving over a newer one is refused, also on a second try.
+  const [editing, setEditing] = useState<string | null>(null);
   const change = async (fn: () => Promise<Story>, ok: string) => {
     const worked = await action.run(async () => setStory(await fn()), ok);
     if (!worked) reload();  // someone else may have changed it
     return worked;
   };
   const save = async (claims: Claim[], title: string) => {
-    if (await change(() => makingof.edit(s.id, claims, title, s.version), "Saved. Everyone needed was asked to approve.")) setEditing(false);
+    if (await change(() => makingof.edit(s.id, claims, title, editing ?? s.version), "Saved. Everyone needed was asked to approve.")) setEditing(null);
   };
   const evidence = new Map(s.timeline.map((t) => [t.ref, t]));
 
@@ -45,7 +46,7 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
       {s.missing_sources.length > 0 && <p className="small muted">Some records could not be read when this was drafted, so it may be incomplete. Draft it again later.</p>}
       <ActionStatus error={action.error} done={action.done} />
 
-      {editing && s.can.edit ? <StoryEditor story={s} busy={action.busy} onSave={save} onCancel={() => setEditing(false)} /> : (
+      {editing && s.can.edit ? <StoryEditor story={s} busy={action.busy} onSave={save} onCancel={() => setEditing(null)} /> : (
         <section className="card stack" aria-labelledby="mo-words">
           <h2 id="mo-words">The story</h2>
           <ol className="stack" style={{ margin: 0, paddingLeft: 18 }}>
@@ -68,8 +69,8 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
             onClick={() => change(() => makingof.approve(s.id, s.version), "Approved.")}>Approve these words</button>}
           {s.can.publish && <ConfirmButton label="Publish to the feed" question="Post this publicly under your name?" yesLabel="Publish" danger={false} className="btn-primary"
             onConfirm={async () => { await change(() => makingof.publish(s.id, s.version), "Published."); }} />}
-          {s.can.edit && <button type="button" className="btn" onClick={() => setEditing(true)}>Edit the words</button>}
-          {s.can.decline && <AskButton label={s.people.some((p) => p.me && p.approved) ? "Take back my approval" : "Say no"} prompt="Why? (optional)" submitLabel="Send"
+          {s.can.edit && <button type="button" className="btn" onClick={() => setEditing(s.version)}>Edit the words</button>}
+          {s.can.decline && <AskButton label={s.people.some((p) => p.me && p.approved) ? "Take back my approval" : "Say no"} prompt="Why? (optional)" submitLabel="Send" maxLength={300}
             onSubmit={async (note) => { await change(() => makingof.decline(s.id, note), "The others can see that you did not approve."); }} />}
           {s.can.redraft && <ConfirmButton label="Draft again" question="Replace the words with a new draft? Approvals are cleared." yesLabel="Draft again" danger={false}
             onConfirm={async () => { await change(() => makingof.redraft(s.id), "New draft ready."); }} />}

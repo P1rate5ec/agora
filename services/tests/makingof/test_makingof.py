@@ -186,7 +186,7 @@ def test_no_evidence_is_400_and_missing_modules_degrade(client, db, make_user, m
     # brand-new group still has its "group.created" milestone; make every source unavailable to get nothing
     from agora.modules.makingof import timeline
 
-    monkeypatch.setattr(timeline, "MILESTONE_EVENTS", ())
+    monkeypatch.setattr(timeline, "MILESTONES", {})
     r = client.post("/v1/makingof/stories", headers=auth(a), json={"group_id": g.id})
     assert r.status_code == 400
     items, status = timeline.collect(db, g.id, a.id)
