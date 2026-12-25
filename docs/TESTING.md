@@ -44,7 +44,7 @@ Default set: `lock-check lint services-sqlite services-postgres concurrency migr
 sign-in pages with an authenticator app, a passkey, a security key, recovery codes, a mail inbox and an outside provider: which
 second step each way in asks for, and that going back, a second tab, another browser or a page asked for by address ends
 nowhere without it. Every test runs on two realms: today's file as imported, and the earlier file brought up to date by
-`infra/keycloak/apply_signin.py`. By hand, about 5 minutes, needs Docker:
+`infra/keycloak/apply_signin.py`. By hand, about 7 minutes, needs Docker:
 
 ```sh
 cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p no:warnings
