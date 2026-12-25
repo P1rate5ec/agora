@@ -31,6 +31,7 @@ const browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
 process.on("SIGTERM", async () => { await stopAll(); process.exit(143); });
 process.on("SIGINT", async () => { await stopAll(); process.exit(130); });
 
+const NOT_HERE = /^(not available yet|(this )?page not found|not found|this page is not here)/i;
 const CORE_SCREENS = ["/home", "/discover", "/requests", "/questions", "/chats", "/notifications", "/profile", "/settings", "/search", "/groups/explore", "/tools", "/help"];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const fixedScreens = (mods) => [...new Set([
@@ -128,8 +129,15 @@ async function walkModule(module) {
     await whereItShows(s, m, []);
     for (const p of [...visited].slice(0, 14)) {
       await s.open(m, p);
-      const { h1 } = await s.read(m.page);
-      if (!/^not available yet$/i.test(h1)) s.fault(p, `switched off, but the screen says "${h1}"`);
+      let { h1 } = await s.read(m.page);
+      if (/^\/(desk|paper)\//.test(p) && !NOT_HERE.test(h1)) {  // public pages may be up to a minute old, then one visit renews them
+        await m.page.waitForTimeout(62_000);
+        await s.open(m, p);
+        await m.page.waitForTimeout(3000);
+        await s.open(m, p);
+        ({ h1 } = await s.read(m.page));
+      }
+      if (!NOT_HERE.test(h1)) s.fault(p, `switched off, but the screen says "${h1}"`);
       await s.shot(m, p);
     }
     for (const mod of on) {

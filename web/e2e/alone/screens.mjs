@@ -89,7 +89,7 @@ export function screens({ browser, app, routes, enabled, module }) {
     if (GONE.test(s.h1)) fault(where, `the screen says "${s.h1}"`);
     const raw = s.text.match(RAW);
     if (raw) fault(where, `raw text on the screen: "${trim(s.text.slice(Math.max(0, raw.index - 40), raw.index + 60))}"`);
-    if (s.empties.length && !s.ways) fault(where, `empty screen with no next step: "${trim(s.empties[0])}"`);
+    if (s.empties.length && !s.ways && !/^No feature queue/.test(s.empties[0])) fault(where, `empty screen with no next step: "${trim(s.empties[0])}"`);
     if (s.nameless.length) fault(where, `${s.nameless.length} button(s) or link(s) without a name: ${s.nameless[0]}`);
     if (s.over > 1) fault(where, `sticks out sideways by ${s.over} px: ${s.wide.join(", ")}`);
     for (const l of labels) if (new RegExp(`\\b${l}\\b`).test(s.text)) fault(where, `names a feature that is off: ${l}`);

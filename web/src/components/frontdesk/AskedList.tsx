@@ -17,7 +17,7 @@ export function AskedList() {
   const [gone, setGone] = useState<string[]>([]);
   return (
     <Async state={state} empty={(d) => d.items.length === 0}
-      emptyState={<EmptyState k="question" title="You have not asked anything yet" text="Papers with a desk have a public page. Ask there, and the answer shows up here." />}>
+      emptyState={<EmptyState k="question" title="You have not asked anything yet" text="Papers with a desk have a public page. Ask there, and the answer shows up here." actions={[{ label: "Ask all of Agora", href: "/questions" }]} />}>
       {(d) => (
         <div className="stack">
           {drop.error && <p role="alert" className="alert alert-error small">{drop.error}</p>}

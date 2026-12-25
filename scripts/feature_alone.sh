@@ -11,13 +11,14 @@
 #   ALONE_PG_URL       an existing Postgres 16 + pgvector server without a database part (default: a throwaway container)
 #   ALONE_STATE        /tmp/agora-alone          ALONE_REBUILD=1   build the web app again even if nothing changed
 #   ALONE_PARTS        empty,walk,off            ALONE_WALK_WIDTH  desktop | phone (features with a discovery walk)
-#   ALONE_CONTAINERS=1 sealed rooms run in real containers (needs Docker); default: the practice room
+#   ALONE_CONTAINERS   1 = sealed rooms run in real containers, 0 = the practice room; default: 1 when Docker has
+#                      python:3.12-alpine (docker pull python:3.12-alpine), which Referee, Score and Traveling Analysis need
 #   ALONE_KEEP=1       leave the database server running for the next run
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=lib/portable.sh
 . "$ROOT/scripts/lib/portable.sh"
-[ $# -gt 0 ] || { sed -n '2,17p' "$0" | cut -c3-; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,18p' "$0" | cut -c3-; exit 2; }
 SVC="$ROOT/services"
 PY="${CI_PY:-$SVC/.venv/bin}/python"
 API_PORT="${ALONE_API_PORT:-20510}" WEB_PORT="${ALONE_WEB_PORT:-20520}" PG_PORT="${ALONE_PG_PORT:-20590}"
@@ -27,6 +28,10 @@ PG="${ALONE_PG_URL:-postgresql+psycopg://postgres:pg@localhost:$PG_PORT}"
 API="http://localhost:$API_PORT" WEB="http://localhost:$WEB_PORT"
 DB="walk_alone_$API_PORT" TEMPLATE="walk_alone_template_$API_PORT"
 WEB_PID="" MAIN_PID=""
+if [ -z "${ALONE_CONTAINERS:-}" ]; then
+  if docker image inspect python:3.12-alpine >/dev/null 2>&1; then ALONE_CONTAINERS=1; else ALONE_CONTAINERS=0; fi
+fi
+export ALONE_CONTAINERS
 mkdir -p "$STATE"
 
 for port in "$API_PORT" "$WEB_PORT"; do

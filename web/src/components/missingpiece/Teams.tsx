@@ -21,7 +21,7 @@ export function TeamInvites() {
   const failed = state.error ?? asks.error;
   if (failed) return <ErrorState message={errText(new Error(failed))} onRetry={() => { state.reload(); asks.reload(); }} />;
   if (!state.data || !asks.data) return <Skeleton variant="card" count={2} label="Loading invites" />;
-  if (!state.data.length && !asks.data.length) return <EmptyState glyph="group" title="No team invites" text="When someone wants you on a team for a call, you answer here." />;
+  if (!state.data.length && !asks.data.length) return <EmptyState glyph="group" title="No team invites" text="When someone wants you on a team for a call, you answer here. A full profile helps them find you." actions={[{ label: "Edit your profile", href: "/profile/edit" }]} />;
   const answer = async (id: string, yes: boolean, who: string) => {
     if (await act(() => opportunities.answer(id, yes), yes ? `You joined ${who}'s team. Its group is in Chats.` : "Declined. They see it in their team list.")) { invalidate(["groups"]); state.reload(); }
   };
