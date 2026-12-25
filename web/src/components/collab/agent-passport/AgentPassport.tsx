@@ -23,7 +23,7 @@ export function AgentPassport({ start }: { start?: string | null }) {
     <>
       <PageHeader title={f.label} subtitle={f.description} actions={<PreviewTag />} />
       <Tabs base="pass" label="Agent Passport" value={tab} onChange={(t) => setTab(t as Tab)} sticky items={[
-        { id: "agents", label: "My agents" }, { id: "approvals", label: "Approvals", count: waiting || undefined }, { id: "terms", label: "Terms" }, { id: "check", label: "Check one" }]} />
+        { id: "agents", label: "My agents" }, { id: "approvals", label: "Approvals", count: waiting || undefined }, { id: "terms", label: "Terms" }, { id: "check", label: "Check" }]} />
       <TabPanel base="pass" id={tab}>
         {tab === "agents" && <MyAgents state={mine} onApprovals={() => setTab("approvals")} />}
         {tab === "approvals" && <Approvals onChanged={mine.reload} />}

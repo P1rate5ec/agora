@@ -79,19 +79,19 @@ function Form({ agent, options, now, onSaved }: { agent: MyAgent; options: Spend
       </fieldset>
       <fieldset><legend>What it may pay for</legend>
         {[...listed, ...extra].map((p) => (
-          <label key={p.value} className="check"><input type="checkbox" checked={purposes.includes(p.value)} onChange={() => setPurposes(toggle(purposes, p.value))} /> {p.label}</label>
+          <label key={p.value} className="check" style={{ paddingBlock: 8 }}><input type="checkbox" checked={purposes.includes(p.value)} onChange={() => setPurposes(toggle(purposes, p.value))} /> {p.label}</label>
         ))}
       </fieldset>
       <fieldset><legend>Who it may pay</legend>
-        <label className="check"><input type="radio" name={id("who")} checked={!anyone} onChange={() => setAnyone(false)} /> Only people I choose</label>
-        <label className="check"><input type="radio" name={id("who")} checked={anyone} onChange={() => setAnyone(true)} /> Anyone on Agora</label>
+        <label className="check" style={{ paddingBlock: 8 }}><input type="radio" name={id("who")} checked={!anyone} onChange={() => setAnyone(false)} /> Only people I choose</label>
+        <label className="check" style={{ paddingBlock: 8 }}><input type="radio" name={id("who")} checked={anyone} onChange={() => setAnyone(true)} /> Anyone on Agora</label>
         {!anyone && (
           <div role="group" aria-label="People it may pay" style={{ marginInlineStart: 28 }}>
             {people.error && <Problem text={`Could not load your connections: ${people.error}`} />}
             {people.loading && <p className="small muted">Loading your connections…</p>}
             {!people.loading && names.size === 0 && <p className="small muted">You have no connections yet. Connect with someone first, or allow anyone.</p>}
             {[...names].map(([uid, name]) => (
-              <label key={uid} className="check"><input type="checkbox" checked={chosen.includes(uid)} onChange={() => setChosen(toggle(chosen, uid))} /> {name}</label>
+              <label key={uid} className="check" style={{ paddingBlock: 8 }}><input type="checkbox" checked={chosen.includes(uid)} onChange={() => setChosen(toggle(chosen, uid))} /> {name}</label>
             ))}
           </div>
         )}

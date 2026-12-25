@@ -236,7 +236,7 @@ it("has no accessibility problems on any tab", async () => {
   await user.click(within(c).getByRole("button", { name: "Allowance" }));
   await within(c).findByRole("form");
   expect(await axeViolations(container)).toEqual([]);
-  for (const [tab, seen] of [[/Approvals/, "Waiting for you"], [/Terms/, /What other people/], [/Check one/, null]] as const) {
+  for (const [tab, seen] of [[/Approvals/, "Waiting for you"], [/Terms/, /What other people/], [/^Check$/, null]] as const) {
     await user.click(screen.getByRole("tab", { name: tab }));
     if (seen) await screen.findByRole("heading", { name: seen });
     await waitFor(() => expect(container.querySelector(".skeleton, [aria-busy=true]")).toBeNull());

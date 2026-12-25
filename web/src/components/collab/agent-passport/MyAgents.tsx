@@ -102,7 +102,7 @@ function PassportPanel({ agent, penName, reload }: { agent: MyAgent; penName: st
       )}
       <fieldset disabled={act.busy}><legend>Name shown as its owner</legend>
         {names.map(([v, label]) => (
-          <label key={v} className="check"><input type="radio" name={`${id}-owner`} checked={agent.owner_display === v} disabled={v === "pen_name" && !penName}
+          <label key={v} className="check" style={{ paddingBlock: 8 }}><input type="radio" name={`${id}-owner`} checked={agent.owner_display === v} disabled={v === "pen_name" && !penName}
             onChange={() => change(() => passport.setOwnerDisplay(agent.agent_id, v), "Saved. Copies made before no longer count.")} /> {label}</label>
         ))}
         <p className="small muted">{penName ? "Someone who saw your name before may remember it. Older signed copies stop counting when you change this."

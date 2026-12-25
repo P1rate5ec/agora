@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { groups, requests } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
 import { money, parseMoney, passport, type MyTerms, type Offer, type Terms, type TermsKind } from "@/lib/api/passport";
-import { formatDate } from "@/lib/format";
+import { formatAbsolute } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
@@ -86,7 +86,7 @@ function Editor({ terms, onSaved }: { terms: MyTerms; onSaved: () => void }) {
   }
   return (
     <form className="stack" onSubmit={save} aria-label={`Card for ${terms.name || "me"}`} noValidate>
-      <p className="small" role="status">{terms.published ? `Published${terms.updated_at ? `, last changed ${formatDate(terms.updated_at)}` : ""}. Any member can read it, except people you blocked.`
+      <p className="small" role="status">{terms.published ? `Published${terms.updated_at ? `, last changed ${formatAbsolute(terms.updated_at)}` : ""}. Any member can read it, except people you blocked.`
         : terms.offers.length ? "Not published. Your last card is kept here." : "Not published yet."}</p>
       {rows.map((r, i) => {
         const id = (k: string) => `tm-${r.key}-${k}`;

@@ -50,7 +50,7 @@ export function Approvals({ onChanged }: { onChanged: () => void }) {
                 return (
                   <li key={a.id} className="stack" style={{ borderTop: "1px solid var(--line-1)", paddingTop: 12 }}>
                     <p><What a={a} />.</p>
-                    <p className="small muted">{a.purpose_label}. {why(a.reason)} Asked {formatDate(a.created_at)}. Decide before {formatAbsolute(a.expires_at)}.</p>
+                    <p className="small muted">{a.purpose_label}. {why(a.reason)} Asked {formatAbsolute(a.created_at)}. Decide before {formatAbsolute(a.expires_at)}.</p>
                     {expert && <p className="small">Say yes to this one in <Link href="/second-opinion">Second Opinion</Link>, next to the question it belongs to.</p>}
                     <div className="row">
                       {!expert && <ConfirmButton label="Approve" danger={false} className="btn-sm btn-primary" yesLabel="Approve once"
