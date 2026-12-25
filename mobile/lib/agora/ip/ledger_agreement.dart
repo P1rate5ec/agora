@@ -151,7 +151,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
         const SizedBox(height: 10),
         Semantics(header: true, child: Text(str(obj(template['labels'])[k], k.replaceFirst('x_', '')),
           style: Theme.of(context).textTheme.titleSmall)),
-        SelectableText(str(sections[k]), minLines: 1),
+        Text(str(sections[k])),
         if (sections[k] == obj(template['sections'])[k] && v['status'] == 'draft') small(context, 'Not filled in yet.'),
       ],
       if (authors.isNotEmpty) ...[
