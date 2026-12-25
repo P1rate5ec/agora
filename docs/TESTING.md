@@ -31,6 +31,11 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `container-smoke` | `scripts/container_smoke.sh`: builds the API and web images, starts the `core` profile in production mode on throwaway secrets and named fakes, and requires healthy containers, a finished migration, `/healthz`, `/readyz`, API docs off, staff routes closed, the sign-in page, non-root images without baked-in secrets | push, local on request |
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 
+Chats inside Agora: `web/e2e/chat-embed.mock.mjs` is run by hand (its header has the two commands). It opens conversations
+in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine,
+`LIVE_LOCAL_CHAT_EMBED=1 LIVE_LOCAL_APP_ORIGIN=<web origin>` switches it on in the harness edge; run the web app with
+`NEXT_PUBLIC_CHAT_EMBED=1`. App, chat and sign-in must be on one site for the session cookies to reach the frame.
+
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 
 ## On a Mac
