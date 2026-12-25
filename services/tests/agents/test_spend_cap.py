@@ -69,6 +69,7 @@ def test_many_members_groups_and_jobs_share_one_limit(db):
 
 def test_a_refused_call_leaves_no_reservation_anywhere(db, fake_llm):
     rt.set_budget(db, *spendcap.SCOPE, daily_usd=0)
+    db.commit()
     llm.set_llm(Hosted())
     with pytest.raises(rt.BudgetExceeded):
         _ask(db)
@@ -80,6 +81,7 @@ def test_what_was_spent_before_counts(db):
     llm.set_llm(Hosted())
     with pytest.raises(rt.BudgetExceeded) as e:
         rt.set_budget(db, *spendcap.SCOPE, daily_usd=100)
+        db.commit()
         _ask(db)
     assert e.value.period == "monthly" and "this month" in e.value.detail
 
@@ -104,6 +106,7 @@ def test_admins_are_told_once_at_80_and_once_when_it_stops(db, make_user):
     assert [a.title for a in _alerts(db, admin)][1:] == ["Agora's AI limit for today is reached"]
     assert _alerts(db, member) == []
     rt.set_budget(db, *spendcap.SCOPE, daily_usd=2.3)  # a new limit warns anew
+    db.commit()
     _ask(db, owner_id="again")
     assert len(_alerts(db, admin)) == 3
 
@@ -111,6 +114,7 @@ def test_admins_are_told_once_at_80_and_once_when_it_stops(db, make_user):
 def test_a_limit_of_zero_stops_ai_without_alarms(db, make_user):
     admin = make_user("Root", is_admin=True)
     rt.set_budget(db, *spendcap.SCOPE, daily_usd=0)
+    db.commit()
     llm.set_llm(Hosted())
     with pytest.raises(rt.BudgetExceeded):
         _ask(db)

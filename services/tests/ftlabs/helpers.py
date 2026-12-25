@@ -8,6 +8,7 @@ from sqlalchemy import update
 
 from agora.core.groups import create_group
 from agora.core.ids import utcnow
+from agora.jobs import JOB_SESSION_KEY, JobContext
 from agora.modules.ftlabs import jobs
 from agora.modules.ftlabs.models import TrainingJob
 from agora.modules.houseexam import service as he_service
@@ -89,8 +90,13 @@ class World(SimpleNamespace):
         return self.ok(self.post(f"/engagements/{self.eid}/jobs", {"spec": spec or {}}, self.staff))
 
     def work(self, seconds=0):
-        """One pass of the worker, `seconds` from now."""
-        out = jobs.run_due(self.db, now=utcnow() + timedelta(seconds=seconds))
+        """One pass of the worker, `seconds` from now. Like the real one it commits its claim before slow work, so a
+        member's request in between waits for nothing."""
+        self.db.info[JOB_SESSION_KEY] = JobContext("ftlabs.train")
+        try:
+            out = jobs.run_due(self.db, now=utcnow() + timedelta(seconds=seconds))
+        finally:
+            del self.db.info[JOB_SESSION_KEY]
         self.db.commit()
         return out
 
