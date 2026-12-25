@@ -137,6 +137,9 @@ Kimi's promotion requirements ask for owners, a cohort and a review date. Module
 
 ## Promoting a feature (one wave)
 
+Read the feature's page first: [docs/features](features/README.md) says what it needs, what starts running,
+what to watch and how to switch it off.
+
 Order of waves from Kimi's plan: R1 Missing Piece (unpaid, targeted), R2 cross-field introductions, R3 Front Desk,
 R4 Paper Rooms, R5 Vault (with seal), R6 free Second Opinion; paid answers, escrow, IP/title, compute/workspaces and
 publishing are "later gated" and never promoted by this process alone.
