@@ -43,7 +43,8 @@ env_api() {  # what the API, the worker and the helper run with
   for f in LOOKTHENPAY IDEAMARKET IP_TITLES CLEANTITLE SETTLEIT_PUBLISH FOLKLORE GRANTSHELF LABREFS RULEBOOKS HUMANHAND IFWEVANISH \
     COOPMODEL BLINDVALIDATION JOURNALS OUTSIDE_TESTERS; do export "AGORA_FLAG_$f=1"; done
   export AGORA_SEAL_SANDBOX_TIMESTAMP=1  # a practice timestamp made on this machine
-  export AGORA_ANON_RATE_LIMIT_PER_MINUTE=0 AGORA_IP_RATE_LIMIT_PER_MINUTE=0  # every member comes from one address
+  # every member comes from one address, and a browser walk opens pages faster than a person
+  export AGORA_ANON_RATE_LIMIT_PER_MINUTE=0 AGORA_IP_RATE_LIMIT_PER_MINUTE=0 AGORA_USER_RATE_LIMIT_PER_MINUTE=0
   export AGORA_LTP_HELD_DIR="$STATE/held" AGORA_NEUTRALGROUND_WORK_DIR="$STATE/ground" AGORA_KEY_DIR="$STATE/keys"
   if sealed; then export AGORA_LTP_GROUND=sealed AGORA_NEUTRALGROUND_PROVIDER=container; else export AGORA_LTP_GROUND=fake; fi
 }

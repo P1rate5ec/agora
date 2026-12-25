@@ -73,7 +73,10 @@ export async function member(browser, key, name, roles = "") {
 
 function watch(m, page) {
   page.on("request", (r) => { if (["xhr", "fetch", "document"].includes(r.resourceType()) && !/event-stream/.test(r.headers().accept ?? "")) m.open.add(r); });
+  // A page change can cut a request off without a word: done is when its answer came, and a new page starts from nothing.
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => m.open.delete(r));
+  page.on("response", (r) => m.open.delete(r.request()));
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) m.open.clear(); });
   page.on("pageerror", (e) => m.issues.push(`page error on ${at(page)}: ${e.message}`));
   page.on("console", (c) => {
     // The browser logs a line for every 4xx/5xx; the answer itself is judged below, with its method and body.
