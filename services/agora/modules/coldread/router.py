@@ -38,7 +38,7 @@ class AnswerIn(BaseModel):
     thanks_ok: bool = False
 
 
-class DeclineIn(BaseModel):
+class ReadDeclineIn(BaseModel):
     never_again: bool = False
 
 
@@ -146,7 +146,7 @@ def answer(assignment_id: str, body: AnswerIn, p: Principal = Depends(require_me
 
 
 @router.post("/reads/{assignment_id}/decline")
-def decline(assignment_id: str, body: DeclineIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def decline(assignment_id: str, body: ReadDeclineIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
     return reading.decline(db, assignment_id, p.user_id, body.never_again)
 
 

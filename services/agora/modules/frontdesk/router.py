@@ -207,6 +207,11 @@ def questions(desk_id: str, status: str | None = Query(None, max_length=CODE), l
     return queue.list_questions(db, svc.manage(db, desk_id, p.user_id), status, limit, offset)
 
 
+@router.get("/desks/{desk_id}/questions/{qid}")
+def one_question(desk_id: str, qid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    return queue.staff_question_view(queue.get_question(db, svc.manage(db, desk_id, p.user_id), qid))
+
+
 @router.post("/desks/{desk_id}/questions/{qid}/answer")
 def answer(desk_id: str, qid: str, body: AnswerIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
     d = svc.manage(db, desk_id, p.user_id)

@@ -235,20 +235,3 @@ export const MORE: Record<string, Extension> = {
     ],
   },
 };
-
-const CR = "/coldread/submissions/{pid}";
-Object.assign(MORE, {
-  "cold-read": {
-    patch: { "Submit an abstract": { showCreate: true, hint: "Keep the submission id from the answer: you open the readings with it." } },
-    sections: [{
-      title: "Open my submission", lookup: { label: "Submission id" },
-      detail: [
-        view("Submission and readings", CR),
-        act("Ask an AI reader too", "Get an AI reading", `${CR}/ai-reader`, [], { show: true, hint: "Labelled as AI. Your abstract is sent to the AI only when you press this." }),
-        act("Compare what readers took away", "Compare", `${CR}/compare`, [], { show: true }),
-        act("Was a reading helpful?", "Save", "/coldread/readings/{reading_id}/helpful", [idInPath("reading_id", "Reading id"), check("helpful", "This reading helped"), text("note", "A word of thanks or what was missing")]),
-        act("Delete the submission", "Delete", CR, [], { method: "DELETE" }),
-      ],
-    }],
-  },
-} satisfies Record<string, Extension>);

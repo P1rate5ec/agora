@@ -20,9 +20,8 @@ const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { m
 
 export const WAVE2_FEATURES: Feature[] = [
   {
-    slug: "front-desk", secondOpinion: "front_desk", label: "Front Desk", group: "Publishing", module: "frontdesk",
-    description: "A public desk for each of your papers: readers ask, the desk (AI, labelled) or you answer. Public pages live at /desk/<slug>.",
-    notices: [AI],
+    slug: "front-desk", secondOpinion: "front_desk", label: "Front Desk", group: "Publishing", module: "frontdesk", custom: true,
+    description: "A public page for each of your papers where readers ask and you answer.",
     sections: [{
       title: "My desks", list: "/frontdesk/desks/mine", titleKeys: ["title", "slug"], metaKeys: ["slug", "status", "away"],
       create: { label: "Open a desk for a paper", path: "/frontdesk/desks", fields: [{ name: "identifier", label: "DOI, arXiv id or URL", required: true }] },

@@ -31,7 +31,7 @@ the author's side; `staffside.py` reports, moderators, outcomes.
 - **Helpers** `POST/DELETE /desks/{id}/staff`, `POST .../staff/accept`: invited, see nothing but the paper until they accept, and may leave.
 - **Settings** `PATCH /desks/{id}`: away, away_message, digest (instant|daily), ai_answers, approve_first, allow_anonymous. `DELETE` closes the desk.
 - **Readers** `GET /asked` (mine, on all desks), `GET|POST /public/{slug}/questions/{qid}[/check]`, `POST .../withdraw`, `POST /public/{slug}/report`.
-- **Others for staff of the desk** `GET /desks/mine`, `/desks/{id}`, `/questions?status=&limit=&offset=`, `/stats`, `POST /preview`, `/digest/send`.
+- **Others for staff of the desk** `GET /desks/mine`, `/desks/{id}`, `/questions?status=&limit=&offset=`, `/questions/{qid}`, `/stats`, `POST /preview`, `/digest/send`.
 - **Moderators** `GET /staff/desks`, `/staff/questions`, `/staff/outcomes` (counts only); `POST /desks/{id}/verify|takedown|restore`,
   `/questions/{qid}/hide`. Not for a desk they run.
 

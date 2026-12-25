@@ -363,3 +363,10 @@ def test_page_cache_is_short_and_private_answers_are_never_cached(client, author
     q = _ask(client, desk, None, "Which rotor?")
     poll = client.get(f"/v1/frontdesk/public/{desk['slug']}/questions/{q.json()['question_id']}", headers={"X-Asker-Token": q.json()["asker_token"]})
     assert q.headers["cache-control"] == poll.headers["cache-control"] == "no-store"
+
+
+def test_one_question_is_for_the_desks_staff_only(client, author, desk, make_user):
+    r = client.post(f"/v1/frontdesk/desks/{desk['id']}/ask", json={"text": "Which buffer?"}, headers=auth(make_user("R")))
+    url = f"/v1/frontdesk/desks/{desk['id']}/questions/{r.json()['question_id']}"
+    assert client.get(url, headers=auth(author)).json()["text"] == "Which buffer?"
+    assert client.get(url, headers=auth(make_user("Other"))).status_code in (403, 404)

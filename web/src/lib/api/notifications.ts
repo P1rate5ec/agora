@@ -71,6 +71,14 @@ export function notificationLink(n: Notification): string | null {
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "frontdesk") {
+    // The answer to a question I asked (any desk), or my own desk with the question that waits.
+    if (n.kind === "frontdesk.answer") return "/front-desk?tab=asked";
+    const desk = n.kind === "frontdesk.helper" ? null : str(d.desk_id);
+    const question = str(d.question_id);
+    return desk ? `/front-desk?desk=${e(desk)}${question ? `&q=${e(question)}` : ""}` : "/front-desk";
+  }
+  if (n.kind === "coldread.reading" && str(d.submission_id)) return `/cold-read?abstract=${e(str(d.submission_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
