@@ -1,0 +1,14 @@
+# Added by ./dc when AGORA_INGRESS=tunnel: the server has no public address and a Cloudflare tunnel delivers every
+# request to Caddy over plain HTTP on 127.0.0.1:${AGORA_TUNNEL_PORT:-8480}. Caddy reads Caddyfile.small made by
+# make-caddyfile.py --tunnel (http only, no certificates, backends told the visitor used https).
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${AGORA_TUNNEL_PORT:-8480}:80"
+    # Containers reach the engines under their public names (x-agora-bridges in docker-compose.yml). Without public
+    # ports Caddy has no https listener, so drop its network aliases: those names then resolve in public DNS and go
+    # out through Cloudflare and back in through the tunnel, with Cloudflare's certificate.
+    networks:
+      edge:
+        ipv4_address: ${AGORA_CADDY_IP:-172.30.0.10}
+        aliases: !reset []
