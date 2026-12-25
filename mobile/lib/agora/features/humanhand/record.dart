@@ -126,7 +126,9 @@ class _MyPartState extends State<_MyPart> with Busy {
   }
 
   Future<void> _do(Future<void> Function() call) async {
-    if (await run(call)) await widget.reload();
+    if (!await run(call)) return;
+    if (mounted) setState(() => _disputing = false);
+    await widget.reload();
   }
 
   @override

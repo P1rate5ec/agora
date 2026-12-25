@@ -39,7 +39,7 @@ class HandoverScreen extends StatelessWidget {
           ]),
           _Start(groups: groups, ho: ho, reload: reload),
           Section(title: 'Groups and projects', children: [
-            way('archive', 'Filed handovers', 'What former members left behind', const HandoverDocumentsScreen()),
+            way('storehouse', 'Filed handovers', 'What former members left behind', const HandoverDocumentsScreen()),
             way('tool', 'Stalled projects', 'List work that needs someone to finish it', const HandoverProjectsScreen()),
             way('aid', 'Offers and open board', 'Work you could finish', const HandoverOffersScreen()),
           ]),

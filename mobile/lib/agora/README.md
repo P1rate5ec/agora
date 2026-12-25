@@ -180,6 +180,21 @@ from a version before the marker) the member is recorded as owner and nothing is
 unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
 same member came back; a different member is signed out at once and the pending replacement is dropped.
 
+## Phone screens for features that are still off (`features/<name>/`)
+
+Each shows only while the server lists its module in `GET /v1/features`; typed client in `client.dart`, shared layout
+and private text fields (no autocorrect, suggestions or keyboard learning) in `features/private/`. Tests:
+`test/agora/private/` (against saved answers of the real routers; accessibility in dark and light, twice text size at
+320 and 430 px).
+
+| Feature | On the phone | On the website only |
+|---|---|---|
+| Outside Ear | safety and crisis text first, ask with the identifying-detail check, status, adviser setup and offers, conversation for both sides, close, report, thank | - |
+| Anomaly Drawer | list, guided entry, edit, delete, matches, the two consent steps | entries whose words stay on the device (the phone can rename them and switch comparing) |
+| Handover | ask or start, interview with autosave, review, edit and file, filed documents, stalled projects, offers and open board | recording the finished hand-over of a project |
+| Human Hand Record | my records, start one, add what people did and how AI was used, confirm or dispute, seal, correct, share exports | file fingerprints as evidence, checking a record file |
+| Fine-tuning labs | labs, my projects, request, status, agree to a plan, accept or ask for changes, withdraw my data | plans, data, notes, training, hand-over recording, exam results; all staff work |
+
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
 Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.

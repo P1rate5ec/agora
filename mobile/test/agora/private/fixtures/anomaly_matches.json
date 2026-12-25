@@ -1,0 +1,19 @@
+[
+ {
+  "created_on": "2026-12-25",
+  "ends_on": "2027-02-23",
+  "match_id": "eaa7b83456e34a9aa29a703f7b90a72a",
+  "message": "Someone else has logged a similar anomaly.",
+  "my_consent": null,
+  "my_entry_id": "9529426ad7544b91bc04155d1506b343",
+  "my_entry_label": "Cold water puzzle",
+  "my_name_shared": false,
+  "same": [
+   "system",
+   "quantity",
+   "direction",
+   "method"
+  ],
+  "status": "pending"
+ }
+]

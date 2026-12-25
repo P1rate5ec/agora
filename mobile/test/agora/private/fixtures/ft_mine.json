@@ -1,0 +1,15 @@
+[
+ {
+  "as_group": true,
+  "as_staff": false,
+  "created_at": "2026-12-25T20:25:45.628811+00:00",
+  "goal": "Read our field notes and suggest a species name.",
+  "group_id": "b7da6a81cbff440fb8a9e803d1fb5eac",
+  "group_name": "BioLab",
+  "id": "f3fb824895034c73a65a3ab9d4669713",
+  "lab_id": "7c11888f5af344499e8c6c72e95322bd",
+  "lab_name": "Structural biology lab",
+  "status": "requested",
+  "updated_at": "2026-12-25T20:25:45.628813+00:00"
+ }
+]

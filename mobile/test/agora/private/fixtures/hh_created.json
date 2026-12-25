@@ -1,0 +1,27 @@
+{
+ "ai_involvement": [],
+ "blockers": [
+  "Add at least one human contribution."
+ ],
+ "can_edit": true,
+ "can_import_ai": true,
+ "created_by": "83f2d3c6d4404048b25c9b77b88e1515",
+ "created_by_name": "Ada Byron",
+ "group_id": "1586d74878b34b86bc57c7c899258f1a",
+ "group_name": "Soil lab",
+ "has_seal": false,
+ "human_contributions": [],
+ "id": "2835ee59096142b1bf38536feafa3578",
+ "is_creator": true,
+ "item": null,
+ "item_id": "",
+ "newer_id": null,
+ "previous_id": null,
+ "record_sha256": null,
+ "seal_id": null,
+ "sealed_at": null,
+ "statement": "This record collects what members declared about human and AI contributions, with references to timestamps and ledger entries. It is evidence only. It is not legal advice, not a patent, and not an official copyright registration. Inventorship and authorship are legal or editorial determinations made by a patent attorney, a court or a journal, not by Agora. It cannot override the rights of a university, employer or funder. It may be disclosed in legal proceedings.",
+ "status": "draft",
+ "title": "Soil paper",
+ "version": 1
+}
