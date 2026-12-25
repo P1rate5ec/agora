@@ -2,20 +2,20 @@
 import type { AccessKey, AgentGroups, AuditRow, Connection, ConsentRequest, GroupAgent, Handshake, OwnAgent, ScopeInfo, Setup,
   Usage } from "../byoagent";
 
-const scope = (s: string, text: string, on = true): ScopeInfo => ({ scope: s, text, default: on, sensitive: !on });
+const scope = (s: string, label: string, text: string, on = true): ScopeInfo => ({ scope: s, label, text, default: on, sensitive: !on });
 const GROUPS = [
   { group_id: "g_1", name: "Cryo lab", ai_policy: "post", allowed: ["read", "draft", "post"] },
   { group_id: "g_2", name: "Reading circle", ai_policy: "read", allowed: ["read", "draft"] },
   { group_id: "g_3", name: "Founders only", ai_policy: "humans_only", allowed: [] as string[] },
 ];
 const SCOPES: ScopeInfo[] = [
-  scope("people.search", "Search public profiles to find people for you"),
-  scope("groups.read", "Read your groups that allow AI to read"),
-  scope("profile.read", "Read the profile fields you chose to share with AI"),
-  scope("drafts.write", "Draft group posts for you to approve before they go out"),
-  scope("connect.draft", "Draft connect requests for you to approve (it can never send them)"),
-  scope("groups.post", "Post AI-labelled messages in groups that allow AI to post", false),
-  scope("connections.read", "See who you are connected with (pen names only)", false),
+  scope("people.search", "Find people", "Search public profiles to find people for you"),
+  scope("groups.read", "Read chosen groups", "Read new messages in the groups you pick, from members who agreed to AI"),
+  scope("profile.read", "Read your shared profile", "Read the profile fields you chose to share with AI"),
+  scope("drafts.write", "Draft posts and answers", "Write posts, questions and answers for you to approve before they go out"),
+  scope("connect.draft", "Draft connect requests", "Write connect requests for you to approve. It can never send them"),
+  scope("groups.post", "Post in chosen groups", "Post AI-labelled messages, without asking you each time, in groups you pick that allow it", false),
+  scope("connections.read", "See your connections", "See who you are connected with (pen names only)", false),
 ];
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();

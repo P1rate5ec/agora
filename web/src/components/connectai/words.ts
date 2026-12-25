@@ -3,7 +3,7 @@ import type { AuditRow, ScopeInfo } from "@/lib/api/byoagent";
 
 /** Permissions that are never ticked for the member: it speaks for them, reveals who they know, or reaches others' AI.
  * The server marks them too. */
-const SENSITIVE = new Set(["groups.post", "connections.read", "a2a.handshake"]);
+const SENSITIVE = new Set(["groups.post", "connections.read", "requests.read", "a2a.handshake"]);
 export const isSensitive = (s: ScopeInfo) => s.sensitive === true || SENSITIVE.has(s.scope);
 
 /** One line per thing that happened, in the server's plain words. Per-tool counting rows are not repeated. */

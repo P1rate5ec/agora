@@ -53,10 +53,13 @@ function GroupList({ agentId, agentName, fix, data, save }: {
     }).filter((g) => g.scopes.length > 0);
     setBusy(true);
     setMessage(null);
+    // The box follows the tap at once; a refusal puts the old state back.
+    save({ ...data, groups: data.groups.map((g) => ({ ...g, granted: list.find((x) => x.group_id === g.group_id)?.scopes ?? [] })) });
     try {
       save(await byoagent.setAgentGroups(agentId, list));
       setMessage({ error: false, text: `Saved for ${group.name}.` });
     } catch (e) {
+      save(data);
       setMessage({ error: true, text: e instanceof Error ? e.message : "Could not save. Try again." });
     } finally {
       setBusy(false);

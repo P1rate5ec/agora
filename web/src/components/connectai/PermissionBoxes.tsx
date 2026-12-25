@@ -16,7 +16,7 @@ export function PermissionBoxes({ legend, scopes, chosen, onChange }: {
             if (e.target.checked) next.add(s.scope); else next.delete(s.scope);
             onChange(next);
           }} />
-          <span>{isSensitive(s) && <span className="tag">Sensitive</span>} {s.text}{s.granted_before ? <span className="muted small"> (you allowed this before)</span> : null}</span>
+          <span>{isSensitive(s) && <span className="tag">Sensitive</span>} {s.label && <strong>{s.label}. </strong>}{s.text}{s.granted_before ? <span className="muted small"> (you allowed this before)</span> : null}</span>
         </label>
       ))}
     </fieldset>

@@ -96,7 +96,7 @@ describe("connected apps", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Permissions: Claude" }));
     const save = screen.getByRole("button", { name: "Save permissions" });
     expect(save).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: new RegExp(POST) }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Post in chosen groups/ }));
     await userEvent.click(save);
     await waitFor(() => expect(set).toHaveBeenCalledWith("gr_1", ["people.search", "groups.read", "drafts.write", "groups.post"]));
   });
@@ -116,6 +116,16 @@ describe("connected apps", () => {
       [{ group_id: "g_1", scopes: ["read"] }, { group_id: "g_2", scopes: ["draft"] }]));
     await userEvent.click(within(lab).getByRole("checkbox", { name: "Read" }));
     await waitFor(() => expect(set).toHaveBeenLastCalledWith("ag_1", [{ group_id: "g_2", scopes: ["draft"] }]));
+  });
+
+  it("puts the box back and says why when a group change is refused", async () => {
+    vi.spyOn(byoagent, "setAgentGroups").mockRejectedValue(new Error("You are not in one of these groups any more"));
+    render(<ConnectAiPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Groups it can use: Claude" }));
+    const box = within(await screen.findByRole("group", { name: "Cryo lab" })).getByRole("checkbox", { name: "Read" });
+    await userEvent.click(box);
+    expect(await screen.findByText("You are not in one of these groups any more")).toBeInTheDocument();
+    expect(box).not.toBeChecked();
   });
 
   it("shows activity in plain words", async () => {
@@ -172,7 +182,7 @@ describe("access keys", () => {
     expect(create).toBeDisabled();
     await userEvent.type(screen.getByLabelText("Name for this AI"), "My script");
     for (const box of screen.getAllByRole("checkbox")) expect(box).not.toBeChecked();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Search public profiles to find people for you" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Search public profiles/ }));
     await userEvent.click(create);
     expect(await screen.findByDisplayValue("agt_mock_example_key_shown_once")).toBeInTheDocument();
     await click("I have saved it");

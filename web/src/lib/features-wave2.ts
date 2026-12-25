@@ -337,8 +337,8 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Signing keys", list: "/passport/keys", single: true }],
   },
   {
-    slug: "own-agent", label: "Bring your own agent", group: "AI", module: "byoagent",
-    description: "Connect an outside agent (MCP) with scoped, expiring tokens; it is labelled AI everywhere.",
+    slug: "own-agent", label: "AI access keys", group: "AI", module: "byoagent",
+    description: "Access keys for AI tools that cannot sign in. Each is limited, expires and is labelled AI everywhere.",
     sections: [
       { title: "My agents", list: "/byoagent/agents", titleKeys: ["name"], metaKeys: ["status"],
         create: { label: "Register an agent", path: "/byoagent/agents", fields: [{ name: "name", label: "Name", required: true }, { name: "description", label: "Description" }] } },

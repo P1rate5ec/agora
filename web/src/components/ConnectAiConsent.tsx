@@ -84,10 +84,11 @@ export function Consent({ req, go = (url: string) => window.location.assign(url)
 /** The plan's connection limit is reached: let the member disconnect one here, then choose Allow again. */
 function MakeRoom() {
   const conns = useApi(() => byoagent.connections());
+  const setup = useApi(() => byoagent.setup());
   return (
     <section className="stack" aria-label="Your connected apps">
       <p className="small">Disconnect one of these, then choose Allow again.</p>
-      <Async state={conns}>{(list) => <ConnectedApps items={list} scopes={[]} onChange={conns.reload} />}</Async>
+      <Async state={conns}>{(list) => <ConnectedApps items={list} scopes={setup.data?.scopes ?? []} onChange={conns.reload} />}</Async>
     </section>
   );
 }
