@@ -3,6 +3,7 @@ import { useState } from "react";
 import { requests } from "@/lib/api";
 import type { Interview } from "@/lib/api/requests";
 import { dmUrl } from "@/lib/chatLinks";
+import { ChatLink } from "@/components/chat/ChatLink";
 import { Glyph } from "@/components/Glyph";
 
 /** The Agora call page (/meet/<kind>/<ref>) opens in this tab: the session lives in sessionStorage, which a
@@ -31,7 +32,7 @@ export function InterviewBox({ iv }: { iv: Interview }) {
     <div className="rq-call">
       <strong className="dc-eyebrow"><Glyph k="talk" size="sm" />{iv.jitsi_url ? "Intro call" : "Intro chat"}</strong>
       <div className="rq-call-links">
-        {iv.conversation_id && <a href={dmUrl(iv.conversation_id)} target="_blank" rel="noreferrer">Open the intro chat</a>}
+        {iv.conversation_id && <ChatLink url={dmUrl(iv.conversation_id)} newTab={null}>Open the intro chat</ChatLink>}
         {iv.jitsi_url && <a href={iv.jitsi_url} {...callTarget(iv.jitsi_url)}>Join the video call</a>}
       </div>
       <div className="rq-rate">

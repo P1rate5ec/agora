@@ -77,6 +77,9 @@ def provisioning(p: Principal = MEMBER, db: Session = DB) -> dict[str, Any]:
     states = status.channel_states(db, user, [g.zulip_channel_id for g in groups if g.zulip_channel_id]) if user else {}
     label = {"ready": "member"}
     return {"account": status.account_status(db, p.user_id),
+            # The member's own chat id: the web app shows an open conversation only when the browser's chat session is
+            # this account (a shared browser can still be signed in to chat as the previous member).
+            "chat_user_id": str(user.zulip_user_id) if user and user.zulip_user_id else None,
             "groups": [{"group_id": g.id, "title": g.name,
                         "membership": label.get(s, s) if (s := states.get(g.zulip_channel_id or "")) else "unavailable"}
                        for g in groups]}

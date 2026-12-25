@@ -139,6 +139,16 @@ Check: `curl -si https://<web address>/.well-known/assetlinks.json` and `.../.we
 installed or updated, Apple through its own cache, so allow a day after a change. The code of an invite stays in the part
 after `#`, which is never sent to a server.
 
+## Chats inside Agora
+
+`AGORA_CHAT_EMBED=1` in `.env` opens conversations inside the web app; `0` opens them in their own tab. Two services read
+it, so recreate both: `docker compose up -d --force-recreate web engine-edge`. Going back is the same step with `0`.
+
+Check: `curl -sI https://<chat address>/login/` shows `content-security-policy: frame-ancestors https://<web address>` and no
+`x-frame-options` when on; `x-frame-options: DENY` when off. Then open a chat as a member, on a computer and on a phone.
+The web, chat and sign-in addresses must share one domain (`app.`, `chat.`, `id.`): browsers do not send the chat session to
+a frame on another site. After an engine upgrade, check the list in `infra/engine-brand/README.md` "Chats inside Agora".
+
 ## Sign-in limits per address
 `id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong
 passwords; the edge limits how much one address (IPv6: one /64) can send, over all accounts. Budgets and the reasoning

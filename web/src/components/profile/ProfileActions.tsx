@@ -9,6 +9,7 @@ import { ConnectSheet } from "../ConnectSheet";
 import { BottomSheet, IconButton, MoreIcon, toast } from "../kit";
 import { BlockReport } from "../BlockReport";
 import { Glyph } from "../Glyph";
+import { ChatLink } from "../chat/ChatLink";
 import { FollowButton } from "./FollowButton";
 
 /** Someone else's profile: a "Connected" status chip (M20), then Message or Connect as the wide primary button,
@@ -53,7 +54,7 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
       <div className="pv-btns">
         {conn ? (
           conn.conversation_id
-            ? <a className="btn btn-primary pv-main" href={dmUrl(conn.conversation_id)} target="_blank" rel="noreferrer">Message</a>
+            ? <ChatLink className="btn btn-primary pv-main" url={dmUrl(conn.conversation_id)} newTab={null}>Message</ChatLink>
             : null
         ) : (
           <button type="button" className="btn btn-primary pv-main" disabled={pending || busy} aria-haspopup="dialog" onClick={() => setComposing(true)}>
