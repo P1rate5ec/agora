@@ -28,17 +28,10 @@ def _reconcile_checkouts(db: Session, now: datetime | None = None) -> dict:
     return reconcile_pending(db, now)
 
 
-def _check_ledger(db: Session) -> dict:
-    from .integrity import run
-
-    return run(db)
-
-
 # Worker: retry pending provider webhooks (audit C5; dead-lettered after the retry window), and ask the provider
-# about checkouts whose webhook never arrived. The ledger check is read-only and logs an error when anything is off.
+# about checkouts whose webhook never arrived.
 PERIODIC_JOBS = [("payments.process_webhook_inbox", _process_webhook_inbox, 60),
-                 ("payments.reconcile_checkouts", _reconcile_checkouts, 600),
-                 ("payments.check_ledger", _check_ledger, 86_400)]
+                 ("payments.reconcile_checkouts", _reconcile_checkouts, 600)]
 
 
 def get_or_create_wallet(db: Session, owner_kind: str, owner_id: str, currency: str = "USD") -> dict:

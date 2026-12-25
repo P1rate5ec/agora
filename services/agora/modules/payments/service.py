@@ -93,6 +93,7 @@ def run_daily(db: Session, now: datetime | None = None) -> dict:
     """Check every wallet with a threshold, open this month's contribution requests and send reminders."""
     from agora.jobs import each_item
 
+    from . import integrity
     from .splits import open_period_for_all, send_reminders
 
     now = now or utcnow()
@@ -105,4 +106,7 @@ def run_daily(db: Session, now: datetime | None = None) -> dict:
             states[s] = states.get(s, 0) + 1
     opened = open_period_for_all(db, now.strftime("%Y-%m"))
     reminded = send_reminders(db, now.strftime("%Y-%m"), now)
-    return {"wallets": states, "contributions_opened": opened, "reminders_sent": reminded}
+    ledger_ok = None
+    with each_item(db, "payments ledger check"):  # read-only; logs an error when anything is off
+        ledger_ok = integrity.run(db)["ok"]
+    return {"wallets": states, "contributions_opened": opened, "reminders_sent": reminded, "ledger_ok": ledger_ok}

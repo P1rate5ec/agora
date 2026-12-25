@@ -171,7 +171,7 @@ shares always sum to the exact monthly amount; ties go to the lower user id. AI 
 
 ## Jobs
 Every minute `payments.process_webhook_inbox`; every 10 minutes `payments.reconcile_checkouts`; daily
-`payments.check_ledger` (logs an error with ids and counts only) and `service.run_daily` (low balances, monthly shares, reminders).
+`service.run_daily` (low balances, monthly shares, reminders, then the ledger check, which logs an error with ids and counts only).
 
 ## Kill switch and limits
 While payments are paused no checkout, top-up or spend starts; reading works and verified webhooks are still applied. A top-up
