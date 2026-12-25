@@ -333,7 +333,7 @@ await step("exam: own server: download, the real runner, upload, marks by people
   await card(ben.page, "good-local").getByText(/confirmed by/i).waitFor();
 });
 
-await step("exam: an outsider and a former member see nothing", async () => {
+await step("exam: an outsider sees nothing", async () => {
   const out = await person("out");
   await expecting(out, ["403 /houseexam/", "404 /houseexam/"], async () => {
     await out.page.goto(exam);
@@ -404,7 +404,7 @@ await step("verdict: a practitioner adds questions and an attention check", asyn
   await shot(author, "verdict-questions");
 });
 
-await step("verdict staff: models are added, terms corrected, answers collected by the worker", async () => {
+await step("verdict staff: models are added, answers collected by the worker", async () => {
   const staff = await person("staff", "admin");
   const { page } = staff;
   await page.goto(`${WEB}/feature-queues?tab=fieldverdict`);
