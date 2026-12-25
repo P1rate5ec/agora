@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import replicate, service
+from . import followup, replicate
 from .models import (
     MPPing,
     MPRequest,
@@ -25,7 +25,16 @@ def badges_for(db: Session, subject_kind: str, subject_id: str) -> list[str]:
 
 def widen_due(db: Session, now: datetime | None = None) -> int:
     """For a scheduler: ping the next batch for unanswered requests. Returns number of requests widened."""
-    return service.widen_due(db, now)
+    return followup.widen_due(db, now)
+
+
+def follow_up(db: Session, now: datetime | None = None) -> dict[str, int]:
+    """Daily job: ask authors once after a week whether it worked out; close requests left open for 60 days."""
+    return followup.follow_up(db, now)
+
+
+# `missingpiece.widen_due` (hourly) is registered in agora/jobs.py.
+PERIODIC_JOBS = [("missingpiece.follow_up", follow_up, 86_400)]
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -36,9 +45,12 @@ def export_user_data(db: Session, user_id: str) -> dict:
     return {
         "requests": rows(MPRequest, MPRequest.author_id),
         "pings_received": rows(MPPing, MPPing.user_id),
+        "suggestions_made": [{"request_id": p.request_id, "created_at": p.created_at} for p in db.scalars(
+            select(MPPing).where(MPPing.referred_by == user_id))],
         "settings": rows(MPSettings, MPSettings.user_id),
         "opportunities": rows(Opportunity, Opportunity.poster_id),
         "team_invites": rows(TeamInvite, TeamInvite.user_id),
+        "team_invites_sent": rows(TeamInvite, TeamInvite.inviter_id),
         "replication_challenges": rows(ReplicationChallenge, ReplicationChallenge.owner_id),
         "replication_results": rows(ReplicationResult, ReplicationResult.user_id),
     }
@@ -50,8 +62,10 @@ def delete_user_data(db: Session, user_id: str) -> None:
         db.execute(delete(MPPing).where(MPPing.request_id.in_(req_ids)))
         db.execute(delete(MPRequest).where(MPRequest.id.in_(req_ids)))
     db.execute(delete(MPPing).where(MPPing.user_id == user_id))
+    db.execute(update(MPPing).where(MPPing.referred_by == user_id).values(referred_by=None))
+    db.execute(update(MPRequest).where(MPRequest.helper_id == user_id).values(helper_id=None))
     db.execute(delete(MPSettings).where(MPSettings.user_id == user_id))
-    db.execute(delete(TeamInvite).where(TeamInvite.user_id == user_id))
+    db.execute(delete(TeamInvite).where((TeamInvite.user_id == user_id) | (TeamInvite.inviter_id == user_id)))
     db.execute(delete(ReplicationResult).where(ReplicationResult.user_id == user_id))
     db.execute(delete(Opportunity).where(Opportunity.poster_id == user_id))
     for c in db.execute(select(ReplicationChallenge).where(ReplicationChallenge.owner_id == user_id)).scalars().all():
