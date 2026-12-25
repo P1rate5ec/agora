@@ -23,6 +23,8 @@ export interface RecoveryContacts {
   matches_backup: boolean;
   updated_at: string | null;
   contacts: { contact_id: string; display_name: string; can_help?: boolean; key_changed?: boolean }[];
+  /** Signed in recently enough to choose or remove them. */
+  can_change?: boolean;
 }
 export interface HeldShare { owner_id: string; display_name: string; threshold: number; since: string }
 export interface RecoveryRequest {

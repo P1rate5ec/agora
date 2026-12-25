@@ -35,8 +35,9 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
     vaultBackup.getBackup()
       .then((b) => { if (live) setBackup(b); })
       .catch((e: unknown) => { if (live) { if (isNotFound(e)) setBackup(null); else setLoadErr(true); } });
-    Promise.all([vaultBackup.myRequest(), loadTempIdentity(userId)])
-      .then(([r, t]) => { if (live) setForeignRequest(r?.status === "open" && r.temp_public_key !== t?.publicKeyB64); })
+    vaultBackup.myRequest()
+      .then(async (r) => r?.status === "open" && !(await loadTempIdentity(userId, r.temp_public_key)))
+      .then((foreign) => { if (live) setForeignRequest(foreign); })
       .catch(() => undefined);
     return () => { live = false; };
   }, [userId]);

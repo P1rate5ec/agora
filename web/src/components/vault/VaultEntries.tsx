@@ -12,6 +12,7 @@ import { EarlierKey } from "./EarlierKey";
 import { EntryHistory } from "./EntryHistory";
 import { EntryProof, isStamped, ProofCheck } from "./EntryProof";
 import { KIND_LABELS, NewEntry } from "./NewEntry";
+import { isNotFound } from "./recoveryShared";
 import { ShareForm } from "./ShareForm";
 
 /** An entry with what this browser could read of it. `key` null: locked with another key, or damaged. */
@@ -65,7 +66,8 @@ export function VaultEntries({ identity }: { identity: Identity }) {
     }
   });
   const remove = (r: Row) => act(async () => {
-    await vault.remove(r.id);
+    // "Not found": an earlier try did it, and only the answer got lost.
+    try { await vault.remove(r.id); } catch (e) { if (!isNotFound(e)) { list.reload(); throw e; } }
     if (opened?.id === r.id) setOpened(null);
     setPanel(null);
     list.reload();
@@ -81,11 +83,16 @@ export function VaultEntries({ identity }: { identity: Identity }) {
   };
   async function moveToCurrentKey(old: Identity): Promise<number> {
     let n = 0;
-    for (const r of locked) {
-      const key = await unwrapKey(r.owner_wrapped_key!, old).catch(() => null);
-      if (!key) continue;
-      await vault.rewrap(r.id, await wrapKey(key, identity.publicKeyB64));
-      n += 1;
+    try {
+      for (const r of locked) {
+        const key = await unwrapKey(r.owner_wrapped_key!, old).catch(() => null);
+        if (!key) continue;
+        await vault.rewrap(r.id, await wrapKey(key, identity.publicKeyB64));
+        n += 1;
+      }
+    } catch (e) {
+      list.reload(); // some may have moved, this one too
+      throw e;
     }
     if (n) {
       setNote(n === 1 ? "Done. That entry opens with your current key now." : `Done. ${n} entries open with your current key now.`);

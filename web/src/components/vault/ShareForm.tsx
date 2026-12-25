@@ -1,15 +1,16 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { requests, vault } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
-import { wrapKey } from "@/lib/vault/crypto";
+import { wrapKey, type Envelope } from "@/lib/vault/crypto";
 import { markCode } from "@/lib/vault/entries";
 import { StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { ErrorState, Select } from "@/components/kit";
 import { KeyCheck, type KeyState } from "./KeyCheck";
+import { outcomeUnknown } from "./recoveryShared";
 
 export const EXPIRY_OPTIONS = [{ value: "24", label: "24 hours" }, { value: "72", label: "3 days" }, { value: "168", label: "7 days" }, { value: "720", label: "30 days" }];
 const STATES: Record<string, string> = { active: "Can open it", expired: "Ended", revoked: "Stopped", unavailable: "Not available to them" };
@@ -29,6 +30,8 @@ export function ShareForm({ entryId, entryKey, myPublicKey, savesCopy, onChanged
   const [picked, setPicked] = useState("");
   const [keyState, setKeyState] = useState<KeyState | null>(null);
   const [ack, setAck] = useState(false);
+  /** Locked once and sent again unchanged after a lost answer: Agora then knows it for the same share. */
+  const sent = useRef<{ what: string; key: Envelope } | null>(null);
   const recipient = picked || conns.data?.[0]?.user_id || "";
   const name = conns.data?.find((c) => c.user_id === recipient)?.display_name ?? "this connection";
   const hasIt = shares.data?.find((s) => s.recipient_id === recipient && s.state === "active");
@@ -42,13 +45,20 @@ export function ShareForm({ entryId, entryKey, myPublicKey, savesCopy, onChanged
     setMsg(null);
     try {
       // locked to exactly the key whose safety number is shown above; the server refuses if it changed meanwhile
-      const s = await vault.share(entryId, recipient, await wrapKey(entryKey, keyState.publicKey), hours,
+      const what = [recipient, keyState.publicKey, hours].join("|");
+      if (sent.current?.what !== what) sent.current = { what, key: await wrapKey(entryKey, keyState.publicKey) };
+      const s = await vault.share(entryId, recipient, sent.current.key, hours,
         { recipient_fingerprint: keyState.fingerprint, acknowledge_key_change: keyState.needsAck && ack });
+      sent.current = null;
       setMsg(`${name} can open it until ${formatAbsolute(s.expires_at)}. They were told that something was shared, not what.`);
       shares.reload();
       onChanged();
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not share");
+      if (outcomeUnknown(x)) {
+        setErr(`Agora did not answer, so ${name} may have it already. Look at the list below, or share again: that does it only once.`);
+        shares.reload();
+        onChanged();
+      } else setErr(x instanceof Error ? x.message : "Could not share");
     } finally {
       setBusy(false);
     }
