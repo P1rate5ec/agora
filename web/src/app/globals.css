@@ -675,3 +675,14 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .so-steps li[data-status="done"] { color: var(--text); border-color: var(--line-2); }
 .so-steps li[data-status="now"] { color: var(--primary); border-color: var(--primary); font-weight: 600; }
 .df-name { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+/* Race Radar and Near-Miss (scoped: nmr) */
+.nmr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.nmr-list > .card + .card { margin-top: 0; }
+.nmr-title { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.nmr-quote { margin: 0; padding: var(--space-2) var(--space-3); border-left: 2px solid var(--line-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nmr-rules { margin: 0; padding-left: 18px; }
+.nmr li, .nmr p { overflow-wrap: anywhere; }
+.nmr .inline-ask input { min-width: 0; flex: 1 1 180px; }
+.nmr fieldset { border: 0; padding: 0; margin: 0; }
+.nmr fieldset > legend { margin-bottom: var(--space-2); padding: 0; }
+.nmr summary { cursor: pointer; min-height: var(--touch-min); display: flex; align-items: center; }

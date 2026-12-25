@@ -1,7 +1,7 @@
 """secondopinion: weekly cap for experts. datafinder: per-card detail sharing and quiet requests.
 
 Revision ID: c5a9e2d7f104
-Revises: b8c1e5f7a2d4
+Revises: c3f7a1d9e5b2
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c5a9e2d7f104"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3f7a1d9e5b2"
 branch_labels = None
 depends_on = None
 

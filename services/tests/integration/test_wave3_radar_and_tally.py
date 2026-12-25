@@ -4,11 +4,16 @@ Real modules through the HTTP API; nothing but the standard fakes."""
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
+from agora.core.ids import utcnow
+from agora.modules.raceradar import api as raceradar
 from tests.conftest import auth
 
 DRAFT = ("Sparse mixture of experts routing improves protein structure prediction with equivariant transformers "
-         "trained on cryo electron microscopy density maps and evolutionary covariance features")
+         "trained on cryo electron microscopy density maps and evolutionary covariance features from multiple sequence "
+         "alignments. Each expert specialises in one fold family, and ablations show that routing by secondary "
+         "structure lowers inference cost while keeping accuracy on membrane proteins and long multimeric chains.")
 QUESTION = "Has anyone tried sparse mixture of experts routing for protein structure prediction with transformers?"
 TOPICS = ["protein structure prediction", "mixture of experts routing", "equivariant transformers"]
 
@@ -31,7 +36,7 @@ def _register(client, admin, gid: str, text: str, blind: bool):
                        json={**rc.fingerprint(text), "categories": ["cs.LG"], "label": "draft", "blind": blind})
 
 
-def test_radar_overlap_reveal_then_anonymous_tally(client, make_user):
+def test_radar_overlap_reveal_then_anonymous_tally(client, db, make_user):
     (a, ga), (b, gb), (c, gc), (d, gd) = (_group(client, make_user, n) for n in ("Alpha", "Beta", "Gamma", "Delta"))
     staff, bot = make_user("Staff"), make_user("AI", is_agent=True)
 
@@ -45,6 +50,9 @@ def test_radar_overlap_reveal_then_anonymous_tally(client, make_user):
     assert client.get(f"/v1/raceradar/groups/{ga}/overlaps", headers=auth(a)).json() == []  # nothing at submit time
     assert client.post("/v1/raceradar/admin/run-daily", headers=auth(a)).status_code == 403
     assert client.post("/v1/raceradar/admin/run-daily", headers=auth(staff, "admin")).status_code == 200
+    assert client.get(f"/v1/raceradar/groups/{ga}/overlaps", headers=auth(a)).json() == []  # drafts are still too new
+    raceradar.run_overlap_check(db, utcnow() + timedelta(days=3))
+    db.commit()
 
     ova = client.get(f"/v1/raceradar/groups/{ga}/overlaps", headers=auth(a)).json()
     ovb = client.get(f"/v1/raceradar/groups/{gb}/overlaps", headers=auth(b)).json()

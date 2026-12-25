@@ -2,7 +2,7 @@
 Expand-only: every new column is nullable or has a default the old code can live with.
 
 Revision ID: c3a7f1d5e9b2
-Revises: b8c1e5f7a2d4
+Revises: c7d2f4a9e1b6
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c3a7f1d5e9b2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c7d2f4a9e1b6"
 branch_labels = None
 depends_on = None
 

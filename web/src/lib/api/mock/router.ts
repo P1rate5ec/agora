@@ -25,6 +25,8 @@ import { labrefsMock, resetLabrefs } from "./labrefs";
 import { grantshelfMock, resetGrantshelf } from "./grantshelf";
 import { resetSecondOpinion, secondOpinionMock } from "./secondopinion";
 import { datafinderMock, resetDatafinder } from "./datafinder";
+import { raceradarMock, resetRaceradar } from "./raceradar";
+import { nearmissMock, resetNearmiss } from "./nearmiss";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
@@ -80,11 +82,12 @@ export function resetMock(): void {
   resetFeedlink();
   resetBusiness();
   resetSurveys(); resetMissingpiece(); resetPilotmatch();
-  resetSurveys(); resetPaperrooms(); resetLabrefs();
-  resetSurveys();
+  resetPaperrooms(); resetLabrefs();
   resetGrantshelf();
   resetSecondOpinion();
   resetDatafinder();
+  resetRaceradar();
+  resetNearmiss();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -440,7 +443,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

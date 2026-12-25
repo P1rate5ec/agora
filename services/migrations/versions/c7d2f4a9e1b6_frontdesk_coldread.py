@@ -2,7 +2,7 @@
 stored visitor-address hashes cleared (no longer written). coldread: named-thanks consent, pairs kept apart.
 
 Revision ID: c7d2f4a9e1b6
-Revises: b8c1e5f7a2d4
+Revises: c1a7e9d3b5f8
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c7d2f4a9e1b6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c1a7e9d3b5f8"
 branch_labels = None
 depends_on = None
 

@@ -234,7 +234,7 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", needsGroup: true,
+    slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", custom: true, needsGroup: true,
     description: "Find out, privately, whether someone is working on the same thing (fingerprints, not text).",
     sections: [
       { title: "Alerts", list: "/raceradar/groups/{group_id}/alerts", titleKeys: ["label"], metaKeys: ["created_at"] },
@@ -363,7 +363,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "My co-ops", list: "/coopmodel/coops/mine", titleKeys: ["name"], metaKeys: ["status", "base_model"] }],
   },
   {
-    slug: "near-miss", label: "Near-Miss Exchange", group: "AI", module: "nearmiss",
+    slug: "near-miss", label: "Near-Miss Exchange", group: "AI", module: "nearmiss", custom: true,
     description: "Share AI near-misses within trusted circles and turn them into tests.",
     needsGroup: true,
     sections: [

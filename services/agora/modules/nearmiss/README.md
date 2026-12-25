@@ -1,22 +1,48 @@
-# nearmiss
+# nearmiss: Near-Miss Exchange
 
-Teams privately share agent failures as tests others can run. Source hidden; results are pass/fail counts only.
+Teams share AI-agent failures as tests that other teams can run. Web screen: `/near-miss`.
 
-- Filing (`POST /reports`, human, group member): what the agent was asked, what it did wrong, why it mattered, severity (low|medium|high|critical),
-  environment/tool, a **required redaction checklist** (`GET /config` lists the keys; all must be `true`), and a test: scenario `prompt`
-  (defaults to the scrubbed "asked") plus a property that must hold (`must_contain`, `must_not_contain`, `regex_absent`, `description`).
-  Every text field is auto-scrubbed (`scrub.py`: emails, URLs, API-key-like strings, IPs, phones, home paths); only scrubbed text is stored and
-  the response shows the redaction counts. Use fake values in scenarios: real secrets are scrubbed and the test may stop meaning anything.
-- Common test schema `agora.nearmiss.test/v1`: `{schema, prompt, property, severity, environment}`.
-- Audience at filing: `{"kind":"group","group_id"}`, `{"kind":"circle","circle_id"}` (a named circle your group owns, `POST /circles`), or `{"kind":"all_verified"}`
-  (groups with a member who has works or verified badges; any open group if those modules are missing or `AGORA_NEARMISS_REQUIRE_VERIFIED` is not 1).
-- Anonymity: a pool (audience key) releases its tests only when at least K distinct teams contributed to it (`AGORA_NEARMISS_MIN_TEAMS`, default 3). Browse output never carries source ids.
-- Give-to-get: a team must have contributed at least `AGORA_NEARMISS_MIN_CONTRIBUTIONS` (default 1; 0 turns it off) near-misses to browse or report results.
-- Running: `api.run_test(db, user_id, group_id, test_id, runner)` with any runner exposing `answer(question) -> str` (houseexam `ModelRunner` is compatible; `FakeRunner` provided),
-  or report `POST /tests/{id}/results {group_id, passed}` after running locally. Only the pass/fail per team per test is stored.
-- Contributors see `other_teams_ran` and `other_teams_also_fail` in `GET /reports/mine`; hidden (null) until at least K other teams have run it.
+## What is shared, and only after the member has seen it
+Others get the **test** only: the question to ask an agent, the pass rules (must say / must never say / pattern that
+must not appear), a short "what a good agent does", severity and tool. The title and the account of what happened stay
+in the team. `POST /preview` returns exactly what would be stored and shared; `POST /reports` needs that preview's
+`digest`, so nothing is stored that was not shown. Raw text is never stored.
 
-Routes (`/v1/nearmiss`): `GET /config`, `POST|GET /circles`, `POST /reports`, `GET /reports/mine?group_id`, `DELETE /reports/{id}`, `GET /pools?group_id`,
-`GET /tests?group_id`, `GET /tests/{id}?group_id`, `POST /tests/{id}/results`.
-`api.py`: `run_test`, `evaluate`, `FakeRunner`, `export_user_data`, `delete_user_data`. Consumes `user.deleted`. Publishes no events.
-Stubbed: no curated public-incident seed set; the scrub is pattern-based and cannot catch names or free-text secrets.
+`scrub.py` removes emails (also written out), links, hosts, IPs, keys and passwords, ids, paths, phone and long
+numbers, handles, titled names, the team's and its members' names, the names of the groups shared with, and words the
+member asks to hide. It is pattern based: it cannot know every name or secret, and writing style can identify a team.
+The screen says so and lists capitalised words to check.
+
+## Source anonymity
+A pool (one group, one circle, or all verified teams) opens only with K teams and K different people (default 3). A
+test appears after a delay (24 h), in batches (a lone later one waits up to 7 days), with no time, source or filing
+order; each reader gets their own order. Counts of contributing teams stop at K. A filer sees how other teams did only
+in whole batches of K answers. Blocks do not filter tests (what disappears would name the author). With K=3 a reader
+knows a test came from one of at least two other teams: small circles give limited cover.
+
+## Who
+- Sharing: group admins, or every member if an admin turns that on. Humans only.
+- Circles: a group's admin makes one and invites groups; each invited group's own admin accepts or declines, or joins
+  with the circle's code. Leaving or being removed deletes what that group shared there.
+- "All verified teams": filing and reading need a member with checked papers or badges (claimed, unverified works do
+  not count). `AGORA_NEARMISS_REQUIRE_VERIFIED=0` lets any open group in.
+- Give to get: a team must have shared `AGORA_NEARMISS_MIN_CONTRIBUTIONS` (1) before it sees tests.
+- Withdraw: the filer or a group admin; the report and results about it are deleted, and a pool that drops under K
+  closes again.
+
+Env: `AGORA_NEARMISS_MIN_TEAMS`, `AGORA_NEARMISS_MIN_CONTRIBUTIONS`, `AGORA_NEARMISS_RELEASE_DELAY_HOURS`,
+`AGORA_NEARMISS_REQUIRE_VERIFIED`.
+
+## Routes (`/v1/nearmiss`; 404 for anyone outside the group)
+`GET /config` · `GET|PUT /settings` · `GET|POST /circles` · `POST /circles/join` · `POST /circles/{id}/invites|respond|
+leave|code` · `DELETE /circles/{id}` · `DELETE /circles/{id}/groups/{gid}` · `POST /preview` · `POST /reports` ·
+`GET /reports/mine` · `DELETE /reports/{id}` · `GET /pools` · `GET /tests` · `GET /tests/{id}` ·
+`POST /tests/{id}/results` · `POST /tests/{id}/report` · staff: `GET /admin/stats`, `GET /admin/tests/{id}`,
+`POST /admin/tests/{id}/remove`.
+
+## api.py, jobs, events
+`run_test`, `evaluate`, `FakeRunner`, `release_due`, `export_user_data`, `delete_user_data`, `stats`.
+Job `nearmiss.release_due` (hourly, PERIODIC_JOBS). Consumes `user.deleted`, `group.member_left`. Publishes
+notifications only (`nearmiss.invite|joined|released`).
+
+Not built: a curated set of public incidents to seed the pools.

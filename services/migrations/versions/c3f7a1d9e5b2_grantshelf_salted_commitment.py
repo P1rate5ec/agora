@@ -2,7 +2,7 @@
 private thank-you note. Expand-only: every column is nullable or has a server default.
 
 Revision ID: c3f7a1d9e5b2
-Revises: b8c1e5f7a2d4
+Revises: c3a7f1d5e9b2
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from alembic import op
 import agora.core.db
 
 revision = "c3f7a1d9e5b2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3a7f1d5e9b2"
 branch_labels = None
 depends_on = None
 
