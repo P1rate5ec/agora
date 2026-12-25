@@ -5,6 +5,7 @@
 .an-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .an-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .an-row-side { display: flex; gap: var(--space-2); align-items: center; flex: none; }
+.an-row-side > span:not(.tag) + span:not(.tag)::before { content: "\00b7"; margin-right: var(--space-2); }
 .an-lists { gap: var(--space-5); }
 .an-h { font-size: 16px; margin-bottom: var(--space-2); }
 .an-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -12,7 +13,7 @@
 .an-same li { padding: 2px 0; }
 .an-form .card + .card { margin-top: 0; }
 .an-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
-.an-choices .check { min-height: 44px; align-items: center; cursor: pointer; }
+.an-choices .check { min-height: 44px; padding: 4px 0; align-items: center; cursor: pointer; }
 .an-choices .check input { margin-top: 0; }
 @media (max-width: 680px) {
   .an-row { align-items: flex-start; flex-direction: column; gap: var(--space-2); }
