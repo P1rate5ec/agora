@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import arbiter, payout, service
-from .base import milestones, record, role_of, tell
+from .base import already_done, milestones, record, role_of, tell
 from .models import EscrowDeal, EscrowDispute, EscrowDisputeNote, EscrowEvent
 
 GONE = "[deleted]"
@@ -25,6 +25,8 @@ def leave(db: Session, user_id: str) -> None:
         if party and deal.state in ("draft", "proposed", "accepted"):
             service._cancel(db, deal, None, "one side left Agora")
         elif party:
+            if already_done(db, deal.id, f"party_left:{user_id}"[:128]):
+                continue  # the event was delivered twice
             record(db, deal, None, "party_left", None, idem_key=f"party_left:{user_id}"[:128],
                    role="seller" if user_id == deal.seller_id else "buyer")
             tell(db, deal, ("buyer", "seller"), "escrow_party_left",

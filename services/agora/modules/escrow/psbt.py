@@ -105,7 +105,8 @@ class MultisigPsbtCoordinator:
               witness_script: str | None = None, address: str | None = None,
               addresses: dict[str, str | None] | None = None, reserved: set[tuple[str, int]] | None = None,
               **_: Any) -> str:
-        """`reserved`: coins other pending spends of this deal already use (kept in the database by spends.py)."""
+        """`reserved`: coins other pending spends of this deal already use, as the database knows them (spends.py).
+        Only without it does this process's memory count: a spend looked at earlier may have been replaced since."""
         _, psbt_m, script_m, tx_m = _embit()
         keys = {r: k for r, k in (keys or {}).items() if k}
         if len(keys) != 3 or not witness_script or not address:
@@ -120,7 +121,7 @@ class MultisigPsbtCoordinator:
             if not dest:
                 raise SpendError(f"no payout address registered for {role}")
             spks[role] = address_script(dest, self.network)
-        reserved = self._reserved() | (reserved or set())
+        reserved = self._reserved() if reserved is None else reserved
         utxos = [u for u in self.watcher.utxos(address, self.min_conf) if (u["txid"], u["vout"]) not in reserved]
         total_in = sum(u["amount_sat"] for u in utxos)
         need = sum(wanted.values())
