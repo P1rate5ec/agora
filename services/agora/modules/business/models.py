@@ -32,6 +32,9 @@ class BusinessOrg(Base, IdMixin, TimestampMixin):
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | suspended
     created_by: Mapped[str] = mapped_column(String(64), index=True)
+    # A paid plan runs until this time (set by staff with the billing cycle); None = no end (free plans).
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    plan_cycle: Mapped[str] = mapped_column(String(16), default="", server_default="")
 
 
 class BusinessSeat(Base, IdMixin, TimestampMixin):
@@ -41,6 +44,8 @@ class BusinessSeat(Base, IdMixin, TimestampMixin):
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     role: Mapped[str] = mapped_column(String(16), default="member")  # owner | admin | member
     accepted: Mapped[bool] = mapped_column(Boolean, default=False)  # the invited person said yes
+    # An unused invite link: user_id is "" and only the hash of the one-time code is kept.
+    code_hash: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)
 
 
 class BusinessBrief(Base, IdMixin, TimestampMixin):
@@ -67,6 +72,7 @@ class BusinessOptIn(Base, IdMixin, TimestampMixin):
     user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     categories: Mapped[list] = mapped_column(JSONType, default=list)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    muted_orgs: Mapped[list | None] = mapped_column(JSONType, default=list, nullable=True)  # org ids
 
 
 class BusinessInterest(Base, IdMixin, TimestampMixin):
@@ -80,6 +86,7 @@ class BusinessInterest(Base, IdMixin, TimestampMixin):
     note: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | accepted | declined | withdrawn
     conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answered_by: Mapped[str] = mapped_column(String(64), default="", server_default="")  # only they see the chat id
 
 
 class BusinessIntro(Base, IdMixin, TimestampMixin):
@@ -92,7 +99,10 @@ class BusinessIntro(Base, IdMixin, TimestampMixin):
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     category: Mapped[str] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | accepted | declined
+    # pending | accepted | declined; "suppressed" (a repeat: counted and shown as sent, never delivered);
+    # "refused" (a failed attempt: no member id kept, only counted for the daily attempt limit)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    hand_id: Mapped[str] = mapped_column(String(64), default="", server_default="")  # sent as a follow-up to a hand
     conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
