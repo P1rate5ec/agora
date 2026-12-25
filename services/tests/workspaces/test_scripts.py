@@ -56,7 +56,7 @@ def _setup_copy(tmp_path: Path, encrypted: bool) -> Path:
 def _tools(tmp_path: Path, **bodies: str) -> dict:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    for name, body in bodies.items():
+    for name, body in ({"shred": 'rm -f "$2"'} | bodies).items():  # a Mac has no shred
         f = bin_dir / name
         f.write_text(f"#!/usr/bin/env bash\necho {name} \"$@\" >> {tmp_path}/calls\n{body}\n")
         f.chmod(f.stat().st_mode | stat.S_IXUSR)
@@ -103,7 +103,7 @@ def test_upload_hook_leaves_its_own_result_alone(tmp_path):
     env = _tools(tmp_path, mat2="") | {"AGORA_RULES_FILE": str(rules), "AGORA_WORKSPACE_ROOT": str(tmp_path)}
     hook = templates_dir() / "scripts" / "agora-upload-hook.sh"
     subprocess.run(["bash", str(hook), "--stdin"], input=f"{f}\n" * 4, text=True, env=env, check=True)
-    assert f.read_text() == "mail me: [email redacted]\n"
+    assert f.read_text() == "mail me: [email redacted]\n" and [p.name for p in f.parent.iterdir()] == ["a.txt"]
     assert (tmp_path / "calls").read_text().count("mat2") == 1  # not once per event it caused itself
 
 
@@ -118,6 +118,9 @@ def test_a_file_that_could_not_be_scanned_is_held_back(tmp_path):
     hook = templates_dir() / "scripts" / "agora-upload-hook.sh"
     subprocess.run(["bash", str(hook), "--stdin"], input=f"{inbox / 'x'}\n", text=True, env=env, check=True)
     assert (tmp_path / ".quarantine" / "x").exists() and "could not be scanned" in (tmp_path / "calls").read_text()
+    (inbox / "x").write_text("2")  # a second file of that name does not replace the first
+    subprocess.run(["bash", str(hook), "--stdin"], input=f"{inbox / 'x'}\n", text=True, env=env, check=True)
+    assert [p.read_text() for p in sorted((tmp_path / ".quarantine").iterdir())] == ["1", "2"]
 
 
 @pytest.mark.parametrize("content", ["", "ssh-rsa AAA\n", "age1" + "q" * 58 + "\nsomething else\n"])
