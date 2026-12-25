@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.notify import notify
 
-from . import ledger
+from . import ledger, refundfail
 from .currencies import format_minor
 from .models import Checkout, Wallet, WebhookInbox
 
@@ -46,8 +46,11 @@ def apply_refund(db: Session, c: Checkout, ev: WebhookInbox) -> str | None:
             return "amount_mismatch"  # more taken back than the top-up: held for staff review
         delta = cumulative - int(c.refunded_minor or 0)
         if delta > 0:
-            ledger.refund_debit(db, c.wallet_id, delta, "refund of top-up", f"refund:{c.id}:{cumulative}",
-                                source=c.provider, operation=f"refund:{c.id}:{cumulative}")
+            again = refundfail.attempt(db, c.id)
+            if again and ev.raw_type not in ("order_refund", "reconcile") and _is_order(db, c):
+                return "refund_state_unknown"  # may be the old message about the refund that failed: staff look
+            op = f"refund:{c.id}:{cumulative}{again}"
+            ledger.refund_debit(db, c.wallet_id, delta, "refund of top-up", op, source=c.provider, operation=op)
             c.refunded_minor = cumulative
         if int(c.refunded_minor or 0) >= c.amount_minor:
             c.status = "refunded"
@@ -58,7 +61,21 @@ def apply_refund(db: Session, c: Checkout, ev: WebhookInbox) -> str | None:
     return c.status
 
 
+def _is_order(db: Session, c: Checkout) -> bool:
+    w = db.get(Wallet, c.wallet_id)
+    return w is not None and w.owner_kind == "pool" and w.owner_id.startswith("order:")  # a one-off payment (orders.py)
+
+
 def apply_dispute(db: Session, c: Checkout, ev: WebhookInbox) -> str | None:
+    result = _apply_dispute(db, c, ev)
+    if result in ("dispute_open", "dispute_debited", "dispute_returned", "dispute_won", "dispute_lost") and _is_order(db, c):
+        from .orders import tell_dispute
+
+        tell_dispute(db, c)
+    return result
+
+
+def _apply_dispute(db: Session, c: Checkout, ev: WebhookInbox) -> str | None:
     dispute_id, _, state = (ev.detail or "").partition(":")
     if not dispute_id:
         return "refund_state_unknown"
@@ -113,8 +130,7 @@ def _after_debit(db: Session, c: Checkout, amount: int, kind: str, title: str, w
 
     if kept_minor(c) <= 0:
         reopen_from_checkout(db, c)
-    w = db.get(Wallet, c.wallet_id)
-    if w is not None and w.owner_kind == "pool" and w.owner_id.startswith("order:"):  # a one-off payment (orders.py)
+    if _is_order(db, c):
         title = title.replace("A top-up", "A payment")
     notify(db, c.payer_user_id, kind, title, f"{format_minor(amount, c.currency)} {what}",
            {"checkout_id": c.id, "wallet_id": c.wallet_id})

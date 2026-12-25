@@ -52,7 +52,7 @@ class PlanPatch(BaseModel):
 
 
 class ResolveIn(BaseModel):
-    action: Literal["credit_reported", "dismiss"]
+    action: Literal["credit_reported", "dismiss", "retry", "paid_by_hand"]
     note: str = Field(min_length=5, max_length=500)
 
 

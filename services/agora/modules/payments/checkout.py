@@ -23,7 +23,7 @@ from agora.core.config import get_settings
 from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 
-from . import ledger
+from . import ledger, refundfail
 from .currencies import CRYPTO, MAX_TOPUP_MINOR, min_topup
 from .models import Checkout, WebhookInbox
 from .providers import get_provider, method_mode, payments_settings, provider_for_method
@@ -127,6 +127,8 @@ def apply_event(db: Session, ev: WebhookInbox) -> str | None:
         return _mark_expired(db, c, ev)
     if ev.kind == "refunded":
         return apply_refund(db, c, ev)
+    if ev.kind == refundfail.KIND:
+        return refundfail.apply(db, c, ev)
     if ev.kind in DISPUTE_KINDS:
         return apply_dispute(db, c, ev)
     return c.status

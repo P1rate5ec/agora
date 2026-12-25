@@ -10,7 +10,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group
 from agora.core.notify import notify
 
-from . import ledger, splits
+from . import ledger, refundfail, splits
 from .models import ContributionRequest, WebhookInbox
 
 OPEN_ROWS = ("held", "dead")
@@ -20,12 +20,15 @@ def resolve_webhook(db: Session, row_id: str, action: str, note: str) -> Webhook
     """Close a held or dead webhook that a retry can never settle.
 
     credit_reported: the partner took a different amount than the checkout asked for; credit exactly what it reported.
-    dismiss: a person settled it at the partner (for example by refunding); nothing is posted here."""
+    dismiss: a person settled it at the partner (for example by refunding); nothing is posted here.
+    A refund that did not arrive has its own choices (refundfail.py): retry, paid_by_hand, dismiss."""
     row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()).scalar_one_or_none()
     if row is None:
         raise NotFound("webhook not found")
     if row.status not in OPEN_ROWS:
         raise Conflict("this event is already settled")
+    if row.kind == refundfail.KIND and row.result == refundfail.RESULT:
+        return refundfail.decide(db, row, action, note)
     if action == "dismiss":
         row.status, row.last_error, row.processed_at = "ignored", f"dismissed: {note}"[:200], utcnow()
         db.flush()

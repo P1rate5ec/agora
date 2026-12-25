@@ -17,7 +17,8 @@ class CheckoutResult:
 
 @dataclass
 class WebhookEvent:
-    """Normalised webhook. kind: paid | expired | refunded | ignored, and for chargebacks
+    """Normalised webhook. kind: paid | expired | refunded | refund_failed (a refund that was accepted
+    did not arrive; `detail` "<refund id>:<status>") | ignored, and for chargebacks
     dispute_open (opened, no money moved) | dispute_debit (the card network took the money) | dispute_credit (it gave it
     back) | dispute_closed. `detail` is "<dispute id>:<status>" for those, or "partially_paid" / "invalid" on expired."""
 
