@@ -34,6 +34,7 @@ ADMIN = (os.environ.get("AGORA_LIVE_ZULIP_ADMIN_EMAIL", ""), os.environ.get("AGO
 PUBLIC = "https://chat.localhost"
 pytestmark = pytest.mark.skipif(not (KC and EDGE and all(BOT)), reason="needs the live-local harness (scripts/live_local.sh)")
 PASSWORD = "pw-test-only-1"
+SSO_LOGIN = "/accounts/login/social/oidc/agora"  # where the engine's "Log in with Agora" button leads
 
 
 @pytest.fixture(scope="module")
@@ -62,11 +63,11 @@ def real_chat() -> ZulipBridge:
 def keycloak_person() -> tuple[str, str]:
     name = f"chatsso{secrets.token_hex(4)}"
     email = f"{name}@agora-test.example"
-    create_user(KC, "agora", name, PASSWORD, email, "Chat", "Tester")
+    create_user(KC, "agora", name, PASSWORD, email, "Chat", "Tester", member=True)
     return name, email
 
 
-def sso_sign_in(b: HarnessBrowser, username: str, start: str = "/accounts/login/social/oidc") -> tuple[str, httpx.Response]:
+def sso_sign_in(b: HarnessBrowser, username: str, start: str = SSO_LOGIN) -> tuple[str, httpx.Response]:
     """The engine's "Log in with Agora" link -> Keycloak (login form, unless Keycloak already has a session) ->
     /complete/oidc/ -> back on the engine."""
     mark = len(b.history)
@@ -90,7 +91,7 @@ def session_me(b: HarnessBrowser) -> httpx.Response:
 def test_login_button_says_agora(oidc_on):
     assert oidc_on["display_name"] == "Agora"
     page = httpx.get(f"{EDGE}/login/", timeout=15).text
-    assert "/accounts/login/social/oidc" in page and "Agora" in page
+    assert SSO_LOGIN in page and "Agora" in page
 
 
 def test_agora_member_signs_in_to_chat_with_keycloak(oidc_on, browser, real_chat, make_user, db):
@@ -117,7 +118,7 @@ def test_keycloak_user_without_chat_user_gets_no_account(oidc_on, browser, real_
     """Policy: auto_signup off and the organization needs an invitation, so the engine shows its sign-up page
     ("You need an invitation") and creates nothing; also when the member presses "Sign up with Agora"."""
     username, email = keycloak_person()
-    for start in ("/accounts/login/social/oidc", "/accounts/register/social/oidc"):
+    for start in (SSO_LOGIN, "/accounts/register/social/oidc/agora"):
         url, r = sso_sign_in(browser, username, start)
         assert r.status_code == 200 and "/accounts/login/subdomain/" in url, (url, browser.history)
         assert "You need an invitation to join this organization" in r.text

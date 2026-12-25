@@ -50,7 +50,7 @@ def browser():
 def keycloak_person() -> tuple[str, str]:
     name = f"sso{secrets.token_hex(4)}"
     email = f"{name}@agora-test.example"
-    create_user(KC, "agora", name, PASSWORD, email, "Sso", "Tester")
+    create_user(KC, "agora", name, PASSWORD, email, "Sso", "Tester", member=True)
     return name, email
 
 

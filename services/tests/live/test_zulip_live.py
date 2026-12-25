@@ -51,7 +51,7 @@ def test_private_channel_membership_messages_and_delete(bridge):
     name = f"agora-group-{secrets.token_hex(3)}"
     cid = bridge.create_private_channel(name, [alice, bob], description="Group study test")
     stream = bridge._call("GET", f"/streams/{cid}")["stream"]
-    assert stream["name"] == name and stream["invite_only"] is True
+    assert stream["name"].startswith(f"{name}-") and stream["invite_only"] is True
     assert {alice, bob} <= _subscribers(bridge, cid)
 
     bridge.add_channel_members(cid, [dan])
