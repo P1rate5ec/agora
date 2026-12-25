@@ -118,3 +118,15 @@ class TickleReality(Base, IdMixin, TimestampMixin):
     tickle_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     score: Mapped[int] = mapped_column(Integer)
+
+
+class TickleReport(Base, IdMixin, TimestampMixin):
+    """Something members reported, for the staff queue. Who reported is kept by moderation only."""
+
+    __tablename__ = "tickles_reports"
+    __table_args__ = (UniqueConstraint("target", "target_id"),)
+    tickle_id: Mapped[str] = mapped_column(String(64), index=True)
+    target: Mapped[str] = mapped_column(String(16))  # tickle | proposal | canon | evidence
+    target_id: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(32), default="")  # the latest one
+    reports: Mapped[int] = mapped_column(Integer, default=0)

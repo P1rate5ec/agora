@@ -33,6 +33,22 @@ def canon_view(c: TickleCanon, names: dict[str, str] | None = None, hidden: set[
             "status": "accepted", "created_at": c.created_at.isoformat()}
 
 
+def _position(db: Session, p: TickleProposal) -> int | None:
+    """Which entry a fork or a rewrite is about (it may be on a page of the canon the reader has not opened)."""
+    about = p.replaces_canon_id or p.parent_canon_id
+    return db.scalar(select(TickleCanon.position).where(TickleCanon.id == about)) if about else None
+
+
+def canon_page(db: Session, t: Tickle, user_id: str | None, after: int = 0, limit: int = canon.PAGE) -> dict[str, Any]:
+    hidden = access.blocked_ids(db, user_id) if user_id else set()
+    rows = canon.entries(db, t.id, after, limit + 1)
+    more, rows = len(rows) > limit, rows[:limit]
+    names = _names(db, {c.author_id for c in rows} - hidden, user_id)
+    return {"items": [canon_view(c, names, hidden, canon.revisions(db, c.id) if c.revision > 1 and not c.removed else None)
+                      for c in rows],
+            "total": canon.total(db, t.id), "next_after": rows[-1].position if more else None}
+
+
 def proposal_view(db: Session, p: TickleProposal, t: Tickle | None = None, user_id: str | None = None) -> dict[str, Any]:
     t = t or db.get(Tickle, p.tickle_id)
     ids = access.voters(db, t.group_id) if t else []
@@ -49,7 +65,7 @@ def proposal_view(db: Session, p: TickleProposal, t: Tickle | None = None, user_
     open_now = p.status == "open" and not service.is_expired(p) and bool(t and t.status == "open")
     return {"id": p.id, "tickle_id": p.tickle_id, "proposer_id": p.proposer_id,
             "proposer_name": _names(db, {p.proposer_id}, user_id).get(p.proposer_id), "by_agent": p.by_agent,
-            "text": p.text, "parent_canon_id": p.parent_canon_id, "branch_id": p.branch_id,
+            "text": p.text, "version": service.wording(p), "entry_position": _position(db, p), "parent_canon_id": p.parent_canon_id, "branch_id": p.branch_id,
             "branch_name": p.branch_name or None, "replaces_canon_id": p.replaces_canon_id, "status": p.status,
             "close_reason": p.close_reason or None, "yes": yes, "no": no, "threshold": need, "member_count": members,
             "my_vote": my, "canon_id": p.canon_id, "created_at": p.created_at.isoformat(),
@@ -68,20 +84,17 @@ def tickle_view(db: Session, t: Tickle, user_id: str | None = None, full: bool =
     if not full:
         return out
     n = len(access.voters(db, t.group_id))
-    hidden = access.blocked_ids(db, user_id) if user_id else set()
-    rows = canon.entries(db, t.id)
-    names = _names(db, {c.author_id for c in rows} - hidden, user_id)
+    page = canon_page(db, t, user_id)
     g = groups.get_group(db, t.group_id)
     archived = t.status != "open" or g.status == "archived"
     out.update(
-        canon=[canon_view(c, names, hidden, canon.revisions(db, c.id) if c.revision > 1 and not c.removed else None)
-               for c in rows],
+        canon=page["items"], canon_total=page["total"], canon_next=page["next_after"],
         branches=[{"id": b.id, "name": b.name, "from_canon_id": b.from_canon_id} for b in canon.branches(db, t.id)],
-        threshold=service.threshold_for(n), member_count=n, reality_meter=meter.reading(db, t.id),
+        threshold=service.threshold_for(n), member_count=n, reality_meter=meter.reading(db, t),
         group_name=g.name if member else None, archived=archived,
         can_manage=bool(user_id and access.can_manage(db, t, user_id)),
         can_moderate=bool(user_id and access.is_admin(db, t.group_id, user_id)))
     if t.kind == "scifi_real" and user_id:
         out["my_rating"] = meter.mine(db, t.id, user_id)
-        out["evidence"] = meter.evidence_of(db, t.id, user_id)
+        out["evidence"] = meter.evidence_of(db, t, user_id)
     return out

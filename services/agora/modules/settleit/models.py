@@ -34,6 +34,8 @@ class SIDispute(Base, IdMixin, TimestampMixin):
     fee_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)  # optional fee for a third-party runner
     fee_currency: Mapped[str] = mapped_column(String(8), default="", server_default="")
     cancel_requested_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reports: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # of the published record
+    publish_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # taken down by staff
 
 
 class SIClaim(Base, IdMixin, TimestampMixin):

@@ -121,6 +121,8 @@ def consent_publish(db: Session, d: SIDispute, user_id: str, on: bool) -> SIDisp
     if not c.publish_flag():
         raise NotFound("feature not enabled")
     if on:
+        if d.publish_blocked:
+            raise Conflict("Agora staff took this record down, so it cannot be published again")
         c.expect(d, "resulted", msg="you can agree to publish once the result is in")
         c.require_live(db, d)
     have = set(d.publish_consent)
@@ -132,7 +134,58 @@ def consent_publish(db: Session, d: SIDispute, user_id: str, on: bool) -> SIDisp
 
 def published(db: Session, did: str, viewer_id: str) -> SIDispute:
     d = db.get(SIDispute, did)
-    if (not c.publish_flag() or d is None or d.status != "resulted" or set(d.publish_consent) < set(c.parties(d))
+    if (not c.publish_flag() or d is None or d.status != "resulted" or d.publish_blocked or not set(d.publish_consent) >= set(c.parties(d))
             or any(c.blocked(db, viewer_id, u) for u in c.parties(d))):
         raise NotFound("not found")
+    return d
+
+
+def report(db: Session, did: str, user_id: str, details: str) -> None:
+    """Send this to Agora's moderators: anyone who can see it, as one of the people in it or as a reader."""
+    from agora.modules.moderation import api as mod
+
+    d = db.get(SIDispute, did)
+    if d is None or not c.can_see(d, user_id):
+        d = published(db, did, user_id)
+    if not mod.allow_action(db, user_id, f"settleit.rep.{d.id[:40]}", 1, 86400):
+        return  # already sent today; the answer is the same
+    mod.report(db, user_id, "other", f"settleit:{d.id}", "other",
+               f"Settle It: {d.topic}\n{details.strip()[:500]}")
+    d.reports += 1
+    db.flush()
+
+
+def reported(db: Session, limit: int = 100) -> list[dict]:
+    """For staff: published records somebody reported. Unpublished ones stay between the people in them."""
+    rows = db.scalars(select(SIDispute).where(SIDispute.reports > 0, SIDispute.status == "resulted",
+                                              SIDispute.publish_blocked.is_(False))
+                      .order_by(SIDispute.reports.desc(), SIDispute.id))
+    out = []
+    for d in rows:
+        if not set(d.publish_consent) >= set(c.parties(d)):
+            continue
+        words = [t for u in c.parties(d) if (x := c.claim_of(db, d.id, u)) for t in (x.claim, x.prediction, x.would_change_mind)]
+        out.append({"id": d.id, "topic": d.topic, "reports": d.reports, "words": [w for w in words if w]})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def take_down(db: Session, did: str) -> SIDispute:
+    d = db.execute(select(SIDispute).where(SIDispute.id == did).with_for_update()).scalar_one_or_none()
+    if d is None or d.status != "resulted" or not d.publish_consent:
+        raise NotFound("published record not found")
+    d.publish_blocked, d.publish_consent = True, []
+    db.flush()
+    for uid in c.parties(d):
+        c.tell(db, d, uid, "settleit.unpublished", "Agora staff took down your published record; you both still have it")
+    return d
+
+
+def keep_up(db: Session, did: str) -> SIDispute:
+    d = db.get(SIDispute, did)
+    if d is None or not d.reports:
+        raise NotFound("published record not found")
+    d.reports = 0
+    db.flush()
     return d

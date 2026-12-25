@@ -7,9 +7,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human
+from agora.core.auth import Principal, get_principal, require_adult_human, require_human
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, HASH, ID
+from agora.modules.staffaudit import api as staffaudit
 
 from . import common as c
 from . import negotiate, outcome, runner, view
@@ -41,6 +42,7 @@ class TestIn(BaseModel):
 
 class SignIn(BaseModel):
     version: int
+    agreement: str | None = Field(default=None, max_length=HASH)  # from proposed_test: what was on the screen
 
 
 class LabIn(BaseModel):
@@ -71,6 +73,15 @@ class RespIn(BaseModel):
 
 class ConsentIn(BaseModel):
     publish: bool
+
+
+class ReportIn(BaseModel):
+    details: str = Field(min_length=3, max_length=500)
+
+
+class StaffIn(BaseModel):
+    action: Literal["take_down", "keep"]
+    reason: str = Field(default="", max_length=500)
 
 
 def _get(db: Session, did: str, p: Principal) -> SIDispute:
@@ -137,7 +148,7 @@ def propose(did: str, body: TestIn, p: Principal = Adult, db: Session = Depends(
 
 @router.post("/disputes/{did}/sign")
 def sign(did: str, body: SignIn, p: Principal = Adult, db: Session = Depends(get_db)) -> dict:
-    return _out(db, negotiate.sign(db, _get(db, did, p), p.user_id, body.version), p)
+    return _out(db, negotiate.sign(db, _get(db, did, p), p.user_id, body.version, body.agreement), p)
 
 
 @router.delete("/disputes/{did}/sign")
@@ -213,3 +224,22 @@ def public(did: str, p: Principal = Depends(get_principal), db: Session = Depend
     out = view.page(db, outcome.published(db, did, p.user_id), public=True)
     out.pop("neutral_lab", None)
     return out
+
+
+@router.post("/reports/{did}", status_code=201)
+def report(did: str, body: ReportIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+    outcome.report(db, did, p.user_id, body.details)
+    return {"status": "reported"}
+
+
+@router.get("/moderation/reported")
+def reported(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Staff: published records that readers reported, with the words in them; never who reported."""
+    return staffaudit.audited(db, p, "settleit.reported_view", outcome.reported(db), ("settleit_reported", None))
+
+
+@router.post("/moderation/{did}")
+def moderate(did: str, body: StaffIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
+    d = outcome.take_down(db, did) if body.action == "take_down" else outcome.keep_up(db, did)
+    staffaudit.record(db, p, "settleit." + body.action, list(c.parties(d)), ("settleit", d.id), body.reason)
+    return {"id": d.id, "published": bool(d.publish_consent)}

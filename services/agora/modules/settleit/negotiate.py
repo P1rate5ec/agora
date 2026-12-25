@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events, groups
 from agora.core.errors import BadRequest, Conflict, Forbidden
+from agora.core.ids import utcnow
 
 from . import common as c
 from .models import SIClaim, SIDispute, SITest
@@ -15,6 +17,8 @@ from .models import SIClaim, SIDispute, SITest
 KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MAX_OUTCOMES = 6
 MAX_OUTCOME_CHARS = 1000
+MAX_OPEN_WITH_ONE_PERSON = 3
+QUIET_DAYS_AFTER_DECLINE = 30
 
 
 def _cannot_invite() -> BadRequest:
@@ -45,6 +49,13 @@ def create(db: Session, creator: str, other_id: str, topic: str, source_kind: st
         SIDispute.status.in_(c.OPEN_STATES))).first()
     if dup:
         raise Conflict("you already have this disagreement open with them")
+    between = select(func.count()).select_from(SIDispute).where(SIDispute.party_a_id == creator,
+                                                                SIDispute.party_b_id == other_id)
+    if db.scalar(between.where(SIDispute.status == "declined", SIDispute.updated_at >
+                               utcnow() - timedelta(days=QUIET_DAYS_AFTER_DECLINE))):
+        raise Conflict(f"they declined an invitation from you; you can invite them again {QUIET_DAYS_AFTER_DECLINE} days after that")
+    if db.scalar(between.where(SIDispute.status.in_(c.OPEN_STATES))) >= MAX_OPEN_WITH_ONE_PERSON:
+        raise Conflict(f"you already have {MAX_OPEN_WITH_ONE_PERSON} open with them; finish one first")
     if not mod.allow_action(db, creator, "settleit.invite", 10, 86400):
         raise Conflict("you have sent many invitations today; try again tomorrow")
     d = SIDispute(topic=topic, party_a_id=creator, party_b_id=other_id, source_kind=source_kind,
@@ -169,7 +180,21 @@ def propose_test(db: Session, d: SIDispute, user_id: str, protocol: str, success
     return t
 
 
-def sign(db: Session, d: SIDispute, user_id: str, version: int) -> SIDispute:
+def _agreement(db: Session, d: SIDispute, t: SITest) -> str:
+    """Fingerprint of everything a signature covers: the test and both claims."""
+    claims = {uid: {"claim": x.claim, "would_change_mind": x.would_change_mind, "prediction": x.prediction}
+              for uid in c.parties(d) if (x := c.claim_of(db, d.id, uid))}
+    return c.sha({"dispute_id": d.id, "topic": d.topic, "version": t.version, "protocol": t.protocol,
+                  "success_criteria": t.success_criteria, "claims": claims, "parties": list(c.parties(d))})
+
+
+def agreement(db: Session, d: SIDispute, t: SITest) -> str | None:
+    """What to send back when signing, so nobody signs words that changed after they read them. None until both
+    claims are shown (a fingerprint of a hidden claim would let the other side test guesses)."""
+    return _agreement(db, d, t) if c.both_submitted(db, d) else None
+
+
+def sign(db: Session, d: SIDispute, user_id: str, version: int, seen: str | None = None) -> SIDispute:
     c.require_party(d, user_id)
     if d.status == "sealed" and version == d.sealed_version:
         return d  # a repeated click after the second signature
@@ -181,6 +206,8 @@ def sign(db: Session, d: SIDispute, user_id: str, version: int) -> SIDispute:
     assert t is not None
     if not c.both_submitted(db, d):
         raise Conflict("both claims must be complete before signing")
+    if seen is not None and seen != _agreement(db, d, t):
+        raise Conflict("a claim changed after you opened this; read it again before you sign")
     newly = user_id not in t.signed_by
     if newly:
         t.signed_by = [*t.signed_by, user_id]
@@ -205,11 +232,7 @@ def unsign(db: Session, d: SIDispute, user_id: str) -> SIDispute:
 
 
 def seal(db: Session, d: SIDispute, t: SITest) -> None:
-    claims = {uid: {"claim": x.claim, "would_change_mind": x.would_change_mind, "prediction": x.prediction}
-              for uid in c.parties(d) if (x := c.claim_of(db, d.id, uid))}
-    payload = {"dispute_id": d.id, "topic": d.topic, "version": t.version, "protocol": t.protocol,
-               "success_criteria": t.success_criteria, "claims": claims, "parties": list(c.parties(d))}
-    d.seal_sha256 = c.sha(payload)
+    d.seal_sha256 = _agreement(db, d, t)
     try:
         from agora.modules.seal import api as seal_api
 

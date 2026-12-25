@@ -1,6 +1,7 @@
 """Tickles themselves, proposals and group votes. A proposal reaches the canon only by the members' votes."""
 from __future__ import annotations
 
+import hashlib
 import math
 from datetime import UTC, datetime, timedelta
 
@@ -20,6 +21,7 @@ from .models import (
     TickleEvidence,
     TickleProposal,
     TickleReality,
+    TickleReport,
     TickleRevision,
     TickleVote,
 )
@@ -141,7 +143,7 @@ def purge(db: Session, t: Tickle) -> None:
     db.execute(delete(TickleVote).where(TickleVote.proposal_id.in_(pids)))
     db.execute(delete(TickleRevision).where(TickleRevision.canon_id.in_(cids)))
     db.execute(delete(TickleEvidenceVote).where(TickleEvidenceVote.evidence_id.in_(eids)))
-    for model in (TickleProposal, TickleCanon, TickleBranch, TickleEvidence, TickleReality):
+    for model in (TickleProposal, TickleCanon, TickleBranch, TickleEvidence, TickleReality, TickleReport):
         db.execute(delete(model).where(model.tickle_id == t.id))
     db.delete(t)
     db.flush()
@@ -296,7 +298,12 @@ def settle(db: Session, t: Tickle, p: TickleProposal, now: datetime | None = Non
         close(db, t, p, "rejected", "outvoted")
 
 
-def vote(db: Session, proposal_id: str, user_id: str, value: str) -> TickleProposal:
+def wording(p: TickleProposal) -> str:
+    """Short fingerprint of the words, sent back with a vote."""
+    return hashlib.sha256(p.text.encode()).hexdigest()[:16]
+
+
+def vote(db: Session, proposal_id: str, user_id: str, value: str, seen: str | None = None) -> TickleProposal:
     t, p = _load_proposal(db, proposal_id, user_id)
     if value not in ("yes", "no", "clear"):
         raise BadRequest("vote must be yes, no or clear")
@@ -307,6 +314,8 @@ def vote(db: Session, proposal_id: str, user_id: str, value: str) -> TicklePropo
     if p.status != "open":
         raise Conflict("voting on this proposal is closed")
     access.require_open(db, t)
+    if seen is not None and value != "clear" and seen != wording(p):
+        raise Conflict("the words of this proposal changed; read it again before you vote")
     row = db.execute(select(TickleVote).where(TickleVote.proposal_id == p.id, TickleVote.user_id == user_id)
                      .execution_options(populate_existing=True)).scalar_one_or_none()
     if value == "clear":
@@ -340,16 +349,6 @@ def resettle(db: Session, *, group_id: str | None = None, now: datetime | None =
 
 
 def expire_due(db: Session, now: datetime | None = None) -> int:
-    """Reject open proposals older than 14 days. Safe to call from any periodic job; returns how many were closed."""
-    now = aware(now or utcnow())
-    stmt = select(TickleProposal).where(TickleProposal.status == "open",
-                                        TickleProposal.created_at <= now - timedelta(days=EXPIRY_DAYS))
-    n = 0
-    for p in db.execute(stmt.order_by(TickleProposal.tickle_id)).scalars().all():
-        t = db.execute(select(Tickle).where(Tickle.id == p.tickle_id).with_for_update()).scalar_one_or_none()
-        db.refresh(p)
-        if t is None or p.status != "open" or not is_expired(p, now):
-            continue
-        close(db, t, p, "rejected", "expired", now)
-        n += 1
-    return n
+    """Hourly: close open proposals older than 14 days, and re-count the others, so a member who left while this module
+    was switched off (their event was not seen) no longer holds a proposal open. Returns how many closed."""
+    return resettle(db, now=aware(now or utcnow()))

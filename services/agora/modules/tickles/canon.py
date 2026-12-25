@@ -8,10 +8,17 @@ from agora.core import events
 
 from .models import Tickle, TickleBranch, TickleCanon, TickleProposal, TickleRevision
 
+PAGE = 100
 
-def entries(db: Session, tickle_id: str) -> list[TickleCanon]:
-    return list(db.execute(select(TickleCanon).where(TickleCanon.tickle_id == tickle_id)
-                           .order_by(TickleCanon.position)).scalars().all())
+
+def entries(db: Session, tickle_id: str, after: int = 0, limit: int | None = None) -> list[TickleCanon]:
+    """Entries in page order, from the one after position `after`."""
+    return list(db.execute(select(TickleCanon).where(TickleCanon.tickle_id == tickle_id, TickleCanon.position > after)
+                           .order_by(TickleCanon.position).limit(limit)).scalars().all())
+
+
+def total(db: Session, tickle_id: str) -> int:
+    return db.scalar(select(func.count()).select_from(TickleCanon).where(TickleCanon.tickle_id == tickle_id)) or 0
 
 
 def branches(db: Session, tickle_id: str) -> list[TickleBranch]:

@@ -29,8 +29,10 @@ def safe_url(url: str) -> str:
     return url
 
 
-def reading(db: Session, tickle_id: str) -> dict[str, Any]:
-    scores = list(db.execute(select(TickleReality.score).where(TickleReality.tickle_id == tickle_id)).scalars().all())
+def reading(db: Session, t: Tickle) -> dict[str, Any]:
+    """The group's view as it is now: people who left or were removed no longer count (like votes)."""
+    scores = list(db.execute(select(TickleReality.score).where(
+        TickleReality.tickle_id == t.id, TickleReality.user_id.in_(access.voters(db, t.group_id)))).scalars().all())
     return {"median": float(statistics.median(scores)) if scores else None, "count": len(scores)}
 
 
@@ -57,7 +59,7 @@ def rate(db: Session, tickle_id: str, user_id: str, score: int) -> dict[str, Any
     else:
         row.score = score
     db.flush()
-    return reading(db, t.id)
+    return reading(db, t)
 
 
 def add_evidence(db: Session, tickle_id: str, user_id: str, url: str, title: str, note: str,
@@ -82,6 +84,8 @@ def _evidence(db: Session, evidence_id: str, user_id: str) -> tuple[Tickle, Tick
     if row is None:
         raise NotFound("evidence not found")
     t = access.get_tickle(db, row.tickle_id, user_id, lock=True)
+    if access.blocked(db, user_id, row.user_id):
+        raise NotFound("evidence not found")
     return t, row
 
 
@@ -114,17 +118,18 @@ def delete_evidence(db: Session, evidence_id: str, user_id: str) -> None:
     drop(db, row)
 
 
-def evidence_of(db: Session, tickle_id: str, viewer: str) -> list[dict[str, Any]]:
+def evidence_of(db: Session, t: Tickle, viewer: str) -> list[dict[str, Any]]:
     hidden = access.blocked_ids(db, viewer)
-    rows = db.execute(select(TickleEvidence).where(TickleEvidence.tickle_id == tickle_id)
+    rows = db.execute(select(TickleEvidence).where(TickleEvidence.tickle_id == t.id)
                       .order_by(TickleEvidence.created_at, TickleEvidence.id)).scalars().all()
     votes = db.execute(select(TickleEvidenceVote.evidence_id, TickleEvidenceVote.user_id, TickleEvidenceVote.verdict)
                        .where(TickleEvidenceVote.evidence_id.in_([r.id for r in rows]))).all() if rows else []
+    members = set(access.voters(db, t.group_id))
     out = []
     for r in rows:
         if r.user_id in hidden:
             continue
-        here = [(u, v) for e, u, v in votes if e == r.id]
+        here = [(u, v) for e, u, v in votes if e == r.id and u in members]
         out.append({"id": r.id, "url": r.url, "title": r.title, "note": r.note, "direction": r.direction,
                     "added_by": r.user_id, "holds": sum(v == "holds" for _, v in here),
                     "weak": sum(v == "weak" for _, v in here),
