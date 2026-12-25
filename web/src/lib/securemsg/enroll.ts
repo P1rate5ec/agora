@@ -119,7 +119,7 @@ export async function restoreDevice(o: { api: SecureApi; userId: string; data: B
     newKey = true;
   }
   const s: VaultState = { ...freshState(o.userId, keys, dev), names_key: state.names_key, contacts: structuredClone(state.contacts),
-    conversations: structuredClone(state.conversations), convs: { ...state.convs }, prefs: state.prefs, backup_at: newKey ? null : state.backup_at };
+    conversations: structuredClone(state.conversations), convs: { ...state.convs }, prefs: state.prefs, backup_at: newKey ? null : o.data.made ?? null };
   if (newKey) for (const p of contactOf(s, o.userId).pins) if (p.fpr === old.fpr) p.state = "retired";
   ownPin(s);
   s.next_seq = 1;

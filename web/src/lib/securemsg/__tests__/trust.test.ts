@@ -3,6 +3,8 @@ import { Browser, PASS, direct, member, server, texts } from "./helpers";
 import { describe, expect, it } from "vitest";
 import * as openpgp from "openpgp";
 import type { SecureDevice } from "../client";
+import { acceptOwn } from "../trust";
+import type { VaultState } from "../types";
 
 const T = 60_000;
 const fprs = (d: SecureDevice, u: string) => d.contact(u).fresh.map((p) => p.fpr);
@@ -228,4 +230,17 @@ describe("one bad key never stops everyone", () => {
     expect(s.deliveries().map((d) => d.device_id)).toEqual([b.deviceId, b.deviceId]);
     void PASS;
   }, T);
+});
+
+describe("my own devices", () => {
+  it("accepting one of two new devices leaves the other waiting", () => {
+    const mk = (fpr: string) => ({ fpr, device_id: `dev_${fpr}`, suite: "openpgp" as const, openpgp_key: null, bundle: null, first_seen: 0, state: "new" as const });
+    const st = { user_id: "u_me", contacts: { u_me: { name: null, pins: [mk("a1"), mk("b2")], hist: null, verified: null, alarm: "reset" } } } as unknown as VaultState;
+    expect(acceptOwn(st, "a1")).toBe(true);
+    expect(st.contacts.u_me!.pins.map((p) => p.state)).toEqual(["trusted", "new"]);
+    expect(st.contacts.u_me!.alarm).toBe("reset");
+    expect(acceptOwn(st, "zz")).toBe(false);
+    expect(acceptOwn(st, "b2")).toBe(true);
+    expect(st.contacts.u_me!.alarm).toBeNull();
+  });
 });

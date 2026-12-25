@@ -22,7 +22,7 @@ const loading = <Skeleton variant="card" count={2} label="Loading secure message
 function About() {
   return (
     <>
-      <p className="notice" role="note">New, and not yet checked by outside security experts. If a leak would do serious harm, do not rely on it alone.</p>
+      <p className="notice sm-intro" role="note">New, and not yet checked by outside security experts. If a leak would do serious harm, do not rely on it alone.</p>
       <details className="sm-about">
         <summary>What this protects, and what it does not</summary>
         <ul>

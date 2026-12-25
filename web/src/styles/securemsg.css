@@ -4,7 +4,7 @@
 .sm-about ul { margin: 0 0 var(--space-3); padding-left: 1.2em; display: grid; gap: 6px; }
 .sm-card { max-width: 640px; }
 .sm-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-3); }
-.sm-bar .sm-grow { flex: 1; min-width: 0; }
+.sm-side > .sm-bar > .btn-primary { flex: 1 1 100%; }
 .sm-layout { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: start; }
 .sm-side { display: grid; gap: var(--space-3); min-width: 0; align-content: start; }
 .sm-pane { min-width: 0; }
@@ -71,3 +71,6 @@
 .sm-flag { border: 1px solid var(--warning); }
 .sm-pane fieldset, .sm-side fieldset { border: 0; padding: 0; margin: 0; }
 .sm-section > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+.sm-head + .sm-section { border-top: 0; }
+/* An open conversation gets the whole phone screen; the notes above it are one tap (Back) away. */
+@media (max-width: 860px) { :is(.sm-intro, .sm-about, .page-header):has(~ * .sm-layout[data-pane="open"]) { display: none; } }

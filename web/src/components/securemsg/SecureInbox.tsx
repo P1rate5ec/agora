@@ -92,7 +92,7 @@ export function SecureInbox({ device, config, note: firstNote = null, onLock, on
           )}
           {held > 0 && (
             <button type="button" className="sm-row sm-flag" onClick={() => setPane({ at: "held" })}><Glyph k="caution" className="sm-warn" />
-              <span className="sm-row-main"><span className="sm-row-name">{held} message{held === 1 ? "" : "s"} kept aside</span><span className="sm-row-text">From a key you have not accepted</span></span></button>
+              <span className="sm-row-main"><span className="sm-row-name">{held} message{held === 1 ? "" : "s"} kept aside</span><span className="sm-row-text">Still locked: needs your decision</span></span></button>
           )}
           {invites.map((g) => <Invite key={g.conv} device={device} g={g} onJoined={(t) => { setInvites((x) => x.filter((y) => y.conv !== g.conv)); openThread(t); }} onGone={() => setInvites((x) => x.filter((y) => y.conv !== g.conv))} />)}
           {convs.length === 0 ? <EmptyState k="key" compact text="No secure conversations on this device yet." /> : (

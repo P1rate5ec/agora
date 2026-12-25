@@ -29,7 +29,7 @@ export function glyphFor(n: Notification): GlyphName {
   if (/follow/.test(k)) return "bond";
   if (k.startsWith("escrow") || /pay|payout|money/.test(k)) return "money";
   if (k.startsWith("moderation") || k.startsWith("safety") || k === "chat_safety") return "protect";
-  if (k.startsWith("security") || k.startsWith("account")) return "key";
+  if (k.startsWith("security") || k.startsWith("account") || k.startsWith("securemsg")) return "key";
   if (k.startsWith("governance")) return "govern";
   if (/vote/.test(k)) return "vote";
   if (isRequest(n)) return "bond";
