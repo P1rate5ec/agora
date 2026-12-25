@@ -5,6 +5,8 @@
 #   sudo infra/deploy/small-server/backup.sh setup     turn on (or change) the nightly backup and run the first one
 #   sudo infra/deploy/small-server/backup.sh run       one backup now (what the timer calls)
 #   sudo infra/deploy/small-server/backup.sh list      the backups that exist
+#   sudo infra/deploy/small-server/backup.sh expire-timer   daily removal of update.sh's week-old copy (no setup needed;
+#                                                      install.sh and update.sh call it)
 #        infra/deploy/small-server/backup.sh status    one line on how fresh they are (health.sh shows it; exit 1 = bad)
 # Settings, in infra/.env (README.md "Backups" walks through each one):
 #   BACKUP_AGE_RECIPIENTS=age1...      public recovery key(s), comma separated. The private half stays with the owner.
@@ -14,6 +16,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; INFRA="$(cd "$HERE/../.." && pwd)"
 ETC=/etc/agora; STATE=/var/lib/agora-backup; LOCAL_REPO=/var/backups/agora-restic
+ROLLBACK="${AGORA_ROLLBACK_DIR:-/var/lib/agora-rollback}"   # update.sh's copy for going back
+SYS="${AGORA_SYSTEM_ROOT:-}"                                # empty on a server; a folder in the tests
 PARTS="pg-agora pg-keycloak pg-chat pg-feed vol-agora_zulip-data vol-agora_minio-data vol-agora_caddy-data config"
 die() { echo "$*" >&2; exit 1; }
 as_root() { [ "$(id -u)" = 0 ] || die "run it with sudo"; }
@@ -119,11 +123,42 @@ not_off_box() {
   echo "         Set the four BACKUP_S3_* settings in infra/.env (README.md, Backups) and run: sudo $HERE/backup.sh setup"
 }
 
+# update.sh keeps a plain, unencrypted copy of the data for going back. It goes after a week whatever happens to the
+# backups, so this is a small script of its own, outside the code (a return to an older version leaves it in place).
+expire_script() {
+  printf '#!/bin/sh\n# Written by Agora'"'"'s backup.sh: removes update.sh'"'"'s copy of the data once it is a week old.\n'
+  printf "base='%s'\n" "$ROLLBACK"
+  cat <<'EOF'
+[ -d "$base/last" ] || exit 0
+mark="$base/last/since"; [ -e "$mark" ] || mark="$base/last/volumes"; [ -e "$mark" ] || mark="$base/last"
+[ -n "$(find "$mark" -maxdepth 0 -mtime +6)" ] || exit 0
+exec 9>"$base/lock"; flock -n 9 || exit 0   # an update or a return is using it
+rm -rf "$base/last"
+EOF
+}
+expire_timer() {
+  as_root
+  local bin=/usr/local/sbin/agora-rollback-expire units="$SYS/etc/systemd/system"
+  mkdir -p "$SYS/usr/local/sbin"; expire_script >"$SYS$bin"; chmod 755 "$SYS$bin"
+  if command -v systemctl >/dev/null && [ -d "$SYS/run/systemd/system" ]; then
+    mkdir -p "$units"
+    printf '[Unit]\nDescription=Agora: remove the week-old copy kept by update.sh\n\n[Service]\nType=oneshot\nExecStart=%s\n' \
+      "$bin" >"$units/agora-rollback-expire.service"
+    printf '[Unit]\nDescription=Schedule: agora-rollback-expire, every day\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n' \
+      >"$units/agora-rollback-expire.timer"
+    systemctl daemon-reload && systemctl enable --now agora-rollback-expire.timer >/dev/null 2>&1
+  elif [ -d "$SYS/etc/cron.daily" ]; then ln -sf "$bin" "$SYS/etc/cron.daily/agora-rollback-expire"
+  else echo "no systemd and no cron here: run $bin every day from this machine's scheduler" >&2; return 1
+  fi
+}
+
 load() { [ -r "$ETC/backup.env" ] || die "backups are not set up: sudo $HERE/backup.sh setup"; export BACKUP_ENV="$ETC/backup.env"
   set -a; . "$BACKUP_ENV"; set +a; }
 
 run() {
-  as_root; load
+  as_root
+  expire_script | sh || echo "WARNING: could not remove update.sh's old copy in $ROLLBACK" >&2  # before anything can fail
+  load
   exec 9>"$STATE/lock"; flock -n 9 || die "another backup is running"
   local stamp failed="" part ids; stamp="$(date -u +%Y%m%dT%H%M%SZ)"; export BACKUP_STAMP="$stamp"
   for part in postgres volumes; do bash "$INFRA/backup/backup-$part.sh" || failed="$failed $part"; done
@@ -148,8 +183,6 @@ run() {
   PRUNE_SKIP_CHECK=1 bash "$INFRA/backup/backup-host/prune.sh" >/dev/null || set_state prune_failed "$(date +%s)"
   if [ "$(date +%u)" = 7 ]; then restic check --read-data-subset=5% >/dev/null || { set_state failed_part "weekly check"
     set_state last_failure "$(date +%s)"; die "THE STORED BACKUPS DID NOT PASS THE WEEKLY CHECK"; }; fi
-  # update.sh keeps a plain copy of the data for going back; not longer than a week.
-  find /var/lib/agora-rollback -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
   [ -z "${BACKUP_PING_URL:-}" ] || curl -fsS -m 20 -o /dev/null "$BACKUP_PING_URL" || echo "could not reach BACKUP_PING_URL" >&2
   echo "backup $stamp complete"
 }
@@ -191,5 +224,6 @@ status() {
 case "${1:-}" in
   setup|run|status) "$1" ;;
   list) as_root; load; runs ;;
-  *) sed -n '2,8p' "$0" | cut -c3-; exit 2 ;;
+  expire-timer) expire_timer ;;
+  *) sed -n '2,10p' "$0" | cut -c3-; exit 2 ;;
 esac
