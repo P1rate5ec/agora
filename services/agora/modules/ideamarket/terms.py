@@ -98,7 +98,9 @@ def agreement_text(title: str, idea_sha256: str, seal_id: str, terms: dict[str, 
         f"5. One-off payment: {amount}.",
         "6. No equity, shares, options or other securities are granted or promised.",
         "7. This agreement is not exclusive: the originator may make agreements with other builders.",
-        ("8. Ideas alone are generally not legally protectable; this agreement is a contract between the two "
+        ("8. The builder may ask once for an automatic comparison of the idea with their own earlier work. An AI model "
+         "in a closed session reads both and answers only yes, no or cannot say; the texts are erased after it."),
+        ("9. Ideas alone are generally not legally protectable; this agreement is a contract between the two "
          "signers, its enforceability depends on their jurisdictions, and Agora is not a party, does not hold "
          "funds and does not give legal advice."),
     ]

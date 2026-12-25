@@ -147,6 +147,11 @@ def _quoted(names: list[str]) -> str:
     return shown + (f" and {len(names) - 8} more" if len(names) > 8 else "")
 
 
+def _n(v: float) -> str:
+    """The number exactly as it will be compared (never 1.2e+06 for 1234567)."""
+    return f"{int(v):,}" if float(v).is_integer() and abs(v) < 1e15 else repr(v)
+
+
 def describe(a: dict) -> str:
     """One plain sentence per claim (also for listings made before a kind had settings of its own)."""
     p, k = a.get("params") or {}, a.get("kind")
@@ -161,8 +166,8 @@ def describe(a: dict) -> str:
             return f"No missing values in {_quoted(p['columns'])}" if p.get("columns") else "No missing values anywhere"
         if k == "column_range":
             lo, hi = p.get("min"), p.get("max")
-            span = (f"between {lo:g} and {hi:g}" if lo is not None and hi is not None
-                    else f"{lo:g} or higher" if lo is not None else f"{hi:g} or lower")
+            span = (f"between {_n(lo)} and {_n(hi)}" if lo is not None and hi is not None
+                    else f"{_n(lo)} or higher" if lo is not None else f"{_n(hi)} or lower")
             return f"Every value in “{p['column']}” is {span}"
         if k == "column_type":
             return f"Every value in “{p['column']}” is {TYPES[p['type']]}"
@@ -176,7 +181,7 @@ def describe(a: dict) -> str:
             return f"The file's checksum is {p['sha256'][:12]}…"
         if k in ("metric_at_least", "metric_at_most"):
             low = k == "metric_at_least"
-            return f"The result “{p['metric']}” in the file is at {'least' if low else 'most'} {p['min' if low else 'max']:g}"
+            return f"The result “{p['metric']}” in the file is at {'least' if low else 'most'} {_n(p['min' if low else 'max'])}"
     except (KeyError, TypeError, ValueError):
         pass
     return next((c["label"] for c in CLAIMS if c["kind"] == k), "A machine-checked claim")

@@ -1,6 +1,7 @@
 """The claims: what each kind means, what a listing may ask for, and files made to break the checker."""
 import json
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -112,3 +113,18 @@ def test_script_fits_on_a_command_line():
     from agora.modules.lookthenpay.sealed import JOB_SOURCE
 
     assert len(JOB_SOURCE) + claims.MAX_SPEC_BYTES < 100_000  # one argument may be 128 KiB on Linux
+
+
+def test_large_numbers_are_written_out():
+    a = {"id": "r", "kind": "column_range", "params": {"column": "pop", "min": 1234567, "max": 98765432.5}}
+    assert claims.describe(a) == "Every value in \u201cpop\u201d is between 1,234,567 and 98765432.5"
+
+
+def test_the_shared_cases_hold():
+    """The web app tests a seller's file before listing it; its vitest reads the same cases (fileCheck.test.ts)."""
+    cases = json.loads((Path(__file__).parent / "claim_cases.json").read_text(encoding="utf-8"))
+    for a in cases["claims"]:
+        assert claims.describe(a) == a["text"]
+    for f in cases["files"]:
+        facts = check_job.measure(f["content"].encode(), cases["claims"])
+        assert check_job.evaluate(cases["claims"], facts) == f["kept"], f["name"]
