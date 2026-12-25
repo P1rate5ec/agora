@@ -50,7 +50,7 @@
 
 /* Dusk (dark): the default. */
 :root {
-  --bg: #15111e; --surface: #15111e; --surface-2: #1d1729; --text: #ebe4f7; --muted: #a99cc6;
+  --bg: #15111e; --surface: #15111e; --surface-2: #1d1729; --text: #ebe4f7; --muted: #bdb2d6;
   --border-strong: #8a7aab;
   --primary: #bb9af7; --primary-strong: #d4bcff; --primary-contrast: #1a1326;
   --pink: #f479b8; --magenta: #d870e8; --orange: #ff9e64; --green: #9ece6a; --accent: #ff9e64;
@@ -87,7 +87,7 @@
   color-scheme: light;
 }
 :root[data-theme="dark"], :root[data-theme="dusk"] {
-  --bg: #15111e; --surface: #15111e; --surface-2: #1d1729; --text: #ebe4f7; --muted: #a99cc6;
+  --bg: #15111e; --surface: #15111e; --surface-2: #1d1729; --text: #ebe4f7; --muted: #bdb2d6;
   --border-strong: #8a7aab;
   --primary: #bb9af7; --primary-strong: #d4bcff; --primary-contrast: #1a1326;
   --pink: #f479b8; --magenta: #d870e8; --orange: #ff9e64; --green: #9ece6a; --accent: #ff9e64;

@@ -20,7 +20,7 @@ class AgoraPalette {
   static const dark = AgoraPalette(
     bg: Color(0xFF15111E), surface: Color(0xFF1D1729), surface2: Color(0xFF282036),
     border: Color(0xFF3D3352), borderStrong: Color(0xFF7D6D9C),
-    text: Color(0xFFEBE4F7), muted: Color(0xFFA99CC6),
+    text: Color(0xFFEBE4F7), muted: Color(0xFFBDB2D6),
     primary: Color(0xFFBB9AF7), primaryStrong: Color(0xFFD4BCFF), onPrimary: Color(0xFF1A1326),
     pink: Color(0xFFF479B8), magenta: Color(0xFFD870E8),
     orange: Color(0xFFFF9E64), green: Color(0xFF9ECE6A),
