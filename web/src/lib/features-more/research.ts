@@ -10,7 +10,6 @@ const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
 const MS = "/makingof/stories/{pid}";
 const MH = "/manyhands/studies/{pid}";
-const C = "/coopmodel/coops/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
@@ -244,27 +243,6 @@ export const RESEARCH: Record<string, Extension> = {
         button("We failed", "/nearmiss/tests/{id}/results", { body: { group_id: "{group_id}", passed: false } }),
       ] }),
     ],
-  },
-  "co-op-model": {
-    patch: {
-      "My co-ops": {
-        create: { label: "Found a co-op", path: "/coopmodel/coops", fields: [req(myGroup("group_id", "Founding group")), req(text("name", "Name")), text("base_model", "Base model"), area("purpose", "Purpose")] },
-        detail: [
-          view("Co-op", C),
-          { ...list("Applications", `${C}/applications`, { titleKeys: ["group_name", "group_id"], metaKeys: ["status"] }), create: { label: "Apply with my group", path: `${C}/applications`, fields: [req(myGroup("group_id", "Group"))] } },
-          { ...list("Contributions", `${C}/contributions`, { titleKeys: ["name"], metaKeys: ["group_id", "weight", "status"], actions: [
-            button("Withdraw", "/coopmodel/contributions/{id}/withdraw", { danger: true }),
-          ] }), create: { label: "Contribute data", path: `${C}/contributions`, fields: [
-            req(myGroup("group_id", "Group")), req(text("name", "Name")), sha("sha256", "SHA-256 of the data"), num("weight", "Weight", { initial: "1" }),
-          ] }, hint: "Only a description and a hash are recorded. The data never leaves your group's own storage." },
-          act("Propose a decision", "Put to a vote", `${C}/proposals`, [req(text("title", "Title")), choice("action", "Decision", ["admit_member", "start_round", "release_model", "license_outsider", "distribute_revenue"], { required: true }), json("payload", "Details", { initial: "{}" })], { show: true }),
-          view("Training rounds", `${C}/rounds`), view("Model versions", `${C}/versions`), view("Licences", `${C}/licenses`), view("Statements", `${C}/statements`),
-          act("Preview a revenue split", "Preview", `${C}/revenue/preview`, [req(text("version_id", "Model version id")), req(num("amount_minor", "Amount (cents)", { initial: "10000" }))], { show: true }),
-          act("Record a finished training round", "Complete round", "/coopmodel/rounds/{round_id}/complete", [idInPath("round_id", "Round id"), sha("model_sha256", "SHA-256 of the trained model")], { show: true }),
-          act("Leave the co-op", "Leave", `${C}/leave`, [req(myGroup("group_id", "Group"))]),
-        ],
-      },
-    },
   },
   "who-has-this-data": {
     patch: {

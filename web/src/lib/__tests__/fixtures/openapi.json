@@ -461,6 +461,31 @@
     "title": "AppealIn",
     "type": "object"
    },
+   "ApplyIn": {
+    "properties": {
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     },
+     "rulebook_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rulebook Version"
+     }
+    },
+    "required": [
+     "group_id"
+    ],
+    "title": "ApplyIn",
+    "type": "object"
+   },
    "ArbiterDecisionIn": {
     "additionalProperties": false,
     "description": "Exactly three possible outcomes; any other field (a destination, an address) is rejected.",
@@ -1334,6 +1359,12 @@
       "maxLength": 64,
       "title": "Model Sha256",
       "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
      }
     },
     "required": [
@@ -1505,6 +1536,8 @@
      },
      "weight": {
       "default": 1,
+      "maximum": 1000000000.0,
+      "minimum": 1.0,
       "title": "Weight",
       "type": "integer"
      }
@@ -4701,6 +4734,20 @@
     "title": "PayloadIn",
     "type": "object"
    },
+   "PersonIn": {
+    "properties": {
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "PersonIn",
+    "type": "object"
+   },
    "PersonaIn": {
     "properties": {
      "enabled": {
@@ -5555,6 +5602,26 @@
     "title": "RepostIn",
     "type": "object"
    },
+   "RepresentativeIn": {
+    "properties": {
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     },
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id",
+     "group_id"
+    ],
+    "title": "RepresentativeIn",
+    "type": "object"
+   },
    "ResetBody": {
     "properties": {
      "reason": {
@@ -5913,6 +5980,20 @@
      "held"
     ],
     "title": "SendingIn",
+    "type": "object"
+   },
+   "ShaIn": {
+    "properties": {
+     "model_sha256": {
+      "maxLength": 64,
+      "title": "Model Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "model_sha256"
+    ],
+    "title": "ShaIn",
     "type": "object"
    },
    "ShamirIn": {
@@ -8088,6 +8169,25 @@
     "title": "VolunteerIn",
     "type": "object"
    },
+   "agora__modules__coopmodel__router__CheckIn": {
+    "properties": {
+     "accept": {
+      "title": "Accept",
+      "type": "boolean"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "accept"
+    ],
+    "title": "CheckIn",
+    "type": "object"
+   },
    "agora__modules__coopmodel__router__GroupIn": {
     "properties": {
      "group_id": {
@@ -8105,6 +8205,8 @@
    "agora__modules__coopmodel__router__PreviewIn": {
     "properties": {
      "amount_minor": {
+      "maximum": 2000000000.0,
+      "minimum": 0.0,
       "title": "Amount Minor",
       "type": "integer"
      },
@@ -8134,16 +8236,31 @@
       "type": "object"
      },
      "title": {
+      "default": "",
       "maxLength": 300,
       "title": "Title",
       "type": "string"
      }
     },
     "required": [
-     "action",
-     "title"
+     "action"
     ],
     "title": "ProposalIn",
+    "type": "object"
+   },
+   "agora__modules__coopmodel__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn",
     "type": "object"
    },
    "agora__modules__datafinder__router__CardIn": {
@@ -24876,6 +24993,190 @@
     ]
    }
   },
+  "/v1/coopmodel/applications/mine": {
+   "get": {
+    "operationId": "my_applications_v1_coopmodel_applications_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response My Applications V1 Coopmodel Applications Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Applications",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/applications/{member_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_application_v1_coopmodel_applications__member_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "member_id",
+      "required": true,
+      "schema": {
+       "title": "Member Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Application V1 Coopmodel Applications  Member Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Application",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/contributions/{contribution_id}/check": {
+   "post": {
+    "operationId": "check_v1_coopmodel_contributions__contribution_id__check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "contribution_id",
+      "required": true,
+      "schema": {
+       "title": "Contribution Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coopmodel__router__CheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check V1 Coopmodel Contributions  Contribution Id  Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
   "/v1/coopmodel/contributions/{contribution_id}/withdraw": {
    "post": {
     "operationId": "withdraw_v1_coopmodel_contributions__contribution_id__withdraw_post",
@@ -25002,6 +25303,30 @@
     "operationId": "mine_v1_coopmodel_coops_mine_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -25053,6 +25378,7 @@
   },
   "/v1/coopmodel/coops/{coop_id}": {
    "get": {
+    "description": "Also brings the co-op up to date first (notice that ran out, a closed group, an empty seat).",
     "operationId": "get_coop_v1_coopmodel_coops__coop_id__get",
     "parameters": [
      {
@@ -25206,7 +25532,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__coopmodel__router__GroupIn"
+        "$ref": "#/components/schemas/ApplyIn"
        }
       }
      },
@@ -25253,6 +25579,30 @@
       "schema": {
        "title": "Coop Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -25373,6 +25723,293 @@
     ]
    }
   },
+  "/v1/coopmodel/coops/{coop_id}/decisions": {
+   "get": {
+    "operationId": "decisions_v1_coopmodel_coops__coop_id__decisions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Decisions V1 Coopmodel Coops  Coop Id  Decisions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decisions",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/coops/{coop_id}/decisions/{decision_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_vote_v1_coopmodel_coops__coop_id__decisions__decision_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "decision_id",
+      "required": true,
+      "schema": {
+       "title": "Decision Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Vote V1 Coopmodel Coops  Coop Id  Decisions  Decision Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Vote",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/coops/{coop_id}/invites": {
+   "get": {
+    "operationId": "coop_invites_v1_coopmodel_coops__coop_id__invites_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Coop Invites V1 Coopmodel Coops  Coop Id  Invites Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Coop Invites",
+    "tags": [
+     "coopmodel"
+    ]
+   },
+   "post": {
+    "operationId": "invite_v1_coopmodel_coops__coop_id__invites_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PersonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Invite V1 Coopmodel Coops  Coop Id  Invites Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invite",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
   "/v1/coopmodel/coops/{coop_id}/leave": {
    "post": {
     "operationId": "leave_v1_coopmodel_coops__coop_id__leave_post",
@@ -25457,6 +26094,30 @@
       }
      },
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -25506,9 +26167,73 @@
     ]
    }
   },
+  "/v1/coopmodel/coops/{coop_id}/locations": {
+   "get": {
+    "description": "Where this person could propose to train right now, with the reason when a place cannot be used.",
+    "operationId": "locations_v1_coopmodel_coops__coop_id__locations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Locations V1 Coopmodel Coops  Coop Id  Locations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Locations",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
   "/v1/coopmodel/coops/{coop_id}/proposals": {
    "post": {
-    "description": "Opens a governance vote in the council group; vote with POST /v1/governance/... as usual.",
+    "description": "Opens a governance vote in the council group; vote with POST /v1/governance/proposals/{id}/vote as usual.",
     "operationId": "propose_v1_coopmodel_coops__coop_id__proposals_post",
     "parameters": [
      {
@@ -25572,6 +26297,139 @@
      }
     },
     "summary": "Propose",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/coops/{coop_id}/purges": {
+   "get": {
+    "operationId": "purges_v1_coopmodel_coops__coop_id__purges_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Purges V1 Coopmodel Coops  Coop Id  Purges Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Purges",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/coops/{coop_id}/representative": {
+   "post": {
+    "operationId": "representative_v1_coopmodel_coops__coop_id__representative_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RepresentativeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Representative V1 Coopmodel Coops  Coop Id  Representative Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Representative",
     "tags": [
      "coopmodel"
     ]
@@ -25649,7 +26507,7 @@
   },
   "/v1/coopmodel/coops/{coop_id}/rounds": {
    "get": {
-    "operationId": "rounds_v1_coopmodel_coops__coop_id__rounds_get",
+    "operationId": "list_rounds_v1_coopmodel_coops__coop_id__rounds_get",
     "parameters": [
      {
       "in": "path",
@@ -25658,6 +26516,30 @@
       "schema": {
        "title": "Coop Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -25686,7 +26568,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Rounds V1 Coopmodel Coops  Coop Id  Rounds Get",
+         "title": "Response List Rounds V1 Coopmodel Coops  Coop Id  Rounds Get",
          "type": "array"
         }
        }
@@ -25704,7 +26586,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Rounds",
+    "summary": "List Rounds",
     "tags": [
      "coopmodel"
     ]
@@ -25721,6 +26603,30 @@
       "schema": {
        "title": "Coop Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -25773,6 +26679,76 @@
     ]
    }
   },
+  "/v1/coopmodel/coops/{coop_id}/stay": {
+   "post": {
+    "operationId": "stay_v1_coopmodel_coops__coop_id__stay_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "coop_id",
+      "required": true,
+      "schema": {
+       "title": "Coop Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coopmodel__router__GroupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stay V1 Coopmodel Coops  Coop Id  Stay Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stay",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
   "/v1/coopmodel/coops/{coop_id}/versions": {
    "get": {
     "operationId": "versions_v1_coopmodel_coops__coop_id__versions_get",
@@ -25784,6 +26760,30 @@
       "schema": {
        "title": "Coop Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -25836,8 +26836,254 @@
     ]
    }
   },
+  "/v1/coopmodel/invites/mine": {
+   "get": {
+    "operationId": "my_invites_v1_coopmodel_invites_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response My Invites V1 Coopmodel Invites Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Invites",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/invites/{invite_id}/end": {
+   "post": {
+    "description": "Declines an invitation you received, or takes back one of your co-op.",
+    "operationId": "end_invite_v1_coopmodel_invites__invite_id__end_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invite_id",
+      "required": true,
+      "schema": {
+       "title": "Invite Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response End Invite V1 Coopmodel Invites  Invite Id  End Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "End Invite",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/purges/{purge_id}/confirm": {
+   "post": {
+    "operationId": "confirm_purge_v1_coopmodel_purges__purge_id__confirm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "purge_id",
+      "required": true,
+      "schema": {
+       "title": "Purge Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Confirm Purge V1 Coopmodel Purges  Purge Id  Confirm Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm Purge",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/rounds/{round_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_coopmodel_rounds__round_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "round_id",
+      "required": true,
+      "schema": {
+       "title": "Round Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coopmodel__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Coopmodel Rounds  Round Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
   "/v1/coopmodel/rounds/{round_id}/complete": {
    "post": {
+    "description": "`version` is null while another group still has to check the file.",
     "operationId": "complete_v1_coopmodel_rounds__round_id__complete_post",
     "parameters": [
      {
@@ -25901,6 +27147,261 @@
      }
     },
     "summary": "Complete",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/rounds/{round_id}/confirm": {
+   "post": {
+    "operationId": "confirm_v1_coopmodel_rounds__round_id__confirm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "round_id",
+      "required": true,
+      "schema": {
+       "title": "Round Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShaIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Confirm V1 Coopmodel Rounds  Round Id  Confirm Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/rounds/{round_id}/reopen": {
+   "post": {
+    "operationId": "reopen_v1_coopmodel_rounds__round_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "round_id",
+      "required": true,
+      "schema": {
+       "title": "Round Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__coopmodel__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reopen V1 Coopmodel Rounds  Round Id  Reopen Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/shares/mine": {
+   "get": {
+    "description": "What a group that left still holds: its share of released versions and its line of every split.",
+    "operationId": "shares_mine_v1_coopmodel_shares_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Shares Mine V1 Coopmodel Shares Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Shares Mine",
+    "tags": [
+     "coopmodel"
+    ]
+   }
+  },
+  "/v1/coopmodel/versions/{version_id}/register": {
+   "post": {
+    "operationId": "register_v1_coopmodel_versions__version_id__register_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "version_id",
+      "required": true,
+      "schema": {
+       "title": "Version Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Register V1 Coopmodel Versions  Version Id  Register Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register",
     "tags": [
      "coopmodel"
     ]
