@@ -19,9 +19,14 @@ from sqlalchemy.orm import Session
 from agora.core.errors import Conflict
 
 from . import ground_job
+from .sheet import MAX_BYTES
 
 _SRC = Path(ground_job.__file__).read_text(encoding="utf-8")
 JOB_SOURCE = _SRC.split('"""', 2)[2].lstrip() if _SRC.startswith('"""') else _SRC  # docstring dropped: argv cap
+
+
+class SheetRejected(Conflict):
+    """The scoring program ran but gave no acceptable sheet. The attempt still counts (see `service.run`)."""
 
 
 class Scorer(Protocol):
@@ -63,9 +68,11 @@ class GroundScorer:
         if run["status"] != "succeeded":
             reason = {3: "the sheet did not match the agreed schema", 4: "the scoring entrypoint failed"}.get(
                 run["exit_code"], f"run {run['status']}")
-            raise Conflict(f"score sheet rejected: {reason}")
+            raise SheetRejected(f"score sheet rejected: {reason}")
         if [o["name"] for o in outs] != ["sheet.json"]:
-            raise Conflict("score sheet rejected: the run must produce exactly sheet.json")
+            raise SheetRejected("score sheet rejected: the run must produce exactly sheet.json")
+        if int(outs[0].get("size") or 0) > MAX_BYTES:
+            raise SheetRejected("score sheet rejected: too large")
         return {"run_id": run["run_id"], "export_id": outs[0]["export_id"], "sha256": outs[0]["sha256"]}
 
 
@@ -77,13 +84,42 @@ def _default() -> Scorer:
 
 
 _scorer: list[Scorer | None] = [None]
+_override: list[Scorer | None] = [None]
 
 
 def get_scorer() -> Scorer:
+    if _override[0] is not None:
+        return _override[0]
     if _scorer[0] is None:
         _scorer[0] = _default()
     return _scorer[0]
 
 
 def set_scorer(s: Scorer | None) -> None:
-    _scorer[0] = s
+    """Swap the scorer (tests). None = choose from the settings again."""
+    _scorer[0], _override[0] = None, s
+
+
+NOT_SET_UP = "Score needs a sealed place to run programs in, and this server does not have one yet."
+SEALED = ("The scoring program runs in a locked container with no network on Agora's own server. Only the agreed "
+          "numbers can come out.")
+DEMO = "This is a test server: nothing really runs and the numbers are made up. Do not use real models or data."
+
+
+def availability() -> dict:
+    """{"available", "text", "stand_in", "entrypoint"}. Outside dev and tests a stand-in is never used."""
+    from agora.core import release
+    from agora.core.config import get_settings
+
+    if not release.is_running("neutralground"):
+        return {"available": False, "text": NOT_SET_UP, "stand_in": False, "entrypoint": None}
+    s = get_scorer()
+    if _override[0] is not None:
+        real = isinstance(s, GroundScorer)
+        return {"available": True, "text": SEALED if real else DEMO, "stand_in": not real,
+                "entrypoint": getattr(s, "entrypoint", None)}
+    dev = get_settings().env in ("dev", "test")
+    if isinstance(s, GroundScorer):
+        ok = os.environ.get("AGORA_NEUTRALGROUND_PROVIDER", "fake").strip().lower() == "container"
+        return {"available": ok, "text": SEALED if ok else NOT_SET_UP, "stand_in": False, "entrypoint": s.entrypoint}
+    return {"available": dev, "text": DEMO if dev else NOT_SET_UP, "stand_in": dev, "entrypoint": None}

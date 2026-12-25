@@ -10,3 +10,11 @@ it("keeps same-site links and drops other sites", () => {
   expect(notificationLink(n("/\\evil.example"))).toBeNull();
   expect(notificationLink(n("https://evil.example"))).toBeNull();
 });
+
+it("opens the very item for the referee, score and traveling analysis", () => {
+  const of = (kind: string, data: Record<string, unknown>) => notificationLink({ ...n(""), kind, data });
+  expect(of("referee.answered", { session_id: "s 1" })).toBe("/forgetful-referee/s%201");
+  expect(of("score.scored", { proposal_id: "p1" })).toBe("/score/p1");
+  expect(of("travelinganalysis.released", { package_id: "k1" })).toBe("/traveling-analysis/k1");
+  expect(of("score.closed", {})).toBe("/score");
+});

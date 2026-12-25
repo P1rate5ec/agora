@@ -95,7 +95,7 @@ def destroy_pending_keys(db: Session) -> int:
                                                    RefereeSession.key_destroyed_at.is_(None))).scalars().all()
     for s in rows:
         if destroy_session_key(s):
-            from .service import audit
+            from .erasure import audit
 
             audit(db, s.id, "system", "key_destroyed", {"retry": True})
             n += 1

@@ -62,6 +62,12 @@ function publishingLink(kind: string, d: Record<string, unknown>): string {
   const tab = kind === "publishing.review_submitted" ? "?tab=reviews" : kind === "publishing.author_left" ? "?tab=authors" : paper ? "?tab=journal" : "";
   return `/publishing/${e(manuscript)}${tab}`;
 }
+/** Module prefixes whose notifications open one item: its id in `data`, and the page it opens under. */
+const ITEM: Record<string, { id: string; path: string }> = {
+  referee: { id: "session_id", path: "/forgetful-referee" },
+  score: { id: "proposal_id", path: "/score" },
+  travelinganalysis: { id: "package_id", path: "/traveling-analysis" },
+};
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
@@ -82,6 +88,8 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (prefix === "publishing") return publishingLink(n.kind, d);
+  const item = ITEM[prefix];
+  if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;

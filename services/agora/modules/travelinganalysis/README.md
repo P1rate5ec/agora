@@ -6,36 +6,33 @@ a small results table comes back after they approve it. Cheap first version per 
 **non-regulated data only**, both sides in workspaces, one template ("run my scoring script on your held-out data").
 
 ## Flow
-1. Requester (human, not a member of the owner group) submits a package: `code_sha256` of the code archive +
-   manifest `{language: python|r|julia, entrypoint (relative path), allow_free_text: bool,
-   output_schema: {columns: [{name, type: int|float|count|category|bool|text}], max_rows<=10000,
-   max_columns<=50, max_bytes<=1000000}}` + `data_ref` (which owner dataset). The hash is sealed with
-   `seal.api.seal_hash` (kind `travelinganalysis.package`, manifest in meta): timestamped evidence of what was sent.
-   `text` columns are refused unless `allow_free_text` is declared (and the owner sees that when reviewing).
-2. A human admin of the data-owner group reviews and approves or rejects; it may raise the small-cell
-   minimum (`min_count`, default 10, never below `AGORA_TA_MIN_COUNT_FLOOR`, default 5).
-3. The requester uploads the code archive (`POST /packages/{id}/archive`, tar.gz, must hash to the sealed
-   `code_sha256`). The owner admin triggers the run. The `Runner` (`runner.py`) returns a table: `FakeRunner`
-   (scripted) or `ContainerRunner` (real, below).
-4. The control plane enforces: exact declared columns in order, cell types, category strings <= 64 chars and
-   single-line, row cap, byte cap (canonical JSON), then **small-cell suppression**: in any row with a `count`
-   cell `0 < n < min_count`, that count and every int/float cell in the row are nulled (`suppressed_cells`).
-   Any violation blocks the whole result (no partial release, rows discarded); the owner can fix and re-run.
-5. A human owner admin approves the exact table, or rejects it. On release the canonical table is sealed
-   (`seal_payload`, kind `travelinganalysis.result`), its sha256 recorded, and the requester notified.
-6. Full audit trail (`GET /packages/{id}/audit`; the requester does not see violation details).
+1. The owner group's admins keep **datasets** (`datasets.py`): title, description, files, and whether people outside may see
+   that it exists (`listed`). Outsiders see title and description only.
+2. A person outside the group picks a listed dataset and submits `code_sha256` + manifest `{language, entrypoint,
+   allow_free_text, output_schema: {columns: [{name, type: int|float|count|category|bool|text, values?}], max_rows,
+   max_bytes}}`. Numeric columns require a `count` column. Only languages this server really runs are accepted.
+3. They upload the code (`.tar.gz`, must hash to `code_sha256`). `archive.py` checks it on the server: size bombs, `..` and
+   absolute paths, links, devices, sparse files, repeated names, odd names, missing entrypoint. Now the owner hears of it.
+4. An owner admin **reads the code** (`GET /packages/{id}/code?path=`, or downloads it; hidden characters are flagged) and
+   approves that exact `code_sha256`, or declines. They may set the smallest group shown (`min_count`, default 10,
+   never below `AGORA_TA_MIN_COUNT_FLOOR`, 5).
+5. An owner admin runs it. The table must match the declared columns, types, labels and sizes, or it is blocked whole and
+   can be run again. In a row with a count that is missing or below `min_count` every count, number, yes/no and text is
+   hidden, and a row that is the exact total of the others as well. Floats keep 6 significant digits.
+6. An owner admin releases the exact table (sealed) or rejects it. At most `AGORA_TA_MAX_RELEASES` (5) released tables per
+   requester and dataset in 90 days: many slightly different tables can be subtracted from each other.
+Every step has `AGORA_TA_STEP_DAYS` (30). `/withdraw` ends it for the requester or the owner. However it ends (also: account
+deleted or banned, group archived) the stored code and unreleased rows are deleted; `travelinganalysis.sweep_code` retries.
 
-## What the control plane guarantees (built and tested)
-Membership/role checks everywhere (outsiders 404; only owner admins approve/run/release; humans only);
-the requester never sees rows before the owner releases them; schema, size caps, small-cell suppression and the
-free-text rule are enforced server-side on whatever the runner returns; package and released result are sealed;
-audit trail.
+## What the requester learns
+Until release nothing about runs: not that one happened, when, how many, whether it was blocked, or how much was hidden.
+A requester who joins the owner group stays the requester: no early rows, no say in the decision.
 
 ## The container runner (phase 1C, real)
 `AGORA_TA_RUNNER=container` (or auto when `AGORA_NEUTRALGROUND_PROVIDER=container`). Stand-in for the data owner's
 machine: the same Docker host, a separate locked container per run.
 - Archive: stored outside the DB (`AGORA_TA_PACKAGE_DIR`); its sha256 is checked on upload and again before every run.
-- Data: `AGORA_TA_DATA_DIR/<owner_group_id>/<data_ref>/` (placed by the owner/operator; scoped per group so a package
+- Data: `AGORA_TA_DATA_DIR/<owner_group_id>/<data_ref>/` (uploaded as a dataset, or placed by an operator; scoped per group so a package
   cannot name another group's data; regular files only, count/size capped).
 - Run: `neutralground.api.sealed_job` with the archive at `/in/a/package.tar.gz` and the data at `/in/b` (both
   read-only), `--network none`, read-only root, non-root, cap-drop ALL, CPU/memory/pids limits, wall-clock timeout
@@ -48,6 +45,10 @@ machine: the same Docker host, a separate locked container per run.
   (`tests/travelinganalysis/test_container_runner.py`, `AGORA_LIVE_DOCKER=1`, including no network and read-only data).
 - Python packages only (python:3.12-alpine, standard library only; no pip at run time). R/Julia need another image.
 
+Outside dev and tests the feature is available only with the container runner, a container provider, and both
+`AGORA_TA_PACKAGE_DIR` and `AGORA_TA_DATA_DIR` set (`GET /info`, 503). Uploads go through the app's request size limit
+(`max_file_bytes` in `/info`).
+
 ## What is still not real (needs a human or later work)
 - The "owner's machine" is the Agora host: the Agora operator can read the data and the archive. A real deployment
   puts the runner in the owner's own workspace with an agent that fetches approved jobs and posts tables back
@@ -58,25 +59,24 @@ machine: the same Docker host, a separate locked container per run.
 - Regulated human data (health records) must stay on the institution's own machine and needs ethics/legal review
   (see docs/NEEDS_HUMAN.md). Not supported in this version. No confidential computing / attestation.
 
-## Routes (under /v1)
-- `POST /travelinganalysis/packages` {owner_group_id, title, description, data_ref, code_sha256, manifest} (human)
-- `GET /travelinganalysis/packages`, `GET /travelinganalysis/packages/{id}`
-- `POST /travelinganalysis/packages/{id}/review` {approve, note, min_count} (owner admin, human)
-- `POST /travelinganalysis/packages/{id}/archive` raw body = tar.gz matching `code_sha256` (requester, human)
-- `POST /travelinganalysis/packages/{id}/run` (owner admin, human)
-- `POST /travelinganalysis/results/{id}/decide` {release} (owner admin, human)
-- `GET /travelinganalysis/results/{id}` (rows for owner members, or for the requester once released)
-- `GET /travelinganalysis/packages/{id}/audit`
+## Routes (under /v1/travelinganalysis)
+- `GET /info`; `GET|POST /datasets`, `PUT|DELETE /datasets/{id}`, `POST|DELETE /datasets/{id}/files?name=` (owner admins)
+- `GET|POST /packages`, `GET /packages/{id}`, `GET /packages/{id}/audit`
+- `POST /packages/{id}/archive` raw body (requester), `GET /packages/{id}/archive`, `GET /packages/{id}/code?path=`
+- `POST /packages/{id}/review` {approve, code_sha256, note, min_count}, `POST /packages/{id}/run` (owner admin)
+- `POST /packages/{id}/withdraw`; `POST /results/{id}/decide` {release} (owner admin), `GET /results/{id}`
 
 ## api.py
-- `submit_package(db, requester_id, owner_group_id, title, code_sha256, manifest, data_ref="", description="") -> dict`
-- `package_status(db, package_id) -> dict` (requester view, no unreleased rows)
-- `released_result(db, package_id) -> dict | None` ({columns, rows, sha256, seal_id})
-- `validate_manifest(manifest) -> (normalised, problems)`
+- `submit_package(...)`, `package_status(db, package_id)`, `released_result(db, package_id)`, `validate_manifest(manifest)`
+- `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`, jobs `expire_due(db)`, `sweep_code(db)`
 
 ## Events
-Published: `travelinganalysis.submitted` {package_id, owner_group_id}, `travelinganalysis.released`
-{package_id, result_id, seal_id}. Consumed: none.
+Published: `travelinganalysis.submitted` {package_id, owner_group_id}, `travelinganalysis.released` {package_id, result_id,
+seal_id}. Consumed: `user.deleted`, `user.banned`, `group.archived`.
 
 ## Stubbed
 Job pickup agent on the owner's own workspace (the container runner runs on the Agora host), R/Julia images.
+
+## Web
+`web/src/app/(app)/traveling-analysis/` (list, new, `[id]`), components in `web/src/components/traveling/` and `trustchecks/`, client `web/src/lib/api/traveling.ts`.
+`?with=group:<id>` fills in a private group that no list shows; it gives no access.
