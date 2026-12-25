@@ -324,30 +324,6 @@
   "single": false
  },
  {
-  "name": "GET outside-ear / Resources",
-  "method": "GET",
-  "path": "/outsideear/resources",
-  "single": false
- },
- {
-  "name": "GET outside-ear / Your pen name",
-  "method": "GET",
-  "path": "/profile/persona",
-  "single": true
- },
- {
-  "name": "GET outside-ear / My requests",
-  "method": "GET",
-  "path": "/outsideear/requests",
-  "single": false
- },
- {
-  "name": "GET outside-ear / Offers",
-  "method": "GET",
-  "path": "/outsideear/offers",
-  "single": false
- },
- {
   "name": "GET references / Labs",
   "method": "GET",
   "path": "/labrefs/labs",
@@ -1313,40 +1289,6 @@
   "path": "/overmyshoulder/helper/on-call",
   "body": {
    "minutes": 1
-  }
- },
- {
-  "name": "PUT outside-ear / Your pen name",
-  "method": "PUT",
-  "path": "/profile/persona",
-  "body": {
-   "pen_name": "Quiet Heron"
-  }
- },
- {
-  "name": "PUT outside-ear / Your pen name (all fields)",
-  "method": "PUT",
-  "path": "/profile/persona",
-  "body": {
-   "pen_name": "Quiet Heron"
-  }
- },
- {
-  "name": "POST outside-ear / My requests",
-  "method": "POST",
-  "path": "/outsideear/requests",
-  "body": {
-   "situation": "example text for the contract check",
-   "topics": "example text for the contract check"
-  }
- },
- {
-  "name": "POST outside-ear / My requests (all fields)",
-  "method": "POST",
-  "path": "/outsideear/requests",
-  "body": {
-   "situation": "example text for the contract check",
-   "topics": "example text for the contract check"
   }
  },
  {

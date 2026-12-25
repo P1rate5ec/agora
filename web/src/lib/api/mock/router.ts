@@ -29,6 +29,7 @@ import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
 import { admit, doorCheck, doorMock, resetDoor, withDoor } from "./door";
 import { resetSafety, safetyMock } from "./safety";
+import { outsideEarMock, resetOutsideEar } from "./outsideear";
 import { mockAdmin, mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
@@ -83,6 +84,7 @@ export function resetMock(): void {
   resetChat();
   resetGroupsJoin();
   resetQuestions();
+  resetOutsideEar();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -424,7 +426,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, outsideEarMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

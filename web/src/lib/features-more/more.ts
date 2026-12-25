@@ -1,9 +1,8 @@
-// The remaining item flows: Outside Ear, Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
+// The remaining item flows: Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
 // Radar, Score, Second Opinion (expert side), Signed Skills, Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
 
-const OE = "/outsideear/conversations/{pid}";
 const PI = "/pilotmatch/invites/{pid}";
 const SC = "/score/proposals/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
@@ -11,30 +10,6 @@ const SV = "/signedskills/versions/{version_id}";
 const version = idInPath("version_id", "Skill version id");
 
 export const MORE: Record<string, Extension> = {
-  "outside-ear": {
-    patch: {
-      "My requests": {
-        actions: [button("Close", "/outsideear/requests/{id}/close", { showIf: { key: "status", values: ["open", "matched"] } })],
-        detail: [view("Request", "/outsideear/requests/{pid}")],
-      },
-      Offers: {
-        actions: [button("I can listen", "/outsideear/offers/{id}/respond", { body: { accept: true } }), button("Not this time", "/outsideear/offers/{id}/respond", { body: { accept: false } })],
-      },
-    },
-    sections: [
-      { ...view("Being an adviser", "/outsideear/adviser/me"), create: { label: "Save adviser settings", method: "PUT", path: "/outsideear/adviser", fields: [
-        req(tags("topics", "Topics you can listen on", { hint: "Separate with commas." })), num("monthly_capacity", "Conversations a month", { initial: "2" }), check("active", "I am available"),
-      ] }, hint: "Advisers are people outside the asker's institution. Conversations use pen names on both sides." },
-      { title: "Open a conversation", lookup: { label: "Conversation id", hint: "From your request or your offers." }, detail: [
-        view("Conversation", OE),
-        act("Write", "Send", `${OE}/messages`, [req(area("body", "Message"))]),
-        act("Say thanks", "Send thanks", `${OE}/thanks`, [req(area("text", "Thank-you note")), check("count_on_profile", "Let this count on the adviser's profile", { initial: "off" }),
-          check("reveal_identity_ack", "I understand that counting it on their profile shows them who I am", { initial: "off" })]),
-        act("Report", "Report", `${OE}/report`, [text("reason", "Reason", { initial: "abuse" }), check("close", "Also close the conversation", { initial: "off" })]),
-        act("Close", "Close conversation", `${OE}/close`),
-      ] },
-    ],
-  },
   "over-my-shoulder": {
     patch: {
       "My help requests": {

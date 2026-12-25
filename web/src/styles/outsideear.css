@@ -1,0 +1,29 @@
+/* Outside Ear (components/outsideear). */
+.oe { display: flex; flex-direction: column; gap: var(--space-4); }
+.oe > .card + .card { margin-top: 0; }
+.oe p, .oe ul, .oe h3 { margin: 0; }
+.oe-safe { border-color: color-mix(in srgb, var(--warning) 60%, transparent); }
+.oe-crisis { font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.oe-list { padding-inline-start: 1.2em; display: flex; flex-direction: column; gap: var(--space-1); }
+.oe details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); font-weight: 500; list-style: none; }
+.oe details > summary::-webkit-details-marker { display: none; }
+.oe details > summary::before { content: "›"; font-size: 16px; line-height: 1; color: var(--muted); }
+.oe details[open] > summary::before { transform: rotate(90deg); }
+.oe details[open] > summary { margin-bottom: var(--space-2); }
+.oe-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.oe-item { border-top: 1px solid var(--line-1); padding-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.oe-item:first-of-type { border-top: 0; padding-top: 0; }
+.oe-items { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.oe-chip { display: inline-flex; align-items: center; gap: var(--space-1); }
+.oe-chip button { background: none; border: 0; color: inherit; cursor: pointer; min-width: 32px; min-height: 32px; font: inherit; }
+.oe-flags { border: 1px solid var(--warning); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.oe-flags li { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.oe-flags .oe-items { gap: var(--space-2); }
+.oe-flags li > span { min-width: 0; overflow-wrap: anywhere; }
+.oe-thread { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.oe-msg { max-width: min(85%, 560px); border: 1px solid var(--line-1); border-radius: var(--radius-card); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.oe-msg.mine { align-self: flex-end; background: var(--surface-2); }
+.oe fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.oe fieldset legend { padding: 0; margin-bottom: var(--space-2); }
+.oe .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-2) var(--space-3); }
+.oe .check { min-height: 32px; }
