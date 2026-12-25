@@ -46,7 +46,7 @@ function AgentCard({ agent, penName, reload, onApprovals }: { agent: MyAgent; pe
       </div>
       <p className="small muted">{agent.kind === "outside" ? "An outside AI you connected" : "Your Agora assistant"}. {stateLine(agent)}</p>
       {working && <AllowanceSummary a={agent.allowance} />}
-      {agent.approvals_waiting > 0 && (
+      {working && agent.approvals_waiting > 0 && (
         <p><button type="button" className="btn btn-sm btn-primary" onClick={onApprovals}>
           {agent.approvals_waiting} {agent.approvals_waiting === 1 ? "payment is" : "payments are"} waiting for you</button></p>
       )}

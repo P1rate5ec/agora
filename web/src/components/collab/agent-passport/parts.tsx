@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Passport, TestResult } from "@/lib/api/passport";
 import { formatAbsolute, formatDay } from "@/lib/format";
 import { Tags } from "@/components/ui";
@@ -27,8 +27,11 @@ export function useAction() {
   return { busy, error, setError, run };
 }
 
+/** The error, brought into view: the button that failed may be far down a long panel. */
 export function Problem({ text }: { text: string | null }) {
-  return text ? <p role="alert" className="alert alert-error">{text}</p> : null;
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (text) ref.current?.scrollIntoView?.({ block: "center" }); }, [text]);
+  return text ? <p ref={ref} role="alert" className="alert alert-error">{text}</p> : null;
 }
 
 function Tests({ title, rows }: { title: string; rows: TestResult[] }) {
@@ -63,7 +66,7 @@ export function PassportFacts({ doc, can }: { doc: Passport; can?: string[] }) {
           {can.length ? <ul>{can.map((c) => <li key={c}>{c}</li>)}</ul> : <p className="muted">Nothing right now.</p>}
         </div>
       )}
-      <p>It may post in {groups} {groups === 1 ? "group" : "groups"}. The groups are not named.</p>
+      <p>{groups ? `It may post in ${groups} ${groups === 1 ? "group" : "groups"}. The groups are not named.` : "It may not post in any group."}</p>
       <div>
         <h4>What it can never do</h4>
         <ul>{doc.permissions.never.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -74,9 +77,9 @@ export function PassportFacts({ doc, can }: { doc: Passport; can?: string[] }) {
       <div>
         <h4>Record on Agora</h4>
         <ul>
-          <li>{tr.actions} actions</li>
-          <li>{tr.approvals_granted} requests its owner approved, {tr.approvals_refused} refused</li>
-          <li>{tr.reports_upheld} reports upheld against it</li>
+          <li>Actions: {tr.actions}</li>
+          <li>Requests its owner approved: {tr.approvals_granted}, refused: {tr.approvals_refused}</li>
+          <li>Reports upheld against it: {tr.reports_upheld}</li>
         </ul>
       </div>
       <p className="small muted">Made {formatAbsolute(doc.issued_at)}. {doc.notice}</p>

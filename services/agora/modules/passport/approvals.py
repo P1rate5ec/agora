@@ -58,7 +58,8 @@ def request(db: Session, info: dict[str, Any], want: dict[str, Any], why: str) -
                     payload={**want, "reason": why, "via": "passport.allowance"})
     db.add(appr)
     db.flush()
-    notify(db, owner_id, "agents.approval", "Your AI agent wants to spend money: approval needed", "", {"approval_id": appr.id})
+    notify(db, owner_id, "agents.approval", "Your AI agent wants to spend money: approval needed", "",
+           {"approval_id": appr.id, "link": "/agent-passport?tab=approvals"})
     return {"allowed": False, "reason": why, "needs_human": True, "approval_id": appr.id}
 
 

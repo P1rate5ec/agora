@@ -153,6 +153,8 @@ def test_approved_payment_goes_through_once_without_naming_the_approval(client, 
     [item] = inbox(client, o, waiting=True)
     assert item["id"] == r["approval_id"] and item["state"] == "waiting" and item["amount_minor"] == 5000
     assert item["currency"] == "USD" and item["agent_name"] == "Scout"
+    [told] = [n for n in client.get("/v1/notifications", headers=auth(o)).json()["items"] if n["kind"] == "agents.approval"]
+    assert told["data"]["link"] == "/agent-passport?tab=approvals"  # where the owner can say yes
     assert decide(client, o, r["approval_id"]).json()["state"] == "approved"
     assert inbox(client, o, waiting=True) == []
     assert spend(db, a, 5001, currency="USD")["needs_human"] and spend(db, a, 5000, currency="EUR")["needs_human"]

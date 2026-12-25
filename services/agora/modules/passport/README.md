@@ -66,3 +66,5 @@ waiting, approved, used, declined, expired, agent_stopped.
 Consumes `user.deleted` (erases the member's and their agents' rows and the member's id in other people's) and `byoagent.revoked`
 (switches the allowance and the agent's terms off). Publishes nothing. Reads agents, byoagent, moderation and profile.
 Tests are only recorded here: the module that runs a test must call `record_test`.
+
+Live walk with real members: `web/e2e/collab/agent-passport.live.mjs` (days pass and other modules act through `jump.py` beside it).

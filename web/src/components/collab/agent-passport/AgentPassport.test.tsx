@@ -65,6 +65,12 @@ describe("my agents", () => {
     await user.click(await within(await card("Scout")).findByRole("button", { name: "Share it again" }));
     await waitFor(async () => expect(within(await card("Scout")).getByText(/Passport is public/)).toBeInTheDocument());
   });
+  it("does not send the owner to decide for an agent that is stopped", async () => {
+    const o = await passport.agents();
+    vi.spyOn(passport, "agents").mockResolvedValue({ ...o, agents: [{ ...o.agents[0]!, status: "revoked", passport_state: "stopped", approvals_waiting: 1 }] });
+    render(<AgentPassport />);
+    expect(within(await card(o.agents[0]!.name)).queryByText(/waiting for you/)).not.toBeInTheDocument();
+  });
   it("switches the owner to the pen name in the preview", async () => {
     render(<AgentPassport />);
     const c = await card("Scout");

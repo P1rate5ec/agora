@@ -21,8 +21,8 @@ export function why(reason: string | null): string {
   return known[r] ?? "It is outside your allowance.";
 }
 
-const What = ({ a }: { a: SpendApproval }) => (
-  <><strong>{a.agent_name}</strong> wants to spend <strong>{money(a.amount_minor, a.currency)}</strong>{a.to_name ? <> with <strong>{a.to_name}</strong></> : ""}</>
+const What = ({ a, past }: { a: SpendApproval; past?: boolean }) => (
+  <><strong>{a.agent_name}</strong> {past ? "asked" : "wants"} to spend <strong>{money(a.amount_minor, a.currency)}</strong>{a.to_name ? <> with <strong>{a.to_name}</strong></> : ""}</>
 );
 
 /** Payments outside the allowance: the owner's yes or no, and what happened to earlier ones. */
@@ -73,7 +73,7 @@ export function Approvals({ onChanged }: { onChanged: () => void }) {
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {old.map((a) => (
                 <li key={a.id} className="spread" style={{ borderTop: "1px solid var(--line-1)", paddingTop: 12 }}>
-                  <div><p><What a={a} />.</p>
+                  <div><p><What a={a} past />.</p>
                     <p className="small muted">{STATES[a.state]} · {formatDate(a.decided_at ?? a.created_at)}{a.state === "approved" ? ` · the agent can use it until ${formatAbsolute(a.expires_at)}` : ""}</p></div>
                   {a.state === "approved" && <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => decide(() => passport.takeBack(a.id), "Approval taken back")}>Take back</button>}
                 </li>
