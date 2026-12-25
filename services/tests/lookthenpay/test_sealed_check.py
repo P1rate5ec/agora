@@ -60,7 +60,9 @@ def _deposited(client, db, make_user, assertions=ASSERTIONS, artifact=ARTIFACT):
                        headers=auth(seller)).status_code == 400  # not the listed bytes
     assert client.post(f"/v1/lookthenpay/purchases/{pid}/artifact", content=ARTIFACT,
                        headers=auth(buyer)).status_code == 403
-    if artifact is not None:
+    if artifact is None:
+        return pid, seller, buyer
+    if artifact:
         r = client.post(f"/v1/lookthenpay/purchases/{pid}/artifact", content=artifact, headers=auth(seller))
         assert r.status_code == 200, r.text
     service.fund(db, pid, buyer.id)
@@ -115,11 +117,12 @@ def test_tampered_output_counts_as_fail(client, db, make_user, tmp_path):
     assert out["state"] == "refunded" and not any(out["results"].values())
 
 
-def test_check_without_artifact_is_refused(client, db, make_user, tmp_path):
+def test_nothing_can_be_paid_or_checked_without_the_file(client, db, make_user, tmp_path):
     _fake_ground(tmp_path)
     pid, _seller, buyer = _deposited(client, db, make_user, artifact=None)
-    r = client.post(f"/v1/lookthenpay/purchases/{pid}/check", headers=auth(buyer))
-    assert r.status_code == 409 and service.get_purchase(db, pid).state == "deposited"
+    for step in ("fund", "check"):
+        assert client.post(f"/v1/lookthenpay/purchases/{pid}/{step}", headers=auth(buyer)).status_code == 409
+    assert service.get_purchase(db, pid).state == "awaiting_deposit"
 
 
 @live

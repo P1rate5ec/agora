@@ -11,7 +11,8 @@ from agora.modules.lookthenpay import checker, service
 from agora.modules.seal import api as seal
 from tests.conftest import auth
 
-SHA = hashlib.sha256(b"dataset.parquet").hexdigest()
+ARTIFACT = b"dataset.parquet"
+SHA = hashlib.sha256(ARTIFACT).hexdigest()
 KEY = base64.b64encode(b"k" * 32).decode()
 ASSERTIONS = [{"id": "rows", "kind": "row_count_at_least", "params": {"min": 1000}},
               {"id": "cols", "kind": "columns_include", "params": {"columns": ["age", "dx"]}},
@@ -19,7 +20,8 @@ ASSERTIONS = [{"id": "rows", "kind": "row_count_at_least", "params": {"min": 100
 
 
 @pytest.fixture(autouse=True)
-def _fresh(monkeypatch):
+def _fresh(monkeypatch, tmp_path):
+    monkeypatch.setenv("AGORA_LTP_HELD_DIR", str(tmp_path / "held"))
     providers.set_providers()
     compliance.set_config()
     checker.set_backends()
@@ -37,7 +39,8 @@ def _funded(db, buyer, seller):
     listing = service.create_listing(db, seller.id, "Cohort", {"licence": "internal research"}, ASSERTIONS, SHA,
                                      50_000)
     p = service.start_purchase(db, listing.id, buyer.id)
-    service.deposit(db, p.id, seller.id, KEY, "s3://bucket/cohort.enc")
+    service.deposit(db, p.id, seller.id, KEY)
+    service.place_artifact(db, p.id, seller.id, ARTIFACT)
     service.fund(db, p.id, buyer.id)
     escrow.mark_funded(db, p.deal_id)
     return p
@@ -121,6 +124,9 @@ def test_check_needs_locked_money_and_wipe_failure_still_refunds(db, make_user):
     p = service.start_purchase(db, listing.id, buyer.id)
     service.deposit(db, p.id, seller.id, KEY)
     with pytest.raises(HTTPException):
+        service.fund(db, p.id, buyer.id)  # no file yet: the buyer cannot pay for nothing
+    service.place_artifact(db, p.id, seller.id, ARTIFACT)
+    with pytest.raises(HTTPException):
         service.run_check(db, p.id, buyer.id)  # not funded
     service.fund(db, p.id, buyer.id)
     escrow.mark_funded(db, p.deal_id)
@@ -141,6 +147,8 @@ def test_routes_flag_and_ownership(client, db, make_user, monkeypatch):
     assert client.post(f"/v1/lookthenpay/purchases/{pid}/deposit", json={"key_b64": KEY},
                        headers=auth(buyer)).status_code == 403
     r = client.post(f"/v1/lookthenpay/purchases/{pid}/deposit", json={"key_b64": KEY}, headers=auth(seller))
+    assert r.status_code == 200 and r.json()["state"] == "awaiting_deposit" and r.json()["upload"]["key_received"]
+    r = client.post(f"/v1/lookthenpay/purchases/{pid}/artifact", content=ARTIFACT, headers=auth(seller))
     assert r.status_code == 200 and r.json()["state"] == "deposited"
     assert client.get(f"/v1/lookthenpay/purchases/{pid}/key", headers=auth(buyer)).status_code == 404
     monkeypatch.setenv("AGORA_FLAG_LOOKTHENPAY", "0")
