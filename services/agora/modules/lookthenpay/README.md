@@ -11,7 +11,7 @@ Card "payment on acceptance" only: Agora never holds the money.
 ## Files
 `claims.py` kinds of claim, validation, plain-language text. `check_job.py` the fixed script (standard library only;
 runs alone in the sealed room). `checker.py` / `sealed.py` where it runs. `listings.py` listings. `service.py` a
-purchase up to the exchange. `endings.py` cancel, refund, time limits, account deletion. `held.py` the encrypted file on
+purchase up to the exchange. `delivery.py` handing over the file. `endings.py` cancel, refund, time limits, account deletion. `held.py` the encrypted file on
 disk. `views.py` what the two sides see.
 
 ## Flow

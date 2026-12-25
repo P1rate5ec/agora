@@ -70,7 +70,7 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
 - `GET|POST /{id}/reaction` {value: like|dislike|none}. `GET|POST /{id}/comments`. `DELETE /comments/{cid}` (author or
   moderator; owners cannot remove critics). `POST /comments/{cid}/report`.
 - Moderators: `GET /review/queue`, `POST /{id}/review` {decision: approve|reject, reason: incites_violence|illegal, note},
-  `GET /moderation/queue` (surveys paused by reports),
+  `GET /moderation/queue` (surveys paused by reports or by a contested payment, `payment_hold`),
   `POST /{id}/moderate` {action: restore|remove} for reported surveys.
 
 ## api.py
@@ -80,8 +80,13 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
 
 ## Events
 Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `notify` kinds `surveys.group_poll`, `surveys.closed`,
-`surveys.paused`, `surveys.ad_approved`, `surveys.ad_rejected`, `surveys.published`, `surveys.payment_returned`. Consumes
-`user.deleted`, `payments.order_paid`.
+`surveys.paused`, `surveys.ad_approved`, `surveys.ad_rejected`, `surveys.published`, `surveys.payment_returned`,
+`surveys.payment_contested`, `surveys.payment_kept`, `surveys.payment_lost`. Consumes
+`user.deleted`, `payments.order_paid`, `payments.order_disputed`.
+
+## Contested card payments (`contested.py`)
+When the payer's bank contests the card payment of a survey, the survey pauses (`payment_hold`), its owner is told why, and
+staff see it in the moderation queue. It goes on when the payment is kept and ends when it is lost.
 
 ## Known limits
 - Price via env `AGORA_SURVEYS_PRICE_MINOR` (500) / `AGORA_SURVEYS_AD_PRICE_MINOR` (defaults to the same) / `AGORA_SURVEYS_CURRENCY` (CAD).

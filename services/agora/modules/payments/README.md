@@ -84,7 +84,7 @@ checkout gets 404, the same as for an id that does not exist.
 | POST | `/contributions/{id}/cover-from-pool` | adult group admin: 202, only ASKS the pool; staff decide |
 | POST | `/webhooks/{fake,stripe,btcpay}` | provider (signature verified over the raw body) |
 | GET | `/admin/webhooks` `?status=` | admin: the webhook inbox (dead letters by default) |
-| POST | `/admin/webhooks/{id}/retry`, `/admin/webhooks/{id}/resolve` `{action, note}` | admin: read it again / `credit_reported` (a payment of a different amount) or `dismiss` |
+| POST | `/admin/webhooks/{id}/retry`, `/admin/webhooks/{id}/resolve` `{action, note}` | admin: read it again / `credit_reported` (a payment of a different amount) or `dismiss`; for a refund that failed `retry` or `paid_by_hand` (each row lists its `choices`) |
 | GET, POST | `/admin/pool-requests`, `/admin/pool-requests/{contribution_id}/decide` `{approve, note}` | admin who is not in that group |
 | GET | `/admin/ledger-check` | admin: does every posting balance, does every top-up match the ledger |
 
@@ -97,7 +97,7 @@ deal's parties (asked through `escrow.api.deal_card`); every other pool wallet o
 staff). Who paid is shown to the payer, and for shares of a plan; any other group top-up is "a member".
 
 **Files:** `router.py` (wallets, checkouts, webhooks), `plan_routes.py`, `staff_routes.py`, `schemas.py`, `access.py`;
-`ledger.py` (postings), `statement.py`, `integrity.py`; `checkout.py`, `returns.py` (refunds, chargebacks), `inbox.py`,
+`ledger.py` (postings), `statement.py`, `integrity.py`; `checkout.py`, `returns.py` (refunds, chargebacks), `refundfail.py`, `inbox.py`,
 `reconcile.py`, `staffwork.py`; `plans.py` (who pays what), `splits.py` (monthly shares), `lifecycle.py`; `currencies.py`.
 
 ### Chargebacks and refunds (`returns.py`)
@@ -106,7 +106,12 @@ and chargebacks together never take more than the top-up. The money may already 
 this way (never by spending); nothing can be paid from it until it is topped up. A share paid with that money opens again.
 Stripe must send: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`,
-`charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`, `charge.dispute.closed`.
+`charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`, `charge.dispute.closed`, `refund.failed`,
+`refund.updated`, `charge.refund.updated`.
+
+A refund the partner accepted and later could not deliver (`refundfail.py`) is held in the webhook inbox as `refund_failed`:
+the payer and staff are told, and a person sends it again or records that the money was returned by hand. A second
+delivery of the message never closes it.
 
 ### Webhook inbox (Kimi audit C5, `inbox.py`)
 A verified webhook is written to `payments_webhook_inbox` (unique per provider + event id) and COMMITTED before it
@@ -174,6 +179,7 @@ Routes that open a payment page answer 403 to the phone app (`X-Agora-Client: io
 Published: `payments.wallet_low`, `payments.wallet_grace_expired` (both `{wallet_id, owner_kind, owner_id}`,
 each once per low episode), `payments.topup_paid` `{wallet_id, checkout_id, amount_minor, payer_user_id}`,
 `payments.order_paid` `{purpose, wallet_id, checkout_id, payer_user_id, amount_minor}`,
+`payments.order_disputed` (a one-off payment was contested with the card issuer, or that ended; the seller module acts),
 plus `notify` reminders (`payments.contribution_due`, `payments.wallet_low`, `payments.share_sponsored`).
 Also published: `payments.pool_requested` `{contribution_id, group_id}`. Notices also cover refunds, disputes, waived shares,
 the pool's answer and a plan that lost a payer.
