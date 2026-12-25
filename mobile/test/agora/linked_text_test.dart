@@ -21,6 +21,14 @@ void main() {
     check([for (final p in splitLinks(text)) p.text].join()).equals(text);
   });
 
+  test('an address followed by thousands of brackets costs no more than its length', () {
+    final text = 'https://a.co/${')' * 100000}';
+    final watch = Stopwatch()..start();
+    check(_links(text)).deepEquals(['https://a.co/']);
+    check(watch.elapsedMilliseconds).isLessThan(2000);
+    check(_links('[see https://a.example/a[1]] ok')).deepEquals(['https://a.example/a[1]']);
+  });
+
   testWidgets('a tap opens the address outside the app; a failure is said', (tester) async {
     addTearDown(testBinding.reset);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Column(crossAxisAlignment: CrossAxisAlignment.start,

@@ -11,13 +11,18 @@ const reservedCommunitySlugs = {'agora', 'admin', 'admins', 'staff', 'mod', 'mod
   'moderators', 'official', 'help', 'support', 'security', 'all', 'home', 'popular', 'new', 'everyone',
   'system', 'null', 'undefined'};
 
-final _slugPattern = RegExp(r'^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$');
+/// Letters and digits of any script with hyphens between them; a vowel sign never comes first.
+final _slugPattern = RegExp(r'^[\p{L}\p{Nd}](?:[\p{L}\p{M}\p{Nd}-]*[\p{L}\p{M}\p{Nd}])?$', unicode: true);
+final _cjkOnly = RegExp(r'^[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]+$', unicode: true);
 
-/// Why an address is not allowed, or null when it is (3-40 lower-case letters, digits, single hyphens).
+/// Why an address is not allowed, or null when it is: 3-40 lower-case letters or digits of any script with single
+/// hyphens, 2 being enough in Chinese, Japanese and Korean. The server has the last word (questions/scripts.py).
 String? communitySlugError(String raw) {
   final s = raw.trim();
   if (s.isEmpty) return 'Choose an address';
-  if (!_slugPattern.hasMatch(s) || s.contains('--')) {
+  final short = _cjkOnly.hasMatch(s) ? 2 : 3;
+  if (s.runes.length < short || s.runes.length > 40 || s != s.toLowerCase() || s.contains('--')
+      || !_slugPattern.hasMatch(s)) {
     return '3 to 40 lower-case letters, digits or single hyphens';
   }
   if (reservedCommunitySlugs.contains(s)) return 'That address is reserved';

@@ -16,17 +16,28 @@ const _trailing = {'.', ',', ';', ':', '!', '?', '…', '*', '_', '»', '”', '
 const _pairs = {')': '(', ']': '[', '}': '{'};
 
 /// The address without the punctuation of the sentence around it; a bracket stays when the address opened it.
+/// One pass to count the brackets and one back from the end, so a very long address costs no more than its length.
 String _trim(String raw) {
+  final spare = {for (final close in _pairs.keys) close: 0}; // closing minus opening
+  for (var i = 0; i < raw.length; i++) {
+    final c = raw[i];
+    if (spare.containsKey(c)) {
+      spare[c] = spare[c]! + 1;
+    } else {
+      for (final p in _pairs.entries) {
+        if (p.value == c) spare[p.key] = spare[p.key]! - 1;
+      }
+    }
+  }
   var end = raw.length;
   while (end > 0) {
     final c = raw[end - 1];
-    final open = _pairs[c];
-    final head = raw.substring(0, end);
-    if (_trailing.contains(c) || (open != null && head.split(c).length > head.split(open).length)) {
-      end--;
-    } else {
+    if ((spare[c] ?? 0) > 0) {
+      spare[c] = spare[c]! - 1;
+    } else if (!_trailing.contains(c)) {
       break;
     }
+    end--;
   }
   return raw.substring(0, end);
 }
