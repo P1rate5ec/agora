@@ -22,6 +22,8 @@ paths = [
   '''web/src/lib/signedskills/__tests__/vectors\.json''',
   '''web/src/components/groups/__tests__/groupjoin\.test\.tsx''',
   '''services/tests/vault/test_recovery\.py''',
+  # Reviewed 2026-12-25: keys and messages shared by the web and phone tests of secure messages (generated keys, tests only)
+  '''mobile/test/agora/fixtures/securemsg_(web|phone)\.json''',
   # Upstream mobile app example data (fake API keys)
   '''mobile/test/example_data\.dart''',
   # Throwaway local test harness (containers on the build machine only, never deployed)
