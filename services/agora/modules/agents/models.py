@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -26,6 +26,8 @@ class Agent(Base, IdMixin, TimestampMixin):
     group_id: Mapped[str | None] = mapped_column(String(64), index=True)
     name: Mapped[str] = mapped_column(String(200))
     bot_email: Mapped[str] = mapped_column(String(320), default="")
+    # The chat account's key, sealed (core.crypto), so the agent keeps its own identity after a restart. "" = none yet.
+    api_key_enc: Mapped[str] = mapped_column(Text, default="", server_default="")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -39,6 +41,7 @@ class AgentSettings(Base, IdMixin, TimestampMixin):
     allow_prescreen: Mapped[bool] = mapped_column(Boolean, default=True)
     allow_rooms: Mapped[bool] = mapped_column(Boolean, default=True)
     shareable_fields: Mapped[list] = mapped_column(JSONType, default=list)
+    # Is the member's agent asked into rooms at all? Every room still needs its own yes (RoomSeat).
     tiers: Mapped[dict] = mapped_column(JSONType, default=dict)  # feature -> fast|standard|deep
 
 
@@ -46,7 +49,7 @@ class AgentMemory(Base, IdMixin, TimestampMixin):
     __tablename__ = "agents_memory"
 
     agent_id: Mapped[str] = mapped_column(String(64), index=True)
-    scope: Mapped[str] = mapped_column(String(200), index=True)  # e.g. "group:<id>:<topic>" or "owner"
+    scope: Mapped[str] = mapped_column(String(200), index=True)  # runtime.memory_scope(...)
     summary: Mapped[str] = mapped_column(Text, default="")
     recent: Mapped[list] = mapped_column(JSONType, default=list)  # [{"role","content"}]
     agent_chain: Mapped[int] = mapped_column(Integer, default=0)  # consecutive agent-triggered replies
@@ -86,7 +89,7 @@ class BudgetCounter(Base, IdMixin):
     __tablename__ = "agents_budget_counters"
     __table_args__ = (UniqueConstraint("scope_type", "scope_id", "period", name="uq_agents_budget_counters_scope"),)
 
-    scope_type: Mapped[str] = mapped_column(String(16))  # owner | group | system
+    scope_type: Mapped[str] = mapped_column(String(16))  # owner | group | system | asker
     scope_id: Mapped[str] = mapped_column(String(64))
     period: Mapped[str] = mapped_column(String(16))
     tokens: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -115,9 +118,9 @@ class Approval(Base, IdMixin, TimestampMixin):
 
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     agent_id: Mapped[str | None] = mapped_column(String(64))
-    action: Mapped[str] = mapped_column(String(32))  # post | intro_note | connect_request | accept_request
+    action: Mapped[str] = mapped_column(String(32))  # post | intro_note | connect_request | accept_request | spend
     payload: Mapped[dict] = mapped_column(JSONType, default=dict)
-    # pending | approved | rejected. An approved row executes once: consumed_at is set by one conditional UPDATE.
+    # pending | approved | rejected | expired. An approved row executes once: consumed_at is set by one conditional UPDATE.
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Binding, fixed when the human approves: the executed action must match all of these (see approvals.py).
@@ -136,7 +139,19 @@ class Prescreen(Base, IdMixin, TimestampMixin):
     turns: Mapped[list] = mapped_column(JSONType, default=list)
     report_a: Mapped[dict] = mapped_column(JSONType, default=dict)
     report_b: Mapped[dict] = mapped_column(JSONType, default=dict)
-    status: Mapped[str] = mapped_column(String(16), default="done")
+    status: Mapped[str] = mapped_column(String(16), default="done")  # running | done | failed
+    error: Mapped[str] = mapped_column(String(300), default="", server_default="")  # plain words, shown to user_a
+
+
+class Brief(Base, IdMixin, TimestampMixin):
+    """A finished catch-up brief, kept so its notification has something to open. Only its owner reads it."""
+
+    __tablename__ = "agents_briefs"
+
+    owner_id: Mapped[str] = mapped_column(String(64), index=True)
+    period: Mapped[str] = mapped_column(String(16))
+    group_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    text: Mapped[str] = mapped_column(Text, default="")
 
 
 class Room(Base, IdMixin, TimestampMixin):
@@ -149,7 +164,34 @@ class Room(Base, IdMixin, TimestampMixin):
     rounds_done: Mapped[int] = mapped_column(Integer, default=0)
     max_rounds: Mapped[int] = mapped_column(Integer, default=3)
     summary: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="open")  # open | done
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | running | done
+    turns: Mapped[list] = mapped_column(JSONType, default=list, server_default="[]")  # [{"round","agent_id","text"}]
+    error: Mapped[str] = mapped_column(String(300), default="", server_default="")  # why the last run stopped
+    # While a run is going: nobody else may start one. Renewed at every turn; a crashed run frees itself.
+    running_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RoomSeat(Base, IdMixin, TimestampMixin):
+    """One agent's place in one AI room. The agent takes part only while its owner's answer is "joined"."""
+
+    __tablename__ = "agents_room_seats"
+    __table_args__ = (UniqueConstraint("group_id", "agent_id", name="uq_agents_room_seats_agent"),)
+
+    group_id: Mapped[str] = mapped_column(String(64), index=True)
+    owner_id: Mapped[str] = mapped_column(String(64), index=True)
+    agent_id: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="invited", index=True)  # invited | joined | declined | left
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RateHit(Base, IdMixin):
+    """One admitted AI request, for the sliding rate limit (`ratelimit.take`). Rows older than a day are deleted."""
+
+    __tablename__ = "agents_rate_hits"
+    __table_args__ = (Index("ix_agents_rate_hits_key_at", "key", "created_at"),)
+
+    key: Mapped[str] = mapped_column(String(120))  # agent:<id> | owner:<id> | system:<purpose>
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class GroupAiWindow(Base, IdMixin, TimestampMixin):

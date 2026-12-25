@@ -154,6 +154,9 @@ def test_ai_room_between_connected_adults_invites_owner_instead_of_adding(client
     assert r.status_code == 200, r.text
     gid = r.json()["group_id"]
     db.expire_all()
+    assert not core.is_member(db, gid, ag_b.user_id) and not core.is_member(db, gid, b.id)  # both only asked
+    assert client.post(f"/v1/agents/rooms/{gid}/accept", headers=auth(b)).status_code == 200  # B's yes for the agent
+    db.expire_all()
     assert core.is_member(db, gid, ag_b.user_id) and not core.is_member(db, gid, b.id)
     (inv,) = [i for i in client.get("/v1/groups/invites/mine", headers=auth(b)).json() if i["group_id"] == gid]
     assert client.post(f"/v1/groups/invites/{inv['id']}/accept", headers=auth(b)).status_code == 200

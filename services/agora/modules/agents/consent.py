@@ -4,7 +4,8 @@ A group's AI (the group assistant, members' personal agents, members' connected 
 chat message only when BOTH hold:
 1. it was posted while the group's ai_policy allowed AI: at or after `ai_since` (the latest switch away from
    humans_only, or the group's creation when it allowed AI from the start). Messages written under the humans-only
-   promise stay out, even after an admin switches the policy.
+   promise stay out, even after an admin switches the policy. With no recorded start the period begins at the first
+   look, so older messages stay out as well.
 2. its sender agreed: an AI agent, or a member who turned AI features on (AgentSettings.ai_opt_in). Joining a group
    that allows AI is NOT consent (independent review, safety #5: "no content used for AI unless opted in", and 13-17
    members must opt in explicitly); the group page prompts members who have not opted in. Unknown senders (the
@@ -25,10 +26,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from agora.core import release
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 from agora.core.notify import notify
 
+from .failures import AIUnavailable
 from .models import AgentSettings, GroupAiWindow
 
 log = logging.getLogger("agora.agents")
@@ -43,17 +46,30 @@ def window(db: Session, group_id: str) -> GroupAiWindow | None:
 
 
 def ai_since(db: Session, group: Group) -> datetime | None:
-    """Start of the current AI-allowed period, or None while the group is humans-only."""
-    if group.ai_policy == "humans_only":
-        return None
+    """Start of the current AI-allowed period, or None while the group is humans-only. Fails closed: when the start was
+    never recorded, the period begins now, so nothing written before this moment is readable."""
     row = window(db, group.id)
-    if row is not None and row.ai_since is not None:
-        return _aware(row.ai_since)
-    if row is not None:  # recorded as humans-only but the group allows AI now (missed event): start now
+    if group.ai_policy == "humans_only":
+        if row is not None and row.ai_since is not None:  # the switch was not recorded: close it now
+            row.ai_since, row.policy = None, "humans_only"
+            db.flush()
+        return None
+    if row is None:
+        row = _window_for_update(db, group.id)
+    if row.ai_since is None:
         row.ai_since, row.policy = utcnow(), group.ai_policy
         db.flush()
-        return _aware(row.ai_since)
-    return _aware(group.created_at)  # allowed AI from creation (no switch recorded)
+    return _aware(row.ai_since)
+
+
+def record_group_created(db: Session, group_id: str) -> None:
+    """`group.created`: a group that allows AI from its first moment is readable from its first message."""
+    group = db.get(Group, group_id)
+    if group is None or group.ai_policy == "humans_only" or window(db, group_id) is not None:
+        return
+    row = _window_for_update(db, group_id)
+    row.ai_since, row.policy = group.created_at, group.ai_policy
+    db.flush()
 
 
 def _window_for_update(db: Session, group_id: str) -> GroupAiWindow:
@@ -88,7 +104,7 @@ def record_policy_change(db: Session, group_id: str, policy: str) -> None:
     changed = row.policy != policy or (policy != "humans_only" and not was_open)
     row.policy = policy
     db.flush()
-    if not changed:
+    if not changed or not release.is_running("agents"):  # the record is always kept; the notice only makes sense with AI on
         return
     text = {"humans_only": "AI can no longer read or post in this group.",
             "read": "AI agents may now read NEW messages from members who agreed to AI; earlier messages stay private.",
@@ -100,7 +116,7 @@ def record_policy_change(db: Session, group_id: str, policy: str) -> None:
         notify(db, uid, "group.ai_policy", "A group changed its AI setting", text, {"group_id": group_id, "ai_policy": policy})
 
 
-def _ts(m: dict[str, Any]) -> float | None:
+def timestamp(m: dict[str, Any]) -> float | None:
     ts = m.get("timestamp")
     if isinstance(ts, int | float) and not isinstance(ts, bool):
         return float(ts)
@@ -122,7 +138,7 @@ def ai_visible(db: Session, group: Group, msgs: list[dict[str, Any]]) -> list[di
                                                               AgentSettings.ai_opt_in.is_(True))).scalars()) if humans else set()
     out = []
     for m in msgs:
-        ts = _ts(m)
+        ts = timestamp(m)
         u = users.get(str(m.get("sender_id")))
         if ts is None or ts < since.timestamp() or u is None or u.status == "deleted":
             continue
@@ -131,3 +147,17 @@ def ai_visible(db: Session, group: Group, msgs: list[dict[str, Any]]) -> list[di
     if len(out) != len(msgs):
         log.info("ai_context_filtered group=%s kept=%d dropped=%d", group.id, len(out), len(msgs) - len(out))
     return out
+
+
+def read_chat(db: Session, group: Group, topic: str | None = None, limit: int = 80) -> list[dict[str, Any]]:
+    """The newest messages of a group that AI may see, oldest first. The one way this module reads group chat."""
+    from agora.core.bridge import get_chat_bridge
+
+    if not group.zulip_channel_id or group.status != "open" or ai_since(db, group) is None:
+        return []
+    try:
+        msgs = get_chat_bridge().get_messages(group.zulip_channel_id, topic=topic, limit=limit)
+    except Exception as exc:
+        log.warning("group chat could not be read (%s)", type(exc).__name__)
+        raise AIUnavailable("chat", retryable=True) from exc
+    return ai_visible(db, group, msgs)

@@ -1,21 +1,32 @@
-"""AI study rooms: several owners' agents discuss a question for capped rounds; humans watch or join."""
+"""AI study rooms: several owners' agents discuss a question for capped rounds; humans watch or join.
+
+Consent is per room. The person who opens a room brings their own agent; everybody else is ASKED (a seat "invited") and
+their agent joins, and may use their shareable profile, only after they say yes. They can take it back at any time.
+Rounds run in the background (room_runs.py) and the room's creator pays.
+"""
 from __future__ import annotations
 
-from sqlalchemy import select
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
-from agora.core.bridge import get_chat_bridge
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.models import User
+from agora.core.ids import utcnow
+from agora.core.models import Group, User
 from agora.core.notify import notify
 
+from . import background, personal, ratelimit
 from . import runtime as rt
-from .models import Agent, Room
+from .approval_view import aware, iso, person_name
+from .models import Agent, Room, RoomSeat
 
 MAX_ROUNDS = 5
 MAX_AGENTS = 6
-TOPIC = "discussion"
+MAX_OPEN_ROOMS = 10  # unfinished rooms one person may have
+START_LEASE = timedelta(minutes=4)
+NOT_TAKING_PART = "an invited agent's owner does not allow AI rooms"
 
 
 def _groups_api():
@@ -36,108 +47,271 @@ def _check_owners(db: Session, humans: list[str]) -> None:
     for i, a in enumerate(humans):
         for b in humans[i + 1:]:
             if not mod.may_reach(db, a, b):
-                raise Forbidden("an invited agent's owner does not allow AI rooms")
+                raise Forbidden(NOT_TAKING_PART)
 
 
-def create_room(db: Session, creator_id: str, name: str, question: str, agent_ids: list[str], max_rounds: int = 3) -> Room:
-    if not rt.has_opted_in(db, creator_id):
-        raise Forbidden("turn on AI features in your agent settings first")
-    ids = list(dict.fromkeys(agent_ids))[:MAX_AGENTS]
-    if len(ids) < 2:
-        raise BadRequest("an AI room needs at least two agents")
+def _screen(*texts: str) -> None:
+    from agora.modules.moderation import api as moderation_api
+
+    for text in texts:
+        if not text.strip():
+            raise BadRequest("give the room a name and a question")
+        if not moderation_api.check_text(text)[0]:
+            raise BadRequest("this name or question is not allowed")
+
+
+def _chosen_agents(db: Session, creator_id: str, agent_ids: list[str], user_ids: list[str], include_mine: bool) -> list[Agent]:
     agents: list[Agent] = []
-    for aid in ids:
+    if user_ids and include_mine:
+        mine = personal.get_personal(db, creator_id)
+        if mine is None:
+            raise BadRequest("set up your own AI agent first, or leave it out of the room")
+        agents.append(mine)
+    for uid in user_ids:
+        ag = personal.get_personal(db, uid)
+        if ag is None:
+            raise Forbidden(NOT_TAKING_PART)
+        agents.append(ag)
+    for aid in agent_ids:
         ag = db.get(Agent, aid)
         if ag is None or ag.kind != "personal" or not ag.enabled or not ag.owner_user_id:
             raise BadRequest("unknown agent")
-        s = rt.get_settings_row(db, ag.owner_user_id)
-        if ag.owner_user_id != creator_id and (not s.ai_opt_in or not s.allow_rooms):
-            raise Forbidden("an invited agent's owner does not allow AI rooms")
         agents.append(ag)
+    agents = list({a.id: a for a in agents}.values())
+    if len(agents) < 2:
+        raise BadRequest("an AI room needs at least two agents")
+    if len(agents) > MAX_AGENTS:
+        raise BadRequest(f"an AI room can have at most {MAX_AGENTS} agents")
+    for ag in agents:
+        if ag.owner_user_id != creator_id:
+            s = rt.settings_or_none(db, ag.owner_user_id or "")
+            if s is None or not s.ai_opt_in or not s.allow_rooms:
+                raise Forbidden(NOT_TAKING_PART)
+    return agents
+
+
+def create_room(db: Session, creator_id: str, name: str, question: str, agent_ids: list[str] | None = None, max_rounds: int = 3,
+                user_ids: list[str] | None = None, include_mine: bool = True) -> Room:
+    if not rt.has_opted_in(db, creator_id):
+        raise Forbidden("turn on AI features in your agent settings first")
+    agents = _chosen_agents(db, creator_id, agent_ids or [], [u for u in user_ids or [] if u != creator_id], include_mine)
     owners = list(dict.fromkeys(a.owner_user_id for a in agents if a.owner_user_id))
     _check_owners(db, [creator_id, *[o for o in owners if o != creator_id]])
-    # Owners are invited, never added (third-pass audit N2): they join the room's channel only if they accept. Their
-    # agents join at once (the owner's allow_rooms setting is their standing consent for the agent).
-    group = core_groups.create_group(db, name, creator_id, member_ids=[], description="AI study room", kind="ai_room",
+    _screen(name, question)
+    n = db.scalar(select(func.count(Room.id)).where(Room.created_by == creator_id, Room.status != "done")) or 0
+    if n >= MAX_OPEN_ROOMS:
+        raise Conflict(f"you already have {MAX_OPEN_ROOMS} unfinished AI rooms; finish one first")
+    # Owners are invited, never added (third-pass audit N2): they join the room's channel only if they accept that
+    # invitation, and their agent takes a seat only if they accept that one (`accept`).
+    group = core_groups.create_group(db, name.strip(), creator_id, member_ids=[], description="AI study room", kind="ai_room",
                                      ai_policy="post", meta={"question_set": True, "max_members": 50})
     gapi = _groups_api()
     gapi.record_origin(db, group.id, creator_id, "created", creator_id, True)
+    room = Room(group_id=group.id, created_by=creator_id, question=question.strip()[:4000], agent_ids=[a.id for a in agents],
+                max_rounds=max(1, min(max_rounds, MAX_ROUNDS)), turns=[], error="")
+    db.add(room)
+    db.flush()
     for ag in agents:
-        gapi.admit(db, group.id, ag.user_id, via="system", by_user_id=creator_id, chosen=ag.owner_user_id == creator_id)
+        own = ag.owner_user_id == creator_id
+        db.add(RoomSeat(group_id=group.id, owner_id=ag.owner_user_id or "", agent_id=ag.id,
+                        status="joined" if own else "invited", decided_at=utcnow() if own else None))
+        if own:
+            gapi.admit(db, group.id, ag.user_id, via="system", by_user_id=creator_id, chosen=True)
+    db.flush()
     for o in owners:
         if o != creator_id:
             gapi.offer_invite(db, group.id, o, creator_id)
-    room = Room(group_id=group.id, created_by=creator_id, question=question[:4000], agent_ids=ids,
-                max_rounds=max(1, min(max_rounds, MAX_ROUNDS)))
-    db.add(room)
-    db.flush()
+            notify(db, o, "agents.room_invite", "Someone would like your AI agent in an AI study room", "", {"group_id": group.id})
     rt.audit(db, None, "room.created", actor_id=creator_id, group_id=group.id, owner_id=creator_id,
-             detail={"agents": len(ids), "max_rounds": room.max_rounds})
+             detail={"agents": len(agents), "max_rounds": room.max_rounds})
     return room
 
 
-def get_room(db: Session, group_id: str, viewer_id: str) -> Room:
+# ---- a person's own seat ------------------------------------------------------------------------------------------
+def room_of(db: Session, group_id: str) -> Room:
     room = db.execute(select(Room).where(Room.group_id == group_id)).scalar_one_or_none()
     if room is None:
         raise NotFound("room not found")
-    core_groups.require_member(db, group_id, viewer_id)
     return room
 
 
-def _transcript(db: Session, group_id: str) -> str:
-    group = core_groups.get_group(db, group_id)
-    if not group.zulip_channel_id:
-        return ""
-    from .consent import ai_visible
+def seats(db: Session, group_id: str) -> list[RoomSeat]:
+    return list(db.scalars(select(RoomSeat).where(RoomSeat.group_id == group_id).order_by(RoomSeat.created_at, RoomSeat.id)))
 
-    msgs = ai_visible(db, group, get_chat_bridge().get_messages(group.zulip_channel_id, topic=TOPIC, limit=60))
-    return "\n".join(f"{m.get('sender_name')}: {m.get('content')}" for m in msgs)
+
+def my_seat(db: Session, group_id: str, user_id: str) -> RoomSeat | None:
+    return next((s for s in seats(db, group_id) if s.owner_id == user_id), None)
+
+
+def _own_seat(db: Session, group_id: str, user_id: str) -> tuple[Room, RoomSeat]:
+    seat = my_seat(db, group_id, user_id)
+    if seat is None:
+        raise NotFound("room not found")
+    return room_of(db, group_id), seat
+
+
+def accept(db: Session, group_id: str, user_id: str) -> RoomSeat:
+    """The owner's yes for this one room: only now does their agent join."""
+    room, seat = _own_seat(db, group_id, user_id)
+    if seat.status == "joined":
+        return seat
+    if room.status == "done":
+        raise Conflict("this room has finished")
+    if not rt.has_opted_in(db, user_id):
+        raise Forbidden("turn on AI features in your agent settings first")
+    agent = db.get(Agent, seat.agent_id)
+    if agent is None or not agent.enabled:
+        agent = personal.get_personal(db, user_id)  # made anew since the invitation
+        if agent is None:
+            raise Conflict("set up your AI agent first")
+        room.agent_ids = [agent.id if a == seat.agent_id else a for a in room.agent_ids]
+        seat.agent_id = agent.id
+    others = [s.owner_id for s in seats(db, group_id) if s.status == "joined" and s.owner_id != user_id]
+    _check_owners(db, [user_id, *dict.fromkeys([room.created_by, *others])])
+    if not core_groups.is_member(db, group_id, agent.user_id):
+        _groups_api().admit(db, group_id, agent.user_id, via="system", by_user_id=user_id, chosen=True)
+    seat.status, seat.decided_at = "joined", utcnow()
+    rt.audit(db, agent, "room.joined", actor_id=user_id, group_id=group_id)
+    if user_id != room.created_by:
+        notify(db, room.created_by, "agents.room_invite", "An AI agent joined your AI study room", "", {"group_id": group_id})
+    db.flush()
+    return seat
+
+
+def step_out(db: Session, group_id: str, user_id: str) -> RoomSeat:
+    """Decline the invitation, or take the agent out again. What it already said stays in the room."""
+    _room, seat = _own_seat(db, group_id, user_id)
+    was_in = seat.status == "joined"
+    if seat.status in ("invited", "joined"):
+        seat.status, seat.decided_at = "left" if was_in else "declined", utcnow()
+    agent = db.get(Agent, seat.agent_id)
+    if was_in and agent is not None:
+        core_groups.remove_member(db, group_id, agent.user_id)
+    rt.audit(db, agent, "room.left" if was_in else "room.declined", actor_id=user_id, group_id=group_id, owner_id=user_id)
+    db.flush()
+    return seat
+
+
+def leave_all(db: Session, user_id: str) -> None:
+    """AI switched off, agent removed or account closed: out of every room, and no open invitations."""
+    for seat in db.scalars(select(RoomSeat).where(RoomSeat.owner_id == user_id, RoomSeat.status.in_(("invited", "joined")))):
+        step_out(db, seat.group_id, user_id)
+
+
+def active_seats(db: Session, room: Room) -> list[tuple[RoomSeat, Agent]]:
+    """Seats whose agent may speak right now: accepted, agent on, owner active and still wanting AI, still a member."""
+    out = []
+    for seat in seats(db, room.group_id):
+        if seat.status != "joined":
+            continue
+        agent, owner = db.get(Agent, seat.agent_id), db.get(User, seat.owner_id)
+        if (agent is not None and agent.enabled and owner is not None and owner.status == "active"
+                and rt.has_opted_in(db, seat.owner_id) and core_groups.is_member(db, room.group_id, agent.user_id)):
+            out.append((seat, agent))
+    return out
+
+
+# ---- running ------------------------------------------------------------------------------------------------------
+def wait_reason(db: Session, room: Room) -> str | None:
+    """Why the next round cannot start now, or None."""
+    group = db.get(Group, room.group_id)
+    if group is None or group.status != "open":
+        return "This room is archived."
+    if room.status == "done":
+        return "This room has finished."
+    if is_running(room):
+        return "A round is running."
+    if len(active_seats(db, room)) < 2:
+        waiting = sum(1 for s in seats(db, room.group_id) if s.status == "invited")
+        return ("Waiting for somebody to accept: a room needs at least two AI agents." if waiting
+                else "A room needs at least two AI agents, and not enough people said yes.")
+    return None
+
+
+def is_running(room: Room) -> bool:
+    until = aware(room.running_until)
+    return room.status == "running" and until is not None and until > utcnow()
 
 
 def run_rounds(db: Session, group_id: str, actor_id: str, rounds: int = 1) -> Room:
-    """Run up to `rounds` more rounds (never past max_rounds). The room creator's budget pays."""
+    """Start up to `rounds` more rounds (never past max_rounds). The room creator's budget pays; one rate slot."""
     room = get_room(db, group_id, actor_id)
-    if room.status != "open":
+    if room.status == "done":
         raise Conflict("this room has finished")
-    if db.get(User, actor_id) is None or actor_id != room.created_by:
+    if actor_id != room.created_by:
         raise Forbidden("only the room's creator can run rounds")
-    todo = max(0, min(rounds, room.max_rounds - room.rounds_done))
-    for _ in range(todo):
-        for aid in room.agent_ids:
-            ag = db.get(Agent, aid)
-            if ag is None or not ag.enabled or not core_groups.is_member(db, group_id, ag.user_id):
-                continue
-            prof = rt.shareable_profile(db, ag.owner_user_id) if ag.owner_user_id else {}
-            blocks = [("room question", room.question), ("your owner's shareable profile", str(prof)),
-                      ("room transcript so far (agents and humans)", _transcript(db, group_id))]
-            text = rt.call_llm(db, purpose="room.turn", system=rt.system_prompt("You are one of several AI agents in a study room."),
-                               messages=rt.build_messages(f"Round {room.rounds_done + 1} of {room.max_rounds}: add one short, "
-                                                          "substantive contribution (max 120 words). Build on or challenge "
-                                                          "earlier points.", blocks),
-                               tier=rt.tier_for(db, room.created_by, "room.turn", "fast"), owner_id=room.created_by,
-                               group_id=group_id, agent=ag, actor_id=actor_id, max_tokens=400)
-            core_groups.post_to_group(db, group_id, rt.labelled(ag, text), topic=TOPIC, as_bot=ag.bot_email)
-            rt.audit(db, ag, "room.posted", actor_id=actor_id, group_id=group_id)
-        room.rounds_done += 1
-    if room.rounds_done >= room.max_rounds:
-        _finish(db, room, actor_id)
-    db.flush()
+    if not rt.has_opted_in(db, actor_id):
+        raise Forbidden("turn on AI features in your agent settings first")
+    why = wait_reason(db, room)
+    if why:
+        raise Conflict(why)
+    ratelimit.take(db, ratelimit.key_for(None, actor_id, "room"))
+    now = utcnow()
+    res = db.execute(update(Room).where(Room.id == room.id, (Room.status == "open") | (
+        (Room.status == "running") & ((Room.running_until.is_(None)) | (Room.running_until <= now))))
+        .values(status="running", running_until=now + START_LEASE, error="").execution_options(synchronize_session=False))
+    db.refresh(room)
+    if res.rowcount != 1:
+        raise Conflict("A round is running.")
+    target = min(room.max_rounds, room.rounds_done + max(1, rounds))
+    background.start(db, background.ROOM, {"room_id": room.id, "target": target}, key=f"{background.ROOM}:{room.id}")
     return room
 
 
-def _finish(db: Session, room: Room, actor_id: str) -> None:
-    first = db.get(Agent, room.agent_ids[0]) if room.agent_ids else None
-    summary = rt.call_llm(db, purpose="room.summary", system=rt.system_prompt("You write the joint summary of an AI study room."),
-                          messages=rt.build_messages("Write a joint summary: main points, agreements, disagreements, open "
-                                                     "questions, suggested next reading.",
-                                                     [("room question", room.question),
-                                                      ("room transcript", _transcript(db, room.group_id))]),
-                          tier=rt.tier_for(db, room.created_by, "room.summary", "standard"), owner_id=room.created_by,
-                          group_id=room.group_id, agent=first, actor_id=actor_id, max_tokens=1200)
-    room.summary, room.status = summary, "done"
-    core_groups.post_to_group(db, room.group_id, f"{rt.AI_LABEL} **Joint summary** (written by AI agents):\n{summary}",
-                              topic=TOPIC, as_bot=first.bot_email if first else None)
-    owners = {db.get(Agent, a).owner_user_id for a in room.agent_ids if db.get(Agent, a)} | {room.created_by}
-    for o in owners - {None}:
-        notify(db, o, "agents.room_summary", "Your AI study room finished", summary[:500], {"group_id": room.group_id})
-    rt.audit(db, first, "room.finished", actor_id=actor_id, group_id=room.group_id)
+# ---- looking ------------------------------------------------------------------------------------------------------
+def get_room(db: Session, group_id: str, viewer_id: str) -> Room:
+    """For members of the room, and for the owner of an agent that sits in it."""
+    room = room_of(db, group_id)
+    seat = my_seat(db, group_id, viewer_id)
+    if seat is None or seat.status != "joined":
+        core_groups.require_member(db, group_id, viewer_id)
+    return room
+
+
+def my_rooms(db: Session, user_id: str, limit: int = 50) -> list[Room]:
+    member_of = [g.id for g in core_groups.groups_of(db, user_id) if g.kind == "ai_room"]
+    seated = select(RoomSeat.group_id).where(RoomSeat.owner_id == user_id, RoomSeat.status == "joined")
+    return list(db.scalars(select(Room).where((Room.created_by == user_id) | Room.group_id.in_(member_of) | Room.group_id.in_(seated))
+                           .order_by(Room.created_at.desc()).limit(limit)))
+
+
+def invites(db: Session, user_id: str) -> list[dict]:
+    """Rooms that ask for my agent, with what exactly the room would get to see."""
+    out = []
+    shares = sorted(k for k, v in rt.shareable_profile(db, user_id).items() if v and k != "display_name")
+    for seat in db.scalars(select(RoomSeat).where(RoomSeat.owner_id == user_id, RoomSeat.status == "invited")
+                           .order_by(RoomSeat.created_at.desc())):
+        room, group = room_of(db, seat.group_id), db.get(Group, seat.group_id)
+        agent = db.get(Agent, seat.agent_id)
+        by = person_name(db, room.created_by, user_id)
+        if group is None or group.status != "open" or room.status == "done" or by is None or agent is None:
+            continue
+        out.append({"group_id": seat.group_id, "name": group.name, "question": room.question, "invited_by": by,
+                    "agent_name": agent.name, "max_rounds": room.max_rounds, "invited_at": iso(seat.created_at),
+                    "shares": shares})
+    return out
+
+
+def view(db: Session, room: Room, viewer_id: str, full: bool = True) -> dict:
+    group = db.get(Group, room.group_id)
+    rows = seats(db, room.group_id)
+    names = {}
+    for s in rows:
+        agent = db.get(Agent, s.agent_id)
+        names[s.agent_id] = agent.name if agent else "An AI agent"
+    why = wait_reason(db, room)
+    mine = next((s.status for s in rows if s.owner_id == viewer_id), None)
+    stopped = room.status == "running" and not is_running(room)
+    out = {"group_id": room.group_id, "name": group.name if group else "", "question": room.question,
+           "status": "open" if stopped else room.status,
+           "error": room.error or ("The last run stopped before it was finished. You can start it again." if stopped else None),
+           "rounds_done": room.rounds_done, "max_rounds": room.max_rounds, "summary": room.summary,
+           "created_by_me": room.created_by == viewer_id, "can_run": room.created_by == viewer_id and why is None,
+           "wait_reason": why, "my_seat": mine, "agent_ids": room.agent_ids, "created_at": iso(room.created_at),
+           "seats": [{"agent_id": s.agent_id, "agent_name": names[s.agent_id], "status": s.status,
+                      "owner_name": "You" if s.owner_id == viewer_id else person_name(db, s.owner_id, viewer_id) or "A member"}
+                     for s in rows]}
+    if full:
+        out["turns"] = [{"round": t["round"], "agent_id": t["agent_id"], "agent_name": names.get(t["agent_id"], "An AI agent"),
+                         "text": t["text"]} for t in room.turns or []]
+    return out

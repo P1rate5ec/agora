@@ -3,35 +3,35 @@
 Every call is checked, in order, against: the operator kill switch "agents" (tripwire), the provider policy
 (confidential material only to a provider the operator confirmed as zero-retention), the rate limit, and the
 budget of each scope it is charged to (owner, group, or the system budget for calls no person or group pays for),
-reserved atomically before the call and settled after it (see `complete`). After the call one `Usage` row and one
+reserved atomically before the call and settled after it (see `answer`). After the call one `Usage` row and one
 audit row are written in their own short transaction: metadata only (purpose, tier, model, token counts), never
 prompt or answer text. Callers keep untrusted text out of `system` (see `runtime.build_messages`).
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import timedelta
+from typing import Any, NamedTuple
 
 from fastapi import HTTPException
 from sqlalchemy import event as sa_event
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from agora.core.db import get_engine
-from agora.core.llm import FakeLLM, get_llm
+from agora.core.llm import FakeLLM, LLMResult, get_llm
 
+from .failures import AIUnavailable, LLMError, unavailable
 from .models import Agent, BudgetCounter, Usage
 
 log = logging.getLogger("agora.agents.gateway")
 
 SYSTEM_SCOPE = ("system", "system")
-SYSTEM_RATE_PER_MINUTE = 120  # per purpose, for calls without an agent or owner
-SYSTEM_RATE_PER_HOUR = 2000
 ZERO_RETENTION_ENV = "AGORA_LLM_ZERO_RETENTION"
 
 
@@ -74,15 +74,13 @@ def check_provider_policy(confidential: bool) -> None:
         raise ProviderRefused("confidential material needs a provider confirmed as zero-retention")
 
 
-def check_system_rate(db: Session, purpose: str) -> None:
-    from .runtime import RateLimited, _now
+# Current hosted models think before they answer, and that thinking counts toward max_tokens. Callers say how long the
+# ANSWER may be; this is added on top so the answer is never squeezed out (reserved in the budget, settled to real use).
+THINKING_ROOM = {"fast": 512, "standard": 2_000, "deep": 4_000}
 
-    now = _now()
-    cond = (Usage.owner_id.is_(None), Usage.group_id.is_(None), Usage.agent_id.is_(None), Usage.purpose == purpose)
-    for window, cap in ((timedelta(minutes=1), SYSTEM_RATE_PER_MINUTE), (timedelta(hours=1), SYSTEM_RATE_PER_HOUR)):
-        n = db.execute(select(func.count(Usage.id)).where(*cond, Usage.created_at >= now - window)).scalar_one()
-        if n >= cap:
-            raise RateLimited()
+
+def output_cap(tier: str, max_tokens: int, hosted: bool) -> int:
+    return max_tokens + (THINKING_ROOM.get(tier, THINKING_ROOM["standard"]) if hosted else 0)
 
 
 # ---- releasing the caller's connection during the model call (third-pass audit N22) --------------------------------
@@ -181,7 +179,7 @@ def reserve(db: Session | None, limits: dict[tuple[str, str], dict], tokens: int
 
     day, month = _periods()
     applied: list[str] = []
-    failed = ""
+    failed: tuple[str, str] | None = None
     with _ledger(db) as s:
         for scope_type, scope_id in sorted(limits):  # a fixed lock order: no deadlock between concurrent calls
             lim, used = limits[(scope_type, scope_id)], rt.usage_totals(s, scope_type, scope_id)
@@ -195,7 +193,7 @@ def reserve(db: Session | None, limits: dict[tuple[str, str], dict], tokens: int
                                 .values(tokens=BudgetCounter.tokens + tokens, usd=BudgetCounter.usd + usd)
                                 .execution_options(synchronize_session=False))
                 if res.rowcount != 1:
-                    failed = f"{name} {scope_type} limit"
+                    failed = (name, scope_type)
                     break
                 applied.append(cid)
             if failed:
@@ -203,29 +201,47 @@ def reserve(db: Session | None, limits: dict[tuple[str, str], dict], tokens: int
         if failed:
             _adjust(s, applied, -tokens, -usd)
     if failed:
-        raise rt.BudgetExceeded(failed)
+        raise rt.BudgetExceeded(*failed)
     return applied
 
 
-def _preflight(s: Session, purpose: str, scopes: list[tuple[str, str]], is_system: bool, agent: Agent | None,
-               owner_id: str | None) -> dict[tuple[str, str], dict]:
-    from . import runtime as rt
-
-    require_not_paused(s)
-    if is_system and agent is None:
-        check_system_rate(s, purpose)
-    else:
-        rt.check_rate(s, agent.id if agent else None, owner_id)
-    return {(t, i): rt.budget_for(s, t, i) for t, i in scopes}
+class Answer(NamedTuple):
+    text: str
+    truncated: bool
 
 
-def complete(db: Session | None, *, purpose: str, system: str, messages: list[dict[str, str]], tier: str = "standard",
-             owner_id: str | None = None, group_id: str | None = None, agent: Agent | None = None,
-             actor_id: str | None = None, max_tokens: int = 1024, confidential: bool = False) -> str:
-    """Budget-checked, rate-limited, audited model call. Raises 503 when paused or refused by provider policy,
-    429 when over budget or rate limit.
+def _call_model(system: str, messages: list[dict[str, str]], max_tokens: int, tier: str) -> LLMResult:
+    """The model call. Any failure becomes `AIUnavailable`; an unexpected one is logged by type (never its text, which
+    could quote the prompt)."""
+    try:
+        return get_llm().complete(system, messages, max_tokens=max_tokens, tier=tier)
+    except AIUnavailable:
+        raise
+    except Exception as exc:
+        if not isinstance(exc, LLMError):
+            log.error("unexpected model client error: %s", type(exc).__name__)
+        raise unavailable(exc) from exc
 
-    Budget (audit H5): the estimated maximum (prompt estimate + max_tokens) is RESERVED atomically before the call
+
+def was_truncated(result: LLMResult, max_tokens: int) -> bool:
+    if getattr(result, "truncated", False) or getattr(result, "stop_reason", None) == "max_tokens":
+        return True
+    return result.model != "fake" and result.output_tokens >= max_tokens
+
+
+def complete(db: Session | None, **kwargs: Any) -> str:
+    """`answer` for callers that only need the text."""
+    return answer(db, **kwargs).text
+
+
+def answer(db: Session | None, *, purpose: str, system: str, messages: list[dict[str, str]], tier: str = "standard",
+           owner_id: str | None = None, group_id: str | None = None, agent: Agent | None = None,
+           actor_id: str | None = None, max_tokens: int = 1024, confidential: bool = False, count_rate: bool = True,
+           asker_group: bool = False) -> Answer:
+    """Budget-checked, rate-limited, audited model call. Raises 503 when paused or refused by provider policy, 429 when
+    over budget or rate limit, `AIUnavailable` (503, or 422 for a refusal) when the model gave no usable answer.
+
+    Budget (audit H5): the estimated maximum (prompt estimate + output cap) is RESERVED atomically before the call
     in a short transaction of its own, then settled to the actual usage after it (or released if the call fails).
     The Usage and audit rows are written in that own transaction too, so they survive a rollback of the caller.
     `db=None` (callers handed no session: sealed referee runner, Field Verdict runner) uses fresh sessions for the
@@ -233,37 +249,56 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
     one, is released before the model call when its transaction wrote nothing (`release_connection`, third-pass
     N22); a transaction that wrote keeps it (we must not commit half of its work). No row lock is held across the
     call, and the model call itself is bounded by AGORA_LLM_TIMEOUT_SECONDS.
+    `count_rate=False`: a further call of a bounded job that already took its slot (`ratelimit.take`).
+    `asker_group=True`: `actor_id` also has a personal share of the group's budget.
     """
+    from . import ratelimit
     from . import runtime as rt
 
     tier = tier if tier in rt.TIERS else "standard"
     check_provider_policy(confidential)
     is_system = not owner_id and not group_id
     scopes = ([("owner", owner_id)] if owner_id else []) + ([("group", group_id)] if group_id else [])
+    if asker_group and group_id and actor_id:
+        scopes.append(("asker", hashlib.sha256(f"{group_id}:{actor_id}".encode()).hexdigest()))
     if is_system:
         scopes = [SYSTEM_SCOPE]
     if db is None:
         with _ledger(None) as s:
-            limits = _preflight(s, purpose, scopes, is_system, agent, owner_id)
+            require_not_paused(s)
+            limits = {(t, i): rt.budget_for(s, t, i) for t, i in scopes}
     else:
-        limits = _preflight(db, purpose, scopes, is_system, agent, owner_id)
+        require_not_paused(db)
+        limits = {(t, i): rt.budget_for(db, t, i) for t, i in scopes}
         release_connection(db)  # N22: no pooled connection is held for the ~minutes of the model call
-    est_in = sum(len(m["content"]) for m in messages) // 4 + len(system) // 4
-    est_tokens, est_usd = est_in + max_tokens, rt.estimate_cost(tier, est_in, max_tokens)
+    if count_rate:
+        ratelimit.take(db, ratelimit.key_for(agent.id if agent else None, owner_id, purpose))
+    cap = output_cap(tier, max_tokens, hosted_provider())
+    est_in = (sum(len(m["content"]) for m in messages) + len(system)) // 4
+    est_tokens, est_usd = est_in + cap, rt.estimate_cost(tier, est_in, cap)
     counters = reserve(db, limits, est_tokens, est_usd)
+    result: LLMResult | None = None
+    failure = "error"
     try:
-        result = get_llm().complete(system, messages, max_tokens=max_tokens, tier=tier)
-    except BaseException:
-        with _ledger(db) as s:
-            _adjust(s, counters, -est_tokens, -est_usd)
+        result = _call_model(system, messages, cap, tier)
+        failure = "" if (result.text or "").strip() else ("truncated" if was_truncated(result, cap) else "empty")
+    except AIUnavailable as exc:
+        failure = exc.kind
         raise
-    cost = rt.estimate_cost(result.model if result.model in rt.PRICES else tier, result.input_tokens, result.output_tokens)
-    with _ledger(db) as s:
-        _adjust(s, counters, result.input_tokens + result.output_tokens - est_tokens, cost - est_usd)
-        s.add(Usage(owner_id=owner_id, group_id=group_id, agent_id=agent.id if agent else None, purpose=purpose[:64],
-                    model=result.model, input_tokens=result.input_tokens, output_tokens=result.output_tokens,
-                    cost_usd=cost))
-        rt.audit(s, agent, "llm.call", actor_id=actor_id, group_id=group_id, owner_id=owner_id,
-                 detail={"purpose": purpose, "tier": tier, "model": result.model, "system_budget": is_system,
-                         "tokens": result.input_tokens + result.output_tokens, "unbound": db is None})
-    return result.text.strip()
+    finally:
+        # Settle whatever happened: a failed call gives its reservation back, an empty answer still cost tokens.
+        used_in, used_out = (result.input_tokens, result.output_tokens) if result is not None else (0, 0)
+        cost = rt.estimate_cost(result.model if rt.price_key(result.model) else tier, used_in, used_out) if result is not None else 0.0
+        with _ledger(db) as s:
+            _adjust(s, counters, used_in + used_out - est_tokens, cost - est_usd)
+            if result is not None:
+                s.add(Usage(owner_id=owner_id, group_id=group_id, agent_id=agent.id if agent else None, purpose=purpose[:64],
+                            model=result.model[:64], input_tokens=used_in, output_tokens=used_out, cost_usd=cost))
+            detail = {"purpose": purpose, "tier": tier, "system_budget": is_system, "unbound": db is None}
+            if result is not None:
+                detail |= {"model": result.model, "tokens": used_in + used_out}
+            rt.audit(s, agent, "llm.failed" if failure else "llm.call", actor_id=actor_id, group_id=group_id,
+                     owner_id=owner_id, detail=detail | ({"why": failure} if failure else {}))
+    if failure or result is None:
+        raise AIUnavailable(failure, retryable=True)
+    return Answer(result.text.strip(), was_truncated(result, cap))
