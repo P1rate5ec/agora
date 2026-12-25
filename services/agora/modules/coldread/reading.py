@@ -12,7 +12,7 @@ from agora.core.ids import utcnow
 from agora.core.notify import notify
 
 from .models import CRAssignment, CRReading, CRSubmission
-from .readers import match_readers
+from .readers import lock_sub, match_readers, max_opens, one_at_a_time, opened_count, shut
 
 WINDOW_SECONDS = 60
 ANSWER_DEADLINE_MINUTES = 30
@@ -61,13 +61,25 @@ def read_view(db: Session, a: CRAssignment, now: datetime) -> dict[str, Any]:
     return {**out, "title": sub.title if sub else "", "text": sub.abstract if sub else ""}
 
 
+def _author_reachable(db: Session, author_id: str, reader_id: str) -> bool:
+    """May this reader still read for this author? The contact rule, minus the reader's OWN block: the reader is not
+    told whose text it is, and an invitation that vanished or failed once they block someone would tell them. Their
+    block holds from the next pairing on (match_readers). The author's block does withdraw the invitation: the reader
+    did nothing, so to them it looks like any other one that ended."""
+    from agora.modules.moderation import api as mod
+
+    return (mod.is_reachable(db, author_id) and mod.is_reachable(db, reader_id) and author_id not in mod.blocked_by(db, reader_id)
+            and mod.teen_pair_allowed(db, author_id, reader_id))
+
+
 def invitations(db: Session, user_id: str, now: datetime | None = None) -> list[dict[str, Any]]:
     from agora.modules.moderation import api as mod
 
     now = now or utcnow()
-    rows = list(db.scalars(select(CRAssignment).where(
-        CRAssignment.reader_id == user_id, CRAssignment.status.in_(("invited", "opened"))).order_by(CRAssignment.created_at)))
-    seen = mod.reachable_ids(db, {a.author_id for a in rows if a.author_id}) - mod.blocked_ids(db, user_id)
+    rows = list(db.scalars(select(CRAssignment).join(CRSubmission, CRSubmission.id == CRAssignment.submission_id).where(
+        CRAssignment.reader_id == user_id, (CRAssignment.status == "opened")
+        | ((CRAssignment.status == "invited") & (CRSubmission.status == "open"))).order_by(CRAssignment.created_at, CRAssignment.id)))
+    seen = mod.reachable_ids(db, {a.author_id for a in rows if a.author_id}) - mod.blocked_by(db, user_id)  # see _author_reachable
     out = []
     for a in rows:
         if a.author_id not in seen:
@@ -92,16 +104,17 @@ def opens_left(db: Session, user_id: str, now: datetime | None = None) -> int:
 def open_read(db: Session, assignment_id: str, user_id: str, ack: bool, now: datetime | None = None) -> dict[str, Any]:
     from fastapi import HTTPException
 
-    from agora.modules.moderation import api as mod
-
     now = now or utcnow()
     a = _assignment(db, assignment_id, user_id)
     if not ack:
         raise BadRequest("you must accept the confidentiality notice")
     if a.status != "invited":
         raise Conflict("this read was already opened or is over")
-    sub = db.get(CRSubmission, a.submission_id)
-    if sub is None or sub.status != "open" or not mod.may_reach(db, sub.author_id, user_id):  # checked at the moment of contact
+    one_at_a_time(db, f"reader:{user_id}")  # the daily limit counts this reader's opens over all submissions
+    sub = lock_sub(db, a.submission_id)
+    if sub is None or sub.status != "open" or not _author_reachable(db, sub.author_id, user_id):  # at the moment of contact
+        raise NotFound("read not found")
+    if opened_count(db, sub.id) >= max_opens(sub):
         raise NotFound("read not found")
     if now - aware(a.created_at) > timedelta(days=INVITE_TTL_DAYS):
         raise Conflict("this invitation expired")
@@ -146,7 +159,7 @@ def answer(db: Session, assignment_id: str, user_id: str, answers: dict[str, str
     ok, _ = mod.check_text("\n".join(clean.values()))
     if not ok:
         raise BadRequest("your answers were not accepted by the content filter")
-    sub = db.execute(select(CRSubmission).where(CRSubmission.id == a.submission_id).with_for_update()).scalar_one_or_none()
+    sub = lock_sub(db, a.submission_id)
     if sub is None:
         raise NotFound("read not found")
     if not _move(db, a, "opened", status="answered", answered_at=now, thanks_ok=thanks_ok):
@@ -157,9 +170,8 @@ def answer(db: Session, assignment_id: str, user_id: str, answers: dict[str, str
     answered = db.scalar(select(func.count()).select_from(CRAssignment).where(
         CRAssignment.submission_id == sub.id, CRAssignment.status == "answered")) or 0
     if answered >= sub.readers_wanted:
-        sub.status = "closed"
-        db.flush()
-    if mod.may_reach(db, sub.author_id, user_id):
+        shut(db, sub)
+    if mod.is_reachable(db, sub.author_id):  # names nobody, and depends on no block: a missing notice would be a hint
         notify(db, sub.author_id, "coldread.reading", "Someone read your abstract cold", "See what they took away.", {"submission_id": sub.id})
     return {"ok": True}
 
@@ -167,6 +179,8 @@ def answer(db: Session, assignment_id: str, user_id: str, answers: dict[str, str
 def decline(db: Session, assignment_id: str, user_id: str, never_again: bool = False) -> dict[str, Any]:
     """Say no to an invitation, or leave a read unfinished. Another reader is asked instead."""
     a = _assignment(db, assignment_id, user_id)
+    lock_sub(db, a.submission_id)
+    db.refresh(a)
     if a.status not in ("invited", "opened") or not _move(db, a, a.status, status="declined", avoid=never_again):
         raise Conflict("this read is already over")
     match_readers(db, a.submission_id)
@@ -187,7 +201,8 @@ def file_report(db: Session, by: str, target: str, reason: str, text: str, about
 def report_abstract(db: Session, assignment_id: str, user_id: str, reason: str, details: str) -> dict[str, Any]:
     """The reader reports the abstract they opened: moderators get its text and its author; the pair never meets again."""
     a = _assignment(db, assignment_id, user_id)
-    sub = db.get(CRSubmission, a.submission_id)
+    sub = lock_sub(db, a.submission_id)
+    db.refresh(a)
     if a.opened_at is None or sub is None:
         raise NotFound("read not found")
     file_report(db, user_id, f"coldread:submission:{sub.id}", reason,

@@ -14,14 +14,17 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core.errors import BadRequest
+from agora.core.errors import BadRequest, Conflict, NotFound
 
 from . import service as svc
 from .models import CRAssignment, CRReading, CRSubmission
+from .readers import lock_sub
 from .reading import QUESTIONS
+from .words import echo, key_terms
 
 log = logging.getLogger("agora.coldread")
 MAX_AI_READERS = 2
+TOO_MANY = f"an abstract can have at most {MAX_AI_READERS} AI readers"
 UNAVAILABLE = "the AI reader is not available right now; please try again later"
 SYSTEM = (
     "You compare an author's abstract with several anonymous readers' written understandings. "
@@ -59,19 +62,37 @@ def _ask(db: Session, author_id: str, purpose: str, system: str, blocks: list[tu
 
 
 def heuristic(abstract: str, readings: list[dict[str, str]]) -> str:
-    terms = svc.key_terms(abstract)
+    terms = key_terms(abstract)
     lines = ["A simple word check, no AI used. Words from your abstract that each reader did not use:"]
     for i, r in enumerate(readings, 1):
-        _, missed = svc._echo(terms, r)
+        _, missed = echo(terms, r)
         lines.append(f"Reader {i}: {', '.join(missed[:8]) or 'none, they used them all'}.")
     return "\n".join(lines)
 
 
+def _still_there(db: Session, sub_id: str, author_id: str) -> CRSubmission:
+    """After a model call (no lock is held during it): the submission, locked. Deleted meanwhile: nothing is stored."""
+    s = lock_sub(db, sub_id)
+    if s is None or s.author_id != author_id:
+        raise NotFound("submission not found")
+    return s
+
+
+def _readings(db: Session, sub_id: str) -> list[tuple[CRReading, CRAssignment | None]]:
+    rows = db.execute(select(CRReading, CRAssignment).outerjoin(CRAssignment, CRAssignment.id == CRReading.assignment_id)
+                      .where(CRReading.submission_id == sub_id).order_by(CRReading.created_at, CRReading.id)
+                      .execution_options(populate_existing=True)).all()
+    return [(r, a) for r, a in rows if a is None or a.status != "reported"]
+
+
+def _ai_readers(db: Session, sub_id: str) -> int:
+    return db.scalar(select(func.count()).select_from(CRReading).where(CRReading.submission_id == sub_id, CRReading.ai.is_(True))) or 0
+
+
 def compare(db: Session, sub_id: str, author_id: str) -> dict[str, Any]:
     s = svc.own_sub(db, sub_id, author_id)
-    rows = db.execute(select(CRReading, CRAssignment).outerjoin(CRAssignment, CRAssignment.id == CRReading.assignment_id)
-                      .where(CRReading.submission_id == s.id).order_by(CRReading.created_at, CRReading.id)).all()
-    rows = [(r, a) for r, a in rows if a is None or a.status != "reported"]
+    rows = _readings(db, s.id)
+    used = {r.id for r, _ in rows}
     if not rows:
         raise BadRequest("nobody has read it yet")
     text, by = heuristic(s.abstract, [r.understood for r, _ in rows]), "heuristic"
@@ -88,7 +109,9 @@ def compare(db: Session, sub_id: str, author_id: str) -> dict[str, Any]:
                     text += f"\n\n{left} of {len(rows)} readings were left out: their readers do not allow AI to use their words."
             except Exception as exc:  # noqa: BLE001 - budget, pause, provider policy or outage: the word check stands
                 log.info("cold read comparison fell back to the word check: %s", type(exc).__name__)
-    s = db.execute(select(CRSubmission).where(CRSubmission.id == sub_id).with_for_update()).scalar_one()
+    s = _still_there(db, sub_id, author_id)
+    if not used <= {r.id for r, _ in _readings(db, sub_id)}:  # one was reported meanwhile: its words must not come back
+        raise Conflict("the readings changed; compare again")
     s.comparison, s.comparison_by = text, by
     db.flush()
     return {"comparison": text, "by": by}
@@ -100,9 +123,8 @@ def check_ai_reader(db: Session, sub_id: str, author_id: str) -> CRSubmission:
         raise HTTPException(503, UNAVAILABLE)
     if not opted_in(db, author_id):
         raise BadRequest("turn on AI features in Settings first; the AI reader sees your abstract")
-    n = db.scalar(select(func.count()).select_from(CRReading).where(CRReading.submission_id == s.id, CRReading.ai.is_(True))) or 0
-    if n >= MAX_AI_READERS:
-        raise BadRequest(f"an abstract can have at most {MAX_AI_READERS} AI readers")
+    if _ai_readers(db, s.id) >= MAX_AI_READERS:
+        raise BadRequest(TOO_MANY)
     return s
 
 
@@ -130,6 +152,9 @@ def add_ai_reader(db: Session, sub_id: str, author_id: str) -> dict[str, Any]:
         raise HTTPException(503, UNAVAILABLE) from None
     if und is None:
         raise HTTPException(503, UNAVAILABLE)
+    s = _still_there(db, sub_id, author_id)
+    if _ai_readers(db, s.id) >= MAX_AI_READERS:  # counted again under the lock: two requests at once
+        raise BadRequest(TOO_MANY)
     r = CRReading(submission_id=s.id, assignment_id=None, ai=True, label="AI reader", understood=und)
     db.add(r)
     db.flush()

@@ -12,14 +12,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from agora.core.embeddings import tokenize
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
 from .models import CRAssignment, CRReading, CRSubmission, CRVolunteer
-from .readers import fields_of, match_readers
+from .readers import fields_of, lock_sub, match_readers, max_opens, shut
 from .reading import ANSWER_DEADLINE_MINUTES, INVITE_TTL_DAYS, aware, file_report, opens_left
+from .words import MAX_MISSED, echo, key_terms
 
 MAX_SUBMISSIONS_PER_DAY = 3
 OPEN_DAYS = 14  # after this no more readers are asked
@@ -86,7 +86,7 @@ def submit(db: Session, author_id: str, abstract: str, title: str = "", target: 
         raise HTTPException(429, "you can submit three abstracts a day; please try again tomorrow")
     digest = hashlib.sha256(json.dumps({"title": title, "abstract": abstract}, sort_keys=True).encode()).hexdigest()
     sub = CRSubmission(author_id=author_id, title=title, abstract=abstract, abstract_hash=digest, target=target,
-                       seal_id=_seal(db, author_id, digest, title), target_field=target_field if target == "field" else "",
+                       seal_id=_seal(db, author_id, digest), target_field=target_field if target == "field" else "",
                        readers_wanted=readers_for(reads_given(db, author_id)))
     db.add(sub)
     db.flush()
@@ -94,13 +94,14 @@ def submit(db: Session, author_id: str, abstract: str, title: str = "", target: 
     return author_view(db, sub.id, author_id) | {"invited": invited}
 
 
-def _seal(db: Session, author_id: str, digest: str, title: str) -> str | None:
-    """A priority timestamp BEFORE any stranger sees the text; without the seal module, none."""
+def _seal(db: Session, author_id: str, digest: str) -> str | None:
+    """A priority timestamp BEFORE any stranger sees the text; without the seal module, none. A seal cannot be deleted,
+    so it holds the fingerprint only: the title would outlive the abstract."""
     try:
         from agora.modules.seal import api as seal_api
 
         with db.begin_nested():
-            return seal_api.seal_hash(db, author_id, digest, "coldread_abstract", {"title": title[:100]})["seal_id"]
+            return seal_api.seal_hash(db, author_id, digest, "coldread_abstract", {})["seal_id"]
     except Exception:  # noqa: BLE001 - optional: the screen says "sealed" only when there is one
         return None
 
@@ -125,17 +126,6 @@ def my_submissions(db: Session, user_id: str, limit: int, offset: int) -> dict[s
 
 
 # ------------------------------------------------------------------ the readings side by side
-def key_terms(abstract: str) -> list[str]:
-    return [t for t in dict.fromkeys(tokenize(abstract)) if len(t) > 4][:30]
-
-
-def _echo(terms: list[str], understood: dict[str, str]) -> tuple[list[str], list[str]]:
-    """(terms the reader used, terms they did not). A shared start of the word counts ("fold" for "folding")."""
-    said = {t[:6] for t in tokenize(" ".join(str(understood.get(k, "")) for k in ("about", "found", "matters")))}
-    got = [t for t in terms if t[:6] in said]
-    return got, [t for t in terms if t not in got]
-
-
 def author_view(db: Session, sub_id: str, user_id: str) -> dict[str, Any]:
     s = own_sub(db, sub_id, user_id)
     asg = {a.id: a for a in db.scalars(select(CRAssignment).where(CRAssignment.submission_id == s.id))}
@@ -145,16 +135,17 @@ def author_view(db: Session, sub_id: str, user_id: str) -> dict[str, Any]:
     readings, missed_by_all = [], list(terms)
     for r in rows:
         a = asg.get(r.assignment_id or "")
-        got, missed = _echo(terms, r.understood)
+        got, missed = echo(terms, r.understood)
         missed_by_all = [t for t in missed_by_all if t in missed]
         readings.append({"id": r.id, "label": "AI reader (not a person)" if r.ai else r.label, "ai": r.ai, "understood": r.understood,
                          "helpful": a.helpful if a else None, "can_thank_by_name": bool(a and a.thanks_ok and a.reader_id),
                          "terms_used": got, "terms_missed": missed})
     return {"id": s.id, "title": s.title, "abstract": s.abstract, "target": s.target, "target_field": s.target_field, "status": s.status,
             "abstract_hash": s.abstract_hash, "seal_id": s.seal_id, "readers_wanted": s.readers_wanted,
+            "opened_by": sum(1 for a in asg.values() if a.opened_at is not None), "max_opens": max_opens(s),
             "pending_readers": sum(1 for a in asg.values() if a.status in ("invited", "opened")),
             "created_at": aware(s.created_at).isoformat(), "open_until": (aware(s.created_at) + timedelta(days=OPEN_DAYS)).isoformat(),
-            "readings": readings, "terms_missed_by_all": missed_by_all if readings else [],
+            "readings": readings, "terms_missed_by_all": missed_by_all[:MAX_MISSED] if readings else [],
             "comparison": s.comparison, "comparison_by": s.comparison_by,
             "note": "Only you see these readings, and you do not see who wrote them."}
 
@@ -166,6 +157,8 @@ def _reading(db: Session, reading_id: str, author_id: str) -> tuple[CRReading, C
         raise NotFound("reading not found")
     if r.ai or r.assignment_id is None:
         raise BadRequest("this was an AI reader, not a person")
+    if (s := lock_sub(db, s.id)) is None:
+        raise NotFound("reading not found")
     a = db.execute(select(CRAssignment).where(CRAssignment.id == r.assignment_id).with_for_update()
                    .execution_options(populate_existing=True)).scalar_one_or_none()
     if a is None or a.status == "reported":
@@ -218,10 +211,9 @@ def report_reading(db: Session, reading_id: str, author_id: str, reason: str, de
 
 def close(db: Session, sub_id: str, user_id: str) -> dict[str, Any]:
     """Ask no more readers. Whoever is reading right now may still answer."""
-    s = own_sub(db, sub_id, user_id)
-    s.status = "closed"
-    db.execute(update(CRAssignment).where(CRAssignment.submission_id == s.id, CRAssignment.status == "invited").values(status="expired"))
-    db.flush()
+    if (s := lock_sub(db, own_sub(db, sub_id, user_id).id)) is None:
+        raise NotFound("submission not found")
+    shut(db, s)
     db.expire_all()
     return author_view(db, sub_id, user_id)
 
@@ -231,7 +223,10 @@ def delete_submission(db: Session, sub_id: str, user_id: str) -> None:
 
 
 def _purge(db: Session, s: CRSubmission) -> None:
-    """The text and the readings go. A reader keeps the credit for reading, and "never again" keeps holding."""
+    """The text and the readings go. A reader keeps the credit for reading, and "never again" keeps holding.
+    Locked first: an answer or an AI reading being written now is either in and deleted here, or finds no submission."""
+    if (s := lock_sub(db, s.id)) is None:  # type: ignore[assignment]
+        return
     db.execute(delete(CRReading).where(CRReading.submission_id == s.id))
     db.execute(delete(CRAssignment).where(CRAssignment.submission_id == s.id, CRAssignment.status != "answered", CRAssignment.avoid.is_(False),
                                           CRAssignment.opened_at.is_(None)))
@@ -247,18 +242,24 @@ def maintenance(db: Session, now: datetime | None = None, batch: int = 500) -> d
 
     now = now or utcnow()
     late_invite, late_answer = now - timedelta(days=INVITE_TTL_DAYS), now - timedelta(minutes=ANSWER_DEADLINE_MINUTES)
-    expired = db.execute(update(CRAssignment).where(
-        ((CRAssignment.status == "invited") & (CRAssignment.created_at < late_invite))
-        | ((CRAssignment.status == "opened") & (CRAssignment.opened_at < late_answer))).values(status="expired")
-        .execution_options(synchronize_session=False)).rowcount
-    closed = db.execute(update(CRSubmission).where(CRSubmission.status == "open", CRSubmission.created_at < now - timedelta(days=OPEN_DAYS))
-                        .values(status="closed").execution_options(synchronize_session=False)).rowcount
-    db.expire_all()
-    invited = 0
-    for sid in list(db.scalars(select(CRSubmission.id).where(CRSubmission.status == "open").order_by(CRSubmission.created_at).limit(batch))):
+    late = (((CRAssignment.status == "invited") & (CRAssignment.created_at < late_invite))
+            | ((CRAssignment.status == "opened") & (CRAssignment.opened_at < late_answer)))
+    done = {"expired": 0, "closed": 0, "invited": 0}
+    ids = list(db.scalars(select(CRAssignment.submission_id).where(late).distinct().limit(batch)))
+    ids += db.scalars(select(CRSubmission.id).where(CRSubmission.status == "open").order_by(CRSubmission.created_at).limit(batch))
+    for sid in dict.fromkeys(ids):  # one submission, one transaction: the same lock order as everyone else
         with each_item(db, "cold read readers"):
-            invited += match_readers(db, sid)
-    return {"expired": expired, "closed": closed, "invited": invited}
+            sub = lock_sub(db, sid)
+            done["expired"] += db.execute(update(CRAssignment).where(CRAssignment.submission_id == sid, late).values(status="expired")
+                                          .execution_options(synchronize_session="fetch")).rowcount
+            if sub is None or sub.status != "open":
+                continue
+            if aware(sub.created_at) < now - timedelta(days=OPEN_DAYS):
+                shut(db, sub)
+                done["closed"] += 1
+            else:
+                done["invited"] += match_readers(db, sid)
+    return done
 
 
 def outcomes(db: Session, days: int = 30) -> dict[str, int]:

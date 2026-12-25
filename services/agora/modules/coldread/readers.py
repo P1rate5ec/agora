@@ -1,7 +1,7 @@
 """Finding readers: who may be asked to read, and who is asked. Never anyone who knows the author."""
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from agora.core.models import GroupMember, User
@@ -10,7 +10,41 @@ from agora.core.notify import notify
 from .models import CRAssignment, CRSubmission, CRVolunteer
 
 MAX_OPEN_INVITES = 3
+SPARE_OPENS = 2  # an abstract is seen by at most this many people more than the readings it asked for
 ACTIVE = ("invited", "opened", "answered")
+
+
+def one_at_a_time(db: Session, what: str) -> None:
+    """Serialize "count, then act" until commit (Postgres; SQLite serializes writers by itself)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"coldread.{what}"})
+
+
+def lock_sub(db: Session, submission_id: str) -> CRSubmission | None:
+    """The submission as it is now, locked until commit; None when it was deleted. Every path that changes a
+    submission or its assignments takes this lock first, so none overwrites or outlives another, and none can
+    deadlock with another by locking an assignment first."""
+    db.flush()
+    return db.execute(select(CRSubmission).where(CRSubmission.id == submission_id).with_for_update()
+                      .execution_options(populate_existing=True)).scalar_one_or_none()
+
+
+def shut(db: Session, sub: CRSubmission) -> None:
+    """Ask no more readers: invitations nobody opened end too. Whoever is reading right now may still answer."""
+    sub.status = "closed"
+    db.flush()
+    db.execute(update(CRAssignment).where(CRAssignment.submission_id == sub.id, CRAssignment.status == "invited")
+               .values(status="expired").execution_options(synchronize_session="fetch"))
+
+
+def max_opens(sub: CRSubmission) -> int:
+    return sub.readers_wanted + SPARE_OPENS
+
+
+def opened_count(db: Session, sub_id: str) -> int:
+    """How many people have seen the abstract, whether or not they answered."""
+    return db.scalar(select(func.count()).select_from(CRAssignment).where(
+        CRAssignment.submission_id == sub_id, CRAssignment.opened_at.is_not(None))) or 0
 
 
 def _group_peers(db: Session, uid: str) -> set[str]:
@@ -37,13 +71,19 @@ def match_readers(db: Session, submission_id: str) -> int:
     from agora.modules.requests import api as requests
 
     # Locked: the hourly job, a declined invitation and the author's own request never invite for one place twice.
-    sub = db.execute(select(CRSubmission).where(CRSubmission.id == submission_id).with_for_update()).scalar_one_or_none()
+    sub = lock_sub(db, submission_id)
     if sub is None or sub.status != "open" or not mod.is_reachable(db, sub.author_id):
         return 0
     rows = db.execute(select(CRAssignment.reader_id, CRAssignment.status).where(CRAssignment.submission_id == sub.id)).all()
     need = sub.readers_wanted - sum(1 for _, st in rows if st in ACTIVE)
+    seen = opened_count(db, sub.id)
+    if need > 0 and seen >= max_opens(sub):  # readers who left without answering saw it too: no more strangers
+        shut(db, sub)
+        return 0
+    need = min(need, max_opens(sub) - seen - sum(1 for _, st in rows if st == "invited"))
     if need <= 0:
         return 0
+    one_at_a_time(db, "match")  # MAX_OPEN_INVITES counts a reader's invitations over all submissions
     author = sub.author_id
     excluded = {author} | {r for r, _ in rows if r} | _group_peers(db, author) | set(requests.connections_of(db, author))
     excluded |= {r for r in db.scalars(select(CRAssignment.reader_id).where(CRAssignment.author_id == author, CRAssignment.avoid.is_(True))) if r}

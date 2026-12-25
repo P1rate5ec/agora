@@ -124,10 +124,10 @@ def test_a_reload_keeps_the_read_and_never_adds_time(db, author, readers):
     assert e.value.status_code == 409
 
 
-def test_blocks_are_checked_again_when_the_read_opens(db, author, readers):
+def test_the_authors_block_is_checked_again_when_the_read_opens(db, author, readers):
     service.submit(db, author.id, ABS)
     a = _asks(db)[0]
-    moderation.block(db, a.reader_id, author.id)
+    moderation.block(db, author.id, a.reader_id)
     db.commit()
     assert reading.invitations(db, a.reader_id) == []
     with pytest.raises(HTTPException) as e:
