@@ -1,171 +1,132 @@
 """Real TrainingBackend: PyTorch + PEFT (LoRA) or full fine-tuning on the local machine (CPU or CUDA).
 
-Needs the optional extra `pip install -e '.[training]'` (torch, transformers, peft); the default install never imports
-this module's heavy deps (they are imported inside functions). Jobs run synchronously inside `submit`; a GPU
-deployment would run the same `run_job` on the group's workspace or an Agora-managed GPU node.
+`start` launches `python -m agora.modules.ftlabs.training_runner <run folder>` and returns at once, so a long training
+never holds a web request, a database transaction or the worker. The run folder is the only link between the two:
 
-Base models: `tiny-gpt2` builds a 2-layer GPT-2 with RANDOM weights from a config and a character-level tokenizer
-built from the training text (offline proof that the pipeline trains, evaluates and stores; the model is useless as a
-language model). Any other `base_model` is loaded with `from_pretrained` (needs the Hugging Face Hub or a local path).
-`qlora` is refused here (needs bitsandbytes and a GPU).
+    job.json     written here: the spec, the registered data files (path + SHA-256), the starting model, the output folder
+    status.json  written by the runner: state, percent, a heartbeat time, a failure code, the numbers
+    cancel       written here to ask the runner to stop
+
+The runner gets a short environment without Agora's secrets and with every model hub switched to offline.
+Needs the optional extra `pip install -e '.[training]'` (torch, transformers, peft) on the training host.
 """
 from __future__ import annotations
 
+import contextlib
 import json
-import tempfile
+import logging
+import os
+import subprocess
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Any
 
-from agora.core.ids import new_id
+from . import basemodels
+from .datasets import DatasetStore
+from .storage import LocalArtifactStore, model_key
+from .training import Progress, Run
 
-from .storage import ArtifactStore
-
-# (training location, spec) -> (train texts, held-out eval texts). Data never goes through the Agora database.
-DatasetProvider = Callable[[str, dict], tuple[list[str], list[str]]]
-
-TINY = {"n_layer": 2, "n_head": 2, "n_embd": 64, "n_positions": 128}
-
-
-class CharTokenizer:
-    """Character-level vocabulary built locally: ids 0..2 are pad, unk, eos."""
-
-    def __init__(self, chars: list[str]):
-        self.chars = chars
-        self.index = {c: i + 3 for i, c in enumerate(chars)}
-
-    @classmethod
-    def build(cls, texts: list[str]) -> CharTokenizer:
-        return cls(sorted({c for t in texts for c in t}))
-
-    @property
-    def vocab_size(self) -> int:
-        return len(self.chars) + 3
-
-    def encode(self, text: str) -> list[int]:
-        return [self.index.get(c, 1) for c in text] + [2]
-
-    def decode(self, ids: list[int]) -> str:
-        return "".join(self.chars[i - 3] for i in ids if i >= 3 and i - 3 < len(self.chars))
-
-    def to_json(self) -> str:
-        return json.dumps({"type": "char", "chars": self.chars})
+log = logging.getLogger("agora.ftlabs")
+STALE_SECONDS = 15 * 60  # no heartbeat for this long: the run is lost
+KEEP_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "CUDA_VISIBLE_DEVICES",
+            "CUDA_HOME", "OMP_NUM_THREADS", "PYTHONPATH", "VIRTUAL_ENV", "SYSTEMROOT")
+OFFLINE = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
+           "TOKENIZERS_PARALLELISM": "false", "PYTHONUNBUFFERED": "1"}
+Launcher = Callable[[Path], None]
 
 
-def _batches(tok: CharTokenizer, texts: list[str], seq: int, bs: int, torch: Any, shuffle_seed: int | None):
-    """Pack all text into one stream, cut into windows of `seq`, yield padded-free batches."""
-    ids = [i for t in texts for i in tok.encode(t)]
-    wins = [ids[i:i + seq] for i in range(0, max(1, len(ids) - seq + 1), seq) if len(ids[i:i + seq]) > 1]
-    if not wins:
-        wins = [ids[:seq]]
-    order = list(range(len(wins)))
-    if shuffle_seed is not None:
-        import random
-
-        random.Random(shuffle_seed).shuffle(order)
-    for i in range(0, len(order), bs):
-        chunk = [wins[j] for j in order[i:i + bs]]
-        n = min(len(c) for c in chunk)
-        yield torch.tensor([c[:n] for c in chunk], dtype=torch.long)
+def write_json(path: Path, data: dict) -> None:
+    """Atomic: a reader sees the old file or the new one, never half of it."""
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(path)
 
 
-def _eval_loss(model: Any, tok: CharTokenizer, texts: list[str], seq: int, bs: int, torch: Any) -> float:
-    model.eval()
-    tot, n = 0.0, 0
-    with torch.no_grad():
-        for x in _batches(tok, texts, seq, bs, torch, None):
-            out = model(input_ids=x, labels=x)
-            tot += float(out.loss) * x.numel()
-            n += x.numel()
-    return tot / max(n, 1)
+def runner_env() -> dict[str, str]:
+    return {**{k: os.environ[k] for k in KEEP_ENV if k in os.environ}, **OFFLINE}
 
 
-def _build_base(spec: dict, train: list[str], torch: Any) -> tuple[Any, CharTokenizer | Any]:
-    from transformers import GPT2Config, GPT2LMHeadModel
-
-    if spec["base_model"].startswith("tiny-gpt2"):
-        tok = CharTokenizer.build(train)
-        torch.manual_seed(spec["seed"])
-        cfg = GPT2Config(vocab_size=tok.vocab_size, bos_token_id=2, eos_token_id=2, **TINY)
-        return GPT2LMHeadModel(cfg), tok
-    raise RuntimeError("only the offline tiny-gpt2 base is wired; from_pretrained models need a tokenizer adapter")
+_children: list[subprocess.Popen] = []
 
 
-def run_job(spec: dict, train: list[str], held_out: list[str], store: ArtifactStore, ref: str) -> dict[str, Any]:
-    """Train, evaluate, store artifacts under `ref/`, return the result record."""
-    import torch
-
-    if spec["method"] == "qlora":
-        raise RuntimeError("qlora needs bitsandbytes and a GPU; not available in the local backend")
-    if not train:
-        raise ValueError("no training text")
-    t0 = time.time()
-    model, tok = _build_base(spec, train, torch)
-    seq = min(spec["max_seq_len"], model.config.n_positions)
-    if spec["method"] == "lora":
-        from peft import LoraConfig, get_peft_model
-
-        cfg = LoraConfig(r=spec["lora_rank"], lora_alpha=spec["lora_alpha"], lora_dropout=0.0,
-                         target_modules=["c_attn", "c_proj"], fan_in_fan_out=True, task_type="CAUSAL_LM")
-        model = get_peft_model(model, cfg)
-    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    total = sum(p.numel() for p in model.parameters())
-    bs = spec["batch_size"]
-    eval_texts = held_out or train
-    before = _eval_loss(model, tok, eval_texts, seq, bs, torch)
-    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=spec["learning_rate"])
-    losses: list[float] = []
-    step, max_steps = 0, spec["max_steps"]
-    model.train()
-    while step < max_steps:
-        for x in _batches(tok, train, seq, bs, torch, spec["seed"] + step):
-            out = model(input_ids=x, labels=x)
-            out.loss.backward()
-            opt.step()
-            opt.zero_grad()
-            losses.append(round(out.loss.item(), 5))
-            step += 1
-            if step >= max_steps:
-                break
-    after = _eval_loss(model, tok, eval_texts, seq, bs, torch)
-    metrics = {"steps": step, "train_loss_first": losses[0], "train_loss_last": losses[-1], "train_losses": losses,
-               "eval_loss_before": round(before, 5), "eval_loss_after": round(after, 5),
-               "eval_perplexity_after": round(float(torch.exp(torch.tensor(after))), 4),
-               "improved": after < before, "trainable_params": trainable, "total_params": total,
-               "device": "cpu", "seconds": round(time.time() - t0, 2), "base": "random-init tiny-gpt2 (offline proof)"}
-    with tempfile.TemporaryDirectory() as td:
-        out_dir = Path(td)
-        model.save_pretrained(str(out_dir), safe_serialization=True)  # adapter_model.safetensors for LoRA
-        (out_dir / "tokenizer.json").write_text(tok.to_json())
-        (out_dir / "spec.json").write_text(json.dumps(spec, sort_keys=True))
-        (out_dir / "metrics.json").write_text(json.dumps(metrics))
-        uris = {f.name: store.put(f"{ref}/{f.name}", f.read_bytes()) for f in sorted(out_dir.iterdir()) if f.is_file()}
-    weights = "adapter_model.safetensors" if spec["method"] == "lora" else "model.safetensors"
-    return {"status": "succeeded", "metrics": metrics, "artifacts": uris, "weights_key": f"{ref}/{weights}",
-            "weights_sha256": store.sha256(f"{ref}/{weights}")}
+def launch_process(folder: Path) -> None:
+    root = str(Path(__file__).resolve().parents[3])  # the folder that holds the `agora` package
+    env = runner_env()
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (root, env.get("PYTHONPATH", "")) if p)
+    _children[:] = [c for c in _children if c.poll() is None]  # reap finished runners
+    with (folder / "log.txt").open("ab") as out:
+        _children.append(subprocess.Popen([sys.executable, "-m", "agora.modules.ftlabs.training_runner", str(folder)],
+                                          stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=env, cwd=str(folder),
+                                          start_new_session=True))
 
 
 @dataclass
 class TorchTrainingBackend:
-    """Synchronous local backend. `datasets` supplies the text; `store` receives adapters/weights/metrics."""
+    store: LocalArtifactStore
+    data: DatasetStore
+    launcher: Launcher = launch_process
+    name: str = "torch"
+    practice: bool = False
+    max_running: int = field(default_factory=lambda: max(1, int(os.environ.get("AGORA_FTLABS_MAX_RUNNING", "") or 1)))
 
-    store: ArtifactStore
-    datasets: DatasetProvider
-    jobs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    def problem(self, spec: dict) -> str:
+        if spec["method"] == "qlora":
+            return "method_unsupported"  # needs bitsandbytes and a graphics card
+        return "" if basemodels.get(spec["base_model"]) else "base_model_missing"
 
-    def submit(self, location: str, spec: dict) -> str:
-        ref = new_id("ftjob")
-        try:
-            train, held = self.datasets(location, spec)
-            self.jobs[ref] = run_job(spec, train, held, self.store, ref)
-        except Exception as exc:  # noqa: BLE001 - report, never raise into the request
-            self.jobs[ref] = {"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+    def _folder(self, ref: str) -> Path:
+        return self.store._path(f"runs/{ref}")
+
+    def start(self, run: Run) -> str:
+        ref = f"{run.job_id}-{run.attempt}"
+        folder = self._folder(ref)
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        base = basemodels.get(run.spec["base_model"])
+        if base is None:
+            write_json(folder / "status.json", {"state": "failed", "code": "base_model_missing", "beat": time.time()})
+            return ref
+        self.store.delete_tree(model_key(run.engagement_id, run.job_id))  # leftovers of an earlier attempt
+        files = [{"path": str(self.data.path(run.engagement_id, s["source_id"])), "sha256": s["sha256"]}
+                 for s in run.sources]
+        write_json(folder / "job.json", {"spec": run.spec, "files": files, "base_path": base.path,
+                                         "store_root": str(self.store.root),
+                                         "output": model_key(run.engagement_id, run.job_id)})
+        write_json(folder / "status.json", {"state": "running", "percent": 0, "beat": time.time()})
+        self.launcher(folder)
         return ref
 
-    def status(self, ref: str) -> str:
-        return self.jobs.get(ref, {}).get("status", "unknown")
+    def poll(self, ref: str, run: Run, now: datetime) -> Progress:
+        folder = self._folder(ref)
+        try:
+            s = json.loads((folder / "status.json").read_text())
+        except (OSError, ValueError):
+            return Progress("failed", code="lost")
+        state = s.get("state")
+        if state == "running":
+            if time.time() - float(s.get("beat") or 0) > STALE_SECONDS:
+                self.cancel(ref)  # should it still be alive, it stops at its next step
+                return Progress("failed", code="lost")
+            return Progress("running", percent=max(0, min(99, int(s.get("percent") or 0))))
+        if state == "succeeded":
+            return Progress("succeeded", percent=100, metrics=dict(s.get("metrics") or {}),
+                            weights_file=str(s.get("weights_file") or ""))
+        if state == "cancelled":
+            return Progress("cancelled")
+        return Progress("failed", code=str(s.get("code") or "unknown"))
 
-    def result(self, ref: str) -> dict[str, Any]:
-        return self.jobs.get(ref, {})
+    def cancel(self, ref: str) -> None:
+        with contextlib.suppress(OSError):
+            (self._folder(ref) / "cancel").touch()
+
+    def forget(self, job_id: str) -> None:
+        """Remove the run folders (settings, log, status) of a job; a runner that still works on it stops first."""
+        for folder in self.store.root.glob(f"runs/{job_id}-*"):
+            self.cancel(folder.name)
+            state = folder / "status.json"
+            with contextlib.suppress(OSError, ValueError):
+                if json.loads(state.read_text()).get("state") == "running":
+                    continue  # the runner still needs it; the folder holds no data, only settings
+            self.store.delete_tree(f"runs/{folder.name}")

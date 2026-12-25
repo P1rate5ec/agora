@@ -132,5 +132,5 @@ routes found (grep of `{user_id}`-style path parameters on 2026-12-06):
 24. `DELETE /v1/ifwevanish/deposits/{deposit_id}/beneficiaries/{user_id}`
 25. `DELETE /v1/frontdesk/desks/{desk_id}/staff/{user_id}`
 
-Other follow-ups: audit `signedskills` admin revoke and `ftlabs` staff engagement views; include
+Other follow-ups: audit `signedskills` admin revoke; include
 `staffaudit.api.accesses_for` in the account export; optional hold-until-closed delay for investigations.
