@@ -18,6 +18,7 @@ from .models import VaultBackup
 
 router = APIRouter()
 REAUTH_ACTION = "change your vault recovery key"
+CONTACTS_ACTION = "change your trusted contacts"
 ASK_WITHIN = timedelta(minutes=5)
 # Writing the new recovery key down takes a while: what the page checked a moment ago still counts when it saves.
 SAVE_WITHIN = timedelta(minutes=20)
@@ -94,9 +95,9 @@ def get_backup(p: Member, db: DB) -> dict:
     return _view(db, b, p)
 
 
-def _recent(p: Principal) -> None:
-    if not is_recent_auth(p, ASK_WITHIN):
-        raise HTTPException(status_code=401, detail=reauth_detail(REAUTH_ACTION))
+def _recent(p: Principal, action: str = REAUTH_ACTION, within: timedelta = ASK_WITHIN) -> None:
+    if not is_recent_auth(p, within):
+        raise HTTPException(status_code=401, detail=reauth_detail(action))
 
 
 @router.delete("/keys/me/backup")
@@ -117,21 +118,27 @@ def delete_previous_backups(p: Member, db: DB) -> dict:
 
 @router.put("/recovery/contacts")
 def put_contacts(body: ContactsIn, p: Member, db: DB) -> dict:
+    """Needs a recent sign-in: the server cannot see whether the pieces are any good, so a stolen session could replace
+    them with useless ones. Comparing safety numbers takes a while, hence SAVE_WITHIN."""
+    _recent(p, CONTACTS_ACTION, SAVE_WITHIN)
     rs = _call(recovery.put_contacts, db, p.user_id, body.threshold, [s.model_dump() for s in body.shares])
     return recovery.set_dict(db, rs)
 
 
 @router.get("/recovery/contacts")
 def get_contacts(p: Member, db: DB) -> dict:
+    """`can_change`: signed in recently enough to choose or remove them, so the page can ask first."""
+    can_change = is_recent_auth(p, ASK_WITHIN)
     rs = recovery.get_set(db, p.user_id)
     if rs is None:
-        return {"threshold": None, "contacts": [], "matches_backup": False, "updated_at": None}
-    return recovery.set_dict(db, rs)
+        return {"threshold": None, "contacts": [], "matches_backup": False, "updated_at": None, "can_change": can_change}
+    return {**recovery.set_dict(db, rs), "can_change": can_change}
 
 
 @router.delete("/recovery/contacts")
 def delete_contacts(p: Member, db: DB) -> dict:
-    recovery.delete_recovery_set(db, p.user_id)
+    _recent(p, CONTACTS_ACTION)
+    recovery.remove_contacts(db, p.user_id)
     return {"deleted": True}
 
 
