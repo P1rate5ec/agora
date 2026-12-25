@@ -99,7 +99,10 @@ def create_app() -> FastAPI:
     if problems:  # e.g. dev_auth or the default webhook secret in production: refuse to start
         raise RuntimeError("unsafe settings: " + "; ".join(problems))
     docs = settings.docs_enabled
-    app = FastAPI(title="Agora API", version="0.1.0", lifespan=lifespan, docs_url="/docs" if docs else None,
+    from agora.core.saving import save_before_answer
+
+    app = FastAPI(title="Agora API", version="0.1.0", lifespan=lifespan, dependencies=[save_before_answer],
+                  docs_url="/docs" if docs else None,
                   redoc_url="/redoc" if docs else None, openapi_url="/openapi.json" if docs else None)
     app.state.modules = load_modules(app)
     from agora.core.http import install_middleware
