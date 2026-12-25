@@ -1139,16 +1139,5 @@
     "title": "example text for the contract check"
    }
   }
- },
- {
-  "section": "rulebooks / Templates",
-  "list": "/rulebooks/templates",
-  "titleKeys": [
-   "name",
-   "key"
-  ],
-  "metaKeys": [
-   "description"
-  ]
  }
 ]
