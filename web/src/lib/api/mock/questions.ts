@@ -99,6 +99,7 @@ function full(q: MQ, me: string, extra: Partial<QuestionFull> = {}): QuestionFul
   const mine = q.author === me;
   return { ...brief(q, me), body: q.body, accepted_post_id: q.accepted, comment_sort: "best",
     answers: top.filter((p) => p.kind === "answer"), replies: top.filter((p) => p.kind === "reply"),
+    reply_anonymous: q.anonymous && mine ? "asker" : ps.some((p) => p.q === q.id && p.author === me && p.anonymous) ? "replied" : null,
     can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true, save: true,
       moderate: isAdmin(communityOf(q.community), me) },
     ...extra };

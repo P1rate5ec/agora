@@ -41,6 +41,14 @@ def words(text: str, limit: int = 8) -> list[str]:
     return out[:limit]
 
 
+def stem(word: str) -> str:
+    """A word without its common English ending, so "replicated" finds "replicating" and "studies" finds "study"."""
+    for end, put in (("ies", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("s", ""), ("e", "")):
+        if word.endswith(end) and len(word) - len(end) >= 4 and not word.endswith("ss"):
+            return word[: -len(end)] + put
+    return word
+
+
 def _like(term: str) -> str:
     return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -171,17 +179,17 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
 
 def similar(db: Session, user_id: str, title: str, limit: int = 5) -> list[dict[str, Any]]:
     """Questions that share words with a draft title, so people find an existing thread before asking again."""
-    terms = words(title)
+    terms = list(dict.fromkeys(stem(w) for w in words(title)))
     if not terms:
         return []
     v = Viewer.load(db, user_id)
     stmt = select(Question).where(Question.status.in_(("open", "closed")), or_(
-        *[func.lower(Question.title).like(_like(w), escape="\\") for w in terms])).order_by(
+        *[func.lower(Question.title).like(_like(w.rstrip("y")), escape="\\") for w in terms])).order_by(
         Question.last_activity_at.desc()).limit(400)
     scored: list[tuple[int, Question]] = []
     for q in db.scalars(stmt):
         if v.sees_question(q, for_list=True):
-            overlap = len(set(words(q.title, 30)) & set(terms))
+            overlap = len({stem(w) for w in words(q.title, 30)} & set(terms))
             if overlap >= min(2, len(terms)):
                 scored.append((overlap, q))
     scored.sort(key=lambda s: (-s[0], -(s[1].score or 0)))
