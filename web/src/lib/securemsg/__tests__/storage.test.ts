@@ -127,7 +127,7 @@ describe("passphrase", () => {
     expect(await texts(await SecureDevice.unlock(s.apiFor("u_alice"), "u_alice", NEW), t)).toEqual(["kept"]);
   }, T);
   it("rates and suggests passphrases", () => {
-    expect(["short", "aaaaaaaaaaaaaaa", "password12345", "correct horse battery", "correct horse battery staple cat"].map(strengthOf)).toEqual(["short", "weak", "weak", "fair", "strong"]);
+    expect(["short", "aaaaaaaaaaaaaaa", "password12345", "correct horse battery", "correct horse battery staple cat", "oops, the soil sample dried out"].map(strengthOf)).toEqual(["short", "weak", "weak", "fair", "strong", "strong"]);
     expect(suggestPassphrase()).toMatch(/^([a-hjkmnp-z2-9]{4}-){5}[a-hjkmnp-z2-9]{4}$/);
     for (let i = 0; i < 400; i++) expect(strengthOf(suggestPassphrase())).toBe("strong"); // also one that starts with a double letter
   });

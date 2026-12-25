@@ -28,10 +28,11 @@ abstract final class Feature {
   static const workspaces = 'workspaces';
   static const payments = 'payments';
   static const escrow = 'escrow';
+  static const secureMessages = 'securemsg';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
-    workspaces, payments, escrow, agents, byoagent, signedSkills,
+    workspaces, payments, escrow, agents, byoagent, signedSkills, secureMessages,
     'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs'};
 }
 

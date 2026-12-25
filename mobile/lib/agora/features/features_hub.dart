@@ -8,6 +8,7 @@ import '../ai/my_ai_screen.dart';
 import '../ai/rooms_screen.dart';
 import '../ai/skills_screen.dart';
 import '../screens/profile.dart';
+import '../securemsg/ui/home.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'features_client.dart';
@@ -52,6 +53,8 @@ class FeaturesHub extends StatelessWidget {
           'Use Agora from the AI app you already have', () => const ConnectedAiScreen()),
         if (on.isOn(Feature.signedSkills)) tile(Feature.signedSkills, 'skill', 'Signed Skills',
           'Instructions for AI assistants, signed by experts', () => const SignedSkillsScreen()),
+        if (on.isOn(Feature.secureMessages)) tile(Feature.secureMessages, 'key', 'Secure messages',
+          'Private messages that Agora cannot read', () => const SecureMessagesScreen()),
         if (on.isOn(Feature.overMyShoulder)) tile(Feature.overMyShoulder, 'shoulder', 'Over My Shoulder',
           'Live help on an instrument or setup, by video', () => const OverMyShoulderScreen()),
         if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',

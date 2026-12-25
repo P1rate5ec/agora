@@ -56,6 +56,7 @@ import 'package:zulip/agora/screens/search.dart';
 import 'package:zulip/agora/screens/security.dart';
 import 'package:zulip/agora/screens/settings.dart';
 import 'package:zulip/agora/screens/support.dart';
+import 'package:zulip/agora/securemsg/ui/home.dart';
 import 'package:zulip/agora/services.dart';
 import 'package:zulip/agora/shell.dart';
 import 'package:zulip/agora/theme.dart';
@@ -166,6 +167,8 @@ final Map<String, Widget Function()> _screens = {
   'cold read': () => const ColdReadInvitationsScreen(),
   'front desk': () => const FrontDeskScreen(),
   'vault': () => const VaultScreen(),
+  'secure messages, not set up': () => const SecureMessagesScreen(),
+  'secure messages, about': () => const AboutSecureMessages(),
 };
 
 /// Dialogs and sheets: the screen they are on and what opens them.

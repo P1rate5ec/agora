@@ -45,7 +45,7 @@ export function strengthOf(p: string): Strength {
   if (p.length < MIN_PASSPHRASE) return "short";
   const distinct = new Set(p.toLowerCase()).size;
   const words = new Set(p.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2)).size;
-  if (distinct < 6 || /^(.{1,4})\1+.{0,3}$/.test(p) || (COMMON.test(p) && p.length < 24)) return "weak";
+  if (distinct < 6 || /^(.{1,4})\1+.{0,4}$/.test(p) || (COMMON.test(p) && p.length < 24)) return "weak";
   const classes = [/\p{Ll}/u, /\p{Lu}/u, /\p{N}/u, /[^\p{L}\p{N}]/u].filter((r) => r.test(p)).length;
   if (words >= 5 || p.length >= 24 || (p.length >= 18 && classes >= 3)) return "strong";
   return words >= 3 || classes >= 3 || p.length >= 18 ? "fair" : "weak";

@@ -182,6 +182,8 @@ class _AgoraGateState extends State<AgoraGate> {
         _remind = ob.deferred;
         _state = ob.needsOnboarding && !_leftSteps ? _GateState.onboarding : _GateState.ready;
       });
+      // Disappearing messages go on time, whether or not secure messages are opened.
+      unawaited(services.secure.purge(me.userId).catchError((Object _) {}));
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());
       // Which non-core features to show (core only until known, or if the server has no answer).
