@@ -20,7 +20,8 @@ the people they know, nothing else.
 ## Journal clubs
 Any group admin can start one; every member sees it. Meetings are set by hand first: an organiser picks a time, or one of the
 suggested times (`slots.py`: inside everyone's waking hours, clock changes respected; whoever was left out before weighs more).
-`auto_schedule` lets the job set the next one. Organisers can move or cancel a meeting, also an automatic one. Members queue papers and vote; reminders
+`auto_schedule` lets the job set the next one: counted from the time an organiser last chose, so the club keeps its weekday (or its
+31st) whatever fairness does to single meetings. A cancelled meeting is not replaced within the same interval. Organisers can move or cancel a meeting, also an automatic one. Members queue papers and vote; reminders
 24 h and 1 h before, which each member can mute. Video links come from `agora.core.meetings` (`meeting.py`, signed per member when opened).
 
 ## Routes (`/v1/paperrooms`)

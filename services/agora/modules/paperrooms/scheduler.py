@@ -27,32 +27,50 @@ def member_zone(db: Session, user_id: str) -> tzinfo:
     return zone_or_none((get_profile(db, user_id) or {}).get("timezone")) or UTC
 
 
-def _last(db: Session, club_id: str) -> ClubSession | None:
-    return db.execute(select(ClubSession).where(ClubSession.club_id == club_id, ClubSession.status != "cancelled")
-                      .order_by(ClubSession.start_at.desc()).limit(1)).scalar_one_or_none()
+def _first(db: Session, club_id: str, *where: object, latest: bool = True) -> ClubSession | None:
+    order = ClubSession.start_at.desc() if latest else ClubSession.start_at
+    return db.execute(select(ClubSession).where(ClubSession.club_id == club_id, *where).order_by(order).limit(1)).scalar_one_or_none()
 
 
-def next_base(db: Session, club: JournalClub, now: datetime) -> tuple[datetime, bool]:
-    """(from when to look for the next meeting, whether it follows an earlier one): the same clock time one interval
-    after the last meeting, skipping the intervals a paused club missed."""
-    last = _last(db, club.id)
+def next_base(db: Session, club: JournalClub, now: datetime, skip_cancelled: bool = False) -> tuple[datetime, bool]:
+    """(from when to look for the next meeting, whether it follows an earlier one).
+
+    The rhythm counts from the time an organiser last chose (otherwise from the first automatic meeting), never from the
+    last automatic one: fairness moves each of those a little, and the club would wander from Monday to Wednesday.
+    Intervals a paused club missed are skipped. So are, for the job (`skip_cancelled`), those in which a meeting was
+    cancelled: "not this week" must not bring up another date in the same week."""
+    held = ClubSession.status != "cancelled"
+    last = _first(db, club.id, held)
+    if last is None and skip_cancelled:
+        last = _first(db, club.id)
     if last is None:
         return max(aware(club.start_after) if club.start_after else now, now + LEAD), False
+    anchor = _first(db, club.id, held, ClubSession.chosen_by == "organiser") or _first(db, club.id, held, latest=False) or last
     zone = zone_or_none(club.timezone) or UTC
-    base = aware(last.start_at)
-    for _ in range(600):  # over ten years of weeks
-        base = add_interval(base, club.cadence, zone)
-        if base >= now + LEAD:
-            return base, True
+
+    def nth(k: int) -> datetime:
+        return add_interval(aware(anchor.start_at), club.cadence, zone, k)
+
+    k = 0
+    while nth(k + 1) <= aware(last.start_at) and k < 6000:
+        k += 1
+    first = aware(last.start_at) + (nth(k + 1) - nth(k)) / 2  # two meetings are at least half an interval apart
+    cancelled = [aware(t) for t in db.execute(select(ClubSession.start_at).where(
+        ClubSession.club_id == club.id, ClubSession.status == "cancelled", ClubSession.start_at > last.start_at)).scalars()
+    ] if skip_cancelled else []
+    for i in range(k + 1, k + 600):  # over ten years of weeks
+        base, end = nth(i), nth(i + 1)
+        if base >= now + LEAD and not any(base <= t < end for t in cancelled):
+            return max(base, first), True
     return now + LEAD, False
 
 
-def schedule_next(db: Session, club: JournalClub, now: datetime) -> ClubSession | None:
+def schedule_next(db: Session, club: JournalClub, now: datetime, by_job: bool = False) -> ClubSession | None:
     """Pick the fairest time in the window and create the meeting. Call with the club locked."""
     ids = sessions.attendees(db, club)
     if not ids:
         return None
-    base, follows = next_base(db, club, now)
+    base, follows = next_base(db, club, now, skip_cancelled=by_job)
     zones = {u: member_zone(db, u) for u in ids}
     start, _fit, _missed = pick_slot(zones, base, club.window_days, club.duration_min, club.wake_start, club.wake_end,
                                      {k: int(v) for k, v in (club.burden or {}).items()}, weekdays_first=not follows)
@@ -136,7 +154,7 @@ def _tend(db: Session, club_id: str, now: datetime) -> dict[str, int]:
             if live:
                 out["reminders"] += _send_reminders(db, club, s, now)
     if live and club.auto_schedule and not waiting:
-        base, _ = next_base(db, club, now)
-        if base - now <= SCHEDULE_LEAD and schedule_next(db, club, now):
+        base, _ = next_base(db, club, now, skip_cancelled=True)
+        if base - now <= SCHEDULE_LEAD and schedule_next(db, club, now, by_job=True):
             out["scheduled"] += 1
     return out

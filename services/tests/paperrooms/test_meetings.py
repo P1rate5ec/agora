@@ -113,6 +113,76 @@ def test_automatic_meetings_keep_their_clock_time_over_a_change(db, make_user, m
     assert clock == ["03 10:00", "10 10:00", "17 10:00"]  # 14 March 2027: clocks go forward
 
 
+def _auto(db, make_user, start, **kw):
+    a = make_user()
+    g = groups.create_group(db, "Lab", a.id)
+    return a, clubs.create_club(db, a.id, g.id, "JC", auto_schedule=True, start_after=start, **kw)
+
+
+def _starts(db, club):
+    return [slots.aware(s.start_at) for s in db.query(ClubSession).filter_by(club_id=club.id).order_by(ClubSession.start_at)]
+
+
+def test_a_cancelled_automatic_meeting_does_not_come_back(client, db, make_user):
+    a, club = _auto(db, make_user, datetime(2027, 3, 3, 15, 0, tzinfo=UTC))
+    now = datetime(2027, 3, 1, 12, 0, tzinfo=UTC)
+    scheduler.schedule_due_sessions(db, now)
+    [s] = db.query(ClubSession).all()
+    first = slots.aware(s.start_at)
+    assert client.post(f"{URL}/sessions/{s.id}/cancel", headers=auth(a)).status_code == 200
+    for minutes in (15, 30, 60 * 24):
+        scheduler.schedule_due_sessions(db, now + timedelta(minutes=minutes))
+    scheduler.schedule_due_sessions(db, first + timedelta(hours=2))
+    assert _starts(db, club) == [first, first + timedelta(days=7)]
+    s2 = db.query(ClubSession).filter_by(status="scheduled").one()
+    client.post(f"{URL}/sessions/{s2.id}/cancel", headers=auth(a))  # and again, two in a row
+    scheduler.schedule_due_sessions(db, first + timedelta(days=1))
+    assert len(_starts(db, club)) == 2
+    scheduler.schedule_due_sessions(db, first + timedelta(days=8))
+    assert _starts(db, club)[-1] == first + timedelta(days=14)
+
+
+def test_an_organiser_who_cancelled_can_still_ask_for_a_time_in_the_same_week(db, make_user):
+    _a, club = _auto(db, make_user, datetime(2027, 3, 3, 15, 0, tzinfo=UTC))
+    now = datetime(2027, 3, 1, 12, 0, tzinfo=UTC)
+    scheduler.schedule_due_sessions(db, now)
+    db.query(ClubSession).one().status = "cancelled"
+    db.flush()
+    assert slots.aware(scheduler.schedule_next(db, club, now).start_at) == datetime(2027, 3, 3, 15, 0, tzinfo=UTC)
+
+
+def test_distant_zones_do_not_push_the_club_through_the_week(db, make_user, monkeypatch):
+    a, b, c = make_user(), make_user(), make_user()
+    zones = {a.id: "America/New_York", b.id: "Australia/Sydney", c.id: "Europe/London"}
+    monkeypatch.setattr("agora.modules.profile.api.get_profile", lambda db, uid: {"timezone": zones[uid]})
+    g = groups.create_group(db, "Lab", a.id, member_ids=[b.id, c.id])
+    start = datetime(2027, 1, 4, 15, 0, tzinfo=UTC)
+    club = clubs.create_club(db, a.id, g.id, "JC", auto_schedule=True, start_after=start, window_days=3)
+    now = start - timedelta(days=2)
+    for _ in range(12):
+        scheduler.schedule_due_sessions(db, now)
+        now = _starts(db, club)[-1] + timedelta(hours=3)
+    got = _starts(db, club)
+    assert len(got) == 12
+    for i, t in enumerate(got):
+        assert timedelta(0) <= t - (got[0] + timedelta(days=7 * i)) + timedelta(hours=1) < timedelta(days=club.window_days, hours=1), (i, t)
+
+
+def test_a_monthly_club_on_the_31st_comes_back_to_the_31st(db, make_user):
+    _a, club = _auto(db, make_user, datetime(2027, 1, 31, 10, 0, tzinfo=UTC), cadence="monthly", window_days=1)
+    s = scheduler.schedule_next(db, club, datetime(2027, 1, 30, tzinfo=UTC))
+    s.start_at, s.end_at = datetime(2027, 1, 31, 10, 0, tzinfo=UTC), datetime(2027, 1, 31, 11, 0, tzinfo=UTC)
+    db.flush()
+    days = []
+    for _ in range(4):
+        base, _follows = scheduler.next_base(db, club, slots.aware(s.start_at) + timedelta(days=1))
+        days.append(base.date().isoformat())
+        s = ClubSession(club_id=club.id, group_id=club.group_id, start_at=base, end_at=base + timedelta(hours=1), jitsi_url="")
+        db.add(s)
+        db.flush()
+    assert days == ["2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]
+
+
 def test_a_club_paused_for_months_does_not_plan_in_the_past(db, world):
     club = world[4]
     old = datetime(2026, 1, 7, 15, 0, tzinfo=UTC)
@@ -277,10 +347,10 @@ def test_one_broken_club_does_not_stop_the_others(db, world, monkeypatch, told):
     other = clubs.create_club(db, a.id, g.id, "Other", auto_schedule=True)
     real = scheduler.schedule_next
 
-    def flaky(db_, c, now):
+    def flaky(db_, c, now, **kw):
         if c.id == club.id:
             raise RuntimeError("boom")
-        return real(db_, c, now)
+        return real(db_, c, now, **kw)
 
     monkeypatch.setattr(scheduler, "schedule_next", flaky)
     assert scheduler.schedule_due_sessions(db, utcnow())["scheduled"] == 1
