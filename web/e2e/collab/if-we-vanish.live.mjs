@@ -101,6 +101,7 @@ await step("the agents find it in their notifications and accept", async () => {
   await shot(bea, "agent-accepted");
 });
 await step("nobody can open it early, and a stranger to it sees nothing", async () => {
+  must(split, "there is no deposit to try");
   must((await dee.api("GET", `/ifwevanish/deposits/${split}/key`)).status >= 400, "the recipient got a key before the release");
   must(!("envelope" in ((await bea.api("GET", `/ifwevanish/deposits/${split}/my-share`)).body ?? {})), "an agent got the piece early");
 });
