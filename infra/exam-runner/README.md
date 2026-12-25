@@ -1,26 +1,27 @@
 # exam-runner: run a House Exam on your group's own server
 
-Runs approved House Exam items against a **local** model endpoint (vLLM, llama.cpp server, Ollama's
-OpenAI-compatible API, or an Anthropic-compatible gateway) on a server the group owns, with outbound network
-traffic limited to that endpoint. Items never go to a provider the group has not approved.
+Asks a **local** model (vLLM, llama.cpp server, Ollama's OpenAI-compatible API, or an Anthropic-compatible gateway) every
+approved question of a House Exam, on a server the group owns, with outbound traffic limited to that model's address. Use
+it for models inside your own network: Agora itself only calls public addresses.
 
 ## Use
-1. Download the approved items onto the server: `GET /v1/houseexam/exams/{id}/runner-bundle` returns
-   `{exam_id, canary, items: [{id, kind, question, reference, rubric, tolerance, relative}]}`; save `items` as
-   `items.json` and note the canary.
-2. Start your model server on the same host or LAN, e.g. `http://127.0.0.1:8000`.
-3. Run (as root for the egress rules, inside a throwaway container or VM if you can):
+1. In Agora, open the exam. A group admin approves "A model on our own server"; then choose **Download questions** (`POST
+   /v1/houseexam/exams/{id}/runner-bundle`) and save the file as `bundle.json` on that server only. It holds the
+   questions, a one-time download id and a fingerprint of the exact questions. It is good for 14 days and one upload.
+2. Start your model server on the same host or network, e.g. `http://127.0.0.1:8000`.
+3. Run (as root for the network rules, in a throwaway container or VM if you can):
 
-       sudo ./run_exam.sh --items items.json --endpoint http://127.0.0.1:8000 --model my-model \
-            --canary AGORA-CANARY-xxxx --out results.json
+       sudo ./run_exam.sh --bundle bundle.json --endpoint http://127.0.0.1:8000 --model my-model --out results.json
 
-   `--lock-egress` (default on) installs nftables rules in a dedicated table that drop all output except
-   loopback and the endpoint host:port, runs the exam, then deletes the table.
-4. Upload `results.json` (per-item scores only, no item text) with
-   `POST /v1/houseexam/exams/{id}/runner-results` `{model_label, canary_leak, results}`, or keep it local.
+   On Linux this installs nftables rules in a table of their own that drop all output except loopback and the model's
+   address, runs the exam, then deletes the table. On other systems (macOS) limit the network yourself and add
+   `--no-lock-egress`. `--dry-run` prints the rules without applying them.
+4. In Agora choose **Upload results** and pick `results.json`. It holds the marks and the model's answers, so the group can
+   grade written answers and Agora can mark exact and numeric questions again. `--scores-only` leaves the answers out.
 
-`--dry-run` prints the nftables rules without applying them. Rubric items are marked `needs_judge` and
-graded later by the group (or by a local judge model with `--judge-model`).
+Written answers wait for a person, or for a local grading model with `--judge-model`.
 
-## What this is not
-Not a sandbox for hostile models: it limits network egress only. Use a VM for stronger isolation.
+## Honest limits
+- Agora cannot check that results from your server are true. They are shown as "reported by a member", and other features
+  count them only after a second member confirmed them.
+- This limits network egress only. It is not a sandbox for hostile models: use a VM for stronger isolation.

@@ -295,15 +295,6 @@ export const RESEARCH: Record<string, Extension> = {
       },
     },
   },
-  "field-verdict": {
-    patch: { "My questions": { actions: [button("Retire", "/fieldverdict/questions/{id}/retire", { danger: true })] } },
-    sections: [
-      act("Leaderboard for a field", "Show leaderboard", "/fieldverdict/leaderboard/{field}", [idInPath("field", "Field")], { method: "GET", show: true }),
-      act("Judge a blind match-up", "Get a match-up", "/fieldverdict/fields/{field}/matchup", [idInPath("field", "Field")], { method: "GET", show: true, hint: "Two unnamed models answer the same question. Keep the match-up id to vote." }),
-      act("Vote", "Vote", "/fieldverdict/matchups/{mid}/vote", [idInPath("mid", "Match-up id"), choice("choice", "Better answer", ["A", "B", "tie"], { required: true })], { show: true }),
-      act("Declare a conflict of interest", "Declare", "/fieldverdict/conflicts", [req(text("vendor", "Model vendor you work with or for"))], { hint: "You are never shown that vendor's models to judge." }),
-    ],
-  },
   folklore: {
     patch: {
       Entries: { actions: [button("Report", "/folklore/entries/{id}/report", { prompt: { key: "reason", label: "Reason" } })] },

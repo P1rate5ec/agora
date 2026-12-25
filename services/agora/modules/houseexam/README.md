@@ -1,63 +1,62 @@
 # houseexam: House Exam
 
-A group's AI turns the group's own past work into a private test. When a new model comes out it sits the
-test (ideally on the group's own server) and the group learns whether to switch. Works for a single team.
+A group turns its own past work into a private test. When a new AI model comes out it sits the test, and the group learns
+from its own evidence whether to switch. Works for a single team. Screen: `/house-exam`.
 
 ## Flow
-1. `POST /v1/houseexam/exams` (human, group member): exam with a per-exam **canary string**, a per-group key
-   reference (`key_ref`) and the list of providers the group approves to see items (contamination guard).
-2. Items: manual (`/items`), the **"Keep as test" button** (`/keep`: a human marks a message or agent output right
-   or wrong; approved at once), or **AI drafts** (`/draft`: material the group selected -> LLM via `agents.api.ask_llm`,
-   material passed as untrusted messages). Kinds: `exact`, `numeric` (tolerance, optional relative), `rubric`.
-   Every AI-drafted or agent-added item stays `draft` until a human member approves it (`/review`, `require_human`).
-   Edits on review create a new item version (`supersedes`); retiring bumps the exam version.
-3. Runs (`/runs`, human): provider must be in `approved_providers` AND in this run's `consent_providers`.
-   The question is sent with the canary appended; any output containing it flags `canary_leak`.
-   Grading: exact/numeric are deterministic; rubric items go to a separate judge call (fast tier) that sees
-   question, reference, rubric and answer as untrusted data and must answer `SCORE: x` (fails closed to 0).
-   Results per run: per-item scores (no content), mean with bootstrap 95% CI.
-4. `/compare?current=&candidate=`: paired bootstrap on per-item differences -> `switch` / `do_not_switch` /
-   `inconclusive` (fewer than 5 shared items is always inconclusive) plus the items whose pass/fail changed.
+1. **Exam** (`POST /exams`, any member): a title, a per-exam marker string (`canary`), a per-group key reference and the
+   list of models the group's admins allow to see the questions. Outside development that list starts empty.
+2. **Questions**: written by hand (`/items`), kept from a message (`/keep`, approved at once), or drafted by AI from
+   material the member selected (`/draft`, through the agents gateway; needs the member's AI opt-in, the group's AI policy
+   and an approved built-in model). Kinds: `exact`, `numeric` (tolerance, optionally relative), `rubric` (graded by a
+   person, or by AI when the run allows it). Every draft waits for a human (`/review`). Editing makes a new version;
+   retiring keeps the old results readable.
+3. **Runs** (`POST /runs`): the model must be approved by an admin AND ticked again by the person who starts it. The run is
+   queued and the worker asks one question at a time (`runs.py`), with retries, cancel, resume and a plain reason when it
+   stops. Test runners finish at once. Only the exam version the run started with counts.
+4. **Marking** (`grading.py`): exact and numeric are plain rules, shared with `infra/exam-runner`. AI marking must answer
+   one clean `SCORE: x` line; anything else waits for a person, never a silent zero. A person's mark replaces an AI mark.
+   An answer that could not be fetched is not marked wrong.
+5. **Compare** (`GET /compare`, `stats.py`): only questions both runs answered in the same version; mean difference with a
+   bootstrap interval and a paired sign-flip test. `switch` / `do_not_switch` need at least 5 shared questions and a clear
+   difference; otherwise `inconclusive` with a reason (`too_few_items` | `unclear`).
 
-## Storage (items never leave the group)
-`store.py`: `ExamStore` interface. `LocalEncryptedStore` (default): AES-256-GCM, key derived by HKDF from
-`AGORA_HOUSEEXAM_MASTER_KEY` and the group's `key_ref` (dev falls back to a derived key; production must set it,
-see NEEDS_HUMAN). This is server-side encryption, not end-to-end. `GroupServerStore` (exam created with
-`"store": "group_server"`; 400 unless the group has a live workspace): items live in the group's workspace bucket
-through `workspaces.api.storage_put/get/delete`, Agora keeps only `ws:<workspace_id>:houseexam/<random>.bin`. Each item
-is encrypted with the same per-group key BEFORE upload (`AGX1 || nonce || AES-256-GCM`, AAD = group id + object key, so
-blobs cannot be swapped between items or groups); the storage server sees ciphertext only. Storage down -> 503,
-storage full -> 400. Verified live against MinIO (`tests/workspaces/test_live_storage.py`). Honest limit: Agora still
-holds the key, so this moves where ciphertext lives, it does not make the items unreadable to Agora.
+## Storage
+`store.py`: `LocalEncryptedStore` (default): AES-256-GCM, key derived from `AGORA_HOUSEEXAM_MASTER_KEY` and the group's
+`key_ref`. In production without that key every read and write answers 503. Server-side encryption, not end-to-end.
+`GroupServerStore` (`"store": "group_server"`, needs a live workspace; `GET /storage/{group_id}` says whether it does):
+items live in the group's workspace bucket through `workspaces.api`, encrypted BEFORE upload and bound to group and key.
+Honest limit: Agora still holds the key, so this moves where the ciphertext lives, no more.
 
-## Runners (`runners.py`)
-`ModelRunner` protocol (`provider`, `label`, `answer(question) -> str`): `FakeRunner`; `BuiltinTierRunner`
-(`builtin:fast|standard|deep` via `agents.api.ask_llm`); `EndpointRunner` (`endpoint:<id>`: OpenAI-compatible
-`/v1/chat/completions` or Anthropic `/v1/messages` on the group's own server; key read from an env var on the
-runner host named by `secret_env`, never stored). Register endpoints with `POST /exams/{id}/endpoints` (group admin).
-For running on the group's own server with egress locked to the model endpoint see `infra/exam-runner/`.
+## Models (`providers.py`, `runners.py`, `outbound.py`)
+- `builtin:fast|standard|deep`: `agents.api.ask_llm`, confidential (zero-retention service only).
+- `endpoint:<id>`: a group's own model address, OpenAI or Anthropic style. The key is sealed with
+  `core.crypto.seal_secret`, never returned, and erased when the address is removed. Calls go only to public HTTPS
+  addresses on 443 or 8443: the name is resolved once, every address checked, the connection pinned to it, no redirects,
+  1 MiB and 90 s limits, and errors never repeat what the server said.
+- `group_server`: results from `infra/exam-runner`, for models inside the group's own network.
+- `fake`: development and tests; refused in production.
 
-## Routes (prefix `/v1/houseexam`)
-`POST /exams` (`{group_id, title, approved_providers, store: "local"|"group_server"}`), `GET /exams/{id}`, `PUT /exams/{id}/providers` (admin), `POST|GET /exams/{id}/items`,
-`POST /exams/{id}/keep`, `POST /exams/{id}/draft`, `POST /exams/{id}/items/{item}/review`,
-`POST /exams/{id}/items/{item}/retire`, `POST /exams/{id}/endpoints`, `POST|GET /exams/{id}/runs`,
-`GET /exams/{id}/compare`, `GET /exams/{id}/runner-bundle` and `POST /exams/{id}/runner-results` (for
-`infra/exam-runner`; results stored with provider `group_server`). All check group membership.
+## Routes (prefix `/v1/houseexam`, group members only; admin = group admin)
+`GET|POST /exams`, `GET|PATCH|DELETE(admin) /exams/{id}`, `PUT /exams/{id}/providers` (admin), `GET /storage/{group_id}`;
+`GET|POST /exams/{id}/items`, `POST .../keep`, `POST .../draft`, `POST .../items/{item}/review`, `POST .../items/{item}/retire`;
+`GET|POST /exams/{id}/endpoints`, `POST .../endpoints/{eid}/check`, `DELETE .../endpoints/{eid}` (admin);
+`GET|POST /exams/{id}/runs`, `GET .../runs/{rid}`, `GET .../runs/{rid}/answers`, `POST .../runs/{rid}/items/{item}/grade`,
+`POST .../runs/{rid}/cancel|retry|confirm`, `GET .../compare?current=&candidate=`;
+`POST .../runner-bundle` (one-time download, 14 days), `POST .../runner-results` (one upload per download, bound to the exact
+questions by a digest; exact and numeric are marked again when the answers are included).
 
 ## api.py
-- `get_run(db, run_id) -> dict | None` (score, ci, per-item scores, group_id; no content)
-- `run_passes(db, run_id, threshold: float) -> bool` (used by ftlabs acceptance)
-- `runs_for_group(db, group_id) -> list[dict]`
-- `bootstrap_ci(scores, n=1000, alpha=0.05, seed=7) -> (mean, lo, hi)`
-- re-exports `ModelRunner`, `FakeRunner`, `BuiltinTierRunner`, `EndpointRunner`
-- `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`
+- `get_run`, `run_passes(db, run_id, threshold)`, `runs_for_group`: finished runs only. A run reported from a group's own
+  server counts only after a second member confirmed it.
+- `bootstrap_ci`, the runner classes, `clean_endpoint_url`, `endpoint_runner` (used by fieldverdict), `EndpointError`
+- `run_due(db)` (job, every 60 s), `export_user_data`, `delete_user_data`
 
-## Events
-Publishes `houseexam.exam_created` {exam_id, group_id}, `houseexam.run_finished` {exam_id, run_id, group_id,
-model_label, score}. Consumes `user.deleted` (authorship fields anonymised; exams belong to the group).
-Calls `passport.api.record_test(db, model_label=, test_kind="house_exam", test_id=, run_id=, score=, ci=, group_id=)`
-if a passport module exists (silently skipped otherwise).
+## Events and notifications
+Publishes `houseexam.exam_created` {exam_id, group_id}, `houseexam.run_finished` {exam_id, run_id, group_id}. Consumes
+`user.deleted` (authorship anonymised; exams belong to the group). Notifies `houseexam.run_finished`,
+`houseexam.run_failed`, `houseexam.needs_grading` with {exam_id, run_id}.
 
-## Stubbed / limits
-real endpoint runs only tested with a mock transport; rubric grading of open-ended science
-answers is unreliable (the judge is a hint, humans own the items).
+## Limits
+Model endpoints are tested with a mock transport only. AI marking of open answers is a hint; people own the marks. A
+`canary_leak` flag means the model repeated the marker it was sent, not that the question is in anyone's training data.

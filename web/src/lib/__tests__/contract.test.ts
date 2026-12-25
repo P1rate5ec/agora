@@ -357,6 +357,40 @@ describe("dedicated screens match the API", () => {
     }
   }
 
+  it("House Exam and Field Verdict: every call of both clients", async () => {
+    setMockMode(true);
+    resetMock();
+    const { houseExam } = await import("@/lib/api/houseExam");
+    const { fieldVerdict } = await import("@/lib/api/fieldVerdict");
+    const used = { exam: new Set<string>(), verdict: new Set<string>() };
+    const watched = <T extends object>(api: T, seen: Set<string>) => new Proxy(api, { get: (t, k) => { seen.add(String(k)); return Reflect.get(t, k); } });
+    const h = watched(houseExam, used.exam), f = watched(fieldVerdict, used.verdict);
+    check(await record(async () => {
+      const q = { question: "Q", reference: "1", kind: "numeric" as const, rubric: "", tolerance: 0.1, relative: true };
+      await h.list(); await h.storage("g_bayes"); await h.create("g_bayes", "New"); await h.get("ex_1"); await h.rename("ex_1", "B");
+      await h.approve("ex_1", ["builtin:standard", "group_server"]);
+      const it1 = await h.addItem("ex_1", q);
+      await h.review("ex_1", it1.id, true, q); await h.review("ex_1", (await h.addItem("ex_1", q)).id, true); await h.retire("ex_1", it1.id);
+      await h.keep("ex_1", { question: "Q", answer: "A", correct: false, correction: "B" }); await h.draft("ex_1", "notes"); await h.items("ex_1", "draft", 50);
+      await h.endpoints("ex_1");
+      const ep = await h.addEndpoint("ex_1", { label: "M", api_style: "openai", base_url: "https://m.example.org", model: "m", api_key: "k" });
+      await h.checkEndpoint("ex_1", ep.id); await h.removeEndpoint("ex_1", ep.id);
+      const runs = await h.runs("ex_1"), wait = runs.find((r) => r.status === "needs_grading")!, [a, b] = runs.filter((r) => r.status === "done");
+      const mark = (await h.answers("ex_1", wait.id, true)).items[0]!;
+      await h.grade("ex_1", wait.id, mark.item_id, 0.5); await h.compare("ex_1", a!.id, b!.id); await h.useNow("ex_1", a!.id);
+      const r = await h.run("ex_1", "builtin:standard", "Mine", true);
+      await h.cancel("ex_1", r.id); await h.retry("ex_1", r.id); await h.confirm("ex_1", r.id); await h.download("ex_1");
+      await h.upload("ex_1", { bundle_id: "b", digest: "d", model_label: "m", canary_leak: false, results: [{ item_id: "i", score: null, graded_by: "needs_judge", answer: "x" }] });
+      await h.remove("ex_1");
+      await f.me(); await f.makers(); await f.declare("Northwind"); await f.withdraw("Northwind"); await f.addQuestion({ field: "ecology", text: "Q", is_gold: true, decoy: "no" });
+      const mine = await f.questions();
+      await f.retire(mine[0]!.id); await f.erase(mine[0]!.id); await f.vote((await f.matchUp("ecology")).matchup_id, "tie"); await f.skip((await f.matchUp("ecology")).matchup_id, "unclear");
+      await f.boards(); await f.board("ecology");
+    }));
+    expect([...used.exam].sort()).toEqual(Object.keys(houseExam).sort());
+    expect([...used.verdict].sort()).toEqual(Object.keys(fieldVerdict).sort());
+  });
+
   it("wave 3: picture visibility, community edit review, reputation export, delivery problems, search", async () => {
     setMockMode(true);
     resetMock();

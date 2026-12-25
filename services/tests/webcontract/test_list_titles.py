@@ -146,7 +146,6 @@ UNCHECKED = {
     "front-desk / My desks": "creating a desk resolves the paper over the network",
     "outside-ear / My requests": "needs an enabled pen name",
     "folklore / My statements": "needs verified insider status",
-    "field-verdict / My questions": "needs verified practitioner status",
 }
 
 
