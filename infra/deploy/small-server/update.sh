@@ -152,7 +152,7 @@ put_in() {  # everything that changes something; uses new_code from main
     echo "building Agora's images (20 to 30 minutes on 2 CPUs)"
     "$HERE/dc" build migrate web >"$ROLL/build.log" 2>&1 || { tail -20 "$ROLL/build.log"; false; }
     # Every build leaves layers behind; keep enough for the next one to be quick, not a full disk after some months.
-    docker builder prune -f --keep-storage 4GB >/dev/null 2>&1 || true
+    { docker builder prune -f --keep-storage 4GB || docker builder prune -f --reserved-space 4GB; } >/dev/null 2>&1 || true   # older / newer Docker
   fi
   "$HERE/dc" pull --quiet --ignore-buildable >/dev/null 2>&1 || echo "note: some engine images could not be fetched now; the start fails if one is missing"
 
@@ -182,7 +182,7 @@ main() {
   done
   [ "$(id -u)" = 0 ] || die "run it with sudo"
   mkdir -p "$BASE"; chmod 700 "$BASE"
-  exec 8>"$BASE/lock"; flock -n 8 || die "another update is running"
+  exec 8>"$BASE/lock"; flock -n 8 || { [ "$back" = 2 ] && exit 0; die "another update is running"; }
 
   if [ "$back" = 2 ]; then
     # Nobody holds the lock, so an unfinished step means its update is dead.

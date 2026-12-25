@@ -1,0 +1,7 @@
+#!/opt/venv/bin/python
+import os, sys, base64, psycopg
+a = " ".join(sys.argv[1:])
+if "generate_vapid" in a: print("VAPID_PRIVATE_KEY=" + base64.b64encode(os.urandom(32)).decode() + "\nVAPID_PUBLIC_KEY=" + base64.b64encode(os.urandom(65)).decode()); sys.exit()
+c = psycopg.connect(host="mastodon-db", user="mastodon", dbname="mastodon", password=os.environ["DB_PASS"], autocommit=True)
+if "db:" in a: c.execute("create table if not exists statuses(id bigserial primary key, text text, deleted_at timestamptz)")
+elif "runner" in a: print("MASTODON_ADMIN_TOKEN=t1\nMASTODON_OAUTH_CLIENT_ID=c1\nMASTODON_OAUTH_CLIENT_SECRET=s1")

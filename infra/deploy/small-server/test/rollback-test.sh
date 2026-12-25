@@ -125,7 +125,7 @@ old_copy
 check "--recover after a finished update changes nothing" update --recover
 check "  copy kept" kept
 cut_off started
-check "--recover waits its turn while an update runs" sh -c '! flock "$1/rollback/lock" bash "$2/update.sh" --recover >"$1/out" 2>&1' _ "$work" "$small"
+check "--recover waits its turn while an update runs" sh -c 'flock "$1/rollback/lock" bash "$2/update.sh" --recover >"$1/out" 2>&1' _ "$work" "$small"
 check "  nothing changed" stepped started
 cp "$last/settings/infra/.env" "$repo/infra/.env"
 mkdir -p "$work/sys/run/systemd/system"; : >"$work/systemctl.log"; old_copy

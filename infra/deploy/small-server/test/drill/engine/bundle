@@ -1,0 +1,2 @@
+#!/bin/sh
+shift; shift; exec /opt/mastodon/bin/rails "$@"
