@@ -247,7 +247,7 @@ def entry_dict(db: Session, e: AnomalyEntry, viewer: str) -> dict[str, Any]:
         from agora.core.models import User
 
         u = db.get(User, e.creator_id)
-        return {**d, "author_name": u.display_name if u else None}
+        return {**d, "free_text": None, "author_name": u.display_name if u else None}  # the notes are the author's own
     comparable = signature_of(e) is not None
     d["seek_match"], d["compare_meaning"], d["hints"] = e.seek_match, e.compare_meaning, hints(e)
     d["comparing"] = ("off" if not e.seek_match else "outdated" if not comparable
