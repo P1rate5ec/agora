@@ -191,6 +191,7 @@ def test_verify_catches_altered_text(client, db, make_user):
 def test_outside_ear_giver_is_named_to_the_receiver_only(client, db, make_user):
     a, b, c = make_user("Junior Example"), make_user(), make_user()
     made = api.give(db, a.id, b.id, T, context_kind="outside_ear")
+    db.commit()
     accept(client, made["id"], b)
     item = summary(client, b, c).json()["recent"][0]
     assert item["giver_id"] is None and item["giver_name"] == "A member"
