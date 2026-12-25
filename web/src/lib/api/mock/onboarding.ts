@@ -4,7 +4,11 @@
  *
  * New-member scenario: open any page with `?mock=new` once (kept for the tab in sessionStorage). In that scenario the
  * mock world is also saved to sessionStorage after every write, so a reload resumes the onboarding the way the real
- * server-saved progress does. The default scenario (the fixture member Ada) is unchanged and resets on reload. */
+ * server-saved progress does. The default scenario (the fixture member Ada) is unchanged and resets on reload.
+ *
+ * First-day scenario: `?mock=firstday` is the same new member a minute later: age checked, "I'll finish this later"
+ * chosen, no group, connection or feed yet. It is what most screens look like to someone who has just joined
+ * (web/e2e/visual.mock.mjs looks at them all). */
 import type { Fixtures } from "./fixtures";
 import type { Profile } from "../profile";
 
@@ -32,15 +36,29 @@ function storage(): Storage | null {
   return typeof window === "undefined" ? null : window.sessionStorage;
 }
 
-/** `?mock=new` on any URL switches this tab to the new-member scenario. */
+const SCENARIOS = ["new", "firstday"];
+
+/** `?mock=new` (or `firstday`) on any URL switches this tab to that new-member scenario. */
 export function newMemberScenario(): boolean {
   const s = storage();
   if (!s) return false;
-  if (new URLSearchParams(window.location.search).get("mock") === "new" && s.getItem(SCENARIO_KEY) !== "new") {
-    s.setItem(SCENARIO_KEY, "new");
+  const asked = new URLSearchParams(window.location.search).get("mock");
+  if (asked && SCENARIOS.includes(asked) && s.getItem(SCENARIO_KEY) !== asked) {
+    s.setItem(SCENARIO_KEY, asked);
     s.removeItem(STATE_KEY);
   }
-  return s.getItem(SCENARIO_KEY) === "new";
+  return SCENARIOS.includes(s.getItem(SCENARIO_KEY) ?? "");
+}
+
+/** Joined a minute ago and put the profile off: nothing is connected yet, so nothing has content of its own. */
+export function firstDayScenario(): boolean {
+  return newMemberScenario() && storage()?.getItem(SCENARIO_KEY) === "firstday";
+}
+
+export function asFirstDay(f: Fixtures): Fixtures {
+  const w = asNewMember(f);
+  return { ...w, me: { ...w.me, age_checked: true, adult_confirmed: true }, requests: [], suggestions: [], notifications: [], timeline: [],
+    onboarding: { ...freshOnboarding(false), deferred: true } };
 }
 
 export function loadSaved<T>(): T | null {

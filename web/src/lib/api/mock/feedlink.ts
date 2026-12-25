@@ -1,4 +1,6 @@
 /** Mock of the feed-link and anomaly-match routes (services/agora/modules/account/feedlink.py, anomaly/router.py). */
+import { firstDayScenario } from "./onboarding";
+
 type Obj = Record<string, unknown>;
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
@@ -28,6 +30,8 @@ export const FEED_RECONNECT_SAFETY_DETAIL = "Your feed connection expired or was
 const SAFETY = /^\/feed\/(posts\/[^/]+(\/(like|repost|bookmark))?|follow\/[^/]+)$/;
 /** While the mark is set, guarded feed reads answer an empty list with feed_linked false and writes a 409. */
 export function feedReconnectGate(method: string, path: string): { read: Obj | null; detail?: string } | null {
+  // The first-day member has not connected a feed yet: the reads say so (writes go on to the normal mock).
+  if (!st.feedLinked && method === "GET" && GUARDED_READS.test(path) && firstDayScenario()) return { read: { items: [], feed_linked: false } };
   if (!st.reconnect) return null;
   if (method === "GET" && GUARDED_READS.test(path)) return { read: { items: [], feed_linked: false } };
   if (GUARDED.test(path)) return { read: null, ...(method === "DELETE" && SAFETY.test(path) ? { detail: FEED_RECONNECT_SAFETY_DETAIL } : {}) };

@@ -36,10 +36,10 @@ import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
-/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+/** The fixture world; `?mock=new` and `?mock=firstday` (see ./onboarding) start as a brand-new member and survive reloads. */
 function initDb(): Fixtures {
   if (!ob.newMemberScenario()) return makeFixtures();
-  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+  return ob.loadSaved<Fixtures>() ?? (ob.firstDayScenario() ? ob.asFirstDay(makeFixtures()) : ob.asNewMember(makeFixtures()));
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
