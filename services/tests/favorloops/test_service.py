@@ -60,7 +60,8 @@ def test_decline_releases_items(db, trio):
     a, _b, _c = trio
     lid = api.find_loops(db)[0]
     service.respond(db, lid, a.id, False)
-    assert len(api.find_loops(db)) == 1  # items free again
+    assert {i["status"] for i in service.my_items(db, a.id)} == {"open"}  # free again
+    assert api.find_loops(db) == []  # and the same swap is not put to them again
 
 
 def test_routes_ownership_and_agent_draft(client, db, make_user):
