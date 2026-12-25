@@ -105,7 +105,7 @@ _MASS = re.compile(r"(?<![\w.])@(all|everyone|channel|here|stream|topic)\b", re.
 
 def _host_ok(url: str) -> bool:
     host = re.sub(r"^(?:https?:)?//", "", url, flags=re.IGNORECASE).split("/", 1)[0].split("?", 1)[0].lower()
-    if "@" in host or ":" in host:
+    if not re.fullmatch(r"[a-z0-9.-]+", host):  # anything else (#, \\, %, @, a port) may end the name early in a browser
         return False
     return any(host == h or host.endswith("." + h) for h in _SCHOLARLY)
 

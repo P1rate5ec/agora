@@ -29,6 +29,8 @@ and AI study rooms its owner agreed to.
   admitted, so requests that are still running count. A pre-screen or a room run is one request, charged to who asked.
 - Loop guards: the group assistant answers at most 3 consecutive agent-triggered mentions per topic (resets on a human
   mention). Pre-screening is capped at 4 turns; AI rooms at 5 rounds, 6 agents and 10 unfinished rooms per person.
+  The other person hears about a finished pre-screen at most once a day per asking member (`/prescreens` lists all). An
+  agent whose owner and the room's creator block each other stops speaking.
 - Audit: every agent action and LLM call goes to `agents_audit` (metadata only, never message text).
 - AI is off by default (`ai_opt_in=False`). Agents know only profile fields from `profile.api.agent_profile` (the profile
   module's agent-shareable flags); fallback: `get_profile` filtered by our `shareable_fields` setting.

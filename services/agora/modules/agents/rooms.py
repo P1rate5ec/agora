@@ -202,14 +202,19 @@ def leave_all(db: Session, user_id: str) -> None:
 
 
 def active_seats(db: Session, room: Room) -> list[tuple[RoomSeat, Agent]]:
-    """Seats whose agent may speak right now: accepted, agent on, owner active and still wanting AI, still a member."""
+    """Seats whose agent may speak right now: accepted, agent on, owner active and still wanting AI, still a member, and
+    no block (or age rule) between the owner and the person who runs the room since they said yes."""
+    from agora.modules.moderation import api as mod
+
     out = []
     for seat in seats(db, room.group_id):
         if seat.status != "joined":
             continue
         agent, owner = db.get(Agent, seat.agent_id), db.get(User, seat.owner_id)
         if (agent is not None and agent.enabled and owner is not None and owner.status == "active"
-                and rt.has_opted_in(db, seat.owner_id) and core_groups.is_member(db, room.group_id, agent.user_id)):
+                and rt.has_opted_in(db, seat.owner_id)
+                and (seat.owner_id == room.created_by or mod.may_reach(db, room.created_by, seat.owner_id))
+                and core_groups.is_member(db, room.group_id, agent.user_id)):
             out.append((seat, agent))
     return out
 
