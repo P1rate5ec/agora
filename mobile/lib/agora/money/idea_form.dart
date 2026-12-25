@@ -44,6 +44,7 @@ class _IdeaFormScreenState extends State<IdeaFormScreen> {
   void _changed() => setState(() { _dirty = true; _leak = _problem = null; _fine = false; });
 
   Future<void> _send() async {
+    if (_busy) return;
     final was = widget.was;
     final title = _title.text.trim(), teaser = _teaser.text.trim(), full = _full.text;
     final fields = {for (final f in _fields.text.split(',')) if (f.trim().isNotEmpty) f.trim()}.toList();

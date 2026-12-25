@@ -154,6 +154,7 @@ class _ReceiveState extends State<_Receive> {
   }
 
   Future<void> _go() async {
+    if (_step != null) return;
     final p = widget.p, api = widget.api;
     setState(() { _problem = null; _step = 'Downloading the encrypted file…'; });
     try {

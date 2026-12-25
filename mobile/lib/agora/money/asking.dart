@@ -21,6 +21,7 @@ class _RunButtonState extends State<RunButton> {
   bool _busy = false;
 
   Future<void> _go() async {
+    if (_busy) return; // A second tap can come before the button is drawn as busy.
     setState(() => _busy = true);
     try {
       await widget.run!();
@@ -66,6 +67,7 @@ class _AskFirstState extends State<_AskFirst> {
   String? _problem;
 
   Future<void> _go() async {
+    if (_busy) return; // A second tap can come before the button is drawn as busy.
     setState(() { _busy = true; _problem = null; });
     try {
       await widget.run();

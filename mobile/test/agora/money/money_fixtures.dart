@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
 import '../fake_http.dart';
 
@@ -231,4 +235,17 @@ FakeBackend moneyServer({List<String> modules = moneyModules}) {
     {'user_id': 'u2', 'display_name': 'Grace Lindqvist', 'role': 'member'}]);
   fake.on('GET /v1/features', {'modules': {for (final f in modules) f: 'beta'}, 'staff': false});
   return fake;
+}
+
+/// A screen tall enough to show a whole page at once, for tests about what is on it.
+void useTallPhone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// Pull to refresh.
+Future<void> refresh(WidgetTester tester) async {
+  unawaited(tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator).first).show());
+  await tester.pumpAndSettle();
 }

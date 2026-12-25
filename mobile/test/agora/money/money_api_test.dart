@@ -54,10 +54,10 @@ Future<(String, Object?)> _sent(Future<Object?> Function(FakeBackend fake) call,
     check(because: '$route takes no body', body).isNull();
   } else {
     final sent = (body as Map? ?? const {}).keys.toSet();
-    final known = (schema['properties'] as _Spec);
+    final known = schema['properties'] as _Spec;
     check(because: '$route fields $sent', known.keys.toSet().containsAll(sent)).isTrue();
     check(because: '$route needs', sent.containsAll(schema['required'] as List? ?? const [])).isTrue();
-    for (final e in (body as Map? ?? const {}).entries) {
+    for (final e in (body ?? const {}).entries) {
       if (e.value == null) continue;
       final type = _resolve(known[e.key])['type'];
       check(because: '$route ${e.key}', switch (type) { 'string' => e.value is String, 'integer' => e.value is int,
