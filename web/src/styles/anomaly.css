@@ -1,0 +1,21 @@
+/* Anomaly Drawer: rows of results and matches, and the guided form. */
+.an-list { border-top: 1px solid var(--line-1); }
+.an-list > li { border-bottom: 1px solid var(--line-1); }
+.an-row { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; min-height: 56px; color: inherit; text-decoration: none; }
+.an-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.an-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.an-row-side { display: flex; gap: var(--space-2); align-items: center; flex: none; }
+.an-lists { gap: var(--space-5); }
+.an-h { font-size: 16px; margin-bottom: var(--space-2); }
+.an-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.an-same, .an-hints { margin: 0; padding-left: 1.2em; }
+.an-same li { padding: 2px 0; }
+.an-form .card + .card { margin-top: 0; }
+.an-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
+.an-choices .check { min-height: 44px; align-items: center; cursor: pointer; }
+.an-choices .check input { margin-top: 0; }
+@media (max-width: 680px) {
+  .an-row { align-items: flex-start; flex-direction: column; gap: var(--space-2); }
+  .an-row-side { flex-wrap: wrap; }
+  .an-choices { grid-template-columns: 1fr; }
+}

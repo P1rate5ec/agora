@@ -356,7 +356,4 @@ export const RESEARCH: Record<string, Extension> = {
     },
     sections: [view("Export my assists", "/assists/me/export")],
   },
-  "anomaly-drawer": {
-    patch: { "My anomalies": { actions: [button("Delete", "/anomaly/entries/{id}", { method: "DELETE", danger: true })], detail: [view("Entry", "/anomaly/entries/{pid}")] } },
-  },
 };

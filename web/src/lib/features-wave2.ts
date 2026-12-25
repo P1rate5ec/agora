@@ -79,24 +79,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "anomaly-drawer", label: "Anomaly Drawer", group: "Research tools", module: "anomaly",
-    description: "File the weird results you could not explain; get matched with others who saw the same thing.",
-    sections: [
-      {
-        title: "My anomalies", list: "/anomaly/entries", titleKeys: ["system", "observed"], metaKeys: ["method", "direction", "mode"],
-        create: { label: "File an anomaly", path: "/anomaly/entries", fields: [
-          { name: "system", label: "System", required: true },
-          { name: "method", label: "Method", required: true },
-          { name: "conditions", label: "Conditions", required: true },
-          { name: "expected", label: "Expected", required: true },
-          { name: "observed", label: "Observed", required: true, hint: "Fill at least 5 of the 7 descriptor fields, about 15 words in all." },
-          { name: "magnitude", label: "Magnitude" },
-          { name: "direction", label: "Direction" },
-          { name: "tags", label: "Tags (comma separated)", type: "list" },
-        ] },
-      },
-      { title: "Matches", component: "anomaly-matches" },
-    ],
+    slug: "anomaly-drawer", label: "Anomaly Drawer", group: "Research tools", module: "anomaly", custom: true,
+    description: "Keep the results you cannot explain. If someone else logs the same one, you can both choose to be introduced.", sections: [],
   },
   {
     slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", flagged: true,

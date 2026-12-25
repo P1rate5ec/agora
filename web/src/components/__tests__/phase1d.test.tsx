@@ -3,10 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { anomaly, feedLink } from "@/lib/api";
+import { feedLink } from "@/lib/api";
 import { ideaMarket, type IdeaMatch } from "@/lib/api/wave3";
 import { FeedLinkCard } from "../FeedLink";
-import { AnomalyMatches } from "../AnomalyMatches";
 import { MatchRow } from "../wave3/IdeaMarket";
 import Index from "@/app/page";
 
@@ -25,16 +24,6 @@ describe("wire format", () => {
     await feedLink.start();
     expect(f.mock.calls[0]![0]).toMatch(/\/v1\/account\/feed\/link$/);
     expect(f.mock.calls[1]![1]!.method).toBe("POST");
-  });
-  it("anomaly connect uses connect-data then sends the connect request", async () => {
-    const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(async (u) => new Response(JSON.stringify(
-      String(u).includes("connect-data") ? { connect_request: { to_user_id: "u_9", message: "hi" } }
-        : { id: "r1", from_user_id: "u_1", to_user_id: "u_9", note: "hi", status: "pending", created_at: "" }), { status: 200 }));
-    vi.stubGlobal("fetch", f);
-    await anomaly.connect("am 1");
-    expect(f.mock.calls[0]![0]).toMatch(/\/v1\/anomaly\/matches\/am%201\/connect-data$/);
-    expect(f.mock.calls[0]![1]!.method).toBe("POST");
-    expect(JSON.parse(String(f.mock.calls[1]![1]!.body))).toEqual({ to_user_id: "u_9", note: "hi" });
   });
   it("idea market overlap", async () => {
     const f = fetchSpy({});
@@ -73,18 +62,6 @@ describe("Connect your feed", () => {
     render(<Index />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings?feed=error&reason=denied"));
     vi.unstubAllGlobals();
-  });
-});
-
-describe("Anomaly matches", () => {
-  beforeEach(() => { setMockMode(true); resetMock(); });
-  it("consent, then connect request without showing a user id", async () => {
-    const user = userEvent.setup();
-    render(<AnomalyMatches />);
-    await user.click(await screen.findByRole("button", { name: "Yes, introduce us" }));
-    await user.click(await screen.findByRole("button", { name: "Send a connect request" }));
-    expect(await screen.findByText("Connect request sent.")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/u_grace/);
   });
 });
 

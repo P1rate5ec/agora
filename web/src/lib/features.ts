@@ -78,8 +78,6 @@ export interface Section {
   list?: string;
   /** Wraps a single object response for display instead of a list. */
   single?: boolean;
-  /** Dedicated section body instead of the generic list. */
-  component?: "anomaly-matches";
   titleKeys?: string[];
   metaKeys?: string[];
   /** Key of the list item that fills `{id}` in item actions (default "id"; e.g. "invite_id"). */

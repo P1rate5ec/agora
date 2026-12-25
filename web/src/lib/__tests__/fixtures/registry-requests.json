@@ -252,12 +252,6 @@
   "single": false
  },
  {
-  "name": "GET anomaly-drawer / My anomalies",
-  "method": "GET",
-  "path": "/anomaly/entries",
-  "single": false
- },
- {
   "name": "GET grant-shelf / Search the shelf",
   "method": "GET",
   "path": "/grantshelf/search",
@@ -1110,35 +1104,6 @@
    "description": "example text for the contract check",
    "hours": 1,
    "remote_ok": true
-  }
- },
- {
-  "name": "POST anomaly-drawer / My anomalies",
-  "method": "POST",
-  "path": "/anomaly/entries",
-  "body": {
-   "system": "example text for the contract check",
-   "method": "example text for the contract check",
-   "conditions": "example text for the contract check",
-   "expected": "example text for the contract check",
-   "observed": "example text for the contract check"
-  }
- },
- {
-  "name": "POST anomaly-drawer / My anomalies (all fields)",
-  "method": "POST",
-  "path": "/anomaly/entries",
-  "body": {
-   "system": "example text for the contract check",
-   "method": "example text for the contract check",
-   "conditions": "example text for the contract check",
-   "expected": "example text for the contract check",
-   "observed": "example text for the contract check",
-   "magnitude": "example text for the contract check",
-   "direction": "example text for the contract check",
-   "tags": [
-    "example"
-   ]
   }
  },
  {

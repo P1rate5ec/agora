@@ -70,6 +70,7 @@ export function notificationLink(n: Notification): string | null {
     return `/chats/${e(group)}`;
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
+  if (prefix === "anomaly" && str(d.match_id)) return `/anomaly-drawer/matches/${e(str(d.match_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
