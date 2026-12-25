@@ -74,6 +74,11 @@ ALWAYS_JOBS = frozenset({
     "tally.purge_expired",  # raw answers of questions that are over
     "travelinganalysis.expire_due", "travelinganalysis.sweep_code",  # code sent for review, rows nobody released
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+    "agora.modules.ftlabs.handlers:on_member_left",  # training data loses the permission its voucher gave
+    # Side effects (queued calls) that only delete or close: removed training files, chat accounts of deleted AIs and bots
+    "agora.modules.ftlabs.handlers:_remove_files",
+    "agora.modules.agents.identity:_close_account",
+    "agora.modules.bots.identity:_retire",
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
@@ -293,9 +298,14 @@ def module_of(obj: Any) -> str | None:
     return parts[2] if len(parts) > 2 and parts[0] == "agora" and parts[1] == "modules" else None
 
 
+def _always(fn: Any) -> bool:
+    return f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS
+
+
 def callable_running(fn: Any) -> bool:
+    """Run this queued side effect? Yes for core code, running modules and the listed deletions (ALWAYS_HANDLERS)."""
     m = module_of(fn)
-    return m is None or is_running(m)
+    return m is None or is_running(m) or _always(fn)
 
 
 def is_staff(principal: Any) -> bool:
@@ -339,7 +349,7 @@ def handler_allowed(event_type: str, fn: Any) -> bool:
     m = module_of(fn)
     if m is None or is_running(m) or event_type in ALWAYS_EVENTS:
         return True
-    if f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS:
+    if _always(fn):
         return True
     handler_skips[f"{event_type}:{m}"] += 1
     return False
