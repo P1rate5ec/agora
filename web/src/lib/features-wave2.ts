@@ -346,8 +346,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "pilot-match", label: "Pilot Match", group: "Research tools", module: "pilotmatch",
-    description: "Tool builders find labs to pilot their tools, with data terms agreed first.",
+    slug: "pilot-match", label: "Pilot Match", group: "Research tools", module: "pilotmatch", custom: true,
+    description: "Makers of research tools meet labs that want to try them, terms agreed first.",
     sections: [
       { title: "My pilots", list: "/pilotmatch/pilots/mine", titleKeys: ["title"], metaKeys: ["status", "field"],
         create: { label: "Post a pilot", path: "/pilotmatch/pilots", fields: [

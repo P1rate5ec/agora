@@ -11,10 +11,6 @@ const now = () => new Date().toISOString();
 function seeds(): Record<string, unknown> {
   const t = "2026-12-04T10:00:00Z";
   return {
-    "/missingpiece/inbox": [{ id: "mp_1", title: "Need help fitting a mixed-effects model with crossed random effects", skills: ["R", "lme4"], status: "open", my_status: "pinged", created_at: t }],
-    "/missingpiece/board": [{ id: "mp_2", title: "Looking for someone with cryo-EM grid prep experience", skills: ["cryo-EM"], field: "Structural biology", created_at: t }],
-    "/missingpiece/opportunities": [{ id: "op_1", kind: "grant", title: "Open Science Seed Fund 2027", deadline: "2027-02-01", fields: ["Ecology"], created_at: t }],
-    "/missingpiece/replications": [{ id: "rc_1", title: "Replicate: soil fungi nitrogen transfer", subject_kind: "paper", status: "open", required_agreeing: 2, created_at: t }],
     "/seal/mine": [{ id: "seal_1", kind: "vault", status: "anchored", sha256: "2a36e5f5…d3da", created_at: t }],
     "/ipregistry/public": [{ id: "ip_1", kind: "dataset", title: "Alpine soil cores 2025", license: "CC-BY-4.0", created_at: t }],
     "/agents/approvals": [{ id: "ap_1", kind: "post", summary: "Draft post: weekly reading list", status: "pending", created_at: t }],

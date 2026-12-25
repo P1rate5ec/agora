@@ -99,7 +99,7 @@ export const MORE: Record<string, Extension> = {
           act("Accept", "Join the pilot", `${PI}/accept`, [check("accept_terms", "I accept the pilot's terms", { initial: "off" })]),
           { ...view("Check-ins", `${PI}/checkins`), create: { label: "Check in", path: `${PI}/checkins`, fields: [choice("status", "How it is going", ["on_track", "blocked", "done"], { required: true }), num("hours_spent", "Hours spent", { initial: "0" }), text("note", "Note")] } },
           { ...view("Feedback", `${PI}/feedback`), create: { label: "Give feedback", path: `${PI}/feedback`, fields: [
-            req(text("outcome", "Outcome", { hint: "For example: adopted, not_adopted or undecided.", example: "adopted" })), area("comments", "Comments"), area("blockers", "What got in the way"),
+            choice("outcome", "Did it work?", ["worked", "partly", "did_not"], { required: true }), area("comments", "Comments"), area("blockers", "What got in the way"),
             num("time_saved_hours", "Hours saved", { initial: "0" }), check("publish_verdict", "Publish my verdict on the pilot's page", { initial: "off" }),
           ] } },
         ],

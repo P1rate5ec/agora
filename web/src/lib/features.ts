@@ -154,8 +154,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "missing-piece", label: "Missing Piece", group: "Research tools", module: "missingpiece",
-    description: "Post a blocker; people with the skill are pinged. Answer requests in your inbox.",
+    slug: "missing-piece", label: "Missing Piece", group: "Research tools", module: "missingpiece", custom: true,
+    description: "Stuck on one thing? We ask the few people who may know.",
     sections: [
       {
         title: "My requests", list: "/missingpiece/requests/mine", titleKeys: T, metaKeys: ["status", "skills"],
@@ -179,8 +179,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "opportunities", label: "Opportunities", group: "Discover", module: "missingpiece",
-    description: "Grants, calls and prizes matched to teams.",
+    slug: "opportunities", label: "Opportunities", group: "Discover", module: "missingpiece", custom: true,
+    description: "Grants, calls and jobs, closest to your work first, and a team for them.",
     sections: [
       {
         title: "Opportunities", list: "/missingpiece/opportunities", titleKeys: T, metaKeys: ["kind", "deadline", "fields"],
@@ -203,8 +203,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "replicate", label: "Replicate This", group: "Research tools", module: "missingpiece",
-    description: "Challenge a result to be replicated; independent teams post outcomes.",
+    slug: "replicate", label: "Replicate This", group: "Research tools", module: "missingpiece", custom: true,
+    description: "Ask others to repeat a finding, or repeat one and report what came out.",
     sections: [{
       title: "Replication challenges", list: "/missingpiece/replications", titleKeys: T, metaKeys: ["status", "subject_kind", "required_agreeing"],
       create: { label: "New challenge", path: "/missingpiece/replications", fields: [

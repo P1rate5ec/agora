@@ -15,7 +15,7 @@ describe("FeatureScreen", () => {
   it("shows notices, preview tag, items and runs an action", async () => {
     render(<FeatureScreen feature={featureBySlug("missing-piece")!} />);
     expect(screen.getByText("Preview: not connected")).toBeInTheDocument();
-    expect(await screen.findByText(/mixed-effects model/)).toBeInTheDocument();
+    expect(await screen.findByText(/crossed random effects/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "I can help" }));
   });
   it("creates an item from the form", async () => {

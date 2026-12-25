@@ -1058,6 +1058,8 @@
      },
      "required_agreeing": {
       "default": 2,
+      "maximum": 10.0,
+      "minimum": 2.0,
       "title": "Required Agreeing",
       "type": "integer"
      },
@@ -1127,6 +1129,8 @@
     "properties": {
      "hours_spent": {
       "default": 0.0,
+      "maximum": 10000.0,
+      "minimum": 0.0,
       "title": "Hours Spent",
       "type": "number"
      },
@@ -1236,6 +1240,18 @@
       "maxLength": 2000,
       "title": "Note",
       "type": "string"
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outcome"
      }
     },
     "title": "CloseIn",
@@ -1406,29 +1422,6 @@
      "vendor"
     ],
     "title": "ConflictIn",
-    "type": "object"
-   },
-   "ConnectIn": {
-    "properties": {
-     "account_id": {
-      "anyOf": [
-       {
-        "maxLength": 500,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Account Id"
-     },
-     "consent": {
-      "default": false,
-      "title": "Consent",
-      "type": "boolean"
-     }
-    },
-    "title": "ConnectIn",
     "type": "object"
    },
    "ContactPrefsIn": {
@@ -1775,6 +1768,24 @@
      "identifier"
     ],
     "title": "CreateRoom",
+    "type": "object"
+   },
+   "DataTermsIn": {
+    "properties": {
+     "evaluation": {
+      "default": "none",
+      "maxLength": 64,
+      "title": "Evaluation",
+      "type": "string"
+     },
+     "where_data_stays": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Where Data Stays",
+      "type": "string"
+     }
+    },
+    "title": "DataTermsIn",
     "type": "object"
    },
    "DeadEndIn": {
@@ -4207,6 +4218,35 @@
     "title": "ObjectIn",
     "type": "object"
    },
+   "OffersIn": {
+    "properties": {
+     "coauthorship": {
+      "default": false,
+      "title": "Coauthorship",
+      "type": "boolean"
+     },
+     "free_access": {
+      "default": false,
+      "title": "Free Access",
+      "type": "boolean"
+     },
+     "payment_minor": {
+      "default": 0,
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Payment Minor",
+      "type": "integer"
+     },
+     "support": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Support",
+      "type": "string"
+     }
+    },
+    "title": "OffersIn",
+    "type": "object"
+   },
    "OnCallIn": {
     "properties": {
      "minutes": {
@@ -4277,6 +4317,7 @@
      },
      "fields": {
       "items": {
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 20,
@@ -4596,6 +4637,7 @@
     "properties": {
      "response": {
       "maxLength": 5000,
+      "minLength": 1,
       "title": "Response",
       "type": "string"
      }
@@ -4726,9 +4768,7 @@
    "PilotIn": {
     "properties": {
      "data_terms": {
-      "additionalProperties": true,
-      "title": "Data Terms",
-      "type": "object"
+      "$ref": "#/components/schemas/DataTermsIn"
      },
      "field": {
       "default": "",
@@ -4743,9 +4783,7 @@
       "type": "string"
      },
      "offers": {
-      "additionalProperties": true,
-      "title": "Offers",
-      "type": "object"
+      "$ref": "#/components/schemas/OffersIn"
      },
      "requirements": {
       "default": "",
@@ -4755,6 +4793,8 @@
      },
      "target_labs": {
       "default": 5,
+      "maximum": 20.0,
+      "minimum": 1.0,
       "title": "Target Labs",
       "type": "integer"
      },
@@ -6672,7 +6712,7 @@
        "maxLength": 128,
        "type": "string"
       },
-      "maxItems": 200,
+      "maxItems": 20,
       "title": "User Ids",
       "type": "array"
      }
@@ -9789,6 +9829,29 @@
     "title": "ClaimIn",
     "type": "object"
    },
+   "agora__modules__integrations__router__ConnectIn": {
+    "properties": {
+     "account_id": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "consent": {
+      "default": false,
+      "title": "Consent",
+      "type": "boolean"
+     }
+    },
+    "title": "ConnectIn",
+    "type": "object"
+   },
    "agora__modules__ipregistry__router__RecordIn": {
     "properties": {
      "contributors": {
@@ -10392,6 +10455,18 @@
     "title": "AnswerIn",
     "type": "object"
    },
+   "agora__modules__missingpiece__router__ConnectIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 600,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "ConnectIn",
+    "type": "object"
+   },
    "agora__modules__missingpiece__router__CreateIn": {
     "properties": {
      "description": {
@@ -10420,15 +10495,16 @@
      },
      "offers": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 64,
        "type": "string"
       },
-      "maxItems": 200,
+      "maxItems": 10,
       "title": "Offers",
       "type": "array"
      },
      "skills": {
       "items": {
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 20,
@@ -10476,7 +10552,7 @@
       "type": "string"
      },
      "response": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Response",
       "type": "string"
      }
@@ -10491,6 +10567,7 @@
     "properties": {
      "artifact_hashes": {
       "items": {
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 50,
@@ -11222,6 +11299,8 @@
      },
      "time_saved_hours": {
       "default": 0.0,
+      "maximum": 10000.0,
+      "minimum": 0.0,
       "title": "Time Saved Hours",
       "type": "number"
      },
@@ -11247,6 +11326,8 @@
      },
      "monthly_cap": {
       "default": 2,
+      "maximum": 10.0,
+      "minimum": 0.0,
       "title": "Monthly Cap",
       "type": "integer"
      }
@@ -44311,7 +44392,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ConnectIn"
+        "$ref": "#/components/schemas/agora__modules__integrations__router__ConnectIn"
        }
       }
      },
@@ -51029,6 +51110,30 @@
     "operationId": "board_v1_missingpiece_board_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -51083,6 +51188,30 @@
     "operationId": "inbox_v1_missingpiece_inbox_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -51132,10 +51261,86 @@
     ]
    }
   },
+  "/v1/missingpiece/metrics": {
+   "get": {
+    "description": "Staff: counts only, no ids and no text.",
+    "operationId": "metrics_v1_missingpiece_metrics_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Metrics V1 Missingpiece Metrics Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Metrics",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
   "/v1/missingpiece/opportunities": {
    "get": {
     "operationId": "opp_list_v1_missingpiece_opportunities_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -51240,6 +51445,144 @@
      }
     },
     "summary": "Opp Create",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/opportunities/mine": {
+   "get": {
+    "operationId": "opp_mine_v1_missingpiece_opportunities_mine_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Opp Mine V1 Missingpiece Opportunities Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Opp Mine",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/opportunities/{opp_id}/close": {
+   "post": {
+    "operationId": "opp_close_v1_missingpiece_opportunities__opp_id__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "opp_id",
+      "required": true,
+      "schema": {
+       "title": "Opp Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Opp Close V1 Missingpiece Opportunities  Opp Id  Close Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Opp Close",
     "tags": [
      "missingpiece"
     ]
@@ -51382,6 +51725,40 @@
    "get": {
     "operationId": "rep_list_v1_missingpiece_replications_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "mine",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Mine",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -51817,6 +52194,30 @@
     "operationId": "mine_v1_missingpiece_requests_mine_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -52123,6 +52524,83 @@
      }
     },
     "summary": "Connect",
+    "tags": [
+     "missingpiece"
+    ]
+   },
+   "post": {
+    "operationId": "send_connect_v1_missingpiece_requests__request_id__helpers__helper_id__connect_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "helper_id",
+      "required": true,
+      "schema": {
+       "title": "Helper Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__missingpiece__router__ConnectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Send Connect V1 Missingpiece Requests  Request Id  Helpers  Helper Id  Connect Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Send Connect",
     "tags": [
      "missingpiece"
     ]
@@ -52576,6 +53054,60 @@
      }
     },
     "summary": "Opp Answer",
+    "tags": [
+     "missingpiece"
+    ]
+   }
+  },
+  "/v1/missingpiece/teams": {
+   "get": {
+    "operationId": "opp_teams_v1_missingpiece_teams_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Opp Teams V1 Missingpiece Teams Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Opp Teams",
     "tags": [
      "missingpiece"
     ]
@@ -61884,6 +62416,60 @@
     ]
    }
   },
+  "/v1/pilotmatch/groups": {
+   "get": {
+    "operationId": "labs_v1_pilotmatch_groups_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Labs V1 Pilotmatch Groups Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Labs",
+    "tags": [
+     "pilotmatch"
+    ]
+   }
+  },
   "/v1/pilotmatch/groups/{group_id}/optin": {
    "get": {
     "operationId": "get_optin_v1_pilotmatch_groups__group_id__optin_get",
@@ -62016,6 +62602,30 @@
    "get": {
     "operationId": "inbox_v1_pilotmatch_inbox_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -62522,6 +63132,110 @@
     ]
    }
   },
+  "/v1/pilotmatch/metrics": {
+   "get": {
+    "description": "Staff: counts only, no ids and no text.",
+    "operationId": "metrics_v1_pilotmatch_metrics_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Metrics V1 Pilotmatch Metrics Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Metrics",
+    "tags": [
+     "pilotmatch"
+    ]
+   }
+  },
+  "/v1/pilotmatch/options": {
+   "get": {
+    "description": "What a pilot may offer on this server now (payment, ways to check results).",
+    "operationId": "options_v1_pilotmatch_options_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Options V1 Pilotmatch Options Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Options",
+    "tags": [
+     "pilotmatch"
+    ]
+   }
+  },
   "/v1/pilotmatch/pilots": {
    "post": {
     "operationId": "create_v1_pilotmatch_pilots_post",
@@ -62587,6 +63301,30 @@
    "get": {
     "operationId": "mine_v1_pilotmatch_pilots_mine_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -62692,6 +63430,74 @@
      }
     },
     "summary": "Get Pilot",
+    "tags": [
+     "pilotmatch"
+    ]
+   },
+   "put": {
+    "operationId": "update_v1_pilotmatch_pilots__pilot_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pilot_id",
+      "required": true,
+      "schema": {
+       "title": "Pilot Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PilotIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update V1 Pilotmatch Pilots  Pilot Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update",
     "tags": [
      "pilotmatch"
     ]
@@ -62819,7 +63625,7 @@
   },
   "/v1/pilotmatch/pilots/{pilot_id}/verdicts": {
    "get": {
-    "operationId": "verdicts_v1_pilotmatch_pilots__pilot_id__verdicts_get",
+    "operationId": "pilot_verdicts_v1_pilotmatch_pilots__pilot_id__verdicts_get",
     "parameters": [
      {
       "in": "path",
@@ -62856,7 +63662,85 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Verdicts V1 Pilotmatch Pilots  Pilot Id  Verdicts Get",
+         "title": "Response Pilot Verdicts V1 Pilotmatch Pilots  Pilot Id  Verdicts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pilot Verdicts",
+    "tags": [
+     "pilotmatch"
+    ]
+   }
+  },
+  "/v1/pilotmatch/verdicts": {
+   "get": {
+    "operationId": "verdicts_v1_pilotmatch_verdicts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Verdicts V1 Pilotmatch Verdicts Get",
          "type": "array"
         }
        }

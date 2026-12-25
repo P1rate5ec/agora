@@ -120,9 +120,9 @@ route group (`AppShell`: auth guard, nav).
 | Idea Vault | Trust and deals | `/vault` | `vault` | wired (dedicated screen) |
 | Seals | Trust and deals | `/seals` | `seal` | wired (generic screen) |
 | IP registry | Trust and deals | `/ip-registry` | `ipregistry` | wired (generic screen) |
-| Missing Piece | Research tools | `/missing-piece` | `missingpiece` | wired (generic screen) |
-| Opportunities | Discover | `/opportunities` | `missingpiece` | wired (generic screen) |
-| Replicate This | Research tools | `/replicate` | `missingpiece` | wired (generic screen) |
+| Missing Piece | Research tools | `/missing-piece` | `missingpiece` | dedicated screens |
+| Opportunities | Discover | `/opportunities` | `missingpiece` | dedicated screens |
+| Replicate This | Research tools | `/replicate` | `missingpiece` | dedicated screens |
 | Contribution ledger | Groups | `/ledger` | `ledger` | wired (generic screen) |
 | Governance | Groups | `/governance` | `governance` | wired (generic screen) |
 | Dead ends | Research tools | `/dead-ends` | `feed` | wired (generic screen) |
@@ -162,7 +162,7 @@ route group (`AppShell`: auth guard, nav).
 | Fine-tuning labs | AI | `/fine-tuning-labs` | `ftlabs` | wired (generic screen) |
 | Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
 | Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
-| Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | wired (generic screen) |
+| Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | dedicated screens |
 | Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (generic screen), behind feature flag |
 | Near-Miss Exchange | AI | `/near-miss` | `nearmiss` | wired (generic screen) |
 | Outside Testers | AI | `/outside-testers` | `outsidetesters` | wired (generic screen), behind feature flag |

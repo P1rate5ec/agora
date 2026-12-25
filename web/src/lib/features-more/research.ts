@@ -202,9 +202,9 @@ export const RESEARCH: Record<string, Extension> = {
             button("How to reach them", "/missingpiece/requests/{pid}/helpers/{id}/connect", { method: "GET", show: true }),
             button("Invite to a group", "/missingpiece/requests/{pid}/helpers/{id}/invite", { fields: [req(myGroup("group_id", "Group"))] }),
           ] }),
-          act("Pass it to someone I know", "Refer", "/missingpiece/requests/{pid}/refer", [req(person("user_id", "Member"))]),
         ],
       },
+      Inbox: { detail: [act("Suggest someone who may know", "Suggest", "/missingpiece/requests/{pid}/refer", [req(person("user_id", "Member"))])] },
     },
     sections: [
       { ...view("Pings", "/missingpiece/settings"), create: { label: "Save", method: "PUT", path: "/missingpiece/settings", fields: [check("pings_enabled", "Tell me when my skills match someone's request")] } },

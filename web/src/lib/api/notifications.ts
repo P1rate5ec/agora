@@ -53,6 +53,19 @@ const CUSTOM: Record<string, string> = {
   reputation: "/reputation",
 };
 
+/** Missing Piece (requests, team invites, replications) and Pilot Match: the record itself, on the side of the reader. */
+function labsLink(kind: string, d: Record<string, unknown>): string {
+  const [request, challenge, pilot, invite] = [str(d.request_id), str(d.challenge_id), str(d.pilot_id), str(d.invite_id)];
+  if (kind.startsWith("pilotmatch.")) {
+    if (pilot) return `/pilot-match/${e(pilot)}`;  // only the maker's notices carry the pilot
+    return invite ? `/pilot-match/invites/${e(invite)}` : "/pilot-match";
+  }
+  if (challenge) return `/replicate/${e(challenge)}`;
+  if (kind === "missingpiece.team_invite") return "/opportunities?tab=invites";
+  if (kind === "missingpiece.team_answer") return "/opportunities?tab=teams";
+  return request ? `/missing-piece/${e(request)}` : "/missing-piece";
+}
+
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
 export function notificationLink(n: Notification): string | null {
@@ -71,6 +84,7 @@ export function notificationLink(n: Notification): string | null {
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "missingpiece" || prefix === "pilotmatch") return labsLink(n.kind, d);
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
