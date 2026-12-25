@@ -127,7 +127,7 @@ void main() {
       final fake = moneyServer(modules: [for (final m in moneyModules) if (m != c.module) m]);
       await tester.pumpWidget(screen(fake.services(), c.build()));
       await tester.pumpAndSettle();
-      expect(find.textContaining('is not open for your account'), findsOne);
+      expect(find.text("This isn't available yet."), findsOne);
       check(calls(fake).where((r) => r.contains('/${c.module}/'))).isEmpty();
     });
   }
@@ -212,7 +212,7 @@ void main() {
     testWidgets('selling', (t) => shows(t, const LookThenPayScreen(), 'No sales yet',
       {'/lookthenpay/purchases': none}, tab: 'Selling'));
     testWidgets('ideas', (t) => shows(t, const IdeaMarketScreen(), 'No ideas yet', {'/ideamarket/ideas': none}));
-    testWidgets('my ideas', (t) => shows(t, const IdeaMarketScreen(), 'You have not posted an idea',
+    testWidgets('my ideas', (t) => shows(t, const IdeaMarketScreen(), 'You have no ideas here yet',
       {'/ideamarket/ideas': none}, tab: 'Mine'));
     testWidgets('matches', (t) => shows(t, const IdeaMarketScreen(), 'No matches yet',
       {'/ideamarket/matches': none}, tab: 'Matches'));

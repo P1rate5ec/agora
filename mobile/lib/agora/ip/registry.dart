@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/json_http.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
@@ -56,7 +57,7 @@ Widget titleState(Json t) => boolean(t['my_answer_needed'])
   : const StateLine('Claimed, not confirmed by everyone', tone: Tone.quiet, glyph: 'wait');
 
 Widget _row(BuildContext context, {required String glyph, required String title, required List<Widget> lines,
-    required VoidCallback onTap}) => Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: ListTile(
+    required VoidCallback onTap}) => Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: ListTile(
   leading: AgoraGlyph(glyph), title: Text(title), onTap: onTap,
   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines)));
 
@@ -108,7 +109,7 @@ class ChangeCard extends StatelessWidget {
         if (boolean(c['my_answer_needed'])) ...[
           FilledButton(key: Key('agree-$id'), child: const Text('Agree'), onPressed: () async {
             final agreed = c['kind'] == 'public'
-              ? await confirmPublish(context, warning, () => api.agreeChange(id))
+              ? await confirmPublish(context, warning, () => api.agreeChange(id, acknowledgeDisclosure: true))
               : await confirmAndRun(context, title: 'Agree?', action: 'Agree', run: () => api.agreeChange(id),
                   body: c['kind'] == 'transfer' ? 'The share moves as soon as everyone asked has agreed.'
                     : 'It applies as soon as everyone asked has agreed.');
@@ -193,8 +194,8 @@ class _Mine extends StatelessWidget {
         final yours = [for (final t in titles) if (!boolean(t['my_answer_needed'])) title(t), for (final r in mine) record(r)];
         final others = [for (final r in listed) if (!boolean(r['my_answer_needed'])) record(r)];
         if (mine.isEmpty && listed.isEmpty && titles.isEmpty && open_.isEmpty) {
-          return emptyList('Nothing registered yet. Register a dataset, some code, a result or an idea: you get a page '
-            'that shows what you had and when.');
+          return emptyPage(glyph: 'right', title: 'Nothing registered yet',
+            text: 'Register a dataset, some code, a result or an idea: you get a page that shows what you had and when.');
         }
         return Body([
           if (open_.isNotEmpty || waiting.isNotEmpty) const SectionTitle('Waiting for you'),

@@ -13,10 +13,10 @@ List<Widget> socialTiles(LaunchFeatures on,
     Widget Function(String feature, String glyph, String title, String subtitle, Widget Function() screen) tile) => [
   if (on.isOn(Feature.tickles)) tile(Feature.tickles, 'imagine', 'Tickles',
     '"What if" questions your group decides together', () => const TicklesScreen()),
-  if (on.isOn(Feature.settleit)) tile(Feature.settleit, 'judge', 'Settle It',
+  if (on.isOn(Feature.settleit)) tile(Feature.settleit, 'decide', 'Settle It',
     'Turn a disagreement into one agreed test', () => const SettleListScreen()),
   if (on.isOn(Feature.surveys)) tile(Feature.surveys, 'vote', 'Surveys & polls',
     'Answer surveys and run group polls', () => const SurveysScreen()),
-  if (on.isOn(Feature.business)) tile(Feature.business, 'market', 'Startups & business',
+  if (on.isOn(Feature.business)) tile(Feature.business, 'make', 'Startups & business',
     'Organisations, briefs and intro requests', () => const BusinessScreen()),
 ];

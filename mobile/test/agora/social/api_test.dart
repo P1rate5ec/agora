@@ -3,7 +3,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,43 +15,11 @@ import 'package:zulip/agora/social/api/settleit_api.dart';
 import 'package:zulip/agora/social/api/surveys_api.dart';
 import 'package:zulip/agora/social/api/tickles_api.dart';
 
-final _spec = obj(jsonDecode(File('../web/src/lib/__tests__/fixtures/openapi.json').readAsStringSync()));
-
-Json _resolve(Json schema) {
-  final ref = schema[r'$ref'];
-  if (ref is String) return obj(obj(obj(_spec['components'])['schemas'])[ref.split('/').last]);
-  return schema;
-}
+import '../ip_openapi.dart';
 
 void checkAgainstSpec(http.Request r) {
-  final paths = obj(_spec['paths']);
-  final matches = [for (final p in paths.keys)
-    if (RegExp('^${p.replaceAll(RegExp(r'\{[^}]+\}'), '[^/]+')}\$').hasMatch(r.url.path)) p];
-  // A literal route (e.g. /surveys/mine) wins over a template.
-  matches.sort((a, b) => '{'.allMatches(a).length.compareTo('{'.allMatches(b).length));
-  final method = r.method.toLowerCase();
-  final path = matches.where((p) => obj(paths[p]).containsKey(method)).firstOrNull;
-  if (path == null) fail('${r.method} ${r.url.path} is not a route of the API');
-  final op = obj(obj(paths[path])[method]);
-  final known = {for (final p in objList(op['parameters'])) if (p['in'] == 'query') str(p['name'])};
-  for (final q in r.url.queryParameters.keys) {
-    if (!known.contains(q)) fail('${r.method} $path has no query "$q"');
-  }
-  final content = obj(obj(obj(op['requestBody'])['content'])['application/json']);
-  if (content.isEmpty) {
-    if (r.body.isNotEmpty) fail('${r.method} $path takes no body, got ${r.body}');
-    return;
-  }
-  if (r.body.isEmpty) fail('${r.method} $path needs a body');
-  final schema = _resolve(obj(content['schema']));
-  final props = obj(schema['properties']);
-  final body = obj(jsonDecode(r.body));
-  for (final k in body.keys) {
-    if (!props.containsKey(k)) fail('${r.method} $path has no field "$k"');
-  }
-  for (final k in strList(schema['required'])) {
-    if (!body.containsKey(k)) fail('${r.method} $path is missing "$k"');
-  }
+  final problem = contractProblem(r);
+  if (problem != null) fail(problem);
 }
 
 void main() {

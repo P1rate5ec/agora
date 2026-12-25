@@ -99,6 +99,18 @@ extension type Deal(Json j) {
   String get currency => str(j['currency'], 'USD');
   int get total => integer(j['total_minor']);
   int get feeBps => integer(j['fee_bps']);
+  String? get feeMode => strOrNull(j['fee_mode']);
+
+  /// The fee lines of this deal (the seller's).
+  List<FeeLine> get fees => [for (final f in objList(j['fees'])) FeeLine(f)];
+
+  Json get _licence => obj(obj(j['card'])['licence']);
+
+  /// Registered works the signed terms name.
+  List<String> get works => strList(_licence['ipregistry_record_ids']);
+
+  /// The part of each named work that passes to the buyer, in basis points; null when ownership stays as it is.
+  int? get transferBps => _licence['transfer_share_bps'] == null ? null : integer(_licence['transfer_share_bps']);
   String? get buyerId => strOrNull(j['buyer_id']);
   String? get buyerGroupId => strOrNull(j['buyer_group_id']);
   String get sellerId => str(j['seller_id']);
@@ -163,6 +175,21 @@ extension type Receipt(Json j) {
   DateTime? get at => date(j['at']);
 }
 
+/// Agora's fee on one accepted step of a card sale, as the seller sees it.
+extension type FeeLine(Json j) {
+  String get id => str(j['id']);
+  String get dealTitle => str(j['deal_title'], 'Fee on this deal');
+  int get amount => integer(j['amount_minor']);
+  String get currency => str(j['currency'], 'USD');
+  String get status => str(j['status']);
+  String? get stepId => strOrNull(j['milestone_id']);
+  String? get invoice => strOrNull(j['invoice_ref']);
+  DateTime? get at => date(j['at']);
+
+  /// Not yet paid to Agora.
+  bool get open => status == 'due' || status == 'invoiced';
+}
+
 /// A dispute staff named this member to decide, about a deal that is not theirs.
 extension type MediatorCase(Json j) {
   String get disputeId => str(j['dispute_id']);
@@ -189,6 +216,14 @@ class DealsApi {
     [for (final e in objList(await http.get('${_deal(id)}/audit'))) DealEvent(e)];
   Future<List<Receipt>> receipts(String id) async =>
     [for (final r in objList(await http.get('${_deal(id)}/receipts'))) Receipt(r)];
+
+  /// My own fees on everything I have sold by card (the newest 200).
+  Future<List<FeeLine>> fees() async =>
+    [for (final f in objList(obj(await http.get('$_v/fees'))['lines'])) FeeLine(f)];
+
+  /// The name of a registered work in the IP registry, or null when it cannot be read.
+  Future<String?> workName(String id) =>
+    http.get('/v1/ipregistry/titles/${_e(id)}').then((v) => strOrNull(obj(v)['title']), onError: (Object _) => null);
 
   /// How often a buyer may ask for changes to one step.
   Future<int> maxChangeRounds() async {

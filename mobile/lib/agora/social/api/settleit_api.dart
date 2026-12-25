@@ -15,11 +15,14 @@ class SettleTest {
   SettleTest(Json j) : version = integer(j['version']), protocol = str(j['protocol']),
     outcomes = {for (final e in obj(j['outcomes']).entries) e.key: str(e.value)},
     proposedBy = strOrNull(j['proposed_by']), signedBy = strList(j['signed_by']),
-    fingerprint = strOrNull(j['sealed_sha256']);
+    fingerprint = strOrNull(j['sealed_sha256']), agreement = strOrNull(j['agreement']);
   final int version;
   final String protocol;
   final Map<String, String> outcomes;
   final String? proposedBy, fingerprint;
+
+  /// Of the test and both claims as shown; sent back with a signature, so nobody signs words that changed meanwhile.
+  final String? agreement;
   final List<String> signedBy;
 }
 
@@ -98,7 +101,12 @@ class SettleApi {
       required String inconclusive}) => http.post(_d(id, '/tests'),
     body: {'protocol': protocol, 'success_criteria': outcomes, 'inconclusive_criteria': inconclusive});
 
-  Future<void> sign(String id, int version) => http.post(_d(id, '/sign'), body: {'version': version});
+  Future<void> sign(String id, int version, [String? agreement]) =>
+    http.post(_d(id, '/sign'), body: {'version': version, 'agreement': ?agreement});
+
+  /// Sends the published record to Agora's moderators.
+  Future<void> report(String id, String details) =>
+    http.post('/v1/settleit/reports/${seg(id)}', body: {'details': details});
 
   Future<void> unsign(String id) => http.delete(_d(id, '/sign'));
 

@@ -37,7 +37,7 @@ class _MarketState extends State<_Market> {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(length: 4, child: Scaffold(
-    appBar: AppBar(title: const Text('Idea Market'), actions: [IconButton(tooltip: 'Post an idea',
+    appBar: AppBar(title: const Text('Idea Market'), actions: [IconButton(tooltip: 'New idea',
       icon: const AgoraGlyph('write'), onPressed: () async {
         final id = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => const IdeaFormScreen()));
         if (id == null || !context.mounted) return;
@@ -106,7 +106,7 @@ class _BrowseState extends State<_Browse> with AutomaticKeepAliveClientMixin {
           text: 'Ideas show here when they share a field with your profile.')
         : _q.isNotEmpty ? const EmptyNote(glyph: 'search', title: 'Nothing matches', text: 'Try other words.')
         : const EmptyNote(glyph: 'market', title: 'No ideas yet',
-            text: 'Post the first one. The full text stays sealed; others see a title and a teaser.'),
+            text: 'Seal the first one. It stays private until you post it, and then others see a title and a teaser.'),
       row: (_, i, reload) => IdeaRow(i, names: names, reload: reload));
   }
 }
@@ -148,8 +148,8 @@ class _Mine extends StatelessWidget {
     return PagedList<Idea>(load: (cursor) async {
       final (items, next, _) = await api.ideas(mine: true, cursor: cursor);
       return (items, next);
-    }, empty: const EmptyNote(glyph: 'imagine', title: 'You have not posted an idea', text: 'Seal it first, then let '
-      'people in the field score the teaser and find someone who can build it.'),
+    }, empty: const EmptyNote(glyph: 'imagine', title: 'You have no ideas here yet', text: 'Seal it first: '
+      'nobody else sees it. Post it when you want people in the field to score the teaser, or someone to build it.'),
       row: (_, i, reload) => IdeaRow(i, names: names, reload: reload, own: true));
   }
 }

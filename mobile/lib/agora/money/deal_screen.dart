@@ -82,6 +82,7 @@ class _DealPage extends StatelessWidget {
           if (!pre && deal.state != 'cancelled') steps,
           if (deal.dispute != null) DisputePart(part),
           TermsPart(part),
+          if (deal.role == 'seller' && deal.fees.isNotEmpty) FeeLines(deal.fees, lead: feeHow(deal)),
           if (pre || deal.state == 'cancelled') steps,
           ArbiterPart(part, gone: gone),
           if (deal.party && paidStates.contains(deal.state)) EndPart(part),

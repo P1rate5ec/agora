@@ -47,12 +47,16 @@ class Tickle {
     median = obj(j['reality_meter'])['median'] == null ? null : number(obj(j['reality_meter'])['median']),
     ratings = integer(obj(j['reality_meter'])['count']),
     myRating = j['my_rating'] == null ? null : integer(j['my_rating']),
-    evidence = [for (final e in objList(j['evidence'])) Evidence(e)];
+    evidence = [for (final e in objList(j['evidence'])) Evidence(e)],
+    canonTotal = integer(j['canon_total']), canonNext = j['canon_next'] == null ? null : integer(j['canon_next']);
 
   final String id, title, premise, kind, visibility;
   final String? groupName;
   final bool isMember, archived;
+  /// The first page of the canon; [canonNext] is where the next one starts (null when this is all of it).
   final List<CanonEntry> canon;
+  final int canonTotal;
+  final int? canonNext;
   final List<TickleBranch> branches;
   final int threshold, memberCount, ratings;
   final double? median;
@@ -71,9 +75,16 @@ class Proposal {
     proposerName = strOrNull(j['proposer_name']), branchName = strOrNull(j['branch_name']),
     fork = j['parent_canon_id'] != null, rewrite = j['replaces_canon_id'] != null, yes = integer(j['yes']),
     no = integer(j['no']), threshold = integer(j['threshold']), myVote = strOrNull(j['my_vote']),
-    expiresAt = date(j['expires_at']), canVote = boolean(j['can_vote']), mine = boolean(j['mine']);
+    expiresAt = date(j['expires_at']), canVote = boolean(j['can_vote']), mine = boolean(j['mine']),
+    version = strOrNull(j['version']), entryPosition = j['entry_position'] == null ? null : integer(j['entry_position']);
   final String id, text, status;
   final String? closeReason, proposerName, branchName, myVote;
+
+  /// Of the words shown; sent with a vote, so it cannot land on words edited meanwhile.
+  final String? version;
+
+  /// Which canon entry a fork or a rewrite is about.
+  final int? entryPosition;
   final bool byAgent, fork, rewrite, canVote, mine;
   final int yes, no, threshold;
   final DateTime? expiresAt;
@@ -108,8 +119,16 @@ class TicklesApi {
 
   Future<void> withdraw(String pid) => http.post('$_v/proposals/${seg(pid)}/withdraw');
 
-  /// [vote]: yes, no or clear.
-  Future<void> vote(String pid, String vote) => http.post('$_v/proposals/${seg(pid)}/vote', body: {'vote': vote});
+  /// The canon after [after] (an entry's position).
+  Future<(List<CanonEntry>, int?)> canon(String id, int after) async {
+    final j = obj(await http.get('$_v/${seg(id)}/canon', query: {'after': after, 'limit': 100}));
+    return ([for (final c in objList(j['items'])) CanonEntry(c)],
+      j['next_after'] == null ? null : integer(j['next_after']));
+  }
+
+  /// [vote]: yes, no or clear. [version]: of the words the voter read.
+  Future<void> vote(String pid, String vote, [String? version]) =>
+    http.post('$_v/proposals/${seg(pid)}/vote', body: {'vote': vote, 'version': ?version});
 
   Future<void> rate(String id, int score) => http.post('$_v/${seg(id)}/reality', body: {'score': score});
 

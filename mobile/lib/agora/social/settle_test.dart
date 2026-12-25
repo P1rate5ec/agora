@@ -65,11 +65,11 @@ class _TestSectionState extends State<TestSection> with Busy<TestSection> {
         ..._testText(context, d, t),
         Buttons([
           if (d.actions.contains('sign')) FilledButton(onPressed: () async {
-            if (await confirmAndRun(context, title: 'Sign version ${t.version}?', action: 'Sign',
-                body: t.signedBy.isEmpty ? 'You sign exactly this version.'
-                  : 'Signing seals this test for good.', run: () => api.sign(d.id, t.version))) {
-              await widget.reload();
-            }
+            await confirmAndRun(context, title: 'Sign version ${t.version}?', action: 'Sign',
+              body: t.signedBy.isEmpty ? 'You sign exactly this version.' : 'Signing seals this test for good.',
+              run: () => api.sign(d.id, t.version, t.agreement));
+            // Also after a refusal: something changed meanwhile, so show what is there now.
+            await widget.reload();
           }, child: Text('Sign version ${t.version}')),
           if (d.actions.contains('unsign')) OutlinedButton(onPressed: busy ? null : () async {
             await act(() => api.unsign(d.id));

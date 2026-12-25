@@ -57,6 +57,7 @@ class _NewItemState extends State<_NewItem> {
 
   @override
   void dispose() {
+    _file?.file.discard();
     for (final c in [_idea, _name, _about, _custom]) {
       c.dispose();
     }

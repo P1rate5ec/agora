@@ -147,6 +147,7 @@ class _WorkFormState extends State<WorkForm> {
 
   @override
   void dispose() {
+    _file?.file.discard();
     for (final c in [_name, _text, _links]) {
       c.dispose();
     }
