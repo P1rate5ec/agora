@@ -100,6 +100,8 @@ def state(db: Session, group_id: str, viewer_id: str) -> dict:
         reason = "This group is humans-only. A group admin can allow AI in the group's settings."
     elif not enabled:
         reason = "The assistant is off. A group admin can turn it on."
+    elif agent is not None and not core_groups.is_member(db, group_id, agent.user_id):
+        reason = "The assistant was removed from this group. A group admin can turn it on again."
     since = consent.ai_since(db, group) if group.ai_policy != "humans_only" else None
     replies = {"post": "topic", "read": "private"}.get(group.ai_policy, "none")
     notes = {"topic": "Replies appear in the topic, labelled as AI.", "private": "Replies come to you privately.", "none": ""}
@@ -116,7 +118,7 @@ def state(db: Session, group_id: str, viewer_id: str) -> dict:
 
 def _active_assistant(db: Session, group: Group) -> Agent:
     agent = get_assistant(db, group.id)
-    if agent is None or not agent.enabled:
+    if agent is None or not agent.enabled or not core_groups.is_member(db, group.id, agent.user_id):
         raise NotFound("the group assistant is not enabled for this group")
     if group.ai_policy == "humans_only":
         raise Forbidden("this group is humans-only")
@@ -278,7 +280,7 @@ def on_chat_message(db: Session, payload: dict) -> None:
         text = _strip_engine_mention(text, bot.display_name if bot else agent.name)
     elif not mentions_assistant(text):
         return
-    if sender == agent.user_id or not core_groups.is_member(db, group_id, sender):
+    if sender == agent.user_id or not all(core_groups.is_member(db, group_id, u) for u in (sender, agent.user_id)):
         return
     topic = payload.get("topic")
     sender_user = db.get(User, sender)
