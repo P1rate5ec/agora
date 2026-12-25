@@ -12,7 +12,7 @@ from .base import _group_admins, get_deal, milestones, role_of
 from .chargebacks import contested
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone, EscrowPayout
 
-STAFF_ACTIONS = ("funding_reviewed", "mediator_assigned")
+STAFF_ACTIONS = ("funding_reviewed", "mediator_assigned", "refund_again", "refund_by_hand")
 STAFF_DATA = ("note", "mediator_id")
 
 

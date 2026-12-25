@@ -56,12 +56,28 @@ def _split_off(deal: EscrowDeal, hold: str) -> int:
     return int(((deal.meta or {}).get("hold_fees") or {}).get(hold) or 0)
 
 
-def enqueue_refund(db: Session, deal: EscrowDeal, hold: str, amount: int, account: str | None, key: str = "") -> None:
-    fee = 0 if key else _split_off(deal, hold)  # `key`: only what came in on top goes back; the fee stays right
+def _refund_key(hold: str) -> str:
+    return f"funding_reject:{hold}"
+
+
+def refund_job_key(key: str) -> str:
+    """The outbox key of the refund with this partner key."""
+    return f"escrow:funding_refund:{key.removeprefix('funding_reject:')}"[:200]
+
+
+def enqueue_refund(db: Session, deal: EscrowDeal, hold: str, amount: int, account: str | None, key: str = "",
+                   first_key: str = "") -> None:
+    """`key`: only what came in on top goes back (the fee stays right), or a refund that is sent again (`first_key`: its
+    first order, whose part of the fee was already asked back and must not go back twice)."""
+    from . import returns
+
+    fee = _split_off(deal, hold) if not key or first_key == _refund_key(hold) else 0
+    returns.ordered(db, deal, key or _refund_key(hold), hold, amount, account or deal.seller_account)
     sideeffects.enqueue(db, REFUND_KIND, {"deal_id": deal.id, "hold_ref": hold, "amount_minor": int(amount),
                                           "account": account or deal.seller_account, "fee_minor": fee,
-                                          **({"key": key} if key else {})},
-                        key=f"escrow:funding_refund:{key or hold}")
+                                          **({"key": key} if key else {}),
+                                          **({"fee_key": f"{first_key}:fee"} if first_key else {})},
+                        key=refund_job_key(key or _refund_key(hold)))
 
 
 def late_funding(db: Session, deal: EscrowDeal, evt: dict[str, Any]) -> dict[str, Any]:
@@ -140,17 +156,23 @@ def refund_rejected_funding(db: Session, payload: dict[str, Any]) -> None:
     """Isolated (own transaction). The partner is asked for a refund with this key first, so a retry after a
     crash past the partner's idempotency window never refunds twice; a partner without lookup -> plain POST
     with the same idempotency key (the only option it offers)."""
+    from . import returns
+
     deal = db.get(EscrowDeal, payload["deal_id"])
     if deal is None:
         return
-    prov, key = get_card_provider(), str(payload.get("key") or f"funding_reject:{payload['hold_ref']}")
+    prov, key = get_card_provider(), str(payload.get("key") or _refund_key(payload["hold_ref"]))
     account = payload.get("account") or deal.seller_account  # rows queued before the fix carry no account
     find = getattr(prov, "find_by_key", None)
-    if find is not None and find("refund", key, hold_ref=payload["hold_ref"], seller_account=account) is not None:
+    found = find("refund", key, hold_ref=payload["hold_ref"], seller_account=account) if find is not None else None
+    if found is not None:
+        returns.answered(db, key, found)
         return
     if payload.get("fee_minor"):  # first: the refund is paid from the seller's balance
-        _return_fee({**payload, "amount_minor": payload["fee_minor"], "key": f"{key}:fee", "account": account})
-    prov.refund(payload["hold_ref"], int(payload["amount_minor"]), key, seller_account=account)
+        _return_fee({**payload, "amount_minor": payload["fee_minor"], "key": payload.get("fee_key") or f"{key}:fee",
+                     "account": account})
+    res = prov.refund(payload["hold_ref"], int(payload["amount_minor"]), key, seller_account=account)
+    returns.answered(db, key, res if isinstance(res, dict) else {})
 
 
 def _return_fee(payload: dict[str, Any]) -> None:
