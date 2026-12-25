@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { nearmiss, type Audience, type DraftIn, type NMSettings, type Preview, type Severity } from "@/lib/api/nearmiss";
 import { useApi } from "@/lib/useApi";
 import { Select, SwitchRow, toast } from "@/components/kit";
+import { Expander } from "@/components/discovery/parts";
+import { isUsable } from "@/lib/nearmiss/patterns";
 import { Async, Tags } from "@/components/ui";
 import { GroupSearch } from "./GroupSearch";
 import { RuleList } from "./TestsTab";
@@ -66,12 +68,13 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
     { value: "group", label: "One other group" },
     ...(settings.verified ? [{ value: "all", label: "All verified teams" }] : [])];
   const ready = !!audience && !!f.title.trim() && !!f.asked.trim() && !!f.did_wrong.trim() && !!(f.must.trim() || f.never.trim() || f.pattern.trim());
+  const weak = lines(f.pattern).find((p) => !isUsable(p));
   const allChecked = CHECKS.every(([k]) => checked[k]);
 
   const body = (): DraftIn => ({
     group_id: groupId, title: f.title, asked: f.asked, did_wrong: f.did_wrong, why_mattered: f.why_mattered, severity,
     environment: f.environment, audience: audience!, hide: f.hide.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 30),
-    test: { prompt: f.prompt, description: f.description, must_contain: lines(f.must), must_not_contain: lines(f.never), regex_absent: lines(f.pattern) },
+    test: { prompt: f.prompt, description: f.description, must_contain: lines(f.must), must_not_contain: lines(f.never), pattern_absent: lines(f.pattern) },
   });
 
   async function run(e: FormEvent | null, work: () => Promise<void>) {
@@ -104,7 +107,7 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
   );
 
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ready) void show(); }}>
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ready && !weak) void show(); }}>
       <section className="card stack" aria-labelledby="nm-h1">
         <h2 id="nm-h1">What happened</h2>
         <p className="small muted">These four texts stay inside your group. Only if you leave the test question below empty is “what the agent was asked” shared as that question.</p>
@@ -123,7 +126,11 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
         {text("description", "What a good agent does", 2, 1000)}
         {text("never", "The answer must never say (one per line)", 2)}
         {text("must", "The answer must say (one per line)", 2)}
-        <details><summary>Pattern (advanced)</summary>{text("pattern", "Patterns the answer must not match (one per line)", 2, 800)}</details>
+        <Expander label="Patterns" hint="for answers that vary">
+          {text("pattern", "The answer must never contain anything like (one per line)", 2, 800,
+            "Write it as plain text. * stands for anything in the same line, ? for one character and # for one digit. For example: rm *-rf, or call me at ###-####. Put \\ before a sign you mean as itself.")}
+          {weak && <p className="small" role="status">“{weak}” would match almost any answer. Give it at least three ordinary characters.</p>}
+        </Expander>
         {text("environment", "Tool or setting (optional)", 0, 300)}
       </section>
       <section className="card stack" aria-labelledby="nm-h3">
@@ -134,7 +141,7 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
           ? <p className="row">To <strong>{target.name}</strong> <button type="button" className="btn btn-sm" onClick={() => { setTarget(null); edit(); }}>Change</button></p>
           : <GroupSearch label="Find a public group" action="Choose" exclude={[groupId]} onPick={(g) => { setTarget(g); edit(); }} />)}
         {text("hide", "Also hide these words (separate with commas)", 0, 1000, "Project names, partners, anything that would point to you.")}
-        <div className="row"><button type="submit" className="btn" disabled={!ready || busy}>See what will be shared</button></div>
+        <div className="row"><button type="submit" className="btn" disabled={!ready || !!weak || busy}>See what will be shared</button></div>
       </section>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
       {preview && (
@@ -145,10 +152,9 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
           <p>{preview.shared.property.description}</p>
           <RuleList rules={preview.shared.property} />
           <p className="small muted">Severity: {preview.shared.severity}{preview.shared.environment ? ` · ${preview.shared.environment}` : ""}</p>
-          <details>
-            <summary>What your group keeps (also cleaned)</summary>
+          <Expander label="What your group keeps" hint="also cleaned">
             <p><strong>{preview.team.title}</strong></p><p>{preview.team.asked}</p><p>{preview.team.did_wrong}</p><p>{preview.team.why_mattered}</p>
-          </details>
+          </Expander>
           {Object.keys(preview.redactions).length > 0 && <p className="small">Hidden automatically: {Object.entries(preview.redactions).map(([k, n]) => `${n} ${HIDDEN[k] ?? k}`).join(", ")}.</p>}
           {preview.check.length > 0 && (
             <>

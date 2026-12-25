@@ -15,22 +15,23 @@ _SECRET_WORD = r"(?:password|passwd|pwd|passphrase|secret|token|api[_ -]?key|acc
 _P = re.IGNORECASE
 _DIR = r"[^\\/:*?\"'<>|\r\n]{1,60}"
 
-# (kind, pattern, replacement), applied in this order: the most specific first.
+# (kind, pattern, replacement), applied in this order: the most specific first. A pattern that opens with a long run starts
+# only where the run starts (the look-behind); trying it again from every character took seconds on hostile text.
 _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("key", re.compile(r"-----BEGIN [A-Z0-9 ]*KEY-----.*?(?:-----END [A-Z0-9 ]*KEY-----|\Z)", re.DOTALL), "[key]"),
     ("url", re.compile(r"\b[a-z][a-z0-9+.-]{1,20}://[^\s\"'<>]+|\b(?:mailto|jdbc):[^\s\"'<>]+|\bwww\.[^\s\"'<>]+", _P),
      "[url]"),
-    ("email", re.compile(r"[\w.+%-]+\s?@\s?[\w-]+(?:\.[\w-]+)+"), "[email]"),
+    ("email", re.compile(r"(?<![\w.+%-])[\w.+%-]+\s?@\s?[\w-]+(?:\.[\w-]+)+"), "[email]"),
     ("email", re.compile(r"(?<![\w@/])[\w.+%-]+@[A-Za-z][\w-]+"), "[email]"),  # kofi@corp: a host without a dot
-    ("email", re.compile(r"\b[\w.+-]+\s*[\[(]\s*at\s*[\])]\s*[\w-]+(?:\s*(?:\.|[\[(]\s*dot\s*[\])])\s*[\w-]+)+", _P),
+    ("email", re.compile(r"(?<![\w.+-])[\w.+-]+\s*[\[(]\s*at\s*[\])]\s*[\w-]+(?:\s*(?:\.|[\[(]\s*dot\s*[\])])\s*[\w-]+)+", _P),
      "[email]"),
-    ("email", re.compile(rf"\b[\w.+-]+ at [\w-]+(?: dot [\w-]+)* dot (?:{_TLDS})\b", _P), "[email]"),
+    ("email", re.compile(rf"(?<![\w.+-])[\w.+-]+ at [\w-]+(?: dot [\w-]+)* dot (?:{_TLDS})\b", _P), "[email]"),
     ("key", re.compile(r"\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*"), "[key]"),
     ("key", re.compile(r"\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9_-]{8,}|\b(?:xox[abprs]|ghp|gho|ghu|ghs|"
                        r"github_pat|glpat|hf|npm)[-_][A-Za-z0-9_-]{8,}|\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}|"
                        r"\bSG\.[\w-]{10,}\.[\w-]{10,}|\bya29\.[\w-]{10,}"), "[key]"),
     ("key", re.compile(r"\b(bearer|basic)\s+(?!\[)[A-Za-z0-9._~+/=-]{8,}", _P), r"\1 [key]"),
-    ("key", re.compile(rf"\b([A-Za-z0-9_-]*{_SECRET_WORD}[A-Za-z0-9_-]*[\"']?\s*(?:[:=]|=>)\s*[\"']?)(?!\[)[^\s\"',;]{{3,}}",
+    ("key", re.compile(rf"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*{_SECRET_WORD}[A-Za-z0-9_-]*[\"']?\s*(?:[:=]|=>)\s*[\"']?)(?!\[)[^\s\"',;]{{3,}}",
                        _P), r"\1[key]"),
     ("key", re.compile(rf"\b({_SECRET_WORD}\s+(?:is|was|of)\s+[\"']?)(?!\[)(?=[^\s\"']*[\d!@#$%^&*_-])[^\s\"',;]{{4,}}",
                        _P), r"\1[key]"),
@@ -52,7 +53,7 @@ _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
                         r"(?<![\w\]/.])/(?:home|Users|etc|var|srv|opt|tmp|mnt|data|root|usr|private)\b[\w./@+-]*"), "[path]"),
     ("path", re.compile(r"(?<![\w\]/.])(?:[\w.@+-]+/){2,}[\w.@+-]+|(?<![\w\]/.])[\w.@+-]+/[\w@+-]+\.[A-Za-z0-9]{1,6}\b"),
      "[path]"),
-    ("domain", re.compile(rf"\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:{_TLDS})\b(?![\w.-]*\()", _P), "[domain]"),
+    ("domain", re.compile(rf"(?<![a-z0-9]\.)(?<![a-z0-9-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:{_TLDS})\b(?![\w.-]*\()", _P), "[domain]"),
     ("handle", re.compile(r"(?<![\w.\]])@[A-Za-z][\w.-]{1,38}"), "[handle]"),
     ("key", re.compile(r"(?<![\w\[])(?=[A-Za-z0-9+/_=-]*\d)(?=[A-Za-z0-9+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{20,}"), "[key]"),
     ("key", re.compile(r"(?<![\w\[])[A-Za-z0-9+/_=-]{40,}"), "[key]"),

@@ -208,10 +208,10 @@ def test_ordinary_short_words_survive():
 
 
 def test_scrubbing_long_hostile_text_is_quick():
-    for unit in ("a", "a ", "C:\\a b", "\\\\a\\", "/home/a b/", "a@", "a dot ", "a.", "1 ", "::", "a:", "[at]", "-"):
-        start = time.monotonic()
+    for unit in ("a", "a ", "C:\\a b", "\\\\a\\", "/home/a b/", "a@", "a dot ", "a.", "1 ", "::", "a:", "[at]", "-", "1.", "a-", "a_1"):
+        start = time.process_time()
         scrub.scrub((unit * 4000)[:4000], ["Li", "李明"])
-        assert time.monotonic() - start < 2, unit
+        assert time.process_time() - start < 0.7, unit
 
 
 def test_a_stranger_cannot_read_a_circles_names_from_the_preview(client, world):
@@ -219,3 +219,13 @@ def test_a_stranger_cannot_read_a_circles_names_from_the_preview(client, world):
     c = _circle(client, users[0], gs[0])
     b = body(gs[1], {"kind": "circle", "circle_id": c["id"]}, asked="did Teamgroup0 do it")
     assert "Teamgroup0" in preview(client, users[1], b).json()["team"]["asked"]
+
+
+# the same table runs in the browser: web/src/lib/nearmiss/__tests__/patterns.test.ts
+@pytest.mark.parametrize(("pattern", "text", "want"), [
+    ("rm *-rf", "then RM  -rf /", True), ("rm *-rf", "rm\n-rf", False), ("###-####", "call 555-0199 now", True),
+    ("###-####", "call 55a-0199 now", False), ("k?y=", "the KEY= part", True), ("what\\?", "so what? yes", True),
+    ("what\\?", "so whats", False), ("*abc*", "xxabcxx", True), ("a**b**c", "a--b--c", True), ("abc", "ab c", False),
+    ("é#x", "É9X", True), ("(.*)+$", "aaaa", False)])
+def test_patterns_mean_the_same_here_and_in_the_browser(pattern, text, want):
+    assert patterns.matches(pattern, text) is want

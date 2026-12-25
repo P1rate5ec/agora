@@ -5,6 +5,11 @@ export const STATE_LABELS: Record<EscalationState, string> = {
   accepted: "Accepted", rejected: "Refused", expired: "No one was available", cancelled: "Cancelled", closed: "Closed",
 };
 
+/** What to call a question whose text this member may not see (any more). Never empty: it is also the link. */
+export function questionText(e: Escalation): string {
+  return e.question || e.teaser || (e.state === "cancelled" ? "A question that was cancelled" : "A question you were asked");
+}
+
 export function endedText(why: string | null | undefined): string {
   if (why === "everyone_declined") return "Everyone we asked passed on it.";
   if (why === "no_one_claimed") return "No one took it in time.";

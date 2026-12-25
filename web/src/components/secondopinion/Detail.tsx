@@ -9,7 +9,9 @@ import { BottomSheet, Select, toast } from "@/components/kit";
 import { When } from "@/lib/format/When";
 import { formatAbsolute } from "@/lib/format";
 import { AskForm, Sent } from "./AskForm";
-import { HISTORY, STATE_LABELS, endedText, timeline } from "./labels";
+import { Expander, PersonLine } from "@/components/discovery/parts";
+import { HISTORY, STATE_LABELS, endedText, questionText, timeline } from "./labels";
+import { Rate } from "./Rate";
 
 /** Runs one action, shows what went wrong, and reloads so the buttons match what the server accepts now. */
 type Act = (fn: () => Promise<unknown>, done?: string) => Promise<void>;
@@ -45,13 +47,14 @@ export function Detail({ id }: { id: string }) {
 
 function Question({ esc }: { esc: Escalation }) {
   return (
-    <section className="card stack" aria-label="The question">
+    <section className="card mp-card" aria-label="The question">
       <div className="row small muted">
         <StatusTag status={esc.state} label={STATE_LABELS[esc.state]} />
         {esc.confidential && <span className="tag">Confidential</span>}
         {esc.created_at && <span>Asked <When at={esc.created_at} /></span>}
       </div>
-      <p className="so-text">{esc.question ?? esc.teaser}</p>
+      <p className="so-text so-question">{questionText(esc)}</p>
+      {esc.closed_note && <p className="muted">{esc.closed_note} There is nothing left for you to do.</p>}
     </section>
   );
 }
@@ -62,11 +65,10 @@ function AnswerCard({ a, mine }: { a: Answer; mine?: boolean }) {
     <section className="card stack" aria-label="The answer">
       <h2>{mine ? "Your answer" : "Answer"}</h2>
       {!mine && (
-        <p className="small">
-          From <Link href={`/profile/${encodeURIComponent(r.user_id)}`}><strong>{r.display_name}</strong></Link>
-          {a.step === "team" ? ", a teammate" : r.verified ? ", a verified expert" : ""}
+        <PersonLine id={r.user_id} name={r.display_name}>
+          {a.step === "team" ? "A teammate" : r.verified ? "A verified expert" : "A member"}
           {!!r.evidence?.relevant_works && ` · ${r.evidence.relevant_works} related paper${r.evidence.relevant_works === 1 ? "" : "s"}`}
-        </p>
+        </PersonLine>
       )}
       <p className="so-text">{a.text ?? a.withheld}</p>
       {a.confidence !== null && <p className="small muted">How sure: {Math.round(a.confidence * 100)}%</p>}
@@ -103,11 +105,7 @@ function Requester({ esc, act }: { esc: Escalation; act: Act }) {
       )}
       {esc.accepted_by === "auto" && <p className="small muted">Accepted automatically after three days without a reply.</p>}
       {esc.actions.includes("helpful") && (
-        <div className="row" role="group" aria-label="Was it helpful?">
-          <span className="small">Was it helpful? A yes thanks them on their profile.</span>
-          <button type="button" className="btn btn-sm" onClick={() => act(() => secondopinion.helpful(esc.id, true), "Thanks noted")}>Yes, it helped</button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => act(() => secondopinion.helpful(esc.id, false), "Noted")}>Not really</button>
-        </div>
+        <Rate onRate={(yes, named, note) => act(() => secondopinion.helpful(esc.id, yes, named, note), yes ? "Thanks noted" : "Noted")} />
       )}
       {["expired", "cancelled", "rejected"].includes(esc.state) && <NextSteps esc={esc} />}
       {esc.actions.includes("cancel") && (
@@ -151,7 +149,7 @@ function Helper({ esc, act }: { esc: Escalation; act: Act }) {
   return (
     <>
       <Question esc={esc} />
-      {esc.state === "closed" && <p className="muted">Someone else took it, or it ended. There is nothing to do.</p>}
+      {esc.state === "closed" && <p className="muted">Someone else took it, or it ended. There is nothing to do. If it opens again, we tell you.</p>}
       {esc.actions.includes("claim") && (
         <section className="card stack" aria-label="Take this question">
           {esc.requires_confidentiality && (
@@ -172,6 +170,7 @@ function Helper({ esc, act }: { esc: Escalation; act: Act }) {
         </>
       )}
       {esc.role === "helper" && esc.answer && <AnswerCard a={esc.answer} mine />}
+      {esc.role === "helper" && esc.helpful === true && <p className="notice">The person who asked says it helped.</p>}
     </>
   );
 }
@@ -234,11 +233,10 @@ function History({ id }: { id: string }) {
   const rows = useApi(() => secondopinion.history(id), [id]);
   if (!rows.data?.length) return null;
   return (
-    <details>
-      <summary>History</summary>
+    <Expander label="History" hint={`${rows.data.length} ${rows.data.length === 1 ? "step" : "steps"}`}>
       <ul className="so-list small">
         {rows.data.map((r, i) => <li key={i}>{HISTORY[r.action] ?? "Updated"} · <When at={r.at} /></li>)}
       </ul>
-    </details>
+    </Expander>
   );
 }

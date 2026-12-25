@@ -78,6 +78,34 @@ describe("Race Radar", () => {
     expect(add.mock.calls[0]![1].categories).toEqual(["stat.ME"]);
   });
 
+  it("says when a draft or an alert was lost to a changed server secret", async () => {
+    query = "tab=drafts";
+    const drafts = await raceradar.drafts("g_bayes");
+    vi.spyOn(raceradar, "drafts").mockResolvedValue(drafts.map((d) => ({ ...d, label: "", needs_adding_again: true })));
+    const got = await raceradar.alerts("g_bayes");
+    vi.spyOn(raceradar, "alerts").mockResolvedValue({ ...got, alerts: got.alerts.map((a) => ({ ...a, unreadable: true, label: "An alert that can no longer be read", why: [], paper: { url: null } })) });
+    const r = render(<RaceRadar />);
+    expect(await screen.findByText(/Delete it and add it again below/)).toBeInTheDocument();
+    query = "tab=alerts";
+    r.rerender(<RaceRadar />);
+    expect(await screen.findByText(/its details are gone/)).toBeInTheDocument();
+    expect(await axeViolations(r.container)).toEqual([]);
+  });
+
+  it("shows more matches when there is another page", async () => {
+    query = "tab=overlaps";
+    const [m] = await raceradar.matches("g_bayes");
+    const all = Array.from({ length: 23 }, (_, i) => ({ ...m!, id: `ov_${i}`, draft_label: `Draft ${i}` }));
+    const matches = vi.spyOn(raceradar, "matches").mockImplementation(async (_g, offset = 0, limit = 20) => all.slice(offset, offset + limit));
+    const user = userEvent.setup();
+    render(<RaceRadar />);
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Draft 22")).toBeInTheDocument();
+    expect(screen.getByText("Draft 0")).toBeInTheDocument();
+    expect(matches).toHaveBeenLastCalledWith("g_bayes", 20, 20);
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
   it("lets only admins add and delete", async () => {
     query = "tab=drafts&group=g_plankton";
     render(<RaceRadar />);

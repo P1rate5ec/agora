@@ -7,6 +7,7 @@ import { resetMock } from "@/lib/api/mock/router";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import { devSession, setSession } from "@/lib/auth/session";
 import { clearToasts } from "@/components/kit";
+import { secondopinion } from "@/lib/api/secondopinion";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
 import { Detail } from "@/components/secondopinion/Detail";
 import { ExpertProfile } from "@/components/secondopinion/ExpertProfile";
@@ -58,6 +59,33 @@ describe("Second opinion", () => {
     await user.click(within(screen.getByRole("group", { name: "Accept this answer?" })).getByRole("button", { name: "Accept" }));
     expect((await screen.findAllByText("Accepted")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Cancel question" })).not.toBeInTheDocument();
+  });
+
+  it("a rating keeps the name back unless the asker signs it", async () => {
+    const helpful = vi.spyOn(secondopinion, "helpful");
+    const user = userEvent.setup();
+    const { unmount } = render(<Detail id="so_1" />);
+    await user.click(await screen.findByRole("button", { name: "Yes, it helped" }));
+    expect(helpful).toHaveBeenLastCalledWith("so_1", true, false, "");
+    unmount();
+    resetMock();
+    render(<Detail id="so_1" />);
+    await user.click(await screen.findByRole("switch", { name: "Thank them with my name" }));
+    await user.type(screen.getByLabelText("A few words (optional)"), "Saved my week");
+    await user.click(screen.getByRole("button", { name: "Yes, it helped" }));
+    expect(helpful).toHaveBeenLastCalledWith("so_1", true, true, "Saved my week");
+  });
+
+  it("a helper whose question was cancelled is told so, in the list and on the page", async () => {
+    query = "tab=help";
+    const user = userEvent.setup();
+    const { container, unmount } = render(<SecondOpinionPage />);
+    await user.click(await screen.findByText("Earlier"));
+    expect(screen.getByRole("link", { name: "A question that was cancelled" })).toHaveAttribute("href", "/second-opinion/so_gone");
+    expect(await axeViolations(container)).toEqual([]);
+    unmount();
+    render(<Detail id="so_gone" />);
+    expect(await screen.findByText(/cancelled this question, so it is no longer shown/)).toBeInTheDocument();
   });
 
   it("an unanswered question ends honestly with next steps", async () => {

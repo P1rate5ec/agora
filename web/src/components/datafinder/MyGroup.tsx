@@ -4,18 +4,25 @@ import { useState, type FormEvent } from "react";
 import { ACCESS, RIGHTS, SIZES, datafinder, labelOf, type InboxRequest } from "@/lib/api/datafinder";
 import { groups } from "@/lib/api";
 import { useApi, useQuery } from "@/lib/useApi";
+import { ShowMore, usePaged } from "@/lib/usePaged";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
-import { Select, SwitchRow, toast } from "@/components/kit";
+import { SectionHeading, Select, SwitchRow, toast } from "@/components/kit";
+import { errText, Expander, PersonLine, PlainText, useFollowed } from "@/components/discovery/parts";
 import { When } from "@/lib/format/When";
 import { Dataset } from "./Search";
 import { REQUEST_LABELS } from "./MyRequests";
 
-const message = (x: unknown) => (x instanceof Error ? x.message : "That did not work.");
+/** `fn` may answer false: it worked, but not as asked, and `otherwise` says so. */
+type Act = (fn: () => Promise<unknown>, done: string, otherwise?: string) => Promise<void>;
 
 export function MyGroup({ initial }: { initial: string }) {
   const mine = useQuery(["groups", "mine"], () => groups.mine());
-  const [picked, setPicked] = useState(initial);
+  const [picked, setPicked] = useFollowed(initial);  // a notification names the group, also while this page is open
+  const pick = (id: string) => {
+    setPicked(id);
+    window.history.replaceState(null, "", `?tab=group&group=${encodeURIComponent(id)}`);
+  };
   return (
     <Async state={mine} skeleton="row" empty={(d) => d.length === 0}
       emptyState={<EmptyState title="No group yet" text="Data is listed by a group. Join or start one first." actions={[{ label: "Groups", href: "/chats" }]} />}>
@@ -26,7 +33,7 @@ export function MyGroup({ initial }: { initial: string }) {
         return (
           <div className="stack">
             <div className="field"><label htmlFor="df-g">Group</label>
-              <Select id="df-g" value={id} onChange={setPicked} options={list.map((g) => ({ value: g.id, label: g.name }))} /></div>
+              <Select id="df-g" value={id} onChange={pick} options={list.map((g) => ({ value: g.id, label: g.name }))} /></div>
             <Inbox key={`in-${id}`} groupId={id} />
             <Cards key={`cards-${id}`} groupId={id} />
           </div>
@@ -37,37 +44,37 @@ export function MyGroup({ initial }: { initial: string }) {
 }
 
 function Inbox({ groupId }: { groupId: string }) {
-  const list = useApi(() => datafinder.inbox(groupId), [groupId]);
+  const list = usePaged((o, n) => datafinder.inbox(groupId, o, n), [groupId], (r) => r.id);
   const [error, setError] = useState<string | null>(null);
-  async function act(fn: () => Promise<unknown>, done: string) {
+  const act: Act = async (fn, done, otherwise) => {
     setError(null);
-    try { await fn(); toast(done); } catch (x) { setError(message(x)); }
+    try { toast((await fn()) === false && otherwise ? otherwise : done); } catch (x) { setError(errText(x)); }
     list.reload();
-  }
+  };
   return (
     <section className="stack" aria-label="Requests to this group">
-      <h2>Requests to this group</h2>
+      <SectionHeading glyph="receive">Requests to this group</SectionHeading>
       {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <Async state={list} skeleton="row" empty={(d) => d.length === 0} emptyState={<p className="muted">No requests yet.</p>}>
-        {(rows) => <ul className="stack so-list">{rows.map((r) => <Request key={r.id} r={r} act={act} />)}</ul>}
+      <Async state={list} skeleton="row" empty={(d) => d.length === 0} emptyState={<EmptyState compact k="receive" title="No requests yet" text="When someone asks about data this group lists, it shows up here." />}>
+        {(rows) => <><ul className="mp-list">{rows.map((r) => <Request key={r.id} r={r} act={act} />)}</ul><ShowMore list={list} /></>}
       </Async>
     </section>
   );
 }
 
-function Request({ r, act }: { r: InboxRequest; act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
+function Request({ r, act }: { r: InboxRequest; act: Act }) {
   return (
-    <li className="card stack">
-      {r.dataset && <Dataset d={r.dataset} />}
-      <div className="row small muted"><StatusTag status={r.status} label={REQUEST_LABELS[r.status]} /><When at={r.created_at} /></div>
-      {r.searcher ? <p>From <Link href={`/profile/${encodeURIComponent(r.searcher.user_id)}`}><strong>{r.searcher.display_name}</strong></Link></p>
-        : <p className="small">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""}. Their name is shown only if you agree.</p>}
-      {r.message && <blockquote className="so-text small">{r.message}</blockquote>}
+    <li className="card mp-card">
+      <Dataset as="h3" d={r.dataset} status={<StatusTag status={r.status} label={REQUEST_LABELS[r.status]} />} />
+      {r.searcher ? <PersonLine id={r.searcher.user_id} name={r.searcher.display_name}>asked <When at={r.created_at} /></PersonLine>
+        : <p className="mp-meta">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""} · <When at={r.created_at} /></p>}
+      {r.message && <div className="mp-why"><PlainText text={r.message} /></div>}
+      {r.can_decide && <p className="small muted">Their name is shown only if you agree.</p>}
       {r.can_decide && (
-        <div className="row">
-          <ConfirmButton className="btn-primary" danger={false} label="Agree to talk" yesLabel="Name our group"
+        <div className="mp-acts">
+          <ConfirmButton className="btn-sm btn-primary" danger={false} label="Agree to talk" yesLabel="Name our group"
             question="They will see your group's name, you will see theirs, and a private conversation opens."
-            onConfirm={() => act(() => datafinder.decide(r.id, true), "Conversation opened")} />
+            onConfirm={() => act(async () => (await datafinder.decide(r.id, true)).status === "revealed", "Conversation opened", "This request is closed, so nobody was named.")} />
           <ConfirmButton label="Decline" question="Decline? They will not learn who you are." yesLabel="Decline"
             onConfirm={() => act(() => datafinder.decide(r.id, false), "Declined")} />
         </div>
@@ -81,12 +88,11 @@ function Request({ r, act }: { r: InboxRequest; act: (fn: () => Promise<unknown>
   );
 }
 
-function DealForm({ id, act }: { id: string; act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
+function DealForm({ id, act }: { id: string; act: Act }) {
   const [title, setTitle] = useState("Data access");
   const [amount, setAmount] = useState("");
   return (
-    <details>
-      <summary>Propose a paid deal</summary>
+    <Expander label="Propose a paid deal">
       <form className="stack" aria-label="Propose a deal" onSubmit={(e) => {
         e.preventDefault();
         const cents = Math.round(Number(amount) * 100);
@@ -96,7 +102,7 @@ function DealForm({ id, act }: { id: string; act: (fn: () => Promise<unknown>, d
         <div className="field"><label htmlFor={`df-a-${id}`}>Amount (CAD)</label><input id={`df-a-${id}`} type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
         <div className="row"><button type="submit" className="btn btn-sm">Make draft deal</button></div>
       </form>
-    </details>
+    </Expander>
   );
 }
 
@@ -106,21 +112,20 @@ function Cards({ groupId }: { groupId: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="stack" aria-label="Data this group lists">
-      <div className="spread"><h2>Data this group lists</h2>
-        {!adding && <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>Describe a dataset</button>}</div>
+      <SectionHeading glyph="shelf" action={!adding && <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>Describe a dataset</button>}>Data this group lists</SectionHeading>
       {adding && <CardForm groupId={groupId} onDone={() => { setAdding(false); list.reload(); }} onCancel={() => setAdding(false)} />}
       {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <Async state={list} skeleton="row" empty={(d) => d.every((c) => !c.active)} emptyState={<p className="muted">Nothing listed yet.</p>}>
+      <Async state={list} skeleton="row" empty={(d) => d.every((c) => !c.active)} emptyState={<EmptyState compact k="shelf" title="Nothing listed yet" text="Describe data your group could share. The data itself never leaves you." />}>
         {(cards) => (
-          <ul className="stack so-list">
+          <ul className="mp-list">
             {cards.filter((c) => c.active).map((c) => (
-              <li key={c.id} className="card stack">
-                <Dataset d={c} />
-                <p className="small muted">Rights: {labelOf(RIGHTS, c.rights_status)}{c.conditions.length > 0 && !c.share_conditions && " · details hidden from searches"}</p>
+              <li key={c.id} className="card mp-card">
+                <Dataset as="h3" d={c} />
+                <p className="mp-meta">Rights: {labelOf(RIGHTS, c.rights_status)}{c.conditions.length > 0 && !c.share_conditions && " · details hidden from searches"}</p>
                 {c.can_remove && (
                   <div><ConfirmButton label="Remove" question="Stop listing this dataset?" yesLabel="Remove" onConfirm={async () => {
                     setError(null);
-                    try { await datafinder.removeCard(c.id); } catch (x) { setError(message(x)); }
+                    try { await datafinder.removeCard(c.id); } catch (x) { setError(errText(x)); }
                     list.reload();
                   }} /></div>
                 )}
@@ -156,7 +161,7 @@ function CardForm({ groupId, onDone, onCancel }: { groupId: string; onDone: () =
       toast("Listed");
       onDone();
     } catch (x) {
-      setError(message(x));
+      setError(errText(x));
       setBusy(false);
     }
   }

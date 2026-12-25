@@ -49,6 +49,8 @@ export interface Escalation {
   claimed_step?: "team" | "experts" | null;
   candidates_asked?: number;
   ended_why?: string | null;
+  /** Said to a helper when the question itself is gone. */
+  closed_note?: string | null;
   answer?: Answer | null;
 }
 export interface AuditRow { action: string; actor_is_you: boolean; at: string }
@@ -82,8 +84,8 @@ const one = (id: string) => `/secondopinion/escalations/${encodeURIComponent(id)
 
 export const secondopinion = {
   escalate: (body: EscalateIn) => http.post<Escalation>("/secondopinion/escalations", body),
-  mine: () => http.get<Escalation[]>("/secondopinion/escalations/mine"),
-  inbox: () => http.get<Escalation[]>("/secondopinion/inbox"),
+  mine: (offset = 0, limit = 20) => http.get<Escalation[]>("/secondopinion/escalations/mine", { offset, limit }),
+  inbox: (offset = 0, limit = 20) => http.get<Escalation[]>("/secondopinion/inbox", { offset, limit }),
   get: (id: string) => http.get<Escalation>(one(id)),
   history: (id: string) => http.get<AuditRow[]>(`${one(id)}/audit`),
   claim: (id: string, agree_confidentiality: boolean) => http.post<Escalation>(`${one(id)}/claim`, { agree_confidentiality }),
@@ -91,7 +93,8 @@ export const secondopinion = {
   release: (id: string) => http.post<unknown>(`${one(id)}/release`),
   answer: (id: string, body: { text: string; confidence?: number; references: string[] }) => http.post<Escalation>(`${one(id)}/answer`, body),
   accept: (id: string, accepted: boolean, reason = "") => http.post<Escalation>(`${one(id)}/accept`, { accepted, reason }),
-  helpful: (id: string, helpful: boolean) => http.post<unknown>(`${one(id)}/helpful`, { helpful }),
+  /** The rating alone names nobody; the note is sent only together with the name. */
+  helpful: (id: string, helpful: boolean, show_name = false, note = "") => http.post<unknown>(`${one(id)}/helpful`, { helpful, show_name, note }),
   cancel: (id: string) => http.post<Escalation>(`${one(id)}/cancel`),
   report: (id: string, reason: string, details: string) => http.post<unknown>(`${one(id)}/report`, { reason, details }),
   expert: () => http.get<Expert>("/secondopinion/expert"),

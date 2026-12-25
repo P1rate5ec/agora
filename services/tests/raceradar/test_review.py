@@ -38,6 +38,7 @@ def test_a_changed_secret_asks_for_the_drafts_again_and_never_fails(client, db, 
     assert old["needs_adding_again"] is False
     fake.papers["cs.LG"] = [_paper(SAME_IDEA)]
     api.run_preprint_watch(db)
+    db.commit()
     _later(db)
 
     _secret(monkeypatch, second)
@@ -50,6 +51,7 @@ def test_a_changed_secret_asks_for_the_drafts_again_and_never_fails(client, db, 
     assert r.status_code == 200
     assert api.export_user_data(db, a.id)["drafts_added"]
     assert api.run_daily(db)["preprint"]["alerts"] == 0  # old tags are not compared with new ones
+    db.commit()
     assert client.delete(f"/v1/raceradar/fingerprints/{old['id']}", headers=auth(a)).status_code == 200
     r = _register(client, a, ga)
     assert r.status_code == 200 and r.json()["needs_adding_again"] is False
@@ -101,6 +103,7 @@ def test_a_pause_between_all_requests_and_a_note_when_papers_were_left_out(clien
     _register(client, admin, gid)
     source.set_source(src)
     out = api.run_preprint_watch(db)
+    db.commit()
     assert out["cut_short"] == ["cs.LG"] and out["checked"] == 2 * source.PAGE
     assert db.query(RadarCursor).one().cut_short and api.stats(db)["areas_cut_short"] == 1
     size["n"] = 3

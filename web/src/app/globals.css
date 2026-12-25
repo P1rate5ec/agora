@@ -674,7 +674,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .so-steps li { border: 1px solid var(--line-1); border-radius: var(--radius-chip); padding: 3px 10px; color: var(--muted); }
 .so-steps li[data-status="done"] { color: var(--text); border-color: var(--line-2); }
 .so-steps li[data-status="now"] { color: var(--primary); border-color: var(--primary); font-weight: 600; }
-.df-name { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.so-question { font-size: 17px; line-height: 1.5; }
+.df-dataset { display: flex; flex-direction: column; gap: var(--space-2); }
+.df-dataset > p { margin: 0; overflow-wrap: anywhere; }
 /* Race Radar and Near-Miss (scoped: nmr) */
 .nmr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .nmr-list > .card + .card { margin-top: 0; }
@@ -685,4 +687,3 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .nmr .inline-ask input { min-width: 0; flex: 1 1 180px; }
 .nmr fieldset { border: 0; padding: 0; margin: 0; }
 .nmr fieldset > legend { margin-bottom: var(--space-2); padding: 0; }
-.nmr summary { cursor: pointer; min-height: var(--touch-min); display: flex; align-items: center; }

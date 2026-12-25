@@ -2,6 +2,7 @@
 import { raceradar } from "@/lib/api/raceradar";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
+import { Expander } from "@/components/discovery/parts";
 import { GroupTabs } from "./GroupTabs";
 import { Alerts } from "./Alerts";
 import { Matches } from "./Matches";
@@ -16,13 +17,12 @@ export function RaceRadar() {
       {(c) => (
         <div className="stack">
           {!c.preprints_live && <p className="notice" role="note">The preprint watch is not connected on this server yet, so it will not raise alerts.</p>}
-          <details className="notice">
-            <summary>What leaves your device, and what Agora can see</summary>
+          <Expander label="What leaves your device, and what Agora can see">
             <p>Your draft’s text stays with you. Your browser sends scrambled codes of its words and word pairs, and Agora
               scrambles them again with a secret key before keeping them. A copy of the database alone does not show what
               you work on. It does show the subject areas you watch.</p>
             <p>This is not perfect secrecy: whoever runs the server could test guesses of words against the codes.</p>
-          </details>
+          </Expander>
           <GroupTabs base="rr" label="Race Radar" tabs={TABS}>
             {(group, tab) => tab === "alerts" ? <Alerts groupId={group.id} />
               : tab === "overlaps" ? <Matches groupId={group.id} admin={group.my_role === "admin"} />

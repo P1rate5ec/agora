@@ -91,6 +91,7 @@ def run_preprint_watch(db: Session, now: datetime | None = None, only_failed: bo
     now = now or utcnow()
     keyed.rekey_legacy(db)
     key_name, key = keyed.tag_key(db)
+    commit_point(db)  # a new key must not wait for the first download: adding a draft needs it too
     by_cat = _groups_by_category(db, key_name)
     source = get_source()
     checked, sent, failed, short = 0, {}, [], []  # type: ignore[var-annotated]

@@ -11,7 +11,7 @@ export function resetRaceradar(): void {
   n = 1;
   const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
   drafts = [{ id: "fp_1", group_id: "g_bayes", label: "Hierarchical priors draft", categories: ["stat.ME", "stat.ML"], blind: true,
-    active: true, keyword_count: 84, created_at: day(-12) }];
+    active: true, keyword_count: 84, created_at: day(-12), needs_adding_again: false }];
   alerts = [{ id: "al_1", group_id: "g_bayes", draft_label: "Hierarchical priors draft", label: "Partial pooling for sparse ecological counts",
     why: ["hierarchical", "pooling", "posterior", "sparse"], dismissed: false, created_at: day(-1),
     paper: { title: "Partial pooling for sparse ecological counts", authors: ["R. Mbeki", "T. Sato"], year: 2026, url: "https://arxiv.org/abs/2612.01234" } }];

@@ -6,7 +6,8 @@ import { features, fingerprint } from "@/lib/raceradar/fingerprint";
 import { formatDay } from "@/lib/format";
 import { SwitchRow, toast } from "@/components/kit";
 import { ConfirmButton } from "@/components/Confirm";
-import { Async, EmptyState, Tags } from "@/components/ui";
+import { CardHead } from "@/components/discovery/parts";
+import { Async, EmptyState, StatusTag, Tags } from "@/components/ui";
 
 export function Drafts({ groupId, admin, config }: { groupId: string; admin: boolean; config: RadarConfig }) {
   const state = useApi(() => raceradar.drafts(groupId), [groupId]);
@@ -26,14 +27,16 @@ export function Drafts({ groupId, admin, config }: { groupId: string; admin: boo
       <Async state={state} empty={(l) => l.length === 0} emptyState={
         <EmptyState k="write" title="No drafts yet" text="Add what you are working on to be told when something close appears." />}>
         {(list) => (
-          <ul className="nmr-list" aria-label="Watched drafts">
+          <ul className="mp-list" aria-label="Watched drafts">
             {list.map((d) => (
-              <li key={d.id} className="card stack">
-                <h3 className="nmr-title">{d.label || "Draft without a name"}</h3>
-                <p className="small muted">Added {formatDay(d.created_at)} · {d.keyword_count} word codes{d.blind ? " · also matched with other groups" : ""}</p>
+              <li key={d.id} className="card mp-card">
+                <CardHead title={d.label || "Draft without a name"} status={d.needs_adding_again
+                  ? <StatusTag status="expired" label="Not watched" /> : <StatusTag status="active" label="Watching" />} />
+                {d.needs_adding_again && <p className="alert alert-warning small">This server’s secret key was changed, so this draft can no longer be compared. {admin ? "Delete it and add it again below." : "Ask a group admin to add it again."}</p>}
+                <p className="mp-meta">Added {formatDay(d.created_at)} · {d.keyword_count} word codes{d.blind ? " · also matched with other groups" : ""}</p>
                 {d.categories.length > 0 && <Tags items={d.categories.map(areaName)} label="Subject areas" />}
                 {admin && (
-                  <div className="row">
+                  <div className="mp-acts">
                     <ConfirmButton label="Delete" question="Delete this draft and its alerts?" yesLabel="Delete it" onConfirm={() => remove(d.id)} />
                   </div>
                 )}
