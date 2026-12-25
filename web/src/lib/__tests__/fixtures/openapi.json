@@ -51498,6 +51498,54 @@
     ]
    }
   },
+  "/v1/makingof/dead-ends": {
+   "get": {
+    "description": "The member's own dead ends, to choose from: only these can be offered to a story.",
+    "operationId": "my_dead_ends_v1_makingof_dead_ends_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Dead Ends",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/optins": {
    "get": {
     "operationId": "my_optins_v1_makingof_optins_get",

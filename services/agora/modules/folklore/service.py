@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.notify import notify
+from agora.jobs import each_item
 
 from . import insiders
 from .checks import clean, names_individual, names_member
@@ -71,24 +72,25 @@ def submit(db: Session, user_id: str, scope_kind: str, scope_name: str, text: st
         raise BadRequest("scope_kind must be one of " + ", ".join(SCOPE_KINDS))
     if not scope_name or not 10 <= len(text) <= 1000:
         raise BadRequest("scope name and a statement of 10 to 1000 characters are required")
-    insider = is_insider(db, user_id, scope_name)
-    allowed = frozenset(scope_name.split()) if insider else frozenset()  # a verified term is not a person
+    if not is_insider(db, user_id, scope_name):
+        raise Forbidden("Only verified insiders of this subject can write about it: one of your verified papers or "
+                        "badges must name it.")
     both = f"{raw_scope}. {text}"
-    if names_individual(both, allowed) or names_member(db, both):
-        raise BadRequest(NAMED_PERSON)
     from agora.modules.moderation import api as mod_api
 
     if not mod_api.check_text(both)[0]:
         raise BadRequest("statement was not accepted by the content filter; please rephrase")
-    if not insider:
-        raise Forbidden("only verified insiders of this scope (by imported works or badges) can submit")
     dup = db.scalar(select(Statement.id).where(
         Statement.submitter_id == user_id, Statement.scope_name == scope_name,
         func.lower(Statement.text) == text.lower(), Statement.status.not_in(("withdrawn", "expired"))))
     if dup:
         raise Conflict("you already submitted this statement")
+    # The name check comes last and after the daily limit: its answer says whether a name belongs to a member, so
+    # nobody may ask it freely (a refused statement gives its place in the limit back, an accepted one does not).
     if not mod_api.allow_action(db, user_id, "folklore.submit", 5, 86400):
         raise Conflict("too many statements today")
+    if names_individual(both, frozenset(scope_name.split())) or names_member(db, both):  # a verified term is no person
+        raise BadRequest(NAMED_PERSON)
     st = Statement(scope_kind=scope_kind, scope_name=scope_name, text=text, submitter_id=user_id)
     db.add(st)
     db.flush()
@@ -149,25 +151,29 @@ _TELL_SUBMITTER = {
 }
 
 
+def _maintain(db: Session, statement_id: str) -> bool:
+    st = _locked(db, statement_id)
+    if st is None or st.status not in OPEN:
+        return False
+    was, st.status = st.status, evaluate(db, st)
+    if st.status != was:
+        if st.status == "stale":
+            for rv in db.scalars(select(Review).where(Review.statement_id == st.id, Review.vote == "confirm")):
+                notify(db, rv.reviewer_id, "folklore.reconfirm", "Is this still true in your field?", "", {"review_id": rv.id})
+        notify(db, st.submitter_id, "folklore.status", _TELL_SUBMITTER.get(st.status, "Your folklore statement changed"),
+               "", {"statement_id": st.id})
+    if st.status in ("pending", "stale"):
+        insiders.invite(db, st)  # people who became insiders since the statement was written
+    return st.status != was
+
+
 def run_maintenance(db: Session) -> dict[str, int]:
+    """One statement at a time: a failure keeps the others' results, and no statement stays locked for the whole run."""
     changed = 0
-    ids = list(db.scalars(select(Statement.id).where(Statement.status.in_(OPEN))))
+    ids = list(db.scalars(select(Statement.id).where(Statement.status.in_(OPEN)).order_by(Statement.id)))
     for sid in ids:
-        st = _locked(db, sid)
-        if st is None or st.status not in OPEN:
-            continue
-        new = evaluate(db, st)
-        if new != st.status:
-            if new == "stale":
-                for rv in db.execute(select(Review).where(Review.statement_id == st.id, Review.vote == "confirm")).scalars():
-                    notify(db, rv.reviewer_id, "folklore.reconfirm", "Is this still true in your field?", "", {"review_id": rv.id})
-            st.status = new
-            notify(db, st.submitter_id, "folklore.status", _TELL_SUBMITTER.get(new, "Your folklore statement changed"),
-                   "", {"statement_id": st.id})
-            changed += 1
-        if st.status in ("pending", "stale"):
-            insiders.invite(db, st)  # people who became insiders since the statement was written
-    db.flush()
+        with each_item(db, f"folklore statement {sid}"):
+            changed += _maintain(db, sid)
     return {"checked": len(ids), "changed": changed}
 
 

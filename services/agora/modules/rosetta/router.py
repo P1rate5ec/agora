@@ -33,14 +33,12 @@ def get_report(p: Me, db: DB) -> dict:
     """Own report and its state. Written on first read, or refreshed when stale, only for members who opted in to AI
     features AND agreed to the outside literature search; otherwise the answer says what is missing."""
     error = None
-    if service.ai_opted_in(db, p.user_id) and service.search_consented(db, p.user_id) and search.available():
-        row = service.get_row(db, p.user_id)
-        first = row is None or (row.state == "new" and not row.runs)
-        if first or (row.state != "new" and service.refresh_due(row)):
-            try:
-                service.generate(db, p.user_id, commit=db.commit)
-            except HTTPException as exc:  # reading never fails because writing a new report did
-                error = str(exc.detail)
+    if service.ai_opted_in(db, p.user_id) and service.search_consented(db, p.user_id) and search.available() \
+            and service.due(service.get_row(db, p.user_id)):
+        try:
+            service.generate(db, p.user_id, commit=db.commit)
+        except HTTPException as exc:  # reading never fails because writing a new report did
+            error = str(exc.detail)
     return service.state_dict(db, p.user_id, error)
 
 

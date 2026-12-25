@@ -15,11 +15,12 @@ to the paper's corresponding author (name plus public ORCID/OpenAlex page, never
 
 ## Pipeline (`pipeline.py`)
 1. LLM (`agents.api.ask_llm`, untrusted text wrapped in the user message) extracts up to 4 neutral problems.
-2. LLM rewords each as queries; `search.get_client().search` finds works (OpenAlex `/works?search=`; unverified
+2. LLM rewords them all as queries in one call; `search.get_client().search` finds works (OpenAlex `/works?search=`; unverified
    against the live API). `AGORA_ROSETTA_SEARCH`: `auto` (default; OpenAlex only with `AGORA_INTEGRATIONS_LIVE=1`,
    otherwise "not set up", said plainly) | `openalex` | `fake`. Own fields are excluded locally. The contact address
    and key are the integrations ones (`AGORA_INTEGRATIONS_CONTACT_EMAIL`, `..._OPENALEX_API_KEY`).
-3. LLM picks among the returned candidates. **Any id the search did not return is dropped.** DOI, OpenAlex and ORCID
+3. LLM picks among the returned candidates (up to 12 per problem) for all problems in one call: a report is three
+   model calls, because the gateway allows a member six a minute. **Any id the search did not return is dropped.** DOI, OpenAlex and ORCID
    links are rebuilt from validated identifiers (`links.py`).
 4. Person: a findable member who lists the paper's field, else the paper's corresponding author (public pages).
    Only the member's id is stored; blocks, discovery settings and account state are checked again on every read.
@@ -27,8 +28,9 @@ Items are `status: "suggested"` (no confirmation flow yet).
 
 ## One run at a time (`service.py`)
 A run is claimed under a row lock (409 while one runs), committed, and only then are the model and search called, so
-no lock is held while waiting. Max 3 successful runs per rolling 24 h (429). A failed run is not counted and keeps
-the previous report. An empty profile (422) and a silent search (503) are told apart from "no matches".
+no lock is held while waiting. Max 3 successful runs per rolling 24 h (429). A failed run (search or model down) is not counted and keeps
+the previous report; the queries it sent stay listed. After it, reading does not start another run for 30 minutes (the
+button does). Deleting the report or withdrawing an agreement stops a run: nothing more is sent, nothing is saved. An empty profile (422) and a silent search (503) are told apart from "no matches".
 
 ## Routes (under /v1/rosetta, members only; agents get 403)
 - `GET /report` state and report (`needs_ai_opt_in`, `needs_search_consent`, `search_available`, `generating`,

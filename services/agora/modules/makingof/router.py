@@ -118,6 +118,12 @@ def delete_story(story_id: str, p: Me, db: DB):
     return {"deleted": True}
 
 
+@router.get("/dead-ends")
+def my_dead_ends(p: Me, db: DB):
+    """The member's own dead ends, to choose from: only these can be offered to a story."""
+    return privacy.my_dead_ends(db, p.user_id)
+
+
 @router.put("/optins")
 def opt_in(body: OptIn, p: Me, db: DB):
     r = privacy.opt_in(db, p.user_id, body.group_id, body.item_kind, body.item_id)

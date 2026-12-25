@@ -44,7 +44,7 @@ export function BrowseEntries() {
                   <div className="spread">
                     <span className="small muted">Confirmed by {e.confirmations} insiders{e.last_confirmed ? `, last in ${e.last_confirmed}` : ""}</span>
                     {e.reported ? <span className="tag">You reported this</span> : (
-                      <AskButton label="Report" prompt="What is wrong with it?" submitLabel="Report" required
+                      <AskButton label="Report" prompt="What is wrong with it?" submitLabel="Report" required maxLength={200}
                         onSubmit={async (reason) => {
                           await action.run(async () => {
                             await folklore.report(e.id, reason);

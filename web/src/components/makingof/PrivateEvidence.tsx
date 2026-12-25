@@ -6,11 +6,11 @@ import { useAction } from "@/components/story/useAction";
 import { ActionStatus } from "@/components/story/ActionStatus";
 
 /** The member's own private items, each offered to this group's stories only if ticked. */
-export function PrivateEvidence({ groupId, myId }: { groupId: string; myId: string }) {
+export function PrivateEvidence({ groupId }: { groupId: string }) {
   const state = useApi(async () => {
-    const [items, optins] = await Promise.all([makingof.privateItems(myId), makingof.optins()]);
+    const [items, optins] = await Promise.all([makingof.privateItems(), makingof.optins()]);
     return { items, on: optins.filter((o) => o.group_id === groupId).map((o) => `${o.item_kind}:${o.item_id}`) };
-  }, [groupId, myId]);
+  }, [groupId]);
   const action = useAction();
   const toggle = (item: PrivateItem, on: boolean) => action.run(async () => {
     const row = { group_id: groupId, item_kind: item.kind, item_id: item.id };

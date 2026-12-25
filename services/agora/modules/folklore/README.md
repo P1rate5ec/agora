@@ -10,7 +10,8 @@ listed in `docs/NEEDS_HUMAN.md`. When off, every route returns 404 `{"detail": "
 - **Insider** of a scope = the whole scope name appears inside ONE piece of *verified* evidence: a title, topic name
   or field of a work matched to the member's signed-in ORCID iD (`integrations.api.works_for`, not `unverified`), or
   a shown persona badge. The self-declared profile does not count.
-- **Submit** (`scope_kind` in field|method|instrument|process|venue|funder|organisation): only insiders; 5/day;
+- **Submit** (`scope_kind` in field|method|instrument|process|venue|funder|organisation): only insiders; 5/day (checked before the name check, whose
+  answer would otherwise tell anyone for free whether a name is a member's);
   `moderation.api.check_text`; the same statement twice is refused; statements about **named individuals are
   rejected** (honorifics, @handles, e-mails, "X's lab", capitalised pairs in any alphabet that are not organisation
   words or the verified scope name, and members' full names in any case). `checks.py`: a tripwire, not a guarantee.

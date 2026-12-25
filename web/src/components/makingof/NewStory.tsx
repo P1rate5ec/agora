@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { account, groups } from "@/lib/api";
+import { groups } from "@/lib/api";
 import { makingof } from "@/lib/api/makingof";
 import { useApi } from "@/lib/useApi";
 import { Select } from "@/components/kit/Select";
@@ -14,7 +14,6 @@ import { PrivateEvidence } from "./PrivateEvidence";
 export function NewStory() {
   const router = useRouter();
   const mine = useApi(() => groups.mine(), []);
-  const me = useApi(() => account.me(), []);
   const [groupId, setGroupId] = useState("");
   const [paper, setPaper] = useState("");
   const papers = useApi(() => (groupId ? makingof.papers(groupId) : Promise.resolve([])), [groupId]);
@@ -50,7 +49,7 @@ export function NewStory() {
           {action.busy ? "Drafting…" : "Draft the story"}
         </button>
       </div>
-      {groupId && me.data && <PrivateEvidence key={groupId} groupId={groupId} myId={me.data.user_id} />}
+      {groupId && <PrivateEvidence key={groupId} groupId={groupId} />}
     </section>
   );
 }

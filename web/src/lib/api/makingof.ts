@@ -1,4 +1,4 @@
-// Matches services/agora/modules/makingof/router.py (The Making Of). The evidence pickers read the publishing, feed
+// Matches services/agora/modules/makingof/router.py (The Making Of). The evidence pickers read the publishing
 // and vault modules; each may be switched off, and then offers nothing.
 import { http } from "./http";
 
@@ -47,11 +47,9 @@ export const makingof = {
     http.get<PaperRef[]>("/publishing/manuscripts", { group_id: groupId })
       .then((rows) => rows.map((r) => ({ id: r.id, title: r.title }))).catch(() => []),
   /** The member's own dead ends and vault entries, the only things they can offer to a story. */
-  async privateItems(myId: string): Promise<PrivateItem[]> {
-    const ends = await http.get<{ items: { id: string; title: string; author_id: string }[] }>("/feed/dead-ends", { limit: 50 })
-      .then((r) => r.items.filter((d) => d.author_id === myId)
-        .map((d) => ({ kind: "deadend" as const, id: d.id, label: `Dead end: ${d.title}` })))
-      .catch(() => []);
+  async privateItems(): Promise<PrivateItem[]> {
+    const ends = (await http.get<{ id: string; title: string }[]>("/makingof/dead-ends"))
+      .map((d) => ({ kind: "deadend" as const, id: d.id, label: `Dead end: ${d.title}` }));
     const vault = await http.get<{ id: string; created_at: string }[]>("/vault/entries")
       .then((rows) => rows.map((v) => ({ kind: "vault" as const, id: v.id, label: `Vault entry from ${v.created_at.slice(0, 10)} (only its date is used)` })))
       .catch(() => []);

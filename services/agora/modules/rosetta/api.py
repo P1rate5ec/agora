@@ -30,6 +30,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
     fb = db.execute(select(RosettaFeedback).where(RosettaFeedback.user_id == user_id)).scalars().all()
     return {"search_consent": service.search_consented(db, user_id),
             "report": service.report_dict(db, row) if row and row.state != "new" else None,
+            "sent_queries": (row.sent_queries or []) if row else [],
             "feedback": [{"item_key": f.item_key, "verdict": f.verdict} for f in fb]}
 
 

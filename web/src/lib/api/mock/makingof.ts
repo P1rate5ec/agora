@@ -8,8 +8,8 @@ type S = {
 };
 
 const TIMELINE: TimelineItem[] = [
-  { ref: "T1", id: "led:1", at: "2026-03-02T10:00:00Z", kind: "contribution", label: "idea: first idea about noisy patterns", who: "Ada Okafor", private: false },
-  { ref: "T2", id: "led:2", at: "2026-04-11T10:00:00Z", kind: "contribution", label: "code: wrote the simulation", who: "Lin Haoran", private: false },
+  { ref: "T1", id: "led:1", at: "2026-03-02T10:00:00Z", kind: "contribution", label: "Idea: first idea about noisy patterns", who: "Ada Okafor", private: false },
+  { ref: "T2", id: "led:2", at: "2026-04-11T10:00:00Z", kind: "contribution", label: "Code: wrote the simulation", who: "Lin Haoran", private: false },
 ];
 let stories: S[] = [];
 let optins: OptInRow[] = [];
@@ -47,6 +47,7 @@ export function makingofMock(method: string, path: string, body: unknown, me: st
   if (method === "GET" && path === "/publishing/manuscripts") return ok([{ id: "ms_1", title: "Noise-induced patterns" }]);
   if (!path.startsWith("/makingof")) return { hit: false };
   const b = (body ?? {}) as Record<string, unknown>;
+  if (path === "/makingof/dead-ends") return ok([{ id: "de_1", title: "Coarse grids hide the pattern" }]);
   if (path === "/makingof/optins") {
     if (method === "PUT") optins = [...optins, b as unknown as OptInRow];
     return ok(optins);
@@ -76,6 +77,7 @@ export function makingofMock(method: string, path: string, body: unknown, me: st
   if (method === "DELETE") { stories = stories.filter((x) => x !== s); return ok({ deleted: true }); }
   if ((verb === "approve" || verb === "publish") && b.version !== stamp(s)) return err(409, "the story changed since you read it; look at it again");
   if (verb === "claims") {
+    if (b.version && b.version !== stamp(s)) return err(409, "someone else changed the story meanwhile");
     s.claims = b.claims as Claim[];
     s.title = String(b.title ?? s.title);
     s.version += 1;
