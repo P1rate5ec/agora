@@ -1,28 +1,25 @@
-"""The author's side: escalation queue, answering, digests, stats, abuse controls."""
+"""The author's side: the waiting questions, answering, approving AI drafts, digests and stats."""
 from __future__ import annotations
 
-import hashlib
 import re
 from collections import Counter
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import embeddings, notify
-from agora.core.errors import BadRequest, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 
+from . import notes
 from . import service as svc
-from .models import Desk, DeskQuestion, DeskStaff
+from .models import Desk, DeskNote, DeskQuestion
 
 QUEUE_STATES = ("escalated", "resolved", "answered", "dismissed", "hidden")
-
-
-def _staff_ids(db: Session, desk: Desk) -> list[str]:
-    ids = [desk.owner_id] + [s.user_id for s in db.execute(select(DeskStaff).where(DeskStaff.desk_id == desk.id)).scalars()]
-    return list(dict.fromkeys(ids))
+INSTANT_PER_HOUR = 6  # instant alerts per desk; the rest of a rush arrives as one digest (send_due_digests)
+SETTLING = timedelta(minutes=10)  # a question this old and still unannounced was not left to its own request
 
 
 def _snip(text: str, n: int = 140) -> str:
@@ -30,92 +27,148 @@ def _snip(text: str, n: int = 140) -> str:
 
 
 def escalate(db: Session, desk: Desk, q: DeskQuestion, reason: str) -> None:
+    """Leave the question with the author. The alert names the paper, never the question's words."""
     q.status, q.escalation_reason = "escalated", reason
-    if not desk.away and desk.digest == "instant":
-        for uid in _staff_ids(db, desk):
-            notify.notify(db, uid, "frontdesk.question", "A reader asked your paper's desk something it could not answer",
-                          _snip(q.text), {"desk_id": desk.id, "question_id": q.id})
-        q.notified_at = utcnow()
+    if desk.away or desk.digest != "instant" or not svc.allow(db, f"desk:{desk.id}", "frontdesk.alert", INSTANT_PER_HOUR, 3600):
+        return
+    _alert(db, desk, "A reader asked a question about your paper", {"question_id": q.id})
+    q.notified_at = utcnow()
+
+
+def _alert(db: Session, desk: Desk, title: str, data: dict[str, Any]) -> None:
+    for uid in svc.staff_ids(db, desk):
+        notify.notify(db, uid, "frontdesk.question", title, desk.title[:200], {"desk_id": desk.id, **data})
 
 
 def flush_digest(db: Session, desk: Desk) -> int:
-    """One notification covering every escalated question not yet announced. Skipped while away."""
-    if desk.away:
+    """One notification covering every waiting question not yet announced. Skipped while away."""
+    if desk.away or desk.status != "active":
         return 0
-    rows = list(db.execute(select(DeskQuestion).where(
+    rows = list(db.scalars(select(DeskQuestion).where(
         DeskQuestion.desk_id == desk.id, DeskQuestion.status == "escalated", DeskQuestion.notified_at.is_(None))
-        .order_by(DeskQuestion.created_at)).scalars())
+        .with_for_update(skip_locked=True)))
     if not rows:
         return 0
-    for uid in _staff_ids(db, desk):
-        notify.notify(db, uid, "frontdesk.question", f"{len(rows)} reader question(s) waiting at your desk",
-                      _snip(rows[0].text), {"desk_id": desk.id, "question_ids": [r.id for r in rows], "digest": True})
-    now = utcnow()
+    n = len(rows)
+    _alert(db, desk, f"{n} reader question{'' if n == 1 else 's'} waiting at your desk", {"digest": True})
+    desk.last_digest_at = now = utcnow()
     for r in rows:
         r.notified_at = now
-    desk.last_digest_at = now
     db.flush()
-    return len(rows)
+    return n
 
 
-def send_due_digests(db: Session) -> int:
-    """Scheduler hook: daily-digest desks at most once per 24 hours."""
-    cutoff = utcnow() - timedelta(hours=24)
+def _aware(t: datetime | None) -> datetime | None:
+    return t.replace(tzinfo=UTC) if t is not None and t.tzinfo is None else t
+
+
+def send_due_digests(db: Session, now: datetime | None = None) -> int:
+    """Hourly job. Daily desks: at most one digest a day. Instant desks: whatever no alert has announced yet (a rush
+    over the hourly alert limit, or a request that died before it could tell the author)."""
+    from agora.jobs import each_item
+
+    now = _aware(now) or utcnow()
+    oldest = select(DeskQuestion.desk_id, func.min(DeskQuestion.created_at).label("at")).where(
+        DeskQuestion.status == "escalated", DeskQuestion.notified_at.is_(None)).group_by(DeskQuestion.desk_id).subquery()
+    due = db.execute(select(Desk, oldest.c.at).join(oldest, oldest.c.desk_id == Desk.id)
+                     .where(Desk.status == "active", Desk.away.is_(False))).all()
     total = 0
-    for d in db.execute(select(Desk).where(Desk.digest == "daily", Desk.status == "active", Desk.away.is_(False))).scalars():
-        if d.last_digest_at is None or d.last_digest_at <= cutoff:
-            total += flush_digest(db, d)
+    for desk, first in due:
+        last = _aware(desk.last_digest_at)
+        if desk.digest == "daily" and last is not None and last > now - timedelta(hours=23, minutes=30):
+            continue
+        if desk.digest == "instant" and _aware(first) > now - SETTLING:  # type: ignore[operator]
+            continue
+        with each_item(db, "front desk digest"):
+            total += flush_digest(db, desk)
     return total
 
 
+# ------------------------------------------------------------------ the queue
 def staff_question_view(q: DeskQuestion) -> dict[str, Any]:
+    """What the desk's staff see. Never who asked: only whether the reader has an account."""
+    waiting = q.status == "escalated"
     return {"id": q.id, "text": q.text, "status": q.status, "answer": q.answer, "answered_by": q.answered_by,
-            "draft_answer": q.draft_answer, "escalation_reason": q.escalation_reason, "confidence": q.confidence,
+            "draft_answer": q.draft_answer if waiting else "", "escalation_reason": q.escalation_reason,
+            "sources": [{"ref": c.get("ref"), "title": c.get("title"), "quotable": bool(c.get("quotable"))} for c in q.citations or []],
             "ask_count": q.ask_count, "published": q.published, "asker_is_member": q.asker_id is not None,
-            "created_at": q.created_at.isoformat() if q.created_at else None}
+            "asker_ignored": q.asker_blocked,
+            "created_at": q.created_at.isoformat() if q.created_at else None,
+            "answered_at": q.answered_at.isoformat() if q.answered_at else None}
 
 
-def list_questions(db: Session, desk: Desk, status: str | None) -> list[dict[str, Any]]:
+def list_questions(db: Session, desk: Desk, status: str | None, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+    """Waiting questions oldest first (longest wait on top), everything else newest first."""
     stmt = select(DeskQuestion).where(DeskQuestion.desk_id == desk.id)
     if status:
         if status not in QUEUE_STATES:
             raise BadRequest(f"status must be one of {', '.join(QUEUE_STATES)}")
         stmt = stmt.where(DeskQuestion.status == status)
-    return [staff_question_view(q) for q in db.execute(stmt.order_by(DeskQuestion.created_at.desc()).limit(200)).scalars()]
+    when = DeskQuestion.created_at.asc() if status == "escalated" else DeskQuestion.created_at.desc()
+    return [staff_question_view(q) for q in db.scalars(stmt.order_by(when, DeskQuestion.id).limit(limit).offset(offset))]
 
 
-def get_question(db: Session, desk: Desk, qid: str) -> DeskQuestion:
-    q = db.get(DeskQuestion, qid)
-    if q is None or q.desk_id != desk.id:
+def get_question(db: Session, desk: Desk, qid: str, lock: bool = False) -> DeskQuestion:
+    stmt = select(DeskQuestion).where(DeskQuestion.id == qid, DeskQuestion.desk_id == desk.id)
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    q = db.execute(stmt).scalar_one_or_none()
+    if q is None:
         raise NotFound("question not found")
     return q
 
 
-def author_answer(db: Session, desk: Desk, q: DeskQuestion, user_id: str, text: str, save_as_note: bool = False,
-                  note_title: str = "", quotable: bool = False, publish: bool = False) -> dict[str, Any]:
-    if q.status not in ("escalated", "dismissed"):
-        raise BadRequest("this question is not waiting for an author answer")
+def _tell_asker(db: Session, desk: Desk, q: DeskQuestion, title: str) -> None:
+    from agora.modules.moderation import api as mod
+    if q.asker_id and mod.may_reach(db, desk.owner_id, q.asker_id):
+        notify.notify(db, q.asker_id, "frontdesk.answer", title, desk.title[:200],
+                      {"desk_id": desk.id, "question_id": q.id, "slug": desk.slug})
+
+
+def author_answer(db: Session, desk: Desk, qid: str, user_id: str, text: str, save_as_note: bool = False,
+                  note_title: str = "", quotable: bool = False, publish: bool = False, replace: bool = False) -> dict[str, Any]:
+    """Answer a waiting (or dismissed) question; with `replace`, correct an answer already given, the AI's too."""
+    q = get_question(db, desk, qid, lock=True)
+    done = q.status in ("answered", "resolved")
+    if q.status == "hidden" or (done and not replace):
+        raise Conflict("this question was already answered" if done else "a moderator hid this question")
     text = text.strip()
     if not text:
         raise BadRequest("answer is empty")
     svc.check(text, "answer")
-    q.answer, q.answered_by, q.status = text[:4000], "author", "resolved"
-    q.answered_at, q.answered_by_user, q.published = utcnow(), user_id, publish
-    if q.asker_id:
-        notify.notify(db, q.asker_id, "frontdesk.answer", "The author answered your question", _snip(text),
-                      {"desk_id": desk.id, "question_id": q.id, "slug": desk.slug})
-    note_id = None
-    if save_as_note:
-        note_id = save_note(db, desk, q, user_id, note_title, quotable).id
+    q.answer, q.answered_by, q.status, q.draft_answer, q.citations = text[:4000], "author", "resolved", "", []
+    q.answered_at, q.answered_by_user = utcnow(), user_id
+    q.published = publish or (done and q.published)
+    _tell_asker(db, desk, q, "The author corrected an answer to your question" if done else "The author answered your question")
+    note_id = save_note(db, desk, q, user_id, note_title, quotable).id if save_as_note else None
     db.flush()
     return {**staff_question_view(q), "note_id": note_id}
 
 
-def save_note(db: Session, desk: Desk, q: DeskQuestion, user_id: str, title: str = "", quotable: bool = False):
+def approve(db: Session, desk: Desk, qid: str, user_id: str, publish: bool = False) -> dict[str, Any]:
+    """Send the AI's draft as it stands. Approving one written from quotable sources alone counts towards the desk's
+    `approve_first`; after that many the AI answers readers directly."""
+    q = get_question(db, desk, qid, lock=True)
+    if q.status != "escalated" or not q.draft_answer:
+        raise Conflict("there is no draft waiting for approval")
+    svc.check(q.draft_answer, "answer")
+    q.answer, q.answered_by, q.status, q.draft_answer = q.draft_answer, "approved", "resolved", ""
+    q.answered_at, q.answered_by_user, q.published = utcnow(), user_id, publish
+    if q.escalation_reason == "needs_approval" and all(c.get("quotable") for c in q.citations or []):
+        db.execute(select(Desk.id).where(Desk.id == desk.id).with_for_update())
+        db.refresh(desk)
+        desk.approved_count += 1
+    _tell_asker(db, desk, q, "Your question has an answer")
+    db.flush()
+    return staff_question_view(q)
+
+
+def save_note(db: Session, desk: Desk, q: DeskQuestion, user_id: str, title: str = "", quotable: bool = False) -> DeskNote:
     if q.status != "resolved":
         raise BadRequest("answer the question first")
-    body = f"Q: {q.text}\nA: {q.answer}"
-    return svc.add_note(db, desk, user_id, title or _snip(q.text, 80), body, "faq", quotable, q.id)
+    if old := db.scalar(select(DeskNote).where(DeskNote.desk_id == desk.id, DeskNote.source_question_id == q.id).limit(1)):
+        return notes.edit_note(db, desk, old.id, title or old.title, f"Q: {q.text}\nA: {q.answer}", None, quotable)
+    return notes.add_note(db, desk, user_id, title or _snip(q.text, 80), f"Q: {q.text}\nA: {q.answer}", "faq", quotable, q.id)
 
 
 def set_published(db: Session, q: DeskQuestion, published: bool) -> None:
@@ -128,96 +181,36 @@ def set_published(db: Session, q: DeskQuestion, published: bool) -> None:
 def dismiss(db: Session, q: DeskQuestion) -> None:
     if q.status != "escalated":
         raise BadRequest("only waiting questions can be dismissed")
-    q.status = "dismissed"
+    q.status, q.draft_answer = "dismissed", ""
     db.flush()
 
 
-def asker_lookup(db: Session, desk: Desk, qid: str, user_id: str | None, token: str) -> DeskQuestion:
-    q = get_question(db, desk, qid)
-    ok = bool(user_id and q.asker_id == user_id) or bool(
-        token and q.token_hash and q.token_hash == hashlib.sha256(token.encode()).hexdigest())
-    if not ok or q.status == "hidden":
-        raise NotFound("question not found")
-    return q
+def ignore_asker(db: Session, desk: Desk, q: DeskQuestion, ignore: bool) -> None:
+    """Take no more questions from whoever asked this one, without learning who it is. Waiting ones are dismissed."""
+    if q.asker_id is None:
+        raise BadRequest("this reader has no account; you can stop taking questions from visitors in the desk's settings")
+    for r in db.scalars(select(DeskQuestion).where(DeskQuestion.desk_id == desk.id, DeskQuestion.asker_id == q.asker_id)):
+        r.asker_blocked = ignore
+        if ignore and r.status == "escalated":
+            r.status, r.draft_answer = "dismissed", ""
+    db.flush()
 
 
 _STOP = {"what", "which", "does", "did", "how", "can", "could", "would", "you", "your", "the", "paper", "used", "about", "there"}
 
 
 def stats(db: Session, desk: Desk) -> dict[str, Any]:
-    rows = list(db.execute(select(DeskQuestion).where(DeskQuestion.desk_id == desk.id)).scalars())
-    waiting = [r for r in rows if r.status in ("escalated", "dismissed") or r.answered_by == "author"]
-    words = Counter(w for r in waiting for w in set(embeddings.tokenize(r.text)) if w not in _STOP and not re.fullmatch(r"\d+", w))
+    """Counts for the desk's staff."""
+    def n(*where: Any) -> int:
+        return db.scalar(select(func.count()).select_from(DeskQuestion).where(DeskQuestion.desk_id == desk.id, *where)) or 0
+
+    waiting = db.scalars(select(DeskQuestion.text).where(
+        DeskQuestion.desk_id == desk.id, (DeskQuestion.status.in_(("escalated", "dismissed"))) | (DeskQuestion.answered_by == "author"))
+        .order_by(DeskQuestion.created_at.desc()).limit(500))
+    words = Counter(w for t in waiting for w in set(embeddings.tokenize(t)) if w not in _STOP and not re.fullmatch(r"\d+", w))
     return {
-        "asked": len(rows),
-        "answered_by_desk": sum(1 for r in rows if r.answered_by == "desk"),
-        "escalated": sum(1 for r in rows if r.escalation_reason),
-        "waiting_for_author": sum(1 for r in rows if r.status == "escalated"),
-        "answered_by_author": sum(1 for r in rows if r.answered_by == "author"),
-        "top_unanswered_themes": [{"term": w, "count": c} for w, c in words.most_common(8) if c >= 1],
+        "asked": n(), "answered_by_desk": n(DeskQuestion.answered_by == "desk"), "approved": n(DeskQuestion.answered_by == "approved"),
+        "escalated": n(DeskQuestion.escalation_reason != ""), "waiting_for_author": n(DeskQuestion.status == "escalated"),
+        "answered_by_author": n(DeskQuestion.answered_by == "author"), "published": n(DeskQuestion.published.is_(True)),
+        "top_unanswered_themes": [{"term": w, "count": c} for w, c in words.most_common(8)],
     }
-
-
-# ------------------------------------------------------------------ abuse controls
-REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
-
-
-def report(db: Session, reporter_id: str, desk: Desk, reason: str, details: str, question_id: str | None) -> str:
-    target = f"frontdesk:desk:{desk.id}"
-    if question_id:
-        q = get_question(db, desk, question_id)
-        q.report_count += 1
-        target = f"frontdesk:question:{q.id}"
-    else:
-        desk.report_count += 1
-    from agora.modules.moderation import api as mod
-
-    code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
-    text = details if code == reason.strip().lower() else f"{reason[:100]}: {details}"
-    rid = mod.report(db, reporter_id, "other", target, code, text[:2000])
-    db.flush()
-    return rid
-
-
-def moderate_desk(db: Session, desk: Desk, action: str, reason: str = "") -> Desk:
-    if action == "takedown":
-        desk.status, desk.takedown_reason = "taken_down", reason[:500]
-    elif action == "restore":
-        desk.status = "active" if desk.verified else "pending_verification"
-    elif action == "verify":
-        desk.verified, desk.verification_method, desk.status = True, "moderator", "active"
-    else:
-        raise Forbidden("unknown action")
-    db.flush()
-    return desk
-
-
-def staff_desks(db: Session, show: str, limit: int = 100) -> list[dict[str, Any]]:
-    q = select(Desk).order_by(Desk.report_count.desc(), Desk.created_at).limit(limit)
-    if show == "unverified":
-        q = q.where(Desk.verified.is_(False), Desk.status != "taken_down")
-    elif show == "reported":
-        q = q.where(Desk.report_count > 0, Desk.status != "taken_down")
-    else:
-        q = q.where(Desk.status == "taken_down")
-    return [{"id": d.id, "slug": d.slug, "title": d.title, "authors": d.authors, "doi": d.doi, "arxiv_id": d.arxiv_id,
-             "owner_id": d.owner_id, "status": d.status, "verified": d.verified, "report_count": d.report_count,
-             "takedown_reason": d.takedown_reason} for d in db.scalars(q)]
-
-
-def staff_questions(db: Session, limit: int = 100) -> list[dict[str, Any]]:
-    rows = db.execute(select(DeskQuestion, Desk).join(Desk, Desk.id == DeskQuestion.desk_id)
-                      .where(DeskQuestion.report_count > 0, DeskQuestion.published.is_(True))
-                      .order_by(DeskQuestion.report_count.desc(), DeskQuestion.created_at).limit(limit)).all()
-    return [{"id": q.id, "desk_id": d.id, "desk_title": d.title, "text": q.text, "answer": q.answer,
-             "report_count": q.report_count} for q, d in rows]
-
-
-def hide_question(db: Session, q: DeskQuestion) -> None:
-    q.status, q.published = "hidden", False
-    db.flush()
-
-
-def count_waiting(db: Session, desk: Desk) -> int:
-    return db.execute(select(func.count()).select_from(DeskQuestion).where(
-        DeskQuestion.desk_id == desk.id, DeskQuestion.status == "escalated")).scalar_one()

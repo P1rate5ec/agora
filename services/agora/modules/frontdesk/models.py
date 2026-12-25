@@ -21,13 +21,18 @@ class Desk(Base, IdMixin, TimestampMixin):
     arxiv_id: Mapped[str | None] = mapped_column(String(64))
     url: Mapped[str | None] = mapped_column(String(600))
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
-    # active | pending_verification | taken_down
+    # active | pending_verification | taken_down | superseded (an unproven claim replaced by a proven author's desk)
     status: Mapped[str] = mapped_column(String(24), default="active", index=True)
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     verification_method: Mapped[str] = mapped_column(String(16), default="")  # works | orcid | moderator | ""
     away: Mapped[bool] = mapped_column(Boolean, default=False)
     away_message: Mapped[str] = mapped_column(String(500), default="")
     digest: Mapped[str] = mapped_column(String(16), default="instant")  # instant | daily
+    # AI answers are the author's choice (off by default); the first `approve_first` wait for the author's approval.
+    ai_answers: Mapped[bool] = mapped_column(Boolean, default=False)
+    approve_first: Mapped[int] = mapped_column(Integer, default=5)
+    approved_count: Mapped[int] = mapped_column(Integer, default=0)
+    allow_anonymous: Mapped[bool] = mapped_column(Boolean, default=True)  # visitors without an account may ask
     abstract_embedding: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
     report_count: Mapped[int] = mapped_column(Integer, default=0)
     takedown_reason: Mapped[str] = mapped_column(String(500), default="")
@@ -39,6 +44,7 @@ class DeskStaff(Base, IdMixin):
     __table_args__ = (UniqueConstraint("desk_id", "user_id"),)
     desk_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # None: invited only
 
 
 class DeskNote(Base, IdMixin, TimestampMixin):
@@ -47,7 +53,7 @@ class DeskNote(Base, IdMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(24), default="other")
-    quotable: Mapped[bool] = mapped_column(Boolean, default=False)  # False = private: informs answers, never quoted
+    quotable: Mapped[bool] = mapped_column(Boolean, default=False)  # False = private: only the desk's staff see it
     embedding: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
     created_by: Mapped[str] = mapped_column(String(64), index=True)
     source_question_id: Mapped[str | None] = mapped_column(String(64))
@@ -57,13 +63,14 @@ class DeskQuestion(Base, IdMixin, TimestampMixin):
     __tablename__ = "frontdesk_questions"
     desk_id: Mapped[str] = mapped_column(String(64), index=True)
     asker_id: Mapped[str | None] = mapped_column(String(64), index=True)
-    ip_hash: Mapped[str] = mapped_column(String(64), default="")
+    asker_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # the desk takes no more questions from this member
+    ip_hash: Mapped[str] = mapped_column(String(64), default="")  # retired: never written (see asking.ip_key)
     token_hash: Mapped[str] = mapped_column(String(64), default="")  # anonymous askers poll with a token
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
     # answered (by the desk) | escalated (waiting for the author) | resolved (author answered) | dismissed | hidden
     status: Mapped[str] = mapped_column(String(16), default="escalated", index=True)
-    answered_by: Mapped[str] = mapped_column(String(8), default="")  # desk | author
+    answered_by: Mapped[str] = mapped_column(String(8), default="")  # desk (AI) | approved (AI, checked by the author) | author
     answer: Mapped[str] = mapped_column(Text, default="")
     draft_answer: Mapped[str] = mapped_column(Text, default="")  # the desk's unsure draft, shown to the author only
     confidence: Mapped[str] = mapped_column(String(8), default="none")
