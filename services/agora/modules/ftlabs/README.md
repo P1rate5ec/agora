@@ -29,7 +29,7 @@ practice everywhere; a real backend (`training_torch.py`) trains on a computer o
   `unavailable` (ipregistry off) or `failed`; `POST .../handover/register` tries again. The data files are deleted at
   hand-over; the model stays until a group admin removes it (`remove-files`).
 
-Both sides are notified at each step (`ftlabs.*` kinds, `data.url` opens the page), and `history` records what happened,
+Both sides are notified at each step (`ftlabs.*` kinds, `data.link` opens the page), and `history` records what happened,
 when and by whom. Lab staff who open or change a group's engagement are written to the staff audit log.
 
 ## Acceptance

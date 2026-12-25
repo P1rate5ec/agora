@@ -322,12 +322,11 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs",
-    description: "Labs that fine-tune models for groups, with milestones and an acceptance exam.",
-    notices: [SANDBOX],
+    slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs", custom: true,
+    description: "Experts adapt a language model to your group's own work, with your data and your permission.",
     sections: [
       { title: "Labs", list: "/ftlabs/labs", titleKeys: ["name"], metaKeys: ["field", "capacity"] },
-      { title: "My engagements", list: "/ftlabs/engagements", titleKeys: ["goal", "id"], metaKeys: ["status"] },
+      { title: "Our projects", list: "/ftlabs/engagements", titleKeys: ["goal"], metaKeys: ["lab_name", "status"] },
     ],
   },
   {

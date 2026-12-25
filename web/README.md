@@ -159,7 +159,7 @@ route group (`AppShell`: auth guard, nav).
 | House Exam | AI | `/house-exam` | `houseexam` | wired (generic screen) |
 | Score | AI | `/score` | `score` | wired (generic screen) |
 | Field Verdict | AI | `/field-verdict` | `fieldverdict` | wired (generic screen) |
-| Fine-tuning labs | AI | `/fine-tuning-labs` | `ftlabs` | wired (generic screen) |
+| Fine-tuning labs | AI | `/fine-tuning-labs`, `/fine-tuning-labs/[id]` | `ftlabs` | wired (own screens: `src/components/ftlabs`) |
 | Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
 | Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
 | Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | wired (generic screen) |

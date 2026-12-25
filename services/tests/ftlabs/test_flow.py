@@ -60,7 +60,7 @@ def test_every_step_tells_the_other_side(w, monkeypatch):
     assert {"ftlabs.plan", "ftlabs.training"} <= group
     assert w.admin.id not in {u for u, *_ in told}  # only the people concerned
     assert not any("ftlabs" in t or "_" in t for _, _, t, _ in told)  # plain titles
-    assert all(d["url"] == f"/fine-tuning-labs/{w.eid}" for *_, d in told)
+    assert all(d["link"] == f"/fine-tuning-labs/{w.eid}" for *_, d in told)
 
 
 def test_members_never_see_paths_or_raw_errors(w):

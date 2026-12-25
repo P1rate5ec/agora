@@ -1,5 +1,5 @@
 "use client";
-// Staff queues that keep a feature running: payment messages, journals, labs, model comparisons, AI limits, servers for
+// Staff queues that keep a feature running: payment messages, journals, model comparisons, AI limits, servers for
 // workspaces, and jobs that can be started by hand. Mostly for admins; the server refuses everyone else.
 import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
@@ -57,27 +57,6 @@ export function JournalQueue() {
               </>}>
               {j.status !== "active" && j.activation_problems.length > 0 && <ul className="small" aria-label="Before it can open">{j.activation_problems.map((p) => <li key={p}>{p}</li>)}</ul>}
             </StaffRow>
-          ))}
-        </StaffRows>
-      )}
-    </StaffPanel>
-  );
-}
-
-export function LabQueue() {
-  const q = useStaffList(staffQueues.labs);
-  return (
-    <StaffPanel title="Fine-tuning labs" role="admin" state={q} isEmpty={(d) => d.length === 0} empty="No lab yet."
-      actions={<StaffAction label="New lab" title="Open a lab?" confirm="Open lab" effect={<p>Groups can ask this lab for help as soon as it exists. Add its experts next.</p>}
-        fields={[{ name: "name", label: "Name", required: true, maxLength: 160 }, { name: "field", label: "Field", required: true, maxLength: 80 }, { name: "capacity", label: "Projects at once", type: "number", min: 1, max: 50, initial: "3", required: true }]}
-        run={async (v) => { await staffQueues.createLab({ name: v.name!, field: v.field!, capacity: Math.round(Number(v.capacity)) }); return "The lab is open."; }} onDone={q.reload} />}>
-      {(d) => (
-        <StaffRows label="Fine-tuning labs">
-          {d.map((l) => (
-            <StaffRow key={l.id} label={l.name} title={<strong>{l.name}</strong>} meta={<>{l.field} · {l.staff.length} {l.staff.length === 1 ? "expert" : "experts"} · up to {l.capacity} projects</>}
-              actions={<StaffAction label="Add expert" name={`Add expert to ${l.name}`} title={`Add an expert to ${l.name}?`} confirm="Add" effect={<p>With the lab role on their account they can see and run the projects groups bring to this lab.</p>}
-                fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "title", label: "Title", initial: "expert", required: true, maxLength: 80 }]}
-                run={async (v) => { await staffQueues.addLabStaff(l.id, v.user!, v.title!); return "Added."; }} onDone={q.reload} />} />
           ))}
         </StaffRows>
       )}

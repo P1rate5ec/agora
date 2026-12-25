@@ -26,7 +26,6 @@ const seed = () => {
     skills: [{ version_id: "sk_1", name: "Plot checker", version: "1.2.0", description: "Checks axis labels.", installs: 14, status: "active" }] as Obj[],
     hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) }] as Obj[],
     tasks: [{ id: "ot_1", workspace_id: "ws_1", action: "create", details: { region: "yto", plan: "small" } }] as Obj[],
-    labs: [{ id: "lab_1", name: "Biology lab", field: "Cell biology", capacity: 3, staff: [] }] as Obj[],
     journals: [{ id: "jo_1", name: "Agora Letters", field: "Ecology", issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [] }] as Obj[],
     models: [{ id: "vm_1", label: "Model A", vendor: "Example Lab", zero_retention: true, active: true }] as Obj[],
     budget: { daily_tokens: 200000, monthly_tokens: 3000000, daily_usd: 2, monthly_usd: 30 } as Obj,
@@ -49,7 +48,6 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
   "/signedskills/skills": { key: "skills" },
   "/payments/admin/webhooks": { key: "hooks", keep: (x, q) => x.status === q.status },
   "/workspaces/admin/operator-tasks": { key: "tasks", wrap: (tasks) => ({ tasks }) },
-  "/ftlabs/labs": { key: "labs" },
   "/publishing/admin/journals": { key: "journals" },
   "/fieldverdict/admin/models": { key: "models", wrap: (models) => ({ models, fields: [{ field: "Ecology", active_questions: 4 }] }) },
 };
@@ -107,13 +105,12 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
   }
   if (/^\/business\/admin\/orgs\/[^/]+\/plan$/.test(path)) { st.plans = []; return ok({ plan: b.plan }); }
   if (path === "/publishing/journals") { const j = { id: `jo_${st.journals.length + 1}`, issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [], ...b }; st.journals = [...st.journals, j]; return ok(j); }
-  if (path === "/ftlabs/labs") { const l = { id: `lab_${st.labs.length + 1}`, staff: [], ...b }; st.labs = [...st.labs, l]; return ok(l); }
-  m = /^\/(publishing\/journals|ftlabs\/labs)\/([^/]+)\/(board|staff)$/.exec(path);
+  m = /^\/publishing\/journals\/([^/]+)\/board$/.exec(path);
   if (m) {
-    const row = (m[3] === "board" ? st.journals : st.labs).find((r) => r.id === m![2]);
+    const row = st.journals.find((r) => r.id === m![1]);
     if (!row) return err(404, "not found");
-    row[m[3]!] = [...(row[m[3]!] as Obj[]), b];
-    if (m[3] === "board" && b.role === "editor_in_chief") row.activation_problems = [];
+    row.board = [...(row.board as Obj[]), b];
+    if (b.role === "editor_in_chief") row.activation_problems = [];
     return ok(row);
   }
   if (path === "/fieldverdict/admin/models") { const v = { id: `vm_${st.models.length + 1}`, active: true, ...b }; st.models = [...st.models, v]; return ok(v); }
@@ -129,7 +126,7 @@ export function staffqueuesMock(method: string, path: string, body: unknown, _me
   // in mock mode without the switch, so only its staff paths follow it.
   const staffPath = path in LISTS || /\/(admin|staff|review-queue|review|moderation)\//.test(path);
   if (staffPath && !["agents", "account", "moderation"].includes(mod) && !(mod in mockFeatures().modules)) {
-    const memberList = path === "/ftlabs/labs" || path === "/signedskills/skills"; // the member tools use these as well
+    const memberList = path === "/signedskills/skills"; // the member tools use it as well
     return !memberList && (LISTS[path] || path.startsWith("/escrow/staff/")) ? err(404, "Not found") : { hit: false };
   }
   return route(method, path, (body ?? {}) as Obj, query);

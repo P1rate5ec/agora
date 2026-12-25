@@ -123,7 +123,7 @@ def record(db: Session, e: Engagement, kind: str, actor_id: str | None = None, n
 
 def _tell(db: Session, e: Engagement, user_ids: set[str], step: str, title: str, body: str, skip: str | None) -> None:
     for uid in sorted(user_ids - {skip or ""}):
-        notify(db, uid, f"ftlabs.{step}", title, body, {"engagement_id": e.id, "url": f"/fine-tuning-labs/{e.id}"})
+        notify(db, uid, f"ftlabs.{step}", title, body, {"engagement_id": e.id, "link": f"/fine-tuning-labs/{e.id}"})
 
 
 def group_admins(db: Session, group_id: str) -> set[str]:
