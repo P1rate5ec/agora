@@ -7,18 +7,21 @@ import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState } from "@/components/ui";
 import { BottomSheet, Select, toast } from "@/components/kit";
 import { RunAnswers } from "./RunAnswers";
-import { RangeMark, RunStatusTag, isLive, plural, scoreText, useAct, type ExamTab } from "./parts";
+import { RangeMark, RunStatusTag, isLive, plural, scoreText, sentence, useAct, type ExamTab } from "./parts";
 
 function StartRun({ exam, onStarted, onClose }: { exam: ExamDetail; onStarted: () => void; onClose: () => void }) {
   const usable = exam.models.filter((m) => m.approved && m.available && m.kind !== "group_server");
   const [model, setModel] = useState(usable[0]?.id ?? "");
   const [agree, setAgree] = useState(false);
   const { busy, act, error } = useAct();
+  const [ai, setAi] = useState(false);
   const chosen = usable.find((m) => m.id === model);
+  // Marking shows the built-in AI the questions as well, so it needs the same approval as a model that takes the exam.
+  const marker = chosen?.kind === "builtin" ? chosen : usable.find((m) => m.kind === "builtin");
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const fd = new FormData(ev.currentTarget);
-    if (await act(() => houseExam.run(exam.id, model, String(fd.get("label") ?? "").trim(), fd.get("ai") === "on"))) onStarted();
+    if (await act(() => houseExam.run(exam.id, model, String(fd.get("label") ?? "").trim(), ai && marker ? marker.id : ""))) onStarted();
   }
   return (
     <form className="stack" onSubmit={submit} aria-label="Run the exam">
@@ -27,8 +30,9 @@ function StartRun({ exam, onStarted, onClose }: { exam: ExamDetail; onStarted: (
         <Select id="rn-m" value={model} onChange={(v) => { setModel(v); setAgree(false); }} options={usable.map((m) => ({ value: m.id, label: m.name }))} /></div>
       <div className="field"><label htmlFor="rn-l">Name for this run (optional)</label><input id="rn-l" name="label" type="text" maxLength={200} placeholder={chosen?.name} />
         <span className="small muted">For example the model&rsquo;s version and the month, so you can tell runs apart later.</span></div>
-      <label className="check"><input type="checkbox" name="ai" /> Let Agora&rsquo;s AI mark the written answers. It can be wrong; you can change every mark.</label>
-      <label className="check"><input type="checkbox" checked={agree} onChange={(ev) => setAgree(ev.target.checked)} required /> I agree that {chosen?.name ?? "this model"} gets to see our {plural(exam.questions.approved, "question")}, without the right answers. This cannot be taken back.</label>
+      {marker ? <label className="check"><input type="checkbox" checked={ai} onChange={(ev) => { setAi(ev.target.checked); setAgree(false); }} /> Let Agora&rsquo;s AI mark the written answers. It can be wrong; you can change every mark.</label>
+        : <p className="small muted">People mark the written answers. Agora&rsquo;s AI can do it once a group admin allows it under Models.</p>}
+      <label className="check"><input type="checkbox" checked={agree} onChange={(ev) => setAgree(ev.target.checked)} required /> I agree that {chosen?.name ?? "this model"} gets to see our {plural(exam.questions.approved, "question")}, without the right answers{ai && marker ? ", and that Agora\u2019s built-in AI reads the written ones with their right answers to mark them" : ""}. This cannot be taken back.</label>
       <div className="row"><button className="btn btn-primary" disabled={busy || !agree || !model}>{busy ? "Starting…" : "Start"}</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button></div>
     </form>
@@ -63,7 +67,7 @@ function RunCard({ exam, run, open, onToggle, onRun, refresh }: {
         <div><p><strong>{scoreText(run)}</strong> <span className="small muted">on {plural(total, "question")}</span></p>
           {lo !== null && hi !== null && <RangeMark lo={lo} hi={hi} at={run.score} min={0} max={1} />}</div>
       )}
-      {run.note && <p className={run.status === "failed" ? "alert alert-warning" : "small muted"}>{run.note}</p>}
+      {run.note && <p className={run.status === "failed" ? "alert alert-warning" : "small muted"}>{sentence(run.note)}</p>}
       {run.canary_leak && <p className="small muted">This model repeated the hidden marker that Agora adds to each question. Check its answers: it may be copying the question instead of answering.</p>}
       {run.self_reported && <p className="small muted">{run.confirmed ? "From your own server, confirmed by a second member." : "From your own server. Agora cannot check these marks, so other features count them only after a second member confirms them."}</p>}
       <div className="row">

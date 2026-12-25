@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useState } from "react";
 import { houseExam } from "@/lib/api/houseExam";
+import { ApiError } from "@/lib/api/http";
 import { useApi } from "@/lib/useApi";
-import { Async, PageHeader } from "@/components/ui";
+import { Async, EmptyState, PageHeader } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { TabPanel, Tabs } from "@/components/kit";
 import { Compare } from "./Compare";
@@ -13,7 +14,8 @@ import { NextStep, nextStep, type ExamTab } from "./parts";
 
 /** One exam. `focusRun` comes from a notification ("your run is finished", "answers wait for marks"). */
 export function ExamDetail({ id, focusRun }: { id: string; focusRun: string | null }) {
-  const exam = useApi(() => houseExam.get(id), [id]);
+  const [closed, setClosed] = useState(false);  // deleted, or not a member (any more): trying again would not help
+  const exam = useApi(() => houseExam.get(id).catch((x: unknown) => { setClosed(x instanceof ApiError && (x.status === 403 || x.status === 404)); throw x; }), [id]);
   const runs = useApi(() => houseExam.runs(id), [id]);
   const [chosen, setTab] = useState<ExamTab | null>(focusRun ? "runs" : null);
   const [focus, setFocus] = useState(focusRun);
@@ -23,6 +25,14 @@ export function ExamDetail({ id, focusRun }: { id: string; focusRun: string | nu
   const x = exam.data;
   const step = x ? nextStep(x) : null;
   const tab = chosen ?? (x && x.runs.done >= 2 && step?.tab === "compare" ? "compare" : "questions");
+  if (closed) {
+    return (
+      <>
+        <PageHeader title="House Exam" back={{ href: "/house-exam", label: "House Exam" }} actions={<PreviewTag />} />
+        <EmptyState k="private" title="You cannot open this exam" text="It was deleted, or it belongs to a group you are not in." actions={[{ label: "Your exams", href: "/house-exam" }]} />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title={x?.title ?? "House Exam"} subtitle={x ? x.group_name : undefined} back={{ href: "/house-exam", label: "House Exam" }} showTitleOnPhone actions={<PreviewTag />} />

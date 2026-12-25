@@ -6,7 +6,7 @@ import { Async, EmptyState } from "@/components/ui";
 import { SegmentedControl } from "@/components/kit";
 import { pct, plural, useAct } from "./parts";
 
-const MARKED: Record<string, string> = { person: "marked by a person", exact: "marked by rule", numeric: "marked by rule", judge: "marked by AI", ai: "marked by AI", waiting: "not marked yet" };
+const MARKED: Record<string, string> = { person: "marked by a person", exact: "marked by rule", numeric: "marked by rule", judge: "marked by AI", local_judge: "marked by AI on your own server", waiting: "not marked yet" };
 const markWord = (s: number) => (s >= 0.75 ? "Right" : s >= 0.5 ? "Mostly right" : s > 0 ? "Mostly wrong" : "Wrong");
 
 function AnswerCard({ examId, run, row, onRun }: { examId: string; run: ExamRun; row: RunAnswer; onRun: (r: ExamRun) => void }) {

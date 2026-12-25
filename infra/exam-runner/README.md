@@ -19,6 +19,9 @@ it for models inside your own network: Agora itself only calls public addresses.
 4. In Agora choose **Upload results** and pick `results.json`. It holds the marks and the model's answers, so the group can
    grade written answers and Agora can mark exact and numeric questions again. `--scores-only` leaves the answers out.
 
+A question the model's server fails to answer is tried three times. If it still fails, the runner says why, writes nothing,
+and you can run it again with the same `bundle.json`. Proxy settings of the server are ignored on purpose.
+
 Written answers wait for a person, or for a local grading model with `--judge-model`.
 
 ## Honest limits

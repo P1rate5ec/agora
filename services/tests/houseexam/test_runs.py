@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
+import time
 from datetime import timedelta
 
 import httpx
@@ -15,7 +18,7 @@ from agora.modules.houseexam.models import Exam, ExamRun
 from agora.modules.houseexam.runners import FakeRunner
 from tests.conftest import auth
 
-from .helpers import E, add_items, network, override, setup, start
+from .helpers import E, add_items, network, opt_in, override, setup, start
 
 
 class Slow:
@@ -74,7 +77,7 @@ def test_a_failing_model_is_retried_then_the_run_stops_without_a_score_and_can_r
             api.run_due(db, now=now + timedelta(minutes=10 * i))
         db.commit()
         r = client.get(f"{E}/{eid}/runs/{rid}", headers=auth(a)).json()
-        assert r["status"] == "failed" and r["score"] == 0 and r["progress"]["answered"] == 1
+        assert r["status"] == "failed" and r["score"] is None and r["progress"]["answered"] == 1
         assert "secret" not in str(r) and r["note"] == "the model did not answer"
         assert api.get_run(db, rid) is None and not api.run_passes(db, rid, 0.0)
         kinds = [n["kind"] for n in client.get("/v1/notifications", headers=auth(a)).json()["items"]]
@@ -216,7 +219,7 @@ def test_people_grade_written_answers(db, make_user, client):
     [q] = add_items(client, eid, a, 1, kind="rubric")
     with override("fake", FakeRunner(default="0")):
         r = start(client, eid, a).json()
-    assert r["status"] == "needs_grading" and r["score"] == 0 and r["progress"]["waiting"] == 1
+    assert r["status"] == "needs_grading" and r["score"] is None and r["progress"]["waiting"] == 1
     assert api.get_run(db, r["id"]) is None  # unfinished runs never count anywhere else
     w = client.get(f"{E}/{eid}/runs/{r['id']}/answers", params={"waiting": True}, headers=auth(b)).json()
     assert w["total"] == 1 and w["items"][0]["answer"] == "0" and w["items"][0]["content"]["question"] == "What is 0+0?"
@@ -284,3 +287,124 @@ def test_endpoint_run_end_to_end(db, make_user, client):
     assert r["status"] == "done" and r["score"] == 1.0 and r["model_label"] == "llama" and r["provider_name"] == "Our llama"
     assert seen[0] == ("https://93.184.216.34/v1/chat/completions", "models.example.org", "Bearer sk-1", "llama")
     assert db.scalar(select(User.id).where(User.id == b.id))
+
+
+def test_a_run_without_marks_has_no_score(db, make_user, client):
+    """The screen showed "0% right" for a run that was only waiting to start."""
+    a, _b, _o, _g, exam = setup(db, make_user, client)
+    add_items(client, exam["id"], a, 2)
+    opt_in(db, a)
+    r = start(client, exam["id"], a, "builtin:standard").json()
+    assert (r["status"], r["score"], r["ci"]) == ("queued", None, [None, None])
+    r = start(client, exam["id"], a).json()
+    assert r["status"] == "done" and r["score"] == 0.0 and r["ci"][1] > 0
+
+
+def test_stopping_a_queued_run_wins_over_a_worker_that_just_picked_it_up(db, make_user, client, monkeypatch):
+    from agora.core.db import session_factory
+    from agora.modules.houseexam import items
+
+    a, _b, _o, _g, exam = setup(db, make_user, client)
+    add_items(client, exam["id"], a, 1)
+    asked = FakeRunner(default="0")
+    asked.instant = False
+    with override("fake", asked):
+        rid = start(client, exam["id"], a).json()["id"]
+        real = items.content_of
+
+        def stopped_meanwhile(d, e, i):  # the question is read from storage; a member presses Stop in that moment
+            assert client.post(f"{E}/{exam['id']}/runs/{rid}/cancel", headers=auth(a)).status_code == 200
+            monkeypatch.setattr(items, "content_of", real)
+            return real(d, e, i)
+
+        monkeypatch.setattr(items, "content_of", stopped_meanwhile)
+        with session_factory()() as other:
+            runs.step(other, rid, utcnow())
+            other.commit()
+    db.expire_all()
+    assert db.get(ExamRun, rid).status == "cancelled"
+    assert asked.seen == [], "a question left for the model after the run was stopped"
+
+
+def test_answers_wait_for_the_marking_ai_instead_of_falling_to_people(db, make_user, client, monkeypatch):
+    """The gateway allows some calls a minute. A longer exam used to lose its AI marks from there on."""
+    from agora.modules.agents import api as agents_api
+    from agora.modules.agents.runtime import RateLimited
+
+    a, _b, _o, _g, exam = setup(db, make_user, client, providers=("builtin:fast", "builtin:standard"))
+    eid = exam["id"]
+    add_items(client, eid, a, 3, kind="rubric")
+    asked, free = [], [2]
+
+    def ask_llm(_db, _user, purpose, *_a, **_k):
+        if purpose == "houseexam.judge":
+            if free[0] <= 0:
+                raise RateLimited
+            free[0] -= 1
+            return "SCORE: 1"
+        asked.append(purpose)
+        return "an answer"
+
+    monkeypatch.setattr(agents_api, "ask_llm", ask_llm)
+    rid = start(client, eid, a, "builtin:standard", ai_grading=True).json()["id"]
+    t = utcnow()
+    api.run_due(db, now=t)
+    db.commit()
+    r = client.get(f"{E}/{eid}/runs/{rid}", headers=auth(a)).json()
+    assert r["status"] == "running" and r["progress"] == {"answered": 3, "total": 3, "waiting": 1} and "in a moment" in r["note"]
+    assert all(set(x) == {"item_id", "item_version", "score", "passed", "graded_by"} for x in r["results"])
+    free[0] = 5
+    api.run_due(db, now=t + timedelta(seconds=30))
+    assert db.get(ExamRun, rid, populate_existing=True).status == "running"
+    api.run_due(db, now=t + timedelta(seconds=70))
+    run = db.get(ExamRun, rid, populate_existing=True)
+    assert run.status == "done" and run.score == 1.0 and run.note == ""
+    assert len(asked) == 3  # nobody pays twice for an answer
+
+
+def test_a_marking_ai_that_stays_busy_leaves_the_answers_to_people_after_a_day(db, make_user, client, monkeypatch):
+    from agora.modules.agents import api as agents_api
+    from agora.modules.agents.runtime import RateLimited
+
+    a, _b, _o, _g, exam = setup(db, make_user, client)
+    add_items(client, exam["id"], a, 1, kind="rubric")
+
+    def ask_llm(_db, _user, purpose, *_a, **_k):
+        if purpose == "houseexam.judge":
+            raise RateLimited
+        return "an answer"
+
+    monkeypatch.setattr(agents_api, "ask_llm", ask_llm)
+    rid = start(client, exam["id"], a, "builtin:standard", ai_grading=True).json()["id"]
+    api.run_due(db, now=utcnow())
+    api.run_due(db, now=utcnow() + timedelta(hours=25))
+    assert db.get(ExamRun, rid, populate_existing=True).status == "needs_grading"
+
+
+@pytest.mark.skipif(not os.environ.get("AGORA_TEST_DATABASE_URL"), reason="needs row locks (Postgres)")
+def test_deleting_an_exam_also_erases_an_answer_that_is_being_stored(db, make_user, client):
+    from agora.core.db import session_factory
+    from agora.modules.houseexam import service
+    from agora.modules.houseexam.models import ExamBlob
+
+    a, _b, _o, g, exam = setup(db, make_user, client)
+    run = ExamRun(exam_id=exam["id"], exam_version=1, model_label="m", provider="fake", consent_by=a.id, status="running",
+                  plan=[["x", 1]], results=[])
+    db.add(run)
+    db.commit()
+
+    def delete():
+        with session_factory()() as d:
+            service.delete_exam(d, d.get(Exam, exam["id"]))
+            d.commit()
+
+    with session_factory()() as worker:
+        mine = runs._fresh(worker, run.id)
+        mine.results = [runs._entry("x", 1, 1.0, "exact", runs._keep_answer(worker, worker.get(Exam, exam["id"]), "secret"))]
+        worker.flush()
+        t = threading.Thread(target=delete)
+        t.start()
+        time.sleep(1)
+        worker.commit()
+        t.join()
+    assert db.scalars(select(ExamBlob.id).where(ExamBlob.group_id == g.id)).all() == []

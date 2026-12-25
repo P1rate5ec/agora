@@ -11,7 +11,8 @@ their own work. Screen: `/field-verdict`. Questions are never published and rota
   the models' answers; deleting also erases the text. Two judges who say a question is unclear or names someone pause
   it. **Check questions** (`is_gold`) carry a clearly wrong answer to find careless judging.
 - **Answers** (`collecting.py`): staff ask for a field, the worker collects. Only from active models marked
-  `zero_retention` (its maker's terms: no training, no retention). A model that fails is named; nothing is made up.
+  `zero_retention` (its maker's terms: no training, no retention). The question and the
+  model are checked again right before each call, so nothing goes out after an owner deletes it. A model that fails is named; nothing is made up.
 - **Connections** (`runners.py`): `builtin:<tier>` (Agora's AI through the agents gateway), `endpoint` (the maker's own
   API, key sealed, through House Exam's guarded client), `fake` (never in production). Anything else is refused, so one
   maker's name never sits on another's answers. The question is untrusted text in the user message.

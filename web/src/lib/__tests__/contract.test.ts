@@ -378,7 +378,7 @@ describe("dedicated screens match the API", () => {
       const runs = await h.runs("ex_1"), wait = runs.find((r) => r.status === "needs_grading")!, [a, b] = runs.filter((r) => r.status === "done");
       const mark = (await h.answers("ex_1", wait.id, true)).items[0]!;
       await h.grade("ex_1", wait.id, mark.item_id, 0.5); await h.compare("ex_1", a!.id, b!.id); await h.useNow("ex_1", a!.id);
-      const r = await h.run("ex_1", "builtin:standard", "Mine", true);
+      const r = await h.run("ex_1", "builtin:standard", "Mine", "builtin:standard");
       await h.cancel("ex_1", r.id); await h.retry("ex_1", r.id); await h.confirm("ex_1", r.id); await h.download("ex_1");
       await h.upload("ex_1", { bundle_id: "b", digest: "d", model_label: "m", canary_leak: false, results: [{ item_id: "i", score: null, graded_by: "needs_judge", answer: "x" }] });
       await h.remove("ex_1");

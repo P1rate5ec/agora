@@ -84,8 +84,9 @@ export const houseExam = {
   removeEndpoint: (id: string, epId: string) => http.del<unknown>(`${E(id)}/endpoints/${e(epId)}`),
 
   runs: (id: string) => http.get<ExamRun[]>(`${E(id)}/runs`),
-  run: (id: string, provider: string, model_label: string, ai_grading: boolean) =>
-    http.post<ExamRun>(`${E(id)}/runs`, { provider, consent_providers: [provider], model_label, ai_grading }),
+  /** `marker`: the built-in AI that marks written answers (it reads the questions too, so it is part of the consent), or "". */
+  run: (id: string, provider: string, model_label: string, marker: string) =>
+    http.post<ExamRun>(`${E(id)}/runs`, { provider, consent_providers: [...new Set([provider, marker].filter(Boolean))], model_label, ai_grading: marker !== "" }),
   answers: (id: string, runId: string, waiting: boolean, offset = 0) =>
     http.get<{ total: number; items: RunAnswer[] }>(`${E(id)}/runs/${e(runId)}/answers`, { waiting, offset, limit: 20 }),
   grade: (id: string, runId: string, itemId: string, score: number) => http.post<ExamRun>(`${E(id)}/runs/${e(runId)}/items/${e(itemId)}/grade`, { score }),
