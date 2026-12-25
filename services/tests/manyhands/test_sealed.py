@@ -121,3 +121,19 @@ def test_other_people_cannot_run_the_proposers_actions(study):
         assert s.post(s.labs[0][0], tail).status_code == 404, tail
     assert s.post(s.labs[0][0], "deadline", {"deadline": "2099-01-01T00:00:00Z"}).status_code == 404
     assert s.client.delete(s.url(), headers={"Authorization": f"Bearer dev:{s.labs[0][0].id}"}).status_code == 404
+
+
+def test_a_lab_can_replace_a_departed_signer_after_sign_ups_close_and_after_a_short_deadline(study, db):
+    s = study.freeze(target_labs=2)
+    u, g = s.labs[0]
+    mate = s.make_user("Mate")
+    groups.add_member(db, g.id, mate.id)
+    db.commit()
+    s.signed(0, 1)
+    assert s.post(s.prop, "close-signups").status_code == 200
+    s.overdue()
+    groups.remove_member(db, g.id, u.id)
+    db.commit()
+    assert s.join(0, user=mate).status_code == 201
+    assert s.submit(0, user=mate).status_code == 201
+    assert s.join(2).status_code == 409  # but no new lab gets in

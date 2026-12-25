@@ -89,11 +89,17 @@ def _ethics(s: MHStudy, status: str, reference: str) -> tuple[str, str]:
 
 def join(db: Session, s: MHStudy, user_id: str, group_id: str, terms_hash: str, signed_name: str,
          ethics: tuple[str, str] = ("pending", "")) -> MHLab:
-    """`s` must be locked. Signing again reactivates a lab that dropped out, or hands a lab whose signer left the
-    group to another member."""
-    if s.status != "recruiting":
+    """`s` must be locked. Signing again reactivates a lab that dropped out (while sign-ups are open), or hands a lab
+    whose signer left the group to another member (any time before release)."""
+    if s.status not in OPEN:
         raise Conflict("study is not recruiting")
-    if past_deadline(s):
+    labs = labs_of(db, s.id)
+    lab = next((x for x in labs if x.group_id == group_id), None)
+    # A signed lab whose signer left may always name a new one; anything else needs open sign-ups.
+    takeover = lab is not None and lab.status == "accepted" and not groups.is_member(db, group_id, lab.rep_user_id)
+    if not takeover and s.status != "recruiting":
+        raise Conflict("study is not recruiting")
+    if not takeover and past_deadline(s):
         raise Conflict("the deadline has passed")
     if user_id == s.proposer_id:
         raise BadRequest("the proposer is already an author")
@@ -111,12 +117,10 @@ def join(db: Session, s: MHStudy, user_id: str, group_id: str, terms_hash: str, 
     if len(name) < 2:
         raise BadRequest("sign with your name")
     check_texts(name)
-    labs = labs_of(db, s.id)
-    lab = next((x for x in labs if x.group_id == group_id), None)
     if any(x.rep_user_id == user_id and x.group_id != group_id for x in active(labs)):
         raise Conflict("you already sign for another lab in this study")
     if lab is not None and lab.status != "dropped":
-        if lab.status == "submitted" or groups.is_member(db, group_id, lab.rep_user_id):
+        if not takeover:
             raise Conflict("this lab already signed")
     elif len(active(labs)) >= s.target_labs:
         raise Conflict("all lab places are taken")
