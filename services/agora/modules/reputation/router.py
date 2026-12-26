@@ -19,7 +19,7 @@ from agora.core.errors import Forbidden, NotFound
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
-from . import awards, rules, service
+from . import awards, flairs, rules, service
 
 router = APIRouter(prefix="/reputation", tags=["reputation"])
 
@@ -96,7 +96,7 @@ def flair(ids: str = Query(default="", max_length=6500), p: Principal = Depends(
           db: Session = Depends(get_db)) -> dict:
     """Badges for up to 100 members at once (comma-separated ids), for lists that show names."""
     wanted = [i.strip() for i in ids.split(",") if i.strip()][:100]
-    return {"items": awards.flair_for(db, wanted, p.user_id)}
+    return {"items": flairs.flair_many(db, wanted, p.user_id)}
 
 
 @router.get("/user/{user_id}")

@@ -16,7 +16,7 @@ from agora.core.embeddings import signature
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.groups import create_group, is_member, post_to_group
 from agora.core.ids import utcnow
-from agora.core.models import Group, User
+from agora.core.models import Group, GroupMember, User
 
 from . import ranking
 from .models import FeedDiscussion, FeedPost
@@ -130,6 +130,18 @@ def _display(db: Session, user: User, viewer_id: str | None = None) -> dict[str,
     return out
 
 
+def _may_reach_ids(db: Session, viewer_id: str, ids: set[str]) -> set[str]:
+    """Those of `ids` that `_reachable` and `_teen_ok` allow (moderation.api.may_reach_ids, one batch)."""
+    try:
+        fn = getattr(_moderation_api(), "may_reach_ids", None)
+        if fn is not None:
+            return set(fn(db, viewer_id, ids))
+    except Exception:
+        log.warning("safety_check_failed check=may_reach_ids", exc_info=True)
+        return set()
+    return {i for i in ids if _reachable(db, i) and _teen_ok(db, viewer_id, i)}
+
+
 def user_for_account(db: Session, account_id: str) -> User | None:
     return db.execute(select(User).where(User.mastodon_account_id == account_id)).scalars().first()
 
@@ -192,8 +204,6 @@ def _cards(db: Session, users: dict[str, User], viewer_id: str) -> dict[str, dic
 def _member_groups(db: Session, viewer_id: str, group_ids: set[str]) -> set[str]:
     if not group_ids:
         return set()
-    from agora.core.models import GroupMember
-
     return set(db.scalars(select(GroupMember.group_id).where(
         GroupMember.user_id == viewer_id, GroupMember.group_id.in_(group_ids), GroupMember.left_at.is_(None))))
 
@@ -239,11 +249,12 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
                                   basis="matching")  # own-profile query; why is visibility-filtered (N4)
         except TypeError:  # an older matching api without viewer_id
             hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
-        for r in hits:
-            u = db.get(User, r["user_id"])
-            if u is None or not _reachable(db, u.id) or not _teen_ok(db, viewer.id, u.id):
-                continue
-            people.append({**_display(db, u, viewer.id), "score": r.get("score"), "why": r.get("why")})
+        ids = {r["user_id"] for r in hits}
+        users = {u.id: u for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+        ok = _may_reach_ids(db, viewer.id, set(users))
+        cards = _cards(db, {i: users[i] for i in ok}, viewer.id)
+        people = [{**cards[r["user_id"]], "score": r.get("score"), "why": r.get("why")}
+                  for r in hits if r["user_id"] in cards]
     except Exception:  # noqa: BLE001
         people = []
     return {"people": people, "groups": _discussions(db, viewer, limit)}
@@ -257,10 +268,15 @@ def _discussions(db: Session, viewer: User, limit: int) -> list[dict[str, Any]]:
     blocked = _blocked(db, viewer.id)
     rows = [g for g in db.execute(select(Group).where(Group.kind == "discuss", Group.status == "open")
                                   .order_by(Group.created_at.desc()).limit(50)).scalars().all()
-            if g.created_by not in blocked and not is_member(db, g.id, viewer.id)]
+            if g.created_by not in blocked]
+    mine = _member_groups(db, viewer.id, {g.id for g in rows})
+    rows = [g for g in rows if g.id not in mine]
     sids = {(g.meta or {}).get("status_id") for g in rows} - {None}
     known = {p.status_id: p.account_id for p in db.execute(
         select(FeedPost).where(FeedPost.status_id.in_(sids))).scalars().all()} if sids else {}
+    authors = {str(a) for g in rows if (a := (g.meta or {}).get("author_account_id")
+                                         or known.get((g.meta or {}).get("status_id")))}
+    never = unsuggestable(db, viewer, authors)  # one answer for every author known here
     out: list[dict[str, Any]] = []
     for g in rows:
         if len(out) >= limit:
@@ -275,7 +291,7 @@ def _discussions(db: Session, viewer: User, limit: int) -> list[dict[str, Any]]:
                     log.warning("discussion skipped, post unreadable: %s", type(exc).__name__)
                     continue
                 account = str(status.get("account_id") or "") if status else ""
-            if not account or unsuggestable(db, viewer, {account}):
+            if not account or account in never or (account not in authors and unsuggestable(db, viewer, {account})):
                 continue
         out.append({"group_id": g.id, "name": g.name, "status_id": sid})
     return out

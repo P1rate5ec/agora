@@ -72,3 +72,16 @@ def requestable_ids(db: Session, sender: str, targets: Iterable[str]) -> set[str
         elif allow == "fields" and safety._share_field(db, sender, t):
             ok.add(t)
     return ok
+
+
+def may_reach_ids(db: Session, a: str, others: Iterable[str]) -> set[str]:
+    """`{b for b in others if safety.may_reach(db, a, b)}` in a fixed number of queries; only a younger/adult pair is
+    asked one by one."""
+    ids = {b for b in others if b}
+    out = ids & {a}
+    ids -= {a}
+    if not ids or not reach.is_reachable(db, a):
+        return out
+    cand = reach.reachable_ids(db, ids) - service.blocked_ids(db, a)
+    minors = minor_ids(db, cand | {a})
+    return out | {b for b in cand if (b in minors) == (a in minors) or safety.teen_pair_allowed(db, a, b)}

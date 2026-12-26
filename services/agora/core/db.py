@@ -155,6 +155,13 @@ def pool_options() -> dict[str, Any]:
             "pool_recycle": max(60, _env_int("AGORA_DB_POOL_RECYCLE", 1800))}
 
 
+def connect_options() -> dict[str, Any]:
+    """Settings of every Postgres connection. JIT compilation is off: Agora's statements are short, and compiling one
+    whose cost estimate crosses the threshold takes longer than running it. AGORA_DB_OPTIONS replaces the list
+    (libpq `options`, e.g. "-c jit=off -c work_mem=8MB")."""
+    return {"options": os.environ.get("AGORA_DB_OPTIONS", "").strip() or "-c jit=off"}
+
+
 _SQLITE_TXN_STARTERS = ("insert", "update", "delete", "replace", "savepoint")
 
 
@@ -187,7 +194,7 @@ def make_engine(url: str) -> Engine:
         _sqlite_savepoints(sqlite_engine)
         return sqlite_engine
     global PGVECTOR
-    engine = create_engine(url, pool_pre_ping=True, **pool_options())
+    engine = create_engine(url, pool_pre_ping=True, connect_args=connect_options(), **pool_options())
     if engine.dialect.name == "postgresql":
         PGVECTOR = _probe_pgvector(engine)
     return engine

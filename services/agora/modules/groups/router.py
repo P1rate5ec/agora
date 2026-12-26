@@ -97,8 +97,8 @@ def create(body: GroupIn, p: Principal = Depends(require_member_human), db: Sess
 @router.get("")
 def list_mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     off = origin.off_kinds()  # groups of a switched-off feature stay out of every list until it is on again
-    return [svc.describe(db, g, p.user_id) for g in core.groups_of(db, p.user_id)
-            if g.status != "archived" and origin.shown(g, off)]
+    return svc.describe_many(db, [g for g in core.groups_of(db, p.user_id)
+                                  if g.status != "archived" and origin.shown(g, off)], p.user_id)
 
 
 @router.get("/invites/mine")

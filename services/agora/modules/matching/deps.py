@@ -98,12 +98,12 @@ def own(helper: Any) -> bool:
     return getattr(helper, "__module__", None) == __name__
 
 
-def visible_profiles(db: Session, user_ids: set[str], viewer_id: str) -> dict[str, dict | None]:
+def visible_profiles(db: Session, user_ids: set[str], viewer_id: str | None) -> dict[str, dict | None]:
     """`visible_profile` for many members: profile.api.visible_cards (a fixed number of queries) when offered.
     A member the viewer may not see maps to {} (as visible_profile's None); a failure maps everyone to None."""
     api = _api("profile")
     fn = getattr(api, "visible_cards", None) if api is not None else None
-    if fn is None or not own(visible_profile):
+    if fn is None or viewer_id is None or not own(visible_profile):
         return {uid: visible_profile(db, uid, viewer_id) for uid in user_ids}
     try:
         from agora.modules.profile.service import CONTENT_FIELDS
@@ -168,6 +168,20 @@ def own_author_keys(db: Session, user_id: str) -> set[str] | None:
     except Exception:
         log.exception("integrations.own_author_keys failed")
         return None
+
+
+def own_author_keys_many(db: Session, user_ids: set[str]) -> dict[str, set[str] | None]:
+    """`own_author_keys` for many members: integrations.api.own_author_keys_many when offered. A failure maps everyone
+    to None (not known), like the single call."""
+    fn = getattr(_api("integrations"), "own_author_keys_many", None)
+    if fn is None or not own(own_author_keys):
+        return {uid: own_author_keys(db, uid) for uid in user_ids}
+    try:
+        got = fn(db, user_ids)
+    except Exception:
+        log.exception("integrations.own_author_keys_many failed")
+        return dict.fromkeys(user_ids)
+    return {uid: {str(k) for k in got.get(uid) or ()} for uid in user_ids}
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:

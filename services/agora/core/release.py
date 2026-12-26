@@ -251,13 +251,21 @@ def _build() -> ReleaseState:
 
 
 _cache: tuple[Any, ReleaseState] | None = None
+_seen_env: tuple[dict[Any, Any], Path] | None = None  # the raw environment `_cache` was last checked against
 
 
 def state() -> ReleaseState:
-    global _cache
+    """The channels now. Asked hundreds of times per request (every event handler and guarded call), so the environment
+    is only read again when it changed: comparing the raw dictionaries costs microseconds, building the key does not."""
+    global _cache, _seen_env
+    raw = getattr(os.environ, "_data", None)  # CPython's own dict behind os.environ; without it: the full check
+    if _cache is not None and _seen_env is not None and raw is not None and _seen_env[0] == raw \
+            and _seen_env[1] is DEFAULT_MANIFEST:
+        return _cache[1]
     key = (_env_key(), manifest_path())
     if _cache is None or _cache[0] != key:
         _cache = (key, _build())
+    _seen_env = (dict(raw), DEFAULT_MANIFEST) if raw is not None else None
     return _cache[1]
 
 

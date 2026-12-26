@@ -82,7 +82,10 @@ def validate_account(db: Session, user_id: str, source: str, account_id: str | N
 
 def signed_in_orcid(db: Session, user_id: str) -> str | None:
     """The member's signed-in ORCID iD in canonical form (None without an ORCID sign-in)."""
-    raw = verified_orcid(db, user_id)
+    return canonical_orcid(verified_orcid(db, user_id))
+
+
+def canonical_orcid(raw: str | None) -> str | None:
     return (ids.normalise_orcid(raw) or raw.strip()) if raw else None
 
 

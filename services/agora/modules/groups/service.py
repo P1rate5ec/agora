@@ -15,7 +15,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
 from agora.core.notify import notify
 
-from . import discovery, states
+from . import batch, discovery, states
 from . import membership as ms
 from .models import GroupInvite, GroupJoinRequest
 
@@ -147,22 +147,36 @@ def create_group(db: Session, creator_id: str, name: str, description: str = "",
 
 
 def describe(db: Session, group: Group, viewer_id: str | None = None) -> dict[str, Any]:
-    ids = core.member_ids(db, group.id)
-    out = {
+    return describe_many(db, [group], viewer_id)[0]
+
+
+def describe_many(db: Session, groups: list[Group], viewer_id: str | None = None) -> list[dict[str, Any]]:
+    """A list of groups in a fixed number of queries."""
+    ids = [g.id for g in groups]
+    counts = batch.member_counts(db, ids)
+    roles = batch.roles_of(db, ids, viewer_id) if viewer_id else {}
+    other = batch.states_of(db, set(ids) - set(roles), viewer_id) if viewer_id else {}
+    out = []
+    for g in groups:
+        row = _described(g, counts[g.id])
+        if viewer_id:
+            row["my_role"] = roles.get(g.id)
+            row["my_state"] = "member" if g.id in roles else other[g.id]
+        out.append(row)
+    return out
+
+
+def _described(group: Group, size: int) -> dict[str, Any]:
+    return {
         "id": group.id, "name": group.name, "description": group.description, "kind": group.kind,
-        "ai_policy": group.ai_policy, "status": group.status, "member_count": len(ids),
+        "ai_policy": group.ai_policy, "status": group.status, "member_count": size,
         "max_members": max_members(group), "created_by": group.created_by,
         # the group's chat channel (engine id; null without chat). Clients build their "Open in chat" link from it.
         "chat_channel_id": group.zulip_channel_id,
         "visibility": discovery.visibility_of(group),
-        "size_note": None if GUIDELINE_MIN <= len(ids) <= DEFAULT_MAX_MEMBERS
+        "size_note": None if GUIDELINE_MIN <= size <= DEFAULT_MAX_MEMBERS
         else f"Study groups work best with {GUIDELINE_MIN} to {DEFAULT_MAX_MEMBERS} people",
     }
-    if viewer_id:
-        m = core.membership(db, group.id, viewer_id)
-        out["my_role"] = m.role if m else None
-        out["my_state"] = "member" if m else states.state_of(db, group.id, viewer_id)
-    return out
 
 
 def list_members(db: Session, group_id: str, viewer_id: str | None = None) -> list[dict[str, Any]]:

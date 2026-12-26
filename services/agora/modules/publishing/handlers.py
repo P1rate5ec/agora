@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from agora.core.events import subscribe
 
 from . import api
+from . import deposits as _deposits  # noqa: F401 - registers its side effects also where no routes are loaded (worker)
 
 
 @subscribe("user.deleted")

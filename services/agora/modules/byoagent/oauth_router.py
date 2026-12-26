@@ -70,10 +70,10 @@ async def register(request: Request, db: Session = Depends(get_db)) -> JSONRespo
     if not isinstance(body, dict):
         return _oauth_error(OAuthError("invalid_client_metadata", "expected a JSON object"))
     try:
-        c = oauth.register_client(db, body)
+        c = await run_in_threadpool(oauth.register_client, db, body)
     except OAuthError as e:
         return _oauth_error(e)
-    db.commit()  # before answering: the app comes back with this id at once (service.saved)
+    await run_in_threadpool(db.commit)  # before answering: the app comes back with this id at once (service.saved)
     return JSONResponse({"client_id": c.client_id, "client_id_issued_at": int(c.created_at.timestamp()), "client_name": c.client_name,
                          "redirect_uris": c.redirect_uris, "grant_types": ["authorization_code", "refresh_token"],
                          "response_types": ["code"], "token_endpoint_auth_method": "none"}, status_code=201, headers=NO_STORE)
@@ -116,8 +116,8 @@ async def token(request: Request, db: Session = Depends(get_db)) -> JSONResponse
 @oauth_router.post("/oauth/revoke")
 async def revoke(request: Request, db: Session = Depends(get_db)) -> Response:
     form = await _form(request)
-    oauth.revoke(db, form.get("token", ""))
-    db.commit()
+    await run_in_threadpool(oauth.revoke, db, form.get("token", ""))
+    await run_in_threadpool(db.commit)
     return Response(status_code=200, headers=NO_STORE)
 
 

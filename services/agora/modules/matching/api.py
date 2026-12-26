@@ -41,6 +41,18 @@ def similarity(db: Session, a: str, b: str) -> float:
     return _textsim.pair_cosine(fa, fb) if fa is not None and fb is not None else 0.0
 
 
+def similarities(db: Session, a: str, others: Iterable[str]) -> dict[str, float]:
+    """`similarity(db, a, b)` for many `b`, in two queries."""
+    ids = {b for b in others if b}
+    out = dict.fromkeys(ids, 0.0)
+    fa = _fp.get_fingerprint(db, a) if ids else None
+    if fa is None:
+        return out
+    for fb in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(ids))).scalars():
+        out[fb.user_id] = _textsim.pair_cosine(fa, fb)
+    return out
+
+
 def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None,
                   basis: str | None = None) -> list[dict]:
     """[{user_id, score, why}] best first; only active human users with a fingerprint who did not

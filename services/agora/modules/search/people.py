@@ -7,8 +7,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from agora.core import groups as core_groups
-from agora.core.models import Group, User
+from agora.core.models import Group, GroupMember, User
 
 from .deps import (
     Unavailable,
@@ -219,14 +218,16 @@ def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
                       .order_by(query.rank(Group.name, doc).desc(), Group.id).limit(CANDIDATES)).scalars().all()
     hidden = blocked(db, viewer_id, strict=True)
     off = gapi.off_kinds() if hasattr(gapi, "off_kinds") else set()  # groups of a switched-off feature
+    rows = [g for g in rows if g.kind not in off]
+    mine = set(db.scalars(select(GroupMember.group_id).where(
+        GroupMember.group_id.in_([g.id for g in rows]), GroupMember.user_id == viewer_id,
+        GroupMember.left_at.is_(None)))) if rows else set()
+    listed = [g for g in rows if g.id in mine or gapi.is_listed(g, hidden)]
+    states = gapi.membership_states(db, [g.id for g in listed if g.id not in mine], viewer_id)
     out = []
-    for g in rows:
-        if g.kind in off:
-            continue
-        member = core_groups.is_member(db, g.id, viewer_id)
-        if not member and not gapi.is_listed(g, hidden):
-            continue
-        state = "member" if member else gapi.membership_state(db, g.id, viewer_id)
+    for g in listed:
+        member = g.id in mine
+        state = "member" if member else states[g.id]
         if state == "banned":
             continue
         score = doc_score(g.name, g.description, q)

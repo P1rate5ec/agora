@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from agora.core import events
 from agora.core.auth import Principal
@@ -42,7 +43,8 @@ async def zulip_events(request: Request, db: Session = DB) -> dict[str, Any]:
     msg = payload.get("message") or {}
     if not isinstance(msg, dict) or not msg or msg.get("sender_email") == payload.get("bot_email"):
         return {"ok": True, "published": False, "response_not_required": True}  # malformed, or our own bot (no loops)
-    ev = inbound.ingest_chat_message(db, msg, "webhook")
+    # In a worker thread: every chat message comes through here, and its handlers must not stall other requests.
+    ev = await run_in_threadpool(inbound.ingest_chat_message, db, msg, "webhook")
     # response_not_required: the engine must not post a reply (agents and bots answer through the bridge).
     return {"ok": True, "published": ev is not None, "response_not_required": True}
 
@@ -102,6 +104,12 @@ async def mastodon_events(request: Request, db: Session = DB) -> dict[str, Any]:
     obj = payload.get("object") or {}
     if event not in ("status.created", "status.updated") or not isinstance(obj, dict) or not obj.get("id"):
         return {"ok": True, "published": False}
+    return await run_in_threadpool(_ingest_status, db, body, payload)
+
+
+def _ingest_status(db: Session, body: bytes, payload: dict[str, Any]) -> dict[str, Any]:
+    """The database part of `mastodon_events`, run in a worker thread."""
+    event, obj = payload["event"], payload["object"]
     now = utcnow()
     if not _fresh(payload.get("created_at"), now):
         raise HTTPException(400, "stale or missing created_at")

@@ -69,7 +69,7 @@ group's own channel (LIVE-052).
 
 ## api.py
 `group_info(db, group_id, viewer_id=None) -> dict`, `members_with_names(db, group_id) -> list[dict]`, `max_members(db, group_id) -> int`,
-`membership_state(db, group_id, user_id) -> str`, `membership_provenance(db, group_id, user_id) -> {via, by_user_id, link, vetted} | None`
+`membership_state(db, group_id, user_id) -> str`, `membership_states(db, group_ids, user_id) -> {group_id: state}` (batch for lists), `membership_provenance(db, group_id, user_id) -> {via, by_user_id, link, vetted} | None`
 (`vetted`: an admin, the creator or a direct inviter picked the person; link joins and memberships made straight through
 core are not vetted. The rule for younger members uses `membership_origin` instead, see below),
 `is_public(db, group_id) -> bool`, `is_listed(group, hidden_creators) -> bool`, `off_kinds() -> set[str]`,

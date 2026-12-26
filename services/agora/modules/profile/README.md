@@ -52,7 +52,7 @@ Bridge field keys are assumed (see docs/ASSUMPTIONS.md). Bio and open questions 
 - `mirror.py`: after commit (side-effect kind `profile.mirror`, keyed per member) the chat and feed profiles get EVERY
   mirrored key, blank when not public, so making a field private clears it there. Job `profile.reconcile_mirrors`
   (hourly, 200 members a run, each member about once a day) re-sends to correct engines that missed an update.
-- api: `matchable_profile(db, uid)` (fields not marked private), `hidden_from_matching(db, uid)` (every research field
+- api: `matchable_profile(db, uid)` (fields not marked private), `hidden_from_matching_ids(db, uids)` (batch), `hidden_from_matching(db, uid)` (every research field
   private), `public_profile_text(db, uid)` (what a signed-out stranger may see). `profile_text` leaves out private fields.
 
 ## Career stages

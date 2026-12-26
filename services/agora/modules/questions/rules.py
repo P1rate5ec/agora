@@ -26,6 +26,7 @@ Everything fails closed: a moderation lookup error is a 500, never an allow.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,6 +62,7 @@ class Viewer:
     _status: dict[str, str] = field(default_factory=dict)
     cards: dict[str, dict[str, Any]] = field(default_factory=dict)  # prefetched author cards (profile.api.visible_cards)
     _my_connections: set[str] | None = None
+    _reach: dict[str, bool] = field(default_factory=dict)  # may_reach(viewer, author)
 
     @classmethod
     def load(cls, db: Session, user_id: str) -> Viewer:
@@ -109,6 +111,20 @@ class Viewer:
                 self.flairs.update(rep.flair_for(self.db, want, self.user_id))  # type: ignore[attr-defined]
             except (ImportError, AttributeError):
                 self.flairs.update(dict.fromkeys(want))
+
+    def prefetch_reach(self, author_ids: Iterable[str]) -> None:
+        """`may_reach` with many authors at once (a thread's reply buttons)."""
+        new = {a for a in author_ids if a and a not in self._reach}
+        if new:
+            from agora.modules.moderation import api as mod
+
+            ok = mod.may_reach_ids(self.db, self.user_id, new)
+            self._reach.update({a: a in ok for a in new})
+
+    def may_reach(self, author_id: str | None) -> bool:
+        if author_id not in self._reach:
+            return may_reach(self.db, self.user_id, author_id)
+        return self._reach[author_id]
 
     # ---------------------------------------------------------------- per-author facts
     def author_active(self, author_id: str | None, anonymous: bool = False) -> bool:
@@ -188,10 +204,19 @@ class Viewer:
         """Questions in a community show only while staff keep it approved (suspended ones disappear)."""
         if not slug:
             return True
-        if slug not in self._live:
-            self._live[slug] = self.db.scalar(select(QuestionCommunity.status).where(
-                QuestionCommunity.slug == slug)) == "approved"
+        self.load_communities([slug])
         return self._live[slug]
+
+    def load_communities(self, slugs: Iterable[str | None]) -> None:
+        """Whether each community is live, and its name, in one query for all that are not known yet."""
+        new = {s for s in slugs if s and s not in self._live}
+        if not new:
+            return
+        rows = {c.slug: c for c in self.db.execute(select(
+            QuestionCommunity.slug, QuestionCommunity.status, QuestionCommunity.name).where(QuestionCommunity.slug.in_(new)))}
+        for s in new:
+            self._live[s] = s in rows and rows[s].status == "approved"
+            self.community_names.setdefault(s, rows[s].name if s in rows else s)
 
     def is_admin(self, slug: str | None) -> bool:
         """The viewer is an owner or admin of this community (they see and can restore what its admins removed)."""

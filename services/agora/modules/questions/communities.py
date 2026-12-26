@@ -62,6 +62,12 @@ def role_of(db: Session, slug: str, user_id: str) -> str | None:
                                                               QuestionCommunityRole.user_id == user_id))
 
 
+def roles_of(db: Session, user_id: str) -> dict[str, str]:
+    """{slug: role} for every community this member runs."""
+    return dict(db.execute(select(QuestionCommunityRole.slug, QuestionCommunityRole.role).where(
+        QuestionCommunityRole.user_id == user_id)).all())
+
+
 def is_banned(db: Session, slug: str | None, user_id: str) -> bool:
     if not slug:
         return False
@@ -318,11 +324,12 @@ def moderate(db: Session, user_id: str, slug: str, kind: str, target_id: str, re
 
 # ---------------------------------------------------------------- shapes
 def card(db: Session, c: QuestionCommunity, user_id: str, joined_set: set[str] | None = None,
-         counts: dict[str, int] | None = None) -> dict[str, Any]:
+         counts: dict[str, int] | None = None, roles: dict[str, str] | None = None) -> dict[str, Any]:
+    """`joined_set`, `counts` and `roles` (roles_of): when the caller lists many communities."""
     js = joined_set if joined_set is not None else joined(db, user_id)
     out: dict[str, Any] = {"slug": c.slug, "name": c.name, "description": c.description, "fields": list(c.fields or []),
                            "status": c.status, "members": c.member_count, "joined": c.slug in js,
-                           "questions": (counts or {}).get(c.slug, 0), "role": role_of(db, c.slug, user_id),
+                           "questions": (counts or {}).get(c.slug, 0), "role": roles.get(c.slug) if roles is not None else role_of(db, c.slug, user_id),
                            "from_profile": False}
     if c.created_by == user_id and c.status != "approved":
         out["review_note"] = c.review_note
@@ -338,7 +345,7 @@ def full(db: Session, c: QuestionCommunity, user_id: str) -> dict[str, Any]:
             out["pending_edit"] = {k: c.pending_edit[k] for k in ("name", "description", "rules", "at")
                                    if k in c.pending_edit}
         out["admins"] = [{"user_id": r.user_id, "role": r.role,
-                          "display_name": (db.get(User, r.user_id).display_name if db.get(User, r.user_id) else "")}
+                          "display_name": (u.display_name if (u := db.get(User, r.user_id)) else "")}
                          for r in admins(db, c.slug)]
     return out
 

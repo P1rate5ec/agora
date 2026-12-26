@@ -259,6 +259,7 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `suggestio
 
 - `refresh_fingerprint(db, user_id) -> None`
 - `fingerprint_vector(db, user_id) -> list[float] | None` (the member's own, private imports included: rank only their own lists with it)
+- `similarities(db, a, others) -> dict[str, float]`: `similarity` for many members, in two queries
 - `similarity(db, a, b) -> float` (cosine; 0.0 also means unknown: a fingerprint is missing, too thin or not rebuilt yet)
 - `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only, never
   members who turned "appear in search" off, and nobody when that setting cannot be read;

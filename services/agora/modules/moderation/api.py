@@ -27,6 +27,13 @@ def may_reach(db: Session, a: str, b: str) -> bool:
     return _safety.may_reach(db, a, b)
 
 
+def may_reach_ids(db: Session, a: str, others: Any) -> set[str]:
+    """Those of `others` that `may_reach(db, a, other)` allows, in a fixed number of queries (lists)."""
+    from . import batch
+
+    return batch.may_reach_ids(db, a, others)
+
+
 def is_reachable(db: Session, user_id: str) -> bool:
     """May this account be reached or shown to others at all? Active and past the sign-up age check (an owned agent:
     while its owner is). False for banned, deactivated, deleted, age-held, new or never-checked accounts."""

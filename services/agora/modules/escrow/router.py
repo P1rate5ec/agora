@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
@@ -249,7 +250,7 @@ async def card_webhook(request: Request, db: DB,
         raise NotFound("not found")  # SEC-022: the fake card webhook is dev/test only
     body = await request.body()
     try:
-        return service.card_webhook(db, body, x_signature or stripe_signature or "")
+        return await run_in_threadpool(service.card_webhook, db, body, x_signature or stripe_signature or "")
     except ValueError as exc:
         raise BadRequest("invalid webhook") from exc
 

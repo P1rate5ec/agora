@@ -38,6 +38,9 @@ def make_users(n: int, prefix: str) -> list[str]:
 
 async def fill(api: str, ids: list[str], groups: int, posts: int, conc: int = 8) -> None:  # conc 1 on SQLite
     tax = json.loads(TAXONOMY.read_text())
+    from agora.modules.profile.stages import STAGES
+
+    stages = list(STAGES)
     rnd = random.Random(7)
     sem = asyncio.Semaphore(conc)
     errors: list[str] = []
@@ -51,7 +54,7 @@ async def fill(api: str, ids: list[str], groups: int, posts: int, conc: int = 8)
                 "fields": rnd.sample(tax["fields"], 2),
                 "methods": rnd.sample(tax["methods"], 3),
                 "topics": rnd.sample(tax["topics"], 3),
-                "career_stage": rnd.choice(tax["career_stages"]),
+                "career_stage": rnd.choice(stages),
                 "goals": rnd.sample(tax["goals"], 2),
                 "languages": ["English"],
                 "open_questions": ["How do we make " + rnd.choice(tax["topics"]).lower() + " results reproducible?"],

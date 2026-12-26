@@ -26,6 +26,7 @@ SCOPES = ("all", "home", "my_fields", "following", "saved", "mine", "group")
 SORTS = ("hot", "new", "top", "active", "unanswered", "controversial")
 WINDOWS = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30),
            "year": timedelta(days=365), "all": None}
+FIRST_BATCH = 50  # one page usually comes out of these
 BATCH = 200
 SCAN_CAP = 3000  # rows read per request at most (launch scale); a later index can replace this
 def _like(term: str) -> str:
@@ -46,15 +47,16 @@ def slugs_of(q: Question) -> set[str]:
 
 def _scan(db: Session, stmt: Select, v: Viewer | None = None) -> Iterator[Question]:
     """Candidates in batches; with a viewer, each batch's authors are looked up at once (Viewer.prefetch)."""
-    offset = 0
+    offset, size = 0, FIRST_BATCH
     while offset < SCAN_CAP:
-        rows = list(db.scalars(stmt.offset(offset).limit(BATCH)))
+        rows = list(db.scalars(stmt.offset(offset).limit(size)))
         if v is not None:
-            v.prefetch({q.author_id for q in rows if q.author_id and not q.anonymous})
+            v.prefetch({q.author_id for q in rows if q.author_id})
+            v.load_communities({q.community for q in rows})
         yield from rows
-        if len(rows) < BATCH:
+        if len(rows) < size:
             return
-        offset += BATCH
+        offset, size = offset + size, BATCH
 
 
 def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, text: str, window: str) -> Select:
@@ -189,7 +191,7 @@ def communities(db: Session, user_id: str) -> dict[str, Any]:
     counts: Counter[str] = Counter()
     tags_c: Counter[str] = Counter()
     stmt = select(Question).where(Question.status.in_(("open", "closed"))).order_by(Question.last_activity_at.desc())
-    for i, q in enumerate(_scan(db, stmt)):
+    for i, q in enumerate(_scan(db, stmt, v)):
         if i >= 1000:
             break
         if v.sees_question(q, for_list=True):
@@ -197,14 +199,15 @@ def communities(db: Session, user_id: str) -> dict[str, Any]:
                 counts[q.community] += 1
             tags_c.update(q.tags or [])
     joined = communities_mod.joined(db, user_id)
-    from .models import QuestionCommunity, QuestionCommunityRole
+    from .models import QuestionCommunity
 
-    admin_of = set(db.scalars(select(QuestionCommunityRole.slug).where(QuestionCommunityRole.user_id == user_id)))
+    roles = communities_mod.roles_of(db, user_id)
+    admin_of = set(roles)
     mine_pending = list(db.scalars(select(QuestionCommunity).where(
         QuestionCommunity.created_by == user_id, QuestionCommunity.status.in_(("pending", "rejected")))))
     approved = list(db.scalars(select(QuestionCommunity).where(QuestionCommunity.status == "approved")
                                .order_by(QuestionCommunity.member_count.desc(), QuestionCommunity.slug).limit(500)))
-    card = lambda c: communities_mod.card(db, c, user_id, joined, counts)
+    card = lambda c: communities_mod.card(db, c, user_id, joined, counts, roles)
     home = [card(c) for c in approved if c.slug in joined or c.slug in admin_of] + [card(c) for c in mine_pending]
     popular = [card(c) for c in approved if c.slug not in joined and c.slug not in admin_of][:50]
     fields = [{"slug": s, "name": s.replace("-", " ").capitalize(), "from_profile": True}

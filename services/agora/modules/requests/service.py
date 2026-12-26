@@ -58,17 +58,19 @@ def connections_of(db: Session, user_id: str) -> list[str]:
 def connection_details(db: Session, user_id: str) -> list[dict]:
     rows = db.execute(select(Connection).where(or_(Connection.user_a == user_id, Connection.user_b == user_id))).scalars().all()
     shown = shown_others(db, user_id, {c.user_b if c.user_a == user_id else c.user_a for c in rows})
+    users = {u.id: u for u in db.scalars(select(User).where(User.id.in_(shown)))} if shown else {}
+    heads = _headlines(db, shown, user_id)
+    asked = [c.request_id for c in rows if c.request_id]
+    talks = dict(db.execute(select(Interview.request_id, Interview.conversation_id).where(
+        Interview.request_id.in_(asked), Interview.kind == "pair")).all()) if asked else {}
     out = []
     for c in rows:
         other = c.user_b if c.user_a == user_id else c.user_a
         if other not in shown:
             continue
-        conv = None
-        if c.request_id:
-            conv = db.execute(select(Interview.conversation_id).where(
-                Interview.request_id == c.request_id, Interview.kind == "pair")).scalars().first()
-        out.append({"user_id": other, "display_name": _name(db, other), "conversation_id": conv,
-                    "headline": _headline(db, other, user_id), "connected_at": c.created_at})
+        out.append({"user_id": other, "display_name": (users[other].display_name if other in users else "") or "Someone",
+                    "conversation_id": talks.get(c.request_id) if c.request_id else None,
+                    "headline": heads.get(other), "connected_at": c.created_at})
     return out
 
 
@@ -79,20 +81,18 @@ def shown_others(db: Session, viewer_id: str, others: set[str]) -> set[str]:
     return set(mod.reachable_ids(db, others)) - set(mod.blocked_ids(db, viewer_id))
 
 
-def _headline(db: Session, other_id: str, viewer_id: str) -> str | None:
-    """Career stage and up to two fields, only what the viewer may see (profile.api.visible_profile); None if hidden."""
+def _headlines(db: Session, other_ids: set[str], viewer_id: str) -> dict[str, str | None]:
+    """Career stage and up to two fields, only what the viewer may see (profile.api.visible_cards); None if hidden."""
     try:
         from agora.modules.profile import api as profile_api
-
-        visible = profile_api.visible_profile(db, other_id, viewer_id)
     except ImportError:  # profile module missing (parallel build)
-        return None
-    if not visible:
-        return None
-    stage = profile_api.stage_label(visible.get("career_stage"))
-    fields = ", ".join(str(f) for f in (visible.get("fields") or [])[:2])
-    line = " · ".join(x for x in (stage, fields) if x)
-    return line or None
+        return {}
+    out: dict[str, str | None] = {}
+    for uid, visible in profile_api.visible_cards(db, other_ids, viewer_id, ("career_stage", "fields")).items():
+        stage = profile_api.stage_label(visible.get("career_stage"))
+        fields = ", ".join(str(f) for f in (visible.get("fields") or [])[:2])
+        out[uid] = " · ".join(x for x in (stage, fields) if x) or None
+    return out
 
 
 def my_interviews(db: Session, user_id: str) -> list[dict]:
@@ -102,6 +102,8 @@ def my_interviews(db: Session, user_id: str) -> list[dict]:
                           .order_by(Interview.created_at.desc())).scalars().all())
     rated = set(db.execute(select(FitRating.interview_id).where(FitRating.rater_id == user_id)).scalars().all())
     now = _aware(utcnow())
+    people = {p for iv in ivs if iv.kind == "pair" for p in iv.participant_ids or []}
+    names = dict(db.execute(select(User.id, User.display_name).where(User.id.in_(people))).all()) if people else {}
     out = []
     for iv in ivs:
         others = [p for p in (iv.participant_ids or []) if p != user_id]
@@ -111,7 +113,7 @@ def my_interviews(db: Session, user_id: str) -> list[dict]:
             "id": iv.id, "kind": iv.kind, "conversation_id": iv.conversation_id, "jitsi_url": shown_link(iv.jitsi_url),
             "created_at": iv.created_at, "rate_due_at": iv.rate_due_at, "status": iv.status,
             "other_user_id": others[0] if iv.kind == "pair" and others else None,
-            "other_display_name": _name(db, others[0]) if iv.kind == "pair" and others else None,
+            "other_display_name": (names.get(others[0]) or "Someone") if iv.kind == "pair" and others else None,
             "group_id": iv.group_id, "newcomer_id": iv.newcomer_id,
             "my_rating_done": mine,
             "my_rating_due": can_rate and not mine and _aware(iv.rate_due_at) <= now,

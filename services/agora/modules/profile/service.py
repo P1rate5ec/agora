@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -383,8 +384,20 @@ def hidden_from_matching(db: Session, user_id: str) -> bool:
     row = get_row(db, user_id)
     if row is None:
         return False
+    return _all_private(row)
+
+
+def _all_private(row: Profile) -> bool:
     levels = levels_of(row)
     return all(levels[f] == "private" for f in MATCH_FIELDS)
+
+
+def hidden_from_matching_ids(db: Session, user_ids: Iterable[str]) -> set[str]:
+    """`hidden_from_matching` for many members, in one query."""
+    ids = {u for u in user_ids if u}
+    if not ids:
+        return set()
+    return {r.user_id for r in db.scalars(select(Profile).where(Profile.user_id.in_(ids))) if _all_private(r)}
 
 
 def text_for_embedding(db: Session, user_id: str) -> str:

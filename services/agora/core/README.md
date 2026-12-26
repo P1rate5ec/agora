@@ -48,3 +48,16 @@ Release channels (`release.py`, `release_gate.py`, `release_routes.py`; docs/REL
 `agora/release_manifest.json` (core | off | labs | alpha | beta | ga). Off modules answer 404, run no handlers, jobs (except `release.ALWAYS_JOBS`) or
 side effects, and their `api.py` raises `FeatureUnavailable`. `GET /v1/features` lists what the caller may use;
 `GET /v1/admin/release` is the staff release manifest. Money modules stay off until AGORA_PAYMENTS_ACTIVATED=1.
+
+## Start-up, routing and connections
+- `routing.py`: each module's router is asked only for paths under its own prefix (`narrow`), and the routes of running
+  modules are built at start instead of on their first call (`warm`), so the first member after a restart does not wait
+  for it and the number of modules does not slow a request.
+- In production the routers of `off` modules are not imported; the worker imports no routers. Anything a router file would
+  register on import (a side effect, a handler) belongs in `handlers.py`: `tests/core/test_startup.py` checks it.
+- Database pool: `AGORA_DB_POOL_SIZE` + `AGORA_DB_MAX_OVERFLOW` (10 + 20) per API process; the worker sizes its own from
+  `AGORA_WORKER_THREADS` (`worker.size_pool`). Keep the sum of all processes, plus the sign-in service, below Postgres'
+  `max_connections`. `AGORA_DB_OPTIONS` sets connection options (default: JIT off).
+- An `async def` route must not use the database on the event loop: use `def`, or `run_in_threadpool`.
+- Lists ask other modules in batches (`visible_cards`, `may_reach_ids`, `avatars_for`, ...): the calls in
+  `scripts/load/screens.py` may not run more statements when a list grows (`tests/core/test_screen_query_counts.py`).

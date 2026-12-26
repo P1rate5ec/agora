@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from . import coauthor_index, deps, network, ranking, recognition, service
+from . import answers, coauthor_index, deps, evidence, network, overlap, ranking, recognition, service
 from .fingerprint import _key, get_fingerprint
 from .models import Fingerprint
 
@@ -64,20 +64,23 @@ def cards(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     users = service._active_humans(db, order)
     fps = {fp.user_id: fp for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(order))).scalars()}
     w = ranking.get_weights(db)
+    seen_as = deps.visible_profiles(db, set(users), user_id) if users else {}
+    rules = service.PairRules(db, user_id, set(users))
+    common = overlap.shared(db, viewer, list(fps.values())) if fps else {}
+    given = answers.given(db, [user_id, *users]) if evidence.enabled() else None
     out: list[dict] = []
     for uid in order:
         if len(out) >= limit:
             break
         other, user = fps.get(uid), users.get(uid)
-        if other is None or user is None or not ranking.is_shown(deps.visible_profile(db, uid, user_id)):
+        if other is None or user is None or not ranking.is_shown(seen_as.get(uid)):
             continue
-        if deps.is_blocked(db, user_id, uid) or deps.has_pending(db, user_id, uid):
-            continue
-        if not deps.teen_pair_allowed(db, user_id, uid):
+        if not rules.ok(uid):
             continue
         feats = ranking.features(viewer, other)
         feats["_complement"] = network.complement_items(viewer, other)
-        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))
+        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w), seen_as.get(uid), common.get(uid, {}),
+                            given)
         card["shelf"] = "known_colleague"
         out.append(card)
     return out

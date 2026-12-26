@@ -71,6 +71,7 @@ from . import (
     answers,
     coauthor_index,
     crossfield,
+    evidence,
     exposure,
     missing,
     mutual,
@@ -126,10 +127,14 @@ def identity_keys(db: Session, user_id: str, orcid: str | None) -> set[str]:
     `fingerprint.own_keys` heuristic is left out on purpose: it can take a frequent co-author for the member, and
     everyone who lists that co-author would then be treated as an existing colleague."""
     from . import deps
+
+    return _known_keys(deps.own_author_keys(db, user_id), orcid)
+
+
+def _known_keys(known: set[str] | None, orcid: str | None) -> set[str]:
     from .fingerprint import _key
 
-    known = deps.own_author_keys(db, user_id) or set()
-    return {_key(k) for k in [*known, orcid or ""] if str(k).strip()}
+    return {_key(k) for k in [*(known or ()), orcid or ""] if str(k).strip()}
 
 
 def viewer_identity(db: Session, user_id: str, orcid: str | None) -> set[str]:
@@ -252,6 +257,7 @@ class Shelves:
     pool: int
     networkable: Callable[[str], bool]
     is_shown: Callable[[str], bool]
+    seen_as: dict[str, dict | None]  # each pick's profile as the viewer may see it
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
@@ -287,11 +293,22 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     users: dict[str, User] = {}
     verdict: dict[str, bool] = {}
     shown: dict[str, bool] = {}
+    seen_as: dict[str, dict | None] = {}
+    author_keys: dict[str, set[str] | None] = {}
 
     def is_shown(uid: str) -> bool:
         if uid not in shown:
-            shown[uid] = _is_shown(deps.visible_profile(db, uid, user_id))
+            look_up([uid])
         return shown[uid]
+
+    def look_up(uids: list[str]) -> None:
+        """What `is_shown` and `networkable` ask about each person, for many at once (no query per person)."""
+        new = {u for u in uids if u not in shown}
+        if not new:
+            return
+        seen_as.update(deps.visible_profiles(db, new, user_id))
+        author_keys.update(deps.own_author_keys_many(db, new))
+        shown.update({u: _is_shown(seen_as.get(u)) for u in new})
 
     def networkable(uid: str) -> bool:
         """May this person's co-author signal count and put them on the network shelf? (module docstring)"""
@@ -299,7 +316,8 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
             return False
         if uid not in verdict:
             u = users.get(uid) or service._active_humans(db, [uid]).get(uid)
-            keys = identity_keys(db, uid, u.orcid) if u is not None else set()
+            is_shown(uid)  # loads this person's keys when nobody has asked yet
+            keys = _known_keys(author_keys.get(uid), u.orcid) if u is not None else set()
             if keys & wrote_with:
                 colleagues.add(uid)  # they are in the viewer's own record: an existing colleague
             verdict[uid] = bool(keys) and uid not in colleagues and is_shown(uid)
@@ -317,6 +335,7 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     cap = service.MAX_POOL // 2 if textsim.own_vector(viewer) else service.MAX_POOL
     fresh = sorted((u for u in aa if u not in colleagues), key=lambda u: (-aa[u], u))[:cap * 2]
     users.update(service._active_humans(db, fresh))
+    look_up([u for u in fresh if u in users])
     load([u for u in fresh if networkable(u)][:cap])
     room = service.MAX_POOL - len(pool)
     if (mine := textsim.own_vector(viewer)) and room > 0:
@@ -328,6 +347,7 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     # Cheap rules first (active human, goals, languages): they define the pool the signals are standardised over.
     users.update(service._active_humans(db, [u for u in pool if u not in users]))
     colleagues |= {uid for uid, u in users.items() if u.orcid and uid not in hidden and _key(u.orcid) in wrote_with}
+    look_up([u for u in pool if aa.get(u, 0.0) > 0.0 and u in users])
     net = {uid: aa[uid] for uid in pool if aa.get(uid, 0.0) > 0.0 and uid in users and networkable(uid)}
     ranked: dict[str, tuple[Fingerprint, User, float]] = {
         uid: (other, users[uid], sim) for uid, (other, sim) in pool.items()
@@ -350,12 +370,12 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
         network_shelf, text_shelf = mutual.rerank(db, user_id, network_shelf, text_shelf, net,
                                                   {uid: row[0] for uid, row in ranked.items()})
     reach: dict[str, bool] = {}
+    rules = service.PairRules(db, user_id, set(ranked) | colleagues)  # one batch: blocks, open requests, age class
 
     def reachable(uid: str) -> bool:
-        """Per-pair rules, one query each: blocked by the other side, pending request, younger-member rule."""
+        """Per-pair rules: blocked by either side, pending request, younger-member rule."""
         if uid not in reach:
-            reach[uid] = (not deps.is_blocked(db, user_id, uid) and not deps.has_pending(db, user_id, uid)
-                          and bool(deps.teen_pair_allowed(db, user_id, uid)))  # younger members: through groups
+            reach[uid] = rules.ok(uid)
         return reach[uid]
 
     waiting = exposure.over_cap(db, list(ranked))  # already in many lists this week: behind the others (exposure.py)
@@ -384,6 +404,7 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
         order = sorted(colleagues - excluded, key=lambda u: (-aa.get(u, 0.0), u))[:service.MAX_POOL]
         load([u for u in order if u not in pool])
         users.update(service._active_humans(db, [u for u in order if u not in users]))
+        look_up([u for u in order if u in users])
         for uid in order:
             if len(picks) >= limit:
                 break
@@ -391,7 +412,8 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
                     and reachable(uid)):
                 ranked[uid] = (pool[uid][0], users[uid], pool[uid][1])
                 picks.append((uid, "known_colleague"))
-    return Shelves(viewer, picks, ranked, n_ranked, networkable, is_shown)
+    look_up([uid for uid, _ in picks])
+    return Shelves(viewer, picks, ranked, n_ranked, networkable, is_shown, seen_as)
 
 
 def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
@@ -401,6 +423,7 @@ def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
     w = ranking.get_weights(db)
     cards = []
     common = overlap.shared(db, viewer, [got.ranked[uid][0] for uid, _ in got.picks])
+    given = answers.given(db, [user_id, *(uid for uid, _ in got.picks)]) if evidence.enabled() else None
     for uid, shelf in got.picks:
         other, user, sim = got.ranked[uid]
         feats = ranking.features(viewer, other, sim)
@@ -409,7 +432,8 @@ def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
             # The ranker did not count this person's co-authors (no known author identity, or nothing shown): the
             # card must not claim "you share N co-authors" either (they could be one of those co-authors).
             feats["_n_coauthors"] = 0
-        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w), common=common.get(uid, {}))  # score: text only (P2-5)
+        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w), got.seen_as.get(uid), common.get(uid, {}),
+                            given)  # score: text only (P2-5)
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
         card["shelf"] = shelf if got.is_shown(uid) else "same_shelf"
         cards.append(card)

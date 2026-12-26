@@ -49,7 +49,7 @@ are fine) AND can upload their own picture. Launch core.
 `GET /batch?ids=a,b` (<=100) · `GET /user/{id}` · `GET /user/{id}/photo` · staff `POST /staff/{user_id}/remove-photo`.
 
 ## api.py
-`avatar_for(db, user_id, viewer_id)`, `avatars_for(db, user_ids, viewer_id)`, `export_user_data`, `delete_user_data`.
+`avatar_for(db, user_id, viewer_id)`, `avatars_for(db, user_ids, viewer_id)` (same answers in a fixed number of queries, `batch.py`; never reads the picture), `export_user_data`, `delete_user_data`.
 
 ## Events
 Consumes `user.deleted`. Publishes none.

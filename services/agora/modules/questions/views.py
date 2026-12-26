@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from . import ranking, shadow
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
-from .rules import Viewer, anonymous_standing, author_card, may_reach
+from .rules import Viewer, anonymous_standing, author_card
 
 EXCERPT = 240
 COMMENT_SORTS = ("best", "top", "new", "old", "controversial")
@@ -66,10 +66,7 @@ def _community(db: Session, v: Viewer, slug: str | None) -> dict[str, Any] | Non
     if not slug:
         return None
     if slug not in v.community_names:
-        from .models import QuestionCommunity
-
-        c = db.scalar(select(QuestionCommunity).where(QuestionCommunity.slug == slug))
-        v.community_names[slug] = c.name if c else slug
+        v.load_communities([slug])
     return {"slug": slug, "name": v.community_names[slug]}
 
 
@@ -119,7 +116,7 @@ def _post(db: Session, v: Viewer, q: Question, p: QuestionPost, votes: dict[str,
     shown = mine or (p.status == "removed" and p.removed_by == "community" and v.is_admin(q.community))
     # P2-10: for an anonymous post the flag never depends on its author; the contact rule is applied on submit by
     # shadowing the reply for that author instead (rules.py).
-    can_reply = writable and not gone and (bool(p.anonymous) or may_reach(v.db, v.user_id, p.author_id))
+    can_reply = writable and not gone and (bool(p.anonymous) or v.may_reach(p.author_id))
     return {
         "id": p.id, "kind": p.kind, "parent_id": p.parent_id, "depth": p.depth,
         "body": "" if gone and not shown else p.body, "status": p.status,
@@ -164,9 +161,13 @@ def _sort_tree(items: list[dict[str, Any]], sort: str, accepted_first: bool) -> 
 def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, Any]:
     posts = list(db.scalars(select(QuestionPost).where(QuestionPost.question_id == q.id)
                             .order_by(QuestionPost.created_at, QuestionPost.id)))
+    # Every writer's name, badge and standing at once: a long thread costs as many queries as a short one.
+    v.prefetch({p.author_id for p in [q, *posts] if p.author_id and not p.anonymous}, cards=True)
+    v.prefetch({p.author_id for p in [q, *posts] if p.author_id})
+    v.prefetch_reach({p.author_id for p in [q, *posts] if p.author_id and not p.anonymous})
     votes = my_votes(db, v.user_id, [q.id, *[p.id for p in posts]])
     follows = following(db, v.user_id, [q.id])
-    writable = q.status == "open" and (bool(q.anonymous) or may_reach(db, v.user_id, q.author_id))
+    writable = q.status == "open" and (bool(q.anonymous) or v.may_reach(q.author_id))
     by_parent: dict[str | None, list[QuestionPost]] = {}
     for p in posts:
         by_parent.setdefault(p.parent_id, []).append(p)

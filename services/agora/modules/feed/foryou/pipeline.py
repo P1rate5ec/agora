@@ -293,23 +293,20 @@ def _shared_fields(db: Session, v: Viewer, kept: list[Candidate]) -> None:
     if not v.personalized or not v.fields:
         return
     try:
-        from agora.modules.profile.api import visible_profile
+        from agora.modules.profile.api import visible_cards
     except ImportError:
         return
-    cache: dict[str, list[str]] = {}
+    authors = {c.author_user_id for c in kept if c.author_user_id}
+    try:
+        cards = visible_cards(db, authors, v.user.id, ("fields",)) if authors else {}
+    except Exception:
+        log.warning("safety_check_failed check=visible_cards", exc_info=True)
+        return
+    shared = {uid: [v.fields[k] for k in dict.fromkeys(str(f).strip().lower() for f in card.get("fields") or [])
+                    if k in v.fields] for uid, card in cards.items()}
     for c in kept:
-        uid = c.author_user_id
-        if not uid:
-            continue
-        if uid not in cache:
-            try:
-                prof = visible_profile(db, uid, v.user.id) or {}
-            except Exception:
-                log.warning("safety_check_failed check=visible_profile", exc_info=True)
-                prof = {}
-            cache[uid] = [v.fields[k] for k in dict.fromkeys(str(f).strip().lower() for f in prof.get("fields") or [])
-                          if k in v.fields]
-        c.shared_fields = cache[uid]
+        if c.author_user_id:
+            c.shared_fields = shared.get(c.author_user_id, [])
 
 
 def _research_match(db: Session, v: Viewer, kept: list[Candidate], p: Params) -> None:
@@ -318,24 +315,19 @@ def _research_match(db: Session, v: Viewer, kept: list[Candidate], p: Params) ->
     if not v.personalized or v.taste.interest is None:
         return
     try:
-        from agora.modules.matching.api import similarity
-        from agora.modules.profile.api import hidden_from_matching
+        from agora.modules.matching.api import similarities
+        from agora.modules.profile.api import hidden_from_matching_ids
     except ImportError:
         return
-    cache: dict[str, float] = {}
+    authors = list(dict.fromkeys(c.author_user_id for c in kept if c.author_user_id))[: p.match_authors]
+    try:
+        match = similarities(db, v.user.id, set(authors) - hidden_from_matching_ids(db, authors))
+    except Exception:
+        log.debug("for_you research match lookup failed", exc_info=True)
+        return
     for c in kept:
-        uid = c.author_user_id
-        if not uid:
-            continue
-        if uid not in cache:
-            if len(cache) >= p.match_authors:
-                continue
-            try:
-                cache[uid] = 0.0 if hidden_from_matching(db, uid) else max(float(similarity(db, v.user.id, uid)), 0.0)
-            except Exception:
-                log.debug("for_you research match lookup failed", exc_info=True)
-                cache[uid] = 0.0
-        c.match = min(cache[uid], 1.0)
+        if c.author_user_id:
+            c.match = min(max(match.get(c.author_user_id, 0.0), 0.0), 1.0)
 
 
 def _embeddings(db: Session, v: Viewer, kept: list[Candidate], p: Params) -> None:

@@ -43,7 +43,12 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
     """Import every module. A module that fails to import is logged and skipped (recorded in FAILED_MODULES,
     shown by /healthz and failing /readyz) so one half-written module cannot take the whole app down.
     Set AGORA_STRICT_MODULES=1 to raise instead. In production strict loading is mandatory (a failed import crashes
-    startup rather than silently running without, say, moderation)."""
+    startup rather than silently running without, say, moderation).
+
+    Routes cost most of the start-up time and memory, so they are only loaded for an `app` (never for the worker or a
+    tool), and in production not for an `off` module: the release gate answers 404 for those before routing, and
+    changing a channel takes a restart. Everything else that must run without routes is registered by `handlers.py`
+    (tests/core/test_startup.py)."""
     strict = os.environ.get("AGORA_STRICT_MODULES") == "1" or get_settings().is_production
     loaded = []
     for mod in discover_modules():
@@ -51,7 +56,7 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
         try:
             _try_import(f"{base}.models")
             _try_import(f"{base}.handlers")
-            router_mod = _try_import(f"{base}.router")
+            router_mod = _try_import(f"{base}.router") if app is not None and _routes_wanted(mod) else None
         except Exception as exc:
             if strict:
                 raise
@@ -59,7 +64,7 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
             log.error("module %s failed to import and is disabled: %s", mod, FAILED_MODULES[mod])
             continue
         FAILED_MODULES.pop(mod, None)
-        if app is not None and router_mod is not None and hasattr(router_mod, "router"):
+        if router_mod is not None and hasattr(router_mod, "router") and app is not None:
             app.include_router(router_mod.router, prefix="/v1")
         loaded.append(mod)
     from agora.core.release_gate import guard_all
@@ -68,12 +73,40 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
     return loaded
 
 
+def _routes_wanted(mod: str) -> bool:
+    from agora.core import release
+
+    return release.is_running(mod) or not get_settings().is_production
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not init_db():
         log.info("schema is managed by Alembic (create_all off; AGORA_DB_CREATE_ALL=1 enables it for local dev)")
     chat_safety_gate("api")
+    if get_settings().env != "test":  # a test builds many apps and asks each for a few routes only
+        _warm_up(app)
     yield
+
+
+def _warm_up(app: FastAPI) -> None:
+    """Before the first member arrives: build the routes in use and the database mappings (otherwise the first call
+    after a restart does it, for seconds), then leave everything loaded so far out of garbage collection."""
+    import gc
+
+    from sqlalchemy.orm import configure_mappers
+
+    from agora.core import release, routing
+    from agora.core.release_gate import module_for_path
+
+    def in_use(path: str) -> bool:
+        mod = module_for_path(path + "/")
+        return mod is None or release.is_running(mod)
+
+    routing.warm(app, in_use)
+    configure_mappers()
+    gc.collect()
+    gc.freeze()
 
 
 def chat_safety_gate(role: str) -> None:
@@ -88,7 +121,7 @@ def chat_safety_gate(role: str) -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    from agora.core import modulekeys, release
+    from agora.core import modulekeys, release, routing
     from agora.core.auth import dev_auth_problems
 
     problems = settings.problems() + dev_auth_problems(settings)
@@ -107,6 +140,7 @@ def create_app() -> FastAPI:
     from agora.core.release_routes import router as release_router
 
     app.include_router(release_router)
+    routing.narrow(app)
     # Added before the hardening middleware, so it sits inside it: a denied request gets the same headers, rate
     # limits and access log line as any other 404 (indistinguishable from a route that does not exist).
     app.add_middleware(ReleaseGateMiddleware)

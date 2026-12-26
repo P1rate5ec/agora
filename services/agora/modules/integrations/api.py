@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
+
+from agora.core.models import User
 
 from . import service
 from .clients import clean_doi
@@ -86,6 +89,22 @@ def own_author_keys(db: Session, user_id: str) -> set[str]:
             IntegrationConnection.source.in_(("orcid", "openalex", "semanticscholar")))).scalars():
         keys |= {c.account_id or "", c.linked_orcid or ""}
     return {k for k in (_norm_key(x) for x in keys) if k}
+
+
+def own_author_keys_many(db: Session, user_ids: Iterable[str]) -> dict[str, set[str]]:
+    """`own_author_keys` for many members in two queries."""
+    ids = {u for u in user_ids if u}
+    if not ids:
+        return {}
+    raw: dict[str, set[str]] = {uid: set() for uid in ids}
+    for uid, orcid in db.execute(select(User.id, User.orcid).where(User.id.in_(ids))):
+        raw[uid].add(service.canonical_orcid(orcid) or "")
+    for uid, account, linked in db.execute(select(
+            IntegrationConnection.user_id, IntegrationConnection.account_id, IntegrationConnection.linked_orcid).where(
+            IntegrationConnection.user_id.in_(ids),
+            IntegrationConnection.source.in_(("orcid", "openalex", "semanticscholar")))):
+        raw[uid] |= {account or "", linked or ""}
+    return {uid: {k for k in (_norm_key(x) for x in keys) if k} for uid, keys in raw.items()}
 
 
 def _norm_key(k: str) -> str:

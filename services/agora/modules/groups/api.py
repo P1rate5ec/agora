@@ -1,6 +1,7 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -123,6 +124,13 @@ def membership_state(db: Session, group_id: str, user_id: str) -> str:
     from . import states
 
     return states.state_of(db, group_id, user_id)
+
+
+def membership_states(db: Session, group_ids: Iterable[str], user_id: str) -> dict[str, str]:
+    """`membership_state` for many groups, in a fixed number of queries (lists and search)."""
+    from . import batch
+
+    return batch.states_of(db, group_ids, user_id)
 
 
 def membership_provenance(db: Session, group_id: str, user_id: str) -> dict[str, Any] | None:

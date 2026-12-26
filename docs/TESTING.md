@@ -128,3 +128,10 @@ FLUTTER=~/flutter/bin/flutter scripts/ci_local.sh flutter
 
 The blobless clone keeps the tags Flutter derives its version from; a `--depth 1` clone reports version 0.0.0 and
 `pub get` refuses the pubspec's SDK floor.
+
+## Speed (throwaway Postgres only)
+
+`scripts/load/`: `bulk_seed.py` fills an empty local database with launch-size data; `measure.py` prints statements and
+time per call of every main screen (`screens.py`); `worker_cost.py` what the periodic jobs cost; `serve.py` runs the API
+with stand-in chat and feed engines; `load.py --screens` simulates members opening screens. Each file starts with its
+command line. Statement counts are also a normal test (`services/tests/core/test_screen_query_counts.py`).

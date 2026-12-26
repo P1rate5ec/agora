@@ -79,6 +79,7 @@ connect/sync/delete are `require_human` (AI agents cannot do them).
 - `resolve_paper(identifier) -> dict | None` DOI / arXiv id / URL -> `{title, abstract, authors, year, doi, arxiv_id, url}` (Crossref, then OpenAlex for the abstract; arXiv API for arXiv ids). None if unknown or the source fails.
 - `new_arxiv_papers(query, since=None) -> list[dict]` category (`cs.LG stat.ML`) or keyword query, newer than `since` (datetime); same shape plus `published`. `[]` on failure.
 - `verified_orcid(db, user_id) -> str | None`, `import_verified_works(db, user_id, sources=("orcid","openalex")) -> dict`
+- `own_author_keys_many(db, user_ids) -> dict[str, set[str]]`: the next one for many members, in two queries
 - `own_author_keys(db, user_id) -> set[str]` the member's own author keys, normalised (lower case, no orcid.org/openalex.org
   prefix): account ids of their orcid/openalex/semanticscholar connections (claims included, with `linked_orcid`) plus the
   signed-in ORCID iD. For telling the member apart from their co-authors, never as proof of identity.

@@ -7,16 +7,16 @@ count as public (the search used those flags before this module existed).
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from agora.core import groups as core
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import Group
 
-from . import origin, states
+from . import batch, origin, states
 
 VISIBILITIES = ("private", "public")
 # Kinds that can never be listed: interview rooms are one-to-one by design; post discussions join by themselves.
@@ -64,13 +64,18 @@ def listable(group: Group, hidden_creators: set[str]) -> bool:
             and group.created_by not in hidden_creators and origin.shown(group))
 
 
-def card(db: Session, group: Group, viewer_id: str) -> dict[str, Any]:
-    """Directory/preview card: name, description, size, AI policy and the viewer's own state. Never members or the
+def cards(db: Session, groups: Sequence[Group], viewer_id: str) -> list[dict[str, Any]]:
+    """Directory/preview cards: name, description, size, AI policy and the viewer's own state. Never members or the
     channel."""
-    return {"id": group.id, "name": group.name, "description": group.description, "kind": group.kind,
-            "member_count": len(core.member_ids(db, group.id)), "visibility": visibility_of(group),
-            "ai_policy": group.ai_policy,
-            "my_state": states.state_of(db, group.id, viewer_id)}
+    ids = [g.id for g in groups]
+    counts, state = batch.member_counts(db, ids), batch.states_of(db, ids, viewer_id)
+    return [{"id": g.id, "name": g.name, "description": g.description, "kind": g.kind,
+             "member_count": counts[g.id], "visibility": visibility_of(g), "ai_policy": g.ai_policy,
+             "my_state": state[g.id]} for g in groups]
+
+
+def card(db: Session, group: Group, viewer_id: str) -> dict[str, Any]:
+    return cards(db, [group], viewer_id)[0]
 
 
 def explore(db: Session, viewer_id: str, q: str = "", limit: int = 20, offset: int = 0) -> dict[str, Any]:
@@ -85,7 +90,7 @@ def explore(db: Session, viewer_id: str, q: str = "", limit: int = 20, offset: i
     rows = db.execute(stmt.order_by(Group.created_at.desc()).limit(CANDIDATES)).scalars().all()
     public = [g for g in rows if listable(g, hidden)]
     page = public[offset:offset + limit]
-    return {"groups": [card(db, g, viewer_id) for g in page], "total": len(public), "query": q}
+    return {"groups": cards(db, page, viewer_id), "total": len(public), "query": q}
 
 
 def group_preview(db: Session, group_id: str, viewer_id: str) -> dict[str, Any]:

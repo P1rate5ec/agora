@@ -138,3 +138,36 @@ def test_lock_table_failure_is_reported_not_raised(db, monkeypatch, bad):
 
     monkeypatch.setattr(worker, bad, boom)
     assert worker.run_pass(T0, "w1", [jobs_mod.Job("t.ok", lambda db: 1, 60)]) == {"t.ok": "error"}
+
+
+def test_a_pass_with_nothing_due_costs_one_statement(db):
+    from sqlalchemy import event
+
+    from agora.core import db as core_db
+
+    js = [jobs_mod.Job(f"t.j{i}", lambda db: 1, 60) for i in range(20)]
+    assert set(worker.run_pass(T0, "w1", js).values()) == {"ok"}
+    seen: list[str] = []
+    listener = lambda _c, _cur, statement, *_a: seen.append(statement)
+    event.listen(core_db.get_engine(), "before_cursor_execute", listener)
+    try:
+        assert set(worker.run_pass(T0 + timedelta(seconds=30), "w1", js).values()) == {"skipped"}
+    finally:
+        event.remove(core_db.get_engine(), "before_cursor_execute", listener)
+    assert len(seen) == 1
+    assert set(worker.run_pass(T0 + timedelta(seconds=60), "w1", js).values()) == {"ok"}
+
+
+def test_the_workers_pool_follows_its_threads(monkeypatch):
+    from agora.core.db import pool_options
+
+    for name in ("AGORA_DB_POOL_SIZE", "AGORA_DB_MAX_OVERFLOW"):
+        monkeypatch.setenv(name, "")  # restored after the test
+    monkeypatch.setenv("AGORA_WORKER_THREADS", "2")
+    worker.size_pool()
+    got = pool_options()
+    assert got["pool_size"] + got["max_overflow"] == 2 * worker.CONNECTIONS_PER_THREAD + 1
+    monkeypatch.setenv("AGORA_DB_POOL_SIZE", "9")
+    monkeypatch.setenv("AGORA_DB_MAX_OVERFLOW", "")
+    worker.size_pool()
+    assert pool_options()["pool_size"] == 9 and pool_options()["max_overflow"] == 20  # an explicit choice stays

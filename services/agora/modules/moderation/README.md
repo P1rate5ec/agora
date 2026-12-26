@@ -16,7 +16,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 ## api.py
 For the anonymous staff Launch figures only (`staffaudit/README.md`): `waiting(db)`: member ids, counts and times, never content.
 
-`is_blocked(db, a, b) -> bool` (either direction), `blocked_ids(db, user_id) -> set[str]`, `requestable_ids(db, sender, targets) -> set[str]` (batch of `can_request(...)[0]` for lists and search, `batch.py`), `minor_ids(db, user_ids) -> set[str]` (batch of `is_minor`), `check_text(text) -> (allowed, reasons)`,
+`is_blocked(db, a, b) -> bool` (either direction), `blocked_ids(db, user_id) -> set[str]`, `requestable_ids(db, sender, targets) -> set[str]` (batch of `can_request(...)[0]` for lists and search, `batch.py`), `may_reach_ids(db, a, others) -> set[str]` (batch of `may_reach`), `minor_ids(db, user_ids) -> set[str]` (batch of `is_minor`), `check_text(text) -> (allowed, reasons)`,
 `allow_action(db, user_id, action, limit, per_seconds) -> bool` (records on success), `report(db, reporter_id, kind, target_id, reason, details="") -> report_id`, `system_report(db, kind, target_id, reason, details="", target_user_id=None) -> report_id` (source "system", no reporter: never in anyone's "my reports" or export),
 `upheld_report_count(db, target_kind, target_ids) -> int` (resolved reports against those targets whose resolution is not "dismiss"; the agent passport's track record uses it instead of reading `moderation_reports`),
 `export_user_data(db, user_id) -> dict` (now includes `safety`),

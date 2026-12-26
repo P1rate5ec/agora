@@ -115,8 +115,12 @@ def etag(db: Session, owner_id: str) -> str:
     return f'"{row.photo_version if row else 0}-{photo_visibility(db, owner_id)}"'
 
 
+def photo_url(user_id: str, version: int) -> str:
+    return f"/v1/avatars/user/{user_id}/photo?v={version}"
+
+
 def _photo_url(row: AvatarsAvatar) -> str:
-    return f"/v1/avatars/user/{row.user_id}/photo?v={row.photo_version}"
+    return photo_url(row.user_id, row.photo_version)
 
 
 def set_builder(db: Session, user_id: str, spec: dict[str, Any], use: bool = True) -> dict[str, Any]:
@@ -317,7 +321,10 @@ def photo_bytes(db: Session, owner_id: str, viewer_id: str | None) -> bytes:
 
 
 def many(db: Session, owner_ids: list[str], viewer_id: str | None) -> dict[str, dict[str, Any] | None]:
-    return {uid: public_view(db, uid, viewer_id) for uid in dict.fromkeys(i for i in owner_ids if i)}
+    """`public_view` for a list, in a fixed number of queries (batch.py)."""
+    from . import batch
+
+    return batch.many(db, owner_ids, viewer_id)
 
 
 # ---- export / erasure ------------------------------------------------------------------------------------

@@ -25,6 +25,7 @@ that engine shares a single connection. Long jobs commit per item with `jobs.eac
 from __future__ import annotations
 
 import argparse
+import gc
 import logging
 import os
 import socket
@@ -49,6 +50,8 @@ log = logging.getLogger("agora.worker")
 LOCK_SECONDS = 5 * 60  # lease; renewed by the heartbeat while the job runs
 HEARTBEAT_SECONDS = 60.0
 DEFAULT_THREADS = 4
+# Database connections one job thread can hold at once: the job's session, one a job opens itself, the lock heartbeat.
+CONNECTIONS_PER_THREAD = 3
 stale_finishes: Counter[str] = Counter()  # job name -> stale finishes / commits rejected since start
 
 
@@ -67,6 +70,19 @@ def _ensure_row(name: str) -> None:
         db.rollback()  # another worker created it
     finally:
         db.close()
+
+
+def _not_due(jobs: list, now: datetime) -> set[str]:
+    """Names of the jobs whose last start is too recent for this pass: one read for all of them, so a pass with nothing
+    to do costs one statement instead of three per job. Only a filter: `claim` still decides, atomically."""
+    db = session_factory()()
+    try:
+        last = dict(db.execute(select(JobRun.name, JobRun.last_started_at).where(
+            JobRun.name.in_([j.name for j in jobs]))).all())
+    finally:
+        db.close()
+    return {j.name for j in jobs if (at := _aware(last.get(j.name))) is not None
+            and at > now - timedelta(seconds=j.interval)}
 
 
 def claim(name: str, interval: int, now: datetime, worker_id: str) -> bool:
@@ -212,6 +228,18 @@ def _thread_count(explicit: int | None) -> int:
     return max(1, n)
 
 
+def size_pool() -> None:
+    """The worker's database pool follows its threads (unless AGORA_DB_POOL_SIZE / AGORA_DB_MAX_OVERFLOW are set): the
+    API's default of 30 connections would let two processes use up a small server's `max_connections`."""
+    try:
+        threads = max(1, int(os.environ.get("AGORA_WORKER_THREADS", "") or DEFAULT_THREADS))
+    except ValueError:
+        threads = DEFAULT_THREADS
+    if not os.environ.get("AGORA_DB_POOL_SIZE") and not os.environ.get("AGORA_DB_MAX_OVERFLOW"):
+        os.environ["AGORA_DB_POOL_SIZE"] = str(threads)
+        os.environ["AGORA_DB_MAX_OVERFLOW"] = str(threads * (CONNECTIONS_PER_THREAD - 1) + 1)
+
+
 def run_job(job, now: datetime, worker_id: str) -> str:
     """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped".
     `now` must be the job's own start time (not the pass's): the lease runs from it."""
@@ -260,6 +288,14 @@ def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=Non
     # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled"), except release.ALWAYS_JOBS.
     out.update({j.name: "disabled" for j in todo if j.available and not release.job_allowed(j)})
     runnable = [j for j in todo if j.available and j.name not in out]
+    if runnable:
+        try:
+            early = _not_due(runnable, now)
+        except Exception:  # database down: every job then reports it for itself
+            log.exception("could not read which jobs are due")
+            early = set()
+        out.update(dict.fromkeys(early, "skipped"))
+        runnable = [j for j in runnable if j.name not in early]
     n = min(_thread_count(threads), max(1, len(runnable)))
 
     def safe(job) -> str:
@@ -339,6 +375,7 @@ def main(argv: list[str] | None = None) -> None:
     from agora.core.config import get_settings
     from agora.core.http import install_log_redaction
 
+    size_pool()  # before anything opens the database
     install_log_redaction()  # same redaction as the API: no tokens, emails or ids from job logs
     from agora.core.db import init_db
     from agora.jobs import all_jobs
@@ -366,6 +403,8 @@ def main(argv: list[str] | None = None) -> None:
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()
+    gc.collect()
+    gc.freeze()  # the loaded modules stay: no need to walk them in every collection
     from agora.main import chat_safety_gate
 
     try:

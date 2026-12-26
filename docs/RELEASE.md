@@ -50,6 +50,9 @@ takes `agents` on the same channel or a wider one).
   so only cohort members can connect an AI. An agent token does not carry its owner's Keycloak roles: put the owner in
   a cohort by id (`AGORA_RELEASE_COHORT_*`, `AGORA_FEATURE_COHORT_BYOAGENT` or the manifest); admin accounts marked in
   the database also count. While the module is `off`, all of these are 404 like everything else.
+- **Not loaded at all in production**: the route files of `off` modules are not imported (faster start, about 45 MB
+  less memory; `main.load_modules`). Their tables, handlers and jobs are, so everything below holds. A channel change
+  therefore needs a restart of the API, as it always did (the environment is read at start).
 - **Event handlers** (`core/events.publish`): subscribers in an `off` module are skipped (counted in
   `release.handler_skips`). Exceptions: account lifecycle events (`user.deleted`, `user.banned`, `user.unbanned`,
   `user.deactivated`, `user.reactivated`, `account.deletion_scheduled`) reach every module, so deletion and bans cover

@@ -1,6 +1,7 @@
 """Functions other modules may call. See README.md."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -36,6 +37,11 @@ def matchable_profile(db: Session, user_id: str) -> dict[str, Any] | None:
 def hidden_from_matching(db: Session, user_id: str) -> bool:
     """True when every research field is private: the member is not suggested and not found by meaning."""
     return service.hidden_from_matching(db, user_id)
+
+
+def hidden_from_matching_ids(db: Session, user_ids: Iterable[str]) -> set[str]:
+    """`hidden_from_matching` for many members (one query)."""
+    return service.hidden_from_matching_ids(db, user_ids)
 
 
 def public_profile_text(db: Session, user_id: str) -> str:

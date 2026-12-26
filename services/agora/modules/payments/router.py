@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_adult_human
@@ -271,7 +272,7 @@ async def webhook(provider: Literal["fake", "stripe", "btcpay"], request: Reques
         return JSONResponse(status_code=404, content={"detail": "not found"})  # SEC-001: fake provider is dev/test only
     body = await request.body()
     try:
-        row = _receive(db, provider, body, dict(request.headers))
+        row = await run_in_threadpool(_receive, db, provider, body, dict(request.headers))
     except WebhookError as exc:
         return JSONResponse(status_code=400, content={"detail": f"webhook rejected: {exc}"})
     code, content = inbox.response(row)

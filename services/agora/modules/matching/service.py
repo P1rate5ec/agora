@@ -79,9 +79,9 @@ _UNSET: dict = {}
 
 
 def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float,
-         visible: dict | None = _UNSET, common: dict | None = None) -> dict:
+         visible: dict | None = _UNSET, common: dict | None = None, given: dict | None = None) -> dict:
     """`visible`: the other's profile as the viewer sees it, when the caller loaded it in a batch.
-    `common`: overlap.shared for this pair, likewise."""
+    `common`: overlap.shared for this pair, `given`: answers.given for both, likewise."""
     if visible is _UNSET:
         visible = deps.visible_profile(db, other.user_id, viewer.user_id)
     if common is None:
@@ -101,7 +101,7 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
         "shared_topics": shown["topics"],
     }
     if evidence.enabled():  # separate, checkable reasons (evidence.py)
-        ans = answers.given(db, [viewer.user_id, other.user_id])
+        ans = answers.given(db, [viewer.user_id, other.user_id]) if given is None else given
         out["evidence"] = evidence.items(viewer, other, feats, named, ans.get(viewer.user_id, answers.NOTHING),
                                          ans.get(other.user_id, answers.NOTHING))
     return out
@@ -170,7 +170,9 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
     top = scored[:limit]
     seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
     common = overlap.shared(db, viewer, [o for _s, o, _u, _f in top])
-    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id), common.get(o.user_id, {})) for s, o, u, f in top]
+    given = answers.given(db, [user_id, *(o.user_id for _s, o, _u, _f in top)]) if evidence.enabled() else None
+    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id), common.get(o.user_id, {}), given)
+             for s, o, u, f in top]
     del me  # (kept alive until here on purpose, see above)
     return cards
 
@@ -347,18 +349,22 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
     viewer = get_fingerprint(db, user_id)
     theirs = db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(list(users)))).scalars().all()
     common = overlap.shared(db, viewer, theirs) if viewer is not None else {}
+    fps = {fp.user_id: fp for fp in theirs}
+    seen_as = deps.visible_profiles(db, set(users), user_id) if users else {}
+    hidden = recognition.opted_out_ids(db) if viewer is not None and viewer.coauthors else set()
+    per_pair = not deps.own(deps.is_blocked)  # a stand-in for the rule is asked per person (PairRules)
     out = []
     for r in rows:
         u = users.get(r.other_id)
-        if u is None or r.other_id in blocked or deps.is_blocked(db, user_id, r.other_id):
+        if u is None or r.other_id in blocked or (per_pair and deps.is_blocked(db, user_id, r.other_id)):
             continue
-        visible = deps.visible_profile(db, r.other_id, user_id)
+        visible = seen_as.get(r.other_id)
         item = {"user_id": r.other_id, "display_name": shown_name(visible), "saved_at": r.created_at.isoformat(), "why": "",
                 "headline": headline(visible), "fields": list((visible or {}).get("fields") or [])}
-        other = get_fingerprint(db, r.other_id)
+        other = fps.get(r.other_id)
         if viewer is not None and other is not None:
             feats = ranking.features(viewer, other, textsim.viewer_cosine(viewer, other))
-            if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
+            if feats["coauthors"] and hidden & {user_id, r.other_id}:
                 feats = recognition.without_coauthors(feats)
             item["why"] = ranking.why_line(viewer, other, feats, overlap.added_to(visible, common.get(r.other_id)))
         out.append(item)
@@ -397,11 +403,15 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
     )
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
     findable = deps.searchable_ids(db, set(users))
+    seen_as = deps.visible_profiles(db, findable & set(users), viewer_id)
+    minors = deps.minor_ids(db, set(users)) if deps.own(deps.is_minor) else None  # None: ask per person
     out = []
     for fp, sim in pool:
-        if fp.user_id not in findable or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
+        if fp.user_id not in findable or sim <= 0:
             continue
-        t = ranking.visible_terms(deps.visible_profile(db, fp.user_id, viewer_id))
+        if (minors is None or fp.user_id in minors) and not _search_allowed(db, viewer_id, fp.user_id):
+            continue
+        t = ranking.visible_terms(seen_as.get(fp.user_id))
         hits = [m for m in sorted(t["methods"] | t["topics"]) if qtoks & set(tokenize(m))]
         if not hits:
             hits = [t["tokens"][k] for k in (fp.keywords or []) if k in qtoks and k in t["tokens"]]
