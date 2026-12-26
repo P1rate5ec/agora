@@ -53,13 +53,14 @@ BLOCKERS_FILE = Path(__file__).resolve().parent.parent / "release_blockers.md"
 # every table, or a member's data in a switched-off module would survive their deletion or ban.
 ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated",
                            "account.deletion_scheduled"})
-# Protective subscribers (revoke access, record consent) that run even when their module is off ("module.handlers:qualname").
+# Protective subscribers (revoke access, record consent, finish an erasure) that run even when their module is off ("module.handlers:qualname").
 ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
     "agora.modules.agents.handlers:on_ai_policy_changed",  # since when a group allows AI (a consent record, audit N9)
     "agora.modules.agents.handlers:on_group_created",  # ... from the group's first day
     "agora.modules.bots.handlers:on_member_left",  # an owner leaving a group takes their bots along
+    "agora.modules.score.handlers:on_ground_wiped",  # the sealed room is gone: an unsigned sheet goes with it
 })
 # Jobs that run even when their module is off: what must be wiped, cut off, expired or deleted by a promised time.
 # Such a job only deletes or ends that module's own rows (or stops something), starts nothing new, takes no money,
@@ -69,7 +70,9 @@ ALWAYS_JOBS = frozenset({
     "agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
     "overmyshoulder.purge_expired", "securemsg.purge_expired",
     "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
+    "referee.expire_due", "referee.destroy_pending_keys",  # both sides' secrets, and the keys that open them
     "tally.purge_expired",  # raw answers of questions that are over
+    "travelinganalysis.expire_due", "travelinganalysis.sweep_code",  # code sent for review, rows nobody released
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
