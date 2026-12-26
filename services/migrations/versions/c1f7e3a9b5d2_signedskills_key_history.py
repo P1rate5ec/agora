@@ -60,6 +60,8 @@ def downgrade() -> None:
         b.drop_constraint("uq_signedskills_installs_target", type_="unique")
         b.add_column(sa.Column("active", sa.Boolean(), nullable=False, server_default=sa.true()))
         b.drop_column("skill_id")
+    with op.batch_alter_table("signedskills_installs") as b:
+        b.alter_column("active", existing_type=sa.Boolean(), existing_nullable=False, server_default=None)
     op.drop_index("ix_signedskills_signatures_key_id", table_name="signedskills_signatures")
     op.drop_column("signedskills_signatures", "statement")
     op.drop_column("signedskills_signatures", "key_id")
