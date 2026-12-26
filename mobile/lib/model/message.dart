@@ -1389,7 +1389,8 @@ mixin _OutboxMessageStore on HasChannelStore {
 
   void _handleMessageEventOutbox(MessageEvent event) {
     if (event.localMessageId != null) {
-      final localMessageId = int.parse(event.localMessageId!, radix: 10);
+      final localMessageId = int.tryParse(event.localMessageId!, radix: 10);
+      if (localMessageId == null) return; // not an ID this app made
       // The outbox message can be missing if the user removes it before the
       // event arrives.  Nothing to do in that case.
       _removeOutboxMessage(localMessageId);

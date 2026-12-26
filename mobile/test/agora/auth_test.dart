@@ -98,6 +98,12 @@ void main() {
   });
 
   test('the sign-in request carries only what was asked for', () {
+    for (final (url, allowed) in [
+      ('http://localhost:8080/realms/agora', true), ('http://10.0.2.2:8080/x', true), ('http://127.0.0.1/x', true),
+      ('http://id.example/realms/agora', false), ('http://localhost.example/x', false), ('https://id.example/x', false),
+    ]) {
+      check(because: url, AppAuthBrowser.insecureAllowed(url)).equals(allowed); // pen test 55
+    }
     check(AppAuthBrowser.authorizeParameters()).isNull();
     check(AppAuthBrowser.authorizeParameters(kcAction: 'UPDATE_PASSWORD')).isNotNull()
       .deepEquals({'kc_action': 'UPDATE_PASSWORD'});

@@ -214,6 +214,9 @@ void main() {
       await claimDeviceFor(s, 'u2', keep: {'agora.oidc.tokens'});
       check(store.values).deepEquals({'agora.oidc.tokens': '{"access_token":"u2"}', deviceOwnerKey: 'u2'});
       check(fake.chat.signOuts).equals(1);
+      // Pen test 56: this phone no longer gets the previous member's notifications.
+      check(fake.last('DELETE /v1/notifications/devices').url.queryParameters['token']).equals('fcm-1');
+      check(source.deletes).equals(1);
     });
 
     test('same member: nothing is wiped (seed moves under the owner key)', () async {

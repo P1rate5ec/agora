@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -292,7 +293,7 @@ class AndroidNotificationDisplayManager {
       person: Person(
         key: _personKey(data.realmUrl, data.senderId),
         name: data.senderFullName,
-        iconBitmap: await _fetchBitmap(data.senderAvatarUrl)),
+        iconBitmap: await _fetchBitmap(data.senderAvatarUrl, data.realmUrl)),
       extras: {kExtraZulipMessageId: data.messageId.toString()}));
 
     final intentDataUrl = NotificationOpenPayload.fromNotifPayload(data,
@@ -470,16 +471,46 @@ class AndroidNotificationDisplayManager {
 
   static String _personKey(Uri realmUrl, int userId) => "$realmUrl|$userId";
 
-  static Future<Uint8List?> _fetchBitmap(Uri url) async {
+  /// How long a sender's picture may take, and how large it may be, before the
+  /// notification goes out without it.
+  @visibleForTesting
+  static const kAvatarTimeout = Duration(seconds: 10);
+  @visibleForTesting
+  static const kAvatarMaxBytes = 2 * 1024 * 1024;
+
+  /// Whether [url], which comes from the push message, is where the realm's
+  /// pictures live: the realm itself, or the avatar service Zulip servers use.
+  ///
+  /// Anything else could make the phone call addresses of the sender's choice.
+  @visibleForTesting
+  static bool isAvatarUrlAllowed(Uri url, Uri realmUrl) {
+    if (!url.isScheme('https') && !url.isScheme('http')) return false;
+    return url.origin == realmUrl.origin
+      || url.origin == 'https://secure.gravatar.com';
+  }
+
+  static Future<Uint8List?> _fetchBitmap(Uri url, Uri realmUrl) async {
+    final client = http.Client();
     try {
-      // TODO timeout to prevent waiting indefinitely
-      final resp = await http.get(url);
-      if (resp.statusCode == HttpStatus.ok) {
-        return resp.bodyBytes;
-      }
+      if (!isAvatarUrlAllowed(url, realmUrl)) return null;
+      return await _readBitmap(client, url).timeout(kAvatarTimeout);
     } catch (e) {
       // TODO(log)
+      return null;
+    } finally {
+      client.close(); // also ends a request that is still running
     }
-    return null;
+  }
+
+  static Future<Uint8List?> _readBitmap(http.Client client, Uri url) async {
+    final resp = await client.send(http.Request('GET', url)..followRedirects = false);
+    if (resp.statusCode != HttpStatus.ok) return null;
+    if ((resp.contentLength ?? 0) > kAvatarMaxBytes) return null;
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in resp.stream) {
+      bytes.add(chunk);
+      if (bytes.length > kAvatarMaxBytes) return null;
+    }
+    return bytes.takeBytes();
   }
 }

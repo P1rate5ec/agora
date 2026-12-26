@@ -253,6 +253,15 @@ void main() {
     check([for (final (p, d) in order) '${p.id}$d']).deepEquals(['a0', 'a11', 'b0', 'x0']);
   });
 
+  test('a very deep conversation, or one that goes in a circle, is still shown (pen test 60)', () {
+    FeedStatus s(String id, String? to) => FeedStatus.fromJson(post(id, replyTo: to));
+    const n = 20000;
+    final deep = threadOrder('r', [s('0', 'r'), for (var i = 1; i < n; i++) s('$i', '${i - 1}')]);
+    check(deep).length.equals(n);
+    check(deep.last.$2).equals(n - 1);
+    check(threadOrder('r', [s('a', 'b'), s('b', 'a'), s('c', 'r')]).map((e) => e.$1.id)).contains('c');
+  });
+
   testWidgets('conversation: above, below, how many are not shown, and replying reloads', (tester) async {
     fake
       ..on('GET /v1/feed/posts/s1', {'status': post('s1', text: 'Main', warning: 'cw', replies: 3),

@@ -102,7 +102,7 @@ NotifPayloadNewMessage notifPayloadNewMessage(
     "content": zulipMessage.content,
 
     "sender_id": zulipMessage.senderId,
-    "sender_avatar_url": "${account.realmUrl}avatar/${zulipMessage.senderId}.jpeg",
+    "sender_avatar_url": account.realmUrl.resolve("avatar/${zulipMessage.senderId}.jpeg").toString(),
     "sender_full_name": zulipMessage.senderFullName,
 
     ...(switch (narrow) {
@@ -143,7 +143,7 @@ MessageLegacyFcmMessage legacyMessageFcmMessage(
     "content": zulipMessage.content,
 
     "sender_id": zulipMessage.senderId.toString(),
-    "sender_avatar_url": "${account.realmUrl}avatar/${zulipMessage.senderId}.jpeg",
+    "sender_avatar_url": account.realmUrl.resolve("avatar/${zulipMessage.senderId}.jpeg").toString(),
     "sender_full_name": zulipMessage.senderFullName.toString(),
 
     ...(switch (narrow) {
@@ -1046,6 +1046,36 @@ void main() {
       }),
       httpClientFactory: () => makeFakeHttpClient(
         response: http.Response.bytes([], HttpStatus.internalServerError))));
+
+    test('sender avatar comes only from the realm or its avatar service (pen test 11)', () {
+      final realm = Uri.parse('https://chat.example');
+      bool allowed(String url) =>
+        AndroidNotificationDisplayManager.isAvatarUrlAllowed(Uri.parse(url), realm);
+      check(allowed('https://chat.example/user_avatars/1/x.png')).isTrue();
+      check(allowed('https://secure.gravatar.com/avatar/x')).isTrue();
+      check(allowed('http://chat.example/user_avatars/1/x.png')).isFalse();
+      check(allowed('https://chat.example.evil.example/x.png')).isFalse();
+      check(allowed('http://127.0.0.1:8080/x')).isFalse();
+      check(allowed('http://169.254.169.254/latest')).isFalse();
+      check(allowed('file:///data/x.png')).isFalse();
+    });
+
+    test('1:1 DM: sender avatar too large', () => runWithHttpClient(
+      () => awaitFakeAsync((async) async {
+        await init();
+        final message = eg.dmMessage(from: eg.otherUser, to: [eg.selfUser]);
+        final data = notifPayloadNewMessage(message);
+        await receiveNotification(async, data);
+        checkNotification(data,
+          messageStyleMessages: [data],
+          expectedIsGroupConversation: false,
+          expectedTitle: eg.otherUser.fullName,
+          expectedTagComponent: 'dm:${message.allRecipientIds.join(",")}',
+          expectedIconBitmap: null);
+      }),
+      httpClientFactory: () => makeFakeHttpClient(
+        response: http.Response.bytes(
+          List.filled(AndroidNotificationDisplayManager.kAvatarMaxBytes + 1, 0), HttpStatus.ok))));
 
     test('1:1 DM: sender avatar loading fails, local error', () => runWithHttpClient(
       () => awaitFakeAsync((async) async {
