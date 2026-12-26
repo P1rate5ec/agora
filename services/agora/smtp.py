@@ -96,9 +96,8 @@ def sender_identity() -> str:
     """Who sends Agora's e-mail and their postal address, for the footer of every commercial message (CASL s. 6(2)):
     AGORA_MAIL_SENDER_NAME and AGORA_MAIL_SENDER_ADDRESS, else the pair the waitlist already uses. "" = not set."""
     env = os.environ
-    for pair in (("AGORA_MAIL_SENDER_NAME", "AGORA_MAIL_SENDER_ADDRESS"),
-                 ("AGORA_WAITLIST_SENDER_NAME", "AGORA_WAITLIST_SENDER_ADDRESS")):
-        name, address = (" ".join(env.get(var, "").split()) for var in pair)
+    for prefix in ("AGORA_MAIL_SENDER", "AGORA_WAITLIST_SENDER"):
+        name, address = (" ".join(env.get(f"{prefix}_{part}", "").split()) for part in ("NAME", "ADDRESS"))
         if name and address:
             return f"{name}, {address}"
     return ""
