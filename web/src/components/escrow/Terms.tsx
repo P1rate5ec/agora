@@ -9,7 +9,7 @@ import { feeHow } from "./Fees";
 import { OwnershipFact } from "./Ownership";
 import { Ask, Fact, Section, type Part } from "./parts";
 import { TermsFields } from "./TermsFields";
-import { fromDeal, problemsOf, toApi } from "./terms";
+import { fromDeal, problemsOf, toApi } from "./termsDraft";
 import { buyerId, cap, changeWords, feeOf, money, nameOf, percent, PRE_FUNDING, roleWord, valueWords } from "./words";
 
 export function Terms({ deal, act }: Part) {

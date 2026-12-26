@@ -61,4 +61,11 @@ fi
 # ---- 3. syntax
 for f in "${files[@]}"; do "$BASH" -n "$f" || bad "$f does not parse with bash $BASH_VERSION"; done
 echo "ok    parsed with bash $BASH_VERSION"
+
+# ---- 4. names that differ only in capital letters: a Mac's disk (and an import without an ending) takes them for one file
+same_name() { sort -u | awk '{ k = tolower($0); if (k in seen) print seen[k] " and " $0; seen[k] = $0 }'; }
+is "same_name finds a pair" "$(printf 'a/Terms\na/terms\nb/Terms\n' | LC_ALL=C same_name)" "a/Terms and a/terms"
+twins="$(git ls-files | LC_ALL=C same_name; git ls-files web | sed -E 's/\.(tsx|ts|mjs|js)$//' | LC_ALL=C same_name)"
+if [ -n "$twins" ]; then bad "names differ only in capital letters: $twins"; else echo "ok    file names stay apart on a Mac"; fi
+
 [ "$fails" = 0 ] && echo "portable: ok" || { echo "portable: $fails failed"; exit 1; }

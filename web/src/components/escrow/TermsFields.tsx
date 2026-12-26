@@ -6,7 +6,7 @@ import { sha256Hex } from "@/lib/browserCrypto";
 import { Select } from "@/components/kit";
 import { OwnershipFields } from "./Ownership";
 import { Text } from "./parts";
-import { blankStep, sumOf, today, type StepDraft, type TermsDraft } from "./terms";
+import { blankStep, sumOf, today, type StepDraft, type TermsDraft } from "./termsDraft";
 import { CONDITIONS, feeOf, minorText, money, percent, toMinor } from "./words";
 
 const PURPOSE: Record<string, string> = { analysis: "Analysis", dataset: "Dataset", hire: "Work for hire", replication_bounty: "Replication", workspace: "Workspace", other: "Something else" };
