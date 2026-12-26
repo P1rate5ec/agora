@@ -123,8 +123,9 @@ backup)
   while read -r id f; do check "locked with the recovery key: $f" sh -c 'restic dump "$1" "$2" | head -c 22 | grep -q "^age-encryption.org/v1"' _ "$id" "$f"; done <$W/parts
   check "eight parts" test "$(wc -l <$W/parts)" = 8
   # A run that was killed while tidying up leaves a lock that shuts everybody out.
-  RESTIC_CACHE_DIR=/tmp/rc restic check --read-data >/dev/null 2>&1 & p=$!; sleep 1.5; kill -9 $p
-  echo "      locks left: $(restic list locks 2>/dev/null | wc -l)"
+  for t in 0.2 0.3 0.4 0.5 0.6 0.8 1 1.2; do
+    timeout -s KILL "$t" restic prune --repack-uncompressed >/dev/null 2>&1; [ -z "$(restic list locks --no-lock 2>/dev/null)" ] || break; done
+  check "a killed run left the store locked" sh -c '! echo x | restic backup --stdin'
   check "backup after one that was killed" $SM/backup.sh run ;;
 wipe)  # the server is gone: only the bucket, the recovery sheet and the recovery key are left
   systemctl disable --now agora-small-backup.timer >/dev/null 2>&1

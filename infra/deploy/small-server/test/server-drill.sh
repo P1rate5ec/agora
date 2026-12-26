@@ -58,7 +58,7 @@ build() {
 scripts() { tar -C "$here" -cf - drill | docker exec -i "$N" tar -C /srv -xf -; }
 step() {
   local s=$SECONDS; echo; echo "== $*"
-  if in_server bash /srv/drill/steps.sh "$@"; then results+=("ok    $* ($((SECONDS - s)) s)"); else results+=("FAIL  $* ($((SECONDS - s)) s)"); failed+=("$*"); fi
+  if docker exec -e UPDATE_SKIP_BUILD="${UPDATE_SKIP_BUILD:-}" "$N" bash /srv/drill/steps.sh "$@"; then results+=("ok    $* ($((SECONDS - s)) s)"); else results+=("FAIL  $* ($((SECONDS - s)) s)"); failed+=("$*"); fi
 }
 restart() { echo; echo "== restart of the server"; docker restart -t 60 "$N" >/dev/null; }
 
