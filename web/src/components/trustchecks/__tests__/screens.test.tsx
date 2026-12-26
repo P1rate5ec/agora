@@ -146,6 +146,15 @@ describe("Score", () => {
     expect(sign).toHaveBeenCalledWith("sc_sign", "7f3a".repeat(16));
   });
 
+  it("says so when the room is closed but its files are not confirmed erased yet", async () => {
+    nav.id = "sc_files";
+    const p = await score.get("sc_files");
+    vi.spyOn(score, "get").mockResolvedValue({ ...p, erasing: true, waiting_for: [], your_turn: false });
+    render(<ScoreDetailPage />);
+    expect(await screen.findByText("The room is closed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop this score" })).toBeNull();
+  });
+
   it("stops an open score by erasing the room, and does not call it signed", async () => {
     nav.id = "sc_files";
     const wipe = vi.spyOn(score, "wipe");

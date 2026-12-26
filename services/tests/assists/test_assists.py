@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 
 from agora.core import groups
-from agora.modules.assists import api
+from agora.modules.assists import api, service
 from tests.conftest import auth
 
 T = "Reviewed my mixed-effects model and found the missing random slope; that unblocked the whole revision."
@@ -94,3 +94,12 @@ def test_accept_publishes_assists_accepted_with_weight(db, make_user, monkeypatc
     assert kinds == ["assists.given", "assists.accepted", "assists.given", "assists.declined"]
     accepted = next(p for t, p in seen if t == "assists.accepted")
     assert accepted["receiver_id"] == b.id and accepted["giver_id"] == a.id and accepted["weight"] == 1.0
+
+
+def test_notifications_open_the_tab_that_holds_the_thank_you(db, make_user, monkeypatch):
+    links: dict[str, str] = {}
+    monkeypatch.setattr(service, "notify", lambda db, uid, kind, title, body="", data=None: links.update({kind: data["link"]}))
+    a, b = make_user(), make_user()
+    row = api.give(db, a.id, b.id, T)
+    service.respond(db, row["id"], b.id, True)
+    assert links == {"assist.received": "/assists?tab=received", "assist.accepted": "/assists?tab=given"}

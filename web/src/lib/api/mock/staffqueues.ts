@@ -26,6 +26,7 @@ const seed = () => {
     skills: [{ version_id: "sk_1", name: "Plot checker", version: "1.2.0", description: "Checks axis labels.", installs: 14, status: "active" }] as Obj[],
     hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) }] as Obj[],
     tasks: [{ id: "ot_1", workspace_id: "ws_1", action: "create", details: { region: "yto", plan: "small" } }] as Obj[],
+    care: [{ id: "ws_9", group_id: "g_old", provider: "manual", state: "running", since: ago(50), nobody_left: true }] as Obj[],
     labs: [{ id: "lab_1", name: "Biology lab", field: "Cell biology", capacity: 3, staff: [] }] as Obj[],
     journals: [{ id: "jo_1", name: "Agora Letters", field: "Ecology", issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [] }] as Obj[],
     models: [{ id: "vm_1", label: "Model A", vendor: "Example Lab", zero_retention: true, active: true }] as Obj[],
@@ -49,6 +50,7 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
   "/signedskills/skills": { key: "skills" },
   "/payments/admin/webhooks": { key: "hooks", keep: (x, q) => x.status === q.status },
   "/workspaces/admin/operator-tasks": { key: "tasks", wrap: (tasks) => ({ tasks }) },
+  "/workspaces/admin/attention": { key: "care", wrap: (workspaces) => ({ workspaces }) },
   "/ftlabs/labs": { key: "labs" },
   "/publishing/admin/journals": { key: "journals" },
   "/fieldverdict/admin/models": { key: "models", wrap: (models) => ({ models, fields: [{ field: "Ecology", active_questions: 4 }] }) },
@@ -58,6 +60,7 @@ const CLOSES: [RegExp, Key, string][] = [
   [/^\/favorloops\/review\/([^/]+)$/, "favors", "id"], [/^\/proam\/review-queue\/([^/]+)$/, "proam", "id"], [/^\/surveys\/([^/]+)\/moderate$/, "surveys", "id"],
   [/^\/frontdesk\/desks\/[^/]+\/questions\/([^/]+)\/hide$/, "deskQ", "id"], [/^\/signedskills\/versions\/([^/]+)\/revoke$/, "skills", "version_id"],
   [/^\/payments\/admin\/webhooks\/([^/]+)\/retry$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
+  [/^\/workspaces\/admin\/workspaces\/([^/]+)\/end$/, "care", "id"],
   [/^\/escrow\/deals\/([^/]+)\/funding-review$/, "held", "deal_id"], [/^\/escrow\/disputes\/([^/]+)\/(?:resolve|apply-split)$/, "disputes", "dispute_id"],
   [/^\/escrow\/deals\/[^/]+\/milestones\/([^/]+)\/retry-payout$/, "payouts", "milestone_id"],
 ];

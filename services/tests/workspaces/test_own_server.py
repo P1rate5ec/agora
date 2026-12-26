@@ -190,6 +190,13 @@ def test_reissue_invalidates_old_token(client, team):
     new = next(x for x in r2.json()["install_script"].splitlines() if x.startswith("TOKEN="))
     assert enrol(client, ws_id, old, Machine()).status_code == 403
     assert enrol(client, ws_id, json.loads(new.removeprefix("TOKEN=")), Machine()).status_code == 200
+    # the machine stopped half way (no heartbeat yet): a new script works, and the old machine is forgotten
+    r3 = client.post(f"/v1/workspaces/{ws_id}/own-server/token", headers=auth(team["admin"]))
+    assert r3.status_code == 200
+    m = Machine()
+    tok = next(x for x in r3.json()["install_script"].splitlines() if x.startswith("TOKEN="))
+    assert enrol(client, ws_id, json.loads(tok.removeprefix("TOKEN=")), m).status_code == 200
+    assert heartbeat(client, ws_id, m).status_code == 200
     assert client.post(f"/v1/workspaces/{ws_id}/own-server/token", headers=auth(team["admin"])).status_code == 409
 
 

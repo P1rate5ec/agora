@@ -30,7 +30,7 @@ abstract final class Feature {
   static const escrow = 'escrow';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
-  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, paperRooms,
+  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, paperRooms,
     dataFinder, vault, workspaces, payments, escrow};
 }
 

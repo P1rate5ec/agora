@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api/agora_models.dart';
+import 'features/assists_screen.dart';
 import 'features/cold_read.dart';
 import 'features/cold_read_mine.dart';
 import 'features/data_finder.dart';
@@ -77,6 +78,8 @@ AppLink? linkFor(AgoraNotification n) {
     return AppLink(screen: () => GroupDetailScreen(groupId: group));
   }
   switch (prefix) {
+    case 'assist':
+      return AppLink(screen: () => const AssistsScreen());
     case 'questions':
       final q = _id(d['question_id']);
       return q == null ? const AppLink(tab: AgoraTab.questions)

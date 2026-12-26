@@ -6,19 +6,21 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import api, service
+from . import api, exits, rounds, service, votes
+
+_ACTIONS: dict[str, votes.Handler] = {
+    "admit_member": service.h_admit_member, "start_round": rounds.h_start_round,
+    "release_model": service.h_release_model, "license_outsider": service.h_license_outsider,
+    "end_license": service.h_end_license, "distribute_revenue": service.h_distribute_revenue,
+    "change_rulebook": service.h_change_rulebook, "dissolve": exits.h_dissolve,
+}
 
 
 def _register() -> None:
-    try:
-        from agora.modules.governance.service import register_action
-    except Exception:  # noqa: BLE001
-        return
-    register_action("coopmodel_admit_member", service.h_admit_member)
-    register_action("coopmodel_start_round", service.h_start_round)
-    register_action("coopmodel_release_model", service.h_release_model)
-    register_action("coopmodel_license_outsider", service.h_license_outsider)
-    register_action("coopmodel_distribute_revenue", service.h_distribute_revenue)
+    from agora.modules.governance.api import register_action
+
+    for action, apply in _ACTIONS.items():
+        register_action(f"coopmodel_{action}", votes.counted(action, apply))
 
 
 _register()
@@ -29,3 +31,23 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     uid = payload.get("user_id")
     if uid:
         api.delete_user_data(db, uid)
+
+
+@subscribe("group.member_left")
+def on_member_left(db: Session, payload: dict[str, Any]) -> None:
+    """A representative left their own group or the council: the seat becomes empty and the group's admins are told."""
+    exits.settle_group(db, str(payload.get("group_id") or ""))
+
+
+@subscribe("group.archived")
+def on_group_archived(db: Session, payload: dict[str, Any]) -> None:
+    exits.settle_group(db, str(payload.get("group_id") or ""))
+
+
+@subscribe("governance.vote_closed")
+def on_vote_closed(db: Session, payload: dict[str, Any]) -> None:
+    if payload.get("passed"):
+        return  # the action handler has already recorded what happened
+    d = votes.by_proposal(db, str(payload.get("proposal_id") or ""))
+    if d is not None:
+        votes.close_rejected(db, d)

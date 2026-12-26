@@ -53,7 +53,8 @@ def _compose(services: list[str], hostname: str, mesh: bool = False) -> dict:
     merged: dict = {}
     for name in services:
         text = (root / f"{name}.yml").read_text()
-        merged.update(yaml.safe_load(_AtTemplate(text).safe_substitute(hostname=hostname)) or {})
+        merged.update(yaml.safe_load(_AtTemplate(text).safe_substitute(
+            hostname=hostname, scheme="http" if mesh else "https")) or {})
     merged["caddy"] = {
         "image": "caddy:2",  # UNVERIFIED: pin a checked 2.x tag
         "restart": "unless-stopped",
@@ -88,10 +89,12 @@ def _caddyfile(services: list[str], hostname: str, mesh: bool = False) -> str:
 def render_cloud_init(
     *, workspace_id: str, template: str, hostname: str, recipients: list[str], upload_rules: list[str],
     data_volume_gb: int = 20, access: str = "public", mesh: dict | None = None, encrypted_volume: bool = True,
-    installs: dict | None = None, catalog_url: str = "",
+    installs: dict | None = None, catalog_url: str = "", agent_firewall: str | None = None,
+    workspace_kind: str = "rented",
 ) -> str:
     """`installs`: a selection from `installs.validate()` (fields, bundles, tools, with_optional, tiers);
-    `catalog_url`: where the server downloads agora-install's catalogue (pinned by SHA-256)."""
+    `catalog_url`: where the server downloads agora-install's catalogue (pinned by SHA-256). `agent_firewall`: "on" or "off" when the group chose
+    something else than the default (rented: on, own server: off), else None."""
     if template not in TEMPLATES:
         raise ValueError(f"unknown template {template}")
     if not recipients:
@@ -107,7 +110,7 @@ def render_cloud_init(
     services = TEMPLATES[template]["services"]
     root = templates_dir()
     scripts = {n: (root / "scripts" / f"agora-{n}.sh").read_text() for n in ("setup", "unlock", "set-rules",
-                                                                             "upload-hook", "export")}
+                                                                             "upload-hook", "export", "rekey")}
     extra = ["  - mat2"]
     if "malware_scan" in upload_rules:
         extra += ["  - clamav-daemon", "  - clamav-freshclam"]
@@ -139,10 +142,22 @@ def render_cloud_init(
         "unlock_script": _indent(scripts["unlock"], 6),
         "set_rules_script": _indent(scripts["set-rules"], 6),
         "upload_hook_script": _indent(scripts["upload-hook"], 6),
+        "rekey_script": _indent(scripts["rekey"], 6),
+        "agent_policy": _agent_policy(agent_firewall, workspace_kind),
         "export_script": _indent(scripts["export"], 6),
     }
     base = (root / "base.cloud-init.yaml.tmpl").read_text()
     return _AtTemplate(base).substitute(values)
+
+
+def _agent_policy(mode: str | None, kind: str) -> str:
+    """The file `agora-install wall-e` reads and writes."""
+    if mode is None:
+        return ""
+    if mode not in ("on", "off"):
+        raise ValueError("agent_firewall must be on, off or None")
+    conf = json.dumps({"wall_e": mode, "set_by": "a group admin, in Agora", "workspace": kind})
+    return f'  - path: /etc/agora/agent-policy.json\n    permissions: "0644"\n    content: |\n{_indent(conf, 6)}'
 
 
 def _install_parts(sel: dict, catalog_url: str) -> tuple[str, str]:

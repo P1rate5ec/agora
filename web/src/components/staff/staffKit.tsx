@@ -110,6 +110,8 @@ export function StaffRow({ title, tags, meta, children, actions, label }: {
 export interface ActionField {
   name: string; label: string; hint?: string; type?: "text" | "number"; options?: { value: string; label: string }[];
   required?: boolean; initial?: string; min?: number; max?: number; maxLength?: number;
+  /** Text of several lines (kept as typed). */
+  multiline?: boolean;
   /** An access key: hidden while typing, never offered to a password manager. */
   secret?: boolean;
 }
@@ -185,6 +187,8 @@ export function StaffAction({ label, name, title, effect, confirm, reason = fals
             <div key={f.name} className="field">
               <label htmlFor={`${id}-${f.name}`}>{f.label}{f.required ? "" : " (optional)"}</label>
               {f.options ? <Select id={`${id}-${f.name}`} value={v[f.name] ?? ""} options={f.options} onChange={(x) => set(f.name, x)} />
+                : f.multiline ? <textarea id={`${id}-${f.name}`} rows={4} value={v[f.name] ?? ""} maxLength={f.maxLength ?? 2000} required={f.required}
+                    aria-describedby={f.hint ? `${id}-${f.name}-h` : undefined} onChange={(e) => set(f.name, e.target.value)} />
                 : <input id={`${id}-${f.name}`} value={v[f.name] ?? ""} maxLength={f.maxLength ?? 200} required={f.required}
                     type={f.secret ? "password" : "text"} autoComplete={f.secret ? "new-password" : "off"} inputMode={f.type === "number" ? "decimal" : undefined} aria-describedby={f.hint ? `${id}-${f.name}-h` : undefined}
                     onChange={(e) => set(f.name, e.target.value)} />}

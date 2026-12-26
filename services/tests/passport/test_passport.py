@@ -279,7 +279,7 @@ def test_threads_cannot_overspend(client, make_user, db, tmp_path):
     from agora.core.models import User
     from agora.modules.byoagent.models import ByoAgent
     with S() as s:
-        s.add(User(id="owner", display_name="o"))
+        s.add(User(id="owner", display_name="o", adult_confirmed=True))
         s.add(ByoAgent(id="ag", user_id="u", owner_id="owner", name="n"))
         s.commit()
         api.allowance.set_allowance(s, "owner", "ag", per_tx_minor=100, per_day_minor=300, per_month_minor=300, purposes=["data"])
@@ -302,7 +302,7 @@ def test_threads_cannot_overspend(client, make_user, db, tmp_path):
     [t.join() for t in ts]
     with S() as s:
         assert sum(r.amount_minor for r in s.query(SpendRecord)) <= 300
-    assert sum(out) <= 3
+    assert 1 <= sum(out) <= 3  # really spending, never more than the limit
     engine.dispose()
 
 

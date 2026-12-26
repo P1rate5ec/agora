@@ -11,6 +11,6 @@ nextcloud:
   env_file: /srv/workspace/secrets/nextcloud.env
   environment:
     POSTGRES_HOST: nextcloud-db
-    NEXTCLOUD_TRUSTED_DOMAINS: "@@{hostname}"
-    OVERWRITEPROTOCOL: https
+    NEXTCLOUD_TRUSTED_DOMAINS: "files.@@{hostname} @@{hostname}"
+    OVERWRITEPROTOCOL: "@@{scheme}"
   volumes: ["/srv/workspace/nextcloud:/var/www/html"]

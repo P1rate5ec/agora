@@ -66,7 +66,7 @@ def test_spec_is_hardened(cprov, db, world):
     s = db.get(GroundSession, sid)
     args = cprov.build_spec(s.provider_ref, "run1", 30).args()
     joined = " ".join(args)
-    for flag in ("--network none", "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges",
+    for flag in ("--log-driver none", "--network none", "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges",
                  "--user 65534:65534", "--memory 512m", "--memory-swap 512m", "--pids-limit 128", "--cpus 1.0",
                  "--pull never", "--ipc none"):
         assert flag in joined, flag
@@ -164,10 +164,10 @@ def test_collect_drops_links_and_rejects_traversal(cprov, fake_docker, db, world
     real_exec = fake_docker.exec
 
     def exec_with(entries):
-        def _exec(name, argv, timeout_s):
+        def _exec(name, argv, timeout_s, max_stdout=0):
             if argv[:2] == ["tar", "-C"]:
                 return ExecResult(0, tar_bytes(entries))
-            return real_exec(name, argv, timeout_s)
+            return real_exec(name, argv, timeout_s, max_stdout)
         return _exec
 
     fake_docker.exec = exec_with([("./ok.txt", "reg", b"fine"), ("./leak", "sym", b"")])
@@ -222,8 +222,12 @@ def test_routes_with_fake_provider(client, db, world):
         assert r.status_code == 200 and r.json()["slot"] == "a"
         r = client.post(f"/v1/neutralground/sessions/{sid}/runs", json={"command": ["python", "/in/a/c.py"]},
                         headers=auth(w["a"]))
+        assert r.status_code == 200 and r.json()["status"] == "proposed", r.text  # nothing ran yet
+        r = client.post(f"/v1/neutralground/runs/{r.json()['run_id']}/approve", headers=auth(w["b"]))
         assert r.status_code == 200, r.text
-        eid = r.json()["outputs"][0]["export_id"]
+        run = client.get(f"/v1/neutralground/sessions/{sid}/runs", headers=auth(w["a"])).json()[0]
+        assert run["status"] == "succeeded"
+        eid = run["outputs"][0]["export_id"]
         assert client.get(f"/v1/neutralground/exports/{eid}/content", headers=auth(w["a"])).status_code == 409
         assert len(client.get(f"/v1/neutralground/sessions/{sid}/runs", headers=auth(w["b"])).json()) == 1
         assert client.get(f"/v1/neutralground/sessions/{sid}/runs", headers=auth(w["out"])).status_code == 404

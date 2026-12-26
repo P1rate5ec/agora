@@ -2,23 +2,23 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.fieldlimits import ID, LINE
 from agora.modules.staffaudit import api as staffaudit
 
 from . import fairshare, service
+from .access import AdultHuman, member_ws, sponsors_on
 
 router = APIRouter()
+SPONSORS = [Depends(sponsors_on)]
 
 
 class UsageIn(BaseModel):
-    usage: dict[str, int]
+    usage: dict[str, int] = Field(max_length=2000)
     period: int | None = None
 
 
@@ -29,6 +29,8 @@ class SponsorIn(BaseModel):
 
 class AmountIn(BaseModel):
     amount_minor: int
+    request_id: str | None = Field(None, max_length=ID, description="your own id for this donation: sending it twice "
+                                                                    "donates once")
 
 
 class GrantIn(BaseModel):
@@ -37,67 +39,50 @@ class GrantIn(BaseModel):
     reason: str = Field("", max_length=LINE)
 
 
-def _off() -> JSONResponse:
-    return JSONResponse({"detail": "feature not enabled"}, status_code=404)
-
-
 @router.put("/{workspace_id}/usage")
 def put_usage(workspace_id: str, body: UsageIn, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    ws = service.get_workspace(db, workspace_id)
-    groups.require_member(db, ws.group_id, p.user_id)
+    ws = member_ws(db, workspace_id, p.user_id, admin=True, live=True)
     return fairshare.record_usage(db, ws, p.user_id, body.usage, body.period)
 
 
 @router.get("/{workspace_id}/usage")
 def get_usage(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    ws = service.get_workspace(db, workspace_id)
-    groups.require_member(db, ws.group_id, p.user_id)
-    period, usage = fairshare.latest_usage(db, ws)
-    return {"period": period, "usage": usage, "shares_bp": fairshare.shares_bp(usage) if usage else {},
-            "note": "Shares follow actual usage. They are a suggestion for who pays what; Agora does not hold funds."}
+    return fairshare.usage_view(db, member_ws(db, workspace_id, p.user_id))
 
 
-@router.post("/{workspace_id}/sponsors", status_code=201)
-def add_sponsor(workspace_id: str, body: SponsorIn, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    if not fairshare.sponsors_enabled():
-        return _off()
-    ws = service.get_workspace(db, workspace_id)
+@router.get("/{workspace_id}/sponsors", dependencies=SPONSORS)
+def list_sponsors(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    return {"sponsorships": fairshare.list_sponsorships(db, member_ws(db, workspace_id, p.user_id), p.user_id)}
+
+
+@router.post("/{workspace_id}/sponsors", status_code=201, dependencies=SPONSORS)
+def add_sponsor(workspace_id: str, body: SponsorIn, p: AdultHuman, db: Session = Depends(get_db)):
+    ws = member_ws(db, workspace_id, p.user_id, live=True)
     s = fairshare.add_sponsorship(db, ws, p.user_id, body.beneficiary_user_id, body.max_monthly_minor)
     return {"id": s.id, "max_monthly_minor": s.max_monthly_minor}
 
 
-@router.delete("/{workspace_id}/sponsors/{sponsorship_id}")
+@router.delete("/{workspace_id}/sponsors/{sponsorship_id}", dependencies=SPONSORS)
 def revoke_sponsor(workspace_id: str, sponsorship_id: str, db: Session = Depends(get_db),
                    p: Principal = Depends(require_human)):
-    if not fairshare.sponsors_enabled():
-        return _off()
-    ws = service.get_workspace(db, workspace_id)
-    groups.require_member(db, ws.group_id, p.user_id)
-    fairshare.revoke_sponsorship(db, ws, sponsorship_id, p.user_id)
+    fairshare.revoke_sponsorship(db, member_ws(db, workspace_id, p.user_id), sponsorship_id, p.user_id)
     return {"revoked": True}
 
 
-@router.post("/{workspace_id}/sponsors/settle")
-def settle(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    if not fairshare.sponsors_enabled():
-        return _off()
-    ws = service.get_workspace(db, workspace_id)
-    groups.require_member(db, ws.group_id, p.user_id)
+@router.post("/{workspace_id}/sponsors/settle", dependencies=SPONSORS)
+def settle(workspace_id: str, p: AdultHuman, db: Session = Depends(get_db)):
+    ws = member_ws(db, workspace_id, p.user_id, admin=True, live=True)
     return {"settled": fairshare.settle_sponsors(db, ws, p.user_id)}
 
 
-@router.post("/pool/donate")
-def donate(body: AmountIn, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    if not fairshare.sponsors_enabled():
-        return _off()
-    return {"ok": fairshare.pool_donate(db, p.user_id, body.amount_minor),
+@router.post("/pool/donate", dependencies=SPONSORS)
+def donate(body: AmountIn, p: AdultHuman, db: Session = Depends(get_db)):
+    return {"ok": fairshare.pool_donate(db, p.user_id, body.amount_minor, request_id=body.request_id),
             "note": "A ledger record in your wallet; Agora never holds the money (the payment processor does)."}
 
 
-@router.post("/pool/grant")
+@router.post("/pool/grant", dependencies=SPONSORS)
 def grant(body: GrantIn, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
-    if not fairshare.sponsors_enabled():
-        return _off()
     staffaudit.record(db, p, "workspaces.pool_grant", [], ("workspace", body.workspace_id), body.reason)
     return {"ok": fairshare.pool_grant(db, service.get_workspace(db, body.workspace_id), p.user_id,
                                        body.amount_minor, body.reason)}

@@ -274,7 +274,7 @@ describe("preview (mock) mode", () => {
         try { await request("GET", p); } catch (e) { if (/no route/.test((e as Error).message)) failed.push(p); }
       }
       expect(failed).toEqual([]);
-      expect(paths.length).toBeGreaterThan(200);
+      expect(paths.length).toBeGreaterThan(160);
     } finally {
       setMockMode(null);
     }

@@ -1,6 +1,6 @@
 from agora.core.groups import add_member
 from agora.core.models import User
-from agora.modules.workspaces import api, service
+from agora.modules.workspaces import api, governed, service
 from tests.conftest import auth
 
 from .conftest import create_body
@@ -35,6 +35,17 @@ def test_create_and_read(client, team, pay, vps, db):
     assert [e["action"] for e in ev][:2] == ["requested", "charged"]
     assert api.workspace_for_group(db, g)["id"] == ws["id"]
     assert _create(client, team).status_code == 409  # one live workspace per group
+
+
+def test_renting_is_closed_while_payments_are_off(client, team, pay, vps, monkeypatch):
+    """The screen must know it before a member fills in the whole order, and the refusal must say why."""
+    mine = client.get("/v1/workspaces/mine", headers=auth(team["admin"])).json()
+    assert mine["features"]["renting"] is True
+    monkeypatch.delenv("AGORA_PAYMENTS_ACTIVATED")
+    mine = client.get("/v1/workspaces/mine", headers=auth(team["admin"])).json()
+    assert mine["features"]["renting"] is False
+    r = _create(client, team)
+    assert r.status_code == 403 and "payments are switched off" in r.json()["detail"]
 
 
 def test_create_rules(client, team, pay, vps, db, make_user):
@@ -84,7 +95,7 @@ class FakeGov:
 def test_rules_and_end_by_vote(client, team, pay, vps, db, monkeypatch):
     gov = FakeGov()
     service.register_governance_actions(gov)
-    monkeypatch.setattr(service, "_governance", lambda: gov)
+    monkeypatch.setattr(governed, "governance", lambda: gov)
     pay.fund(team["group"].id, 5000)
     ws = _create(client, team).json()
     r = client.put(f"/v1/workspaces/{ws['id']}/upload-rules", json={"rules": ["strip_metadata", "malware_scan"]},
@@ -111,7 +122,9 @@ def test_end_with_admin_confirmation(client, team, pay, vps):
     assert client.post(base, headers=auth(team["admin"])).json()["status"] == "awaiting_confirmation"
     assert client.post(base + "/confirm", json={"confirm": "nope"}, headers=auth(team["admin"])).status_code == 400
     r = client.post(base + "/confirm", json={"confirm": "Lab Group"}, headers=auth(team["admin"]))
-    assert r.json()["state"] == "ended"
+    assert r.json()["state"] == "ending"
+    after = client.get(f"/v1/workspaces/{ws['id']}", headers=auth(team["admin"])).json()
+    assert after["state"] == "ended" and not vps.instances
 
 
 def test_export_shamir_shares_and_user_export(client, team, pay, vps, db):

@@ -420,37 +420,6 @@
   }
  },
  {
-  "section": "assists / Received",
-  "list": "/assists/received",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "giver_id",
-   "visible"
-  ]
- },
- {
-  "section": "assists / Given",
-  "list": "/assists/given",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "receiver_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/assists",
-   "body": {
-    "receiver_id": "$user",
-    "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-   }
-  }
- },
- {
   "section": "neutral-ground / Sessions",
   "list": "/neutralground/sessions",
   "titleKeys": [
@@ -667,52 +636,6 @@
   ]
  },
  {
-  "section": "many-hands / Open studies",
-  "list": "/manyhands/studies",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "target_labs",
-   "deadline"
-  ]
- },
- {
-  "section": "many-hands / Mine",
-  "list": "/manyhands/mine",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/manyhands/studies",
-   "body": {
-    "title": "example text for the contract check",
-    "summary": "example text for the contract check",
-    "protocol": "example text for the contract check",
-    "data_schema": {
-     "fields": {
-      "effect_size": {
-       "type": "number",
-       "required": true
-      },
-      "n": {
-       "type": "integer",
-       "required": true,
-       "min": 1
-      }
-     }
-    }
-   }
-  }
- },
- {
   "section": "settle-it / My disagreements",
   "list": "/settleit/disputes",
   "titleKeys": [
@@ -728,50 +651,6 @@
     "other_user_id": "$user",
     "topic": "example text for the contract check",
     "source_kind": "none"
-   }
-  }
- },
- {
-  "section": "pro-am / Open requests",
-  "list": "/proam/requests",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "kind",
-   "region",
-   "deadline"
-  ]
- },
- {
-  "section": "pro-am / My requests",
-  "list": "/proam/requests/mine",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/proam/requests",
-   "body": {
-    "title": "example text for the contract check",
-    "kind": "observation",
-    "specs": "example text for the contract check",
-    "data_format": {
-     "fields": {
-      "region": {
-       "type": "string"
-      },
-      "observed_at": {
-       "type": "string"
-      },
-      "value": {
-       "type": "number"
-      }
-     }
-    }
    }
   }
  },
@@ -1072,16 +951,5 @@
     "title": "example text for the contract check"
    }
   }
- },
- {
-  "section": "rulebooks / Templates",
-  "list": "/rulebooks/templates",
-  "titleKeys": [
-   "name",
-   "key"
-  ],
-  "metaKeys": [
-   "description"
-  ]
  }
 ]

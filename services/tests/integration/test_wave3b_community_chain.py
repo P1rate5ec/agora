@@ -144,8 +144,10 @@ def test_block_is_honoured_by_favor_loops_over_my_shoulder_and_assists(client, m
     ids = _run_loops(client, admin)
     assert len(ids) == 1
     assert client.get(f"/v1/favorloops/loops/{ids[0]}", headers=auth(b)).status_code == 404
+    assert [x["id"] for x in client.get("/v1/favorloops/loops/mine", headers=auth(c)).json()] == ids
     legs = client.get(f"/v1/favorloops/loops/{ids[0]}", headers=auth(a)).json()["legs"]
-    assert {x for lg in legs for x in (lg["giver_id"], lg["receiver_id"])} == {a.id, c.id}
+    # nobody is named until everyone accepts
+    assert {x for lg in legs for x in (lg["giver_id"], lg["receiver_id"])} == {a.id, None}
 
     # over my shoulder: B is the only confocal helper on call; A's request never pings B, C's does
     assert client.put("/v1/overmyshoulder/helper", headers=auth(b),

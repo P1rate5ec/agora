@@ -8,6 +8,8 @@ def largest_remainder(weights: dict[str, int], total: int) -> dict[str, int]:
     """Split integer `total` proportionally to integer `weights`; parts sum to exactly `total`.
     Ties break by key order, so the result is deterministic."""
     keys = sorted(weights)
+    if total < 0 or any(weights[k] < 0 for k in keys):
+        raise ValueError("no negative amounts or weights")
     wsum = sum(weights[k] for k in keys)
     if not keys or wsum <= 0:
         raise ValueError("need positive weights")
@@ -32,8 +34,10 @@ def ownership_shares(basis: str, units: dict[str, int]) -> dict[str, int]:
 def redistribute(shares: dict[str, int], leaver: str) -> dict[str, int]:
     """Give a leaver's share to the remaining holders pro rata, keeping the sum at 10000."""
     rest = {g: b for g, b in shares.items() if g != leaver}
-    if not rest or sum(rest.values()) == 0:
+    if not rest:
         raise ValueError("nobody left to hold the shares")
+    if sum(rest.values()) == 0:  # every other holder was rounded down to nothing: split evenly between them
+        rest = {g: 1 for g in rest}
     return largest_remainder(rest, TOTAL_BPS)
 
 

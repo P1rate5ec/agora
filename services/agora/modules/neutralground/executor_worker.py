@@ -139,6 +139,9 @@ class ExecutionWorker:
             raise Refused("input does not match its signed hash")
         return self.provider.stage(str(body["ref"]), str(body["slot"]), str(body["name"]), data)  # type: ignore[attr-defined]
 
+    def _op_unstage(self, body: dict) -> dict:
+        return self.provider.unstage(str(body["ref"]), str(body["slot"]), str(body["name"]))  # type: ignore[attr-defined]
+
     def _op_run(self, body: dict) -> dict:
         command, schema = body.get("command"), body.get("output_schema")
         if not isinstance(command, list) or jobspec.code_hash(command) != body.get("code_sha256"):
@@ -183,6 +186,8 @@ def build_worker() -> ExecutionWorker:
 
 def make_handler(worker: ExecutionWorker, max_body: int) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        timeout = 120  # per socket operation: a stalled client cannot hold a thread for ever
+
         def do_POST(self) -> None:
             n = int(self.headers.get("Content-Length") or 0)
             if self.path != "/execute" or not 0 < n <= max_body:
@@ -206,6 +211,22 @@ def make_handler(worker: ExecutionWorker, max_body: int) -> type[BaseHTTPRequest
     return Handler
 
 
+SWEEP_EVERY_S = 1800
+
+
+def sweep_forever(worker: ExecutionWorker, max_age_s: int, wait: Callable[[float], object] = time.sleep,
+                  rounds: int | None = None) -> None:
+    """Leftovers of a crash, and grounds past their own expiry even when the control plane never calls again."""
+    sweep, n = getattr(worker.provider, "sweep_stale", None), 0
+    while sweep and (rounds is None or n < rounds):
+        try:
+            sweep(max_age_s)
+        except Exception as exc:  # noqa: BLE001 - the next round tries again
+            log.error("ground sweep failed (%s)", type(exc).__name__)
+        n += 1
+        wait(SWEEP_EVERY_S)
+
+
 def main() -> None:  # pragma: no cover - needs a real host
     logging.basicConfig(level=logging.INFO)
     from agora.core.http import install_log_redaction
@@ -215,9 +236,7 @@ def main() -> None:  # pragma: no cover - needs a real host
     s = ng_settings()
     host, _, port = s.executor_bind.rpartition(":")
     max_body = s.max_input_mb * 1024 * 1024 * 4 // 3 + 65536
-    sweeper = getattr(worker.provider, "sweep_stale", None)
-    if sweeper:
-        sweeper(s.oneshot_max_age_s)  # leftovers of a previous crash
+    threading.Thread(target=sweep_forever, args=(worker, s.oneshot_max_age_s), daemon=True).start()
     ThreadingHTTPServer((host or "127.0.0.1", int(port)), make_handler(worker, max_body)).serve_forever()
 
 
