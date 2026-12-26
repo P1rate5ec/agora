@@ -26,6 +26,7 @@ export const fr: Record<MessageKey, string> = {
   "shell.viewProfile": "Voir le profil",
   "shell.toasts": "Messages d’état",
   "shell.dismiss": "Fermer",
+  "shell.featuresFailed": "Agora est injoignable pour le moment. Rien n’est perdu ; réessayez dans un instant.",
   "shell.shortcuts": "Raccourcis clavier",
   "shell.back": "Retour à {label}",
   "shell.legal": "Aide et mentions légales",

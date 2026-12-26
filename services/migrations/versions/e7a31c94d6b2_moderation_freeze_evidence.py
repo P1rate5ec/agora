@@ -2,7 +2,7 @@
 (moderation_evidence). Expand-only.
 
 Revision ID: e7a31c94d6b2
-Revises: c5e2b7a4d9f1
+Revises: c4d7e2a9b153
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e7a31c94d6b2"
-down_revision = "c5e2b7a4d9f1"
+down_revision = "c4d7e2a9b153"
 branch_labels = None
 depends_on = None
 

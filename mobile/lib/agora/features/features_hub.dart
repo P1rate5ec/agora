@@ -6,6 +6,8 @@ import '../screens/requests.dart' show openJitsi;
 import '../screens/profile.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import 'assists_client.dart' show assistKindLabel;
+import 'assists_screen.dart';
 import 'features_client.dart';
 import 'launch_features.dart';
 import 'vault_screen.dart';
@@ -43,6 +45,8 @@ class FeaturesHub extends StatelessWidget {
           'Read an abstract for 60 seconds, then say what you understood', () => const ColdReadInvitationsScreen()),
         if (on.isOn(Feature.frontDesk)) tile(Feature.frontDesk, 'receive', 'Front Desk',
           'Answer questions about your papers', () => const FrontDeskScreen()),
+        if (on.isOn(Feature.assists)) tile(Feature.assists, 'aid', 'Assists',
+          'Thank someone who got you unstuck', () => const AssistsScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
         if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
@@ -419,8 +423,10 @@ class AssistsBadge extends StatelessWidget {
       if (s == null || s.count == 0) return const SizedBox.shrink();
       return ListTile(
         leading: const AgoraGlyph('aid'),
-        title: Text('${s.count} recognised assists'),
+        title: Text('${s.count} recognised assist${s.count == 1 ? '' : 's'}'),
         subtitle: s.byKind.isEmpty ? null
-          : Text([for (final e in s.byKind.entries) '${e.key} ${e.value}'].join(' · ')));
+          : Text([for (final e in s.byKind.entries) '${assistKindLabel(e.key)} ${e.value}'].join(' · ')),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ShownAssistsScreen(userId: userId))));
     });
 }

@@ -18,8 +18,14 @@ and the default is an in-memory fake. Vultr is never called unless a human sets 
 - `s3.py`: minimal S3-compatible client (SigV4 over httpx, path-style; buckets, objects, ListObjectsV2 paging,
   presigned GET/PUT). `storage.py`: workspace storage on top of it. `storage_routes.py`: member routes (flag).
 - `headscale.py`: `HeadscaleProvider`, the mesh client for a self-hosted Headscale (**verified live**, see below).
-- `lifecycle.py`: state machine, audit trail, billing, `tick(db, now)`.
-- `service.py`: create, keys, upload rules (by vote), fair-share split, Shamir policy, export, end/wipe.
+- `states.py`: the states, allowed transitions, audit trail and row lock. `lifecycle.py`: `tick(db, now)`, funding, retry, resume.
+- `billing.py`: charges, refunds of a month that was never served. `provision.py`: renting the server exactly once.
+  `ending.py`: ask, vote or name, wipe until the provider says it is gone, staff attention list.
+- `service.py`: catalogue, create, what a workspace looks like to its group. `access.py`: who may call what, flags.
+- `people.py`: admin keys, a member leaving, account deletion. `devices.py`: devices on the private network.
+- `rules.py`: upload rules (by vote) and the agent firewall. `governed.py`: the bridge to group votes.
+- `costs.py`: who should pay what. `fairshare.py`: usage, sponsors, shared fund. `exports.py`: copies of a member's files.
+- `manual.py`: operator tasks for providers without an API.
 - `templates.py`: renders `infra/workspace-templates/` into cloud-init YAML (no secrets in the output).
 - `keys.py`: X25519 public key parsing (base64 or `age1...`), bech32 age encoding, fingerprints.
 - `shamir.py`: GF(256) Shamir split/combine reference implementation (intended to run client-side).
@@ -45,30 +51,37 @@ Create requests (`POST /groups/{id}` and `POST /groups/{id}/own-server`) take op
 - The API image gets `infra/` through a named build context (see `services/Dockerfile`).
 
 ## Lifecycle
-`requested -> awaiting_funds -> provisioning -> active -> low_balance -> grace -> paused -> (resumed) active`;
-any live state `-> ended` (wipe). `failed` if the provider refuses to create (the paid period is kept and reused
-on retry). Every change is a `WorkspaceEvent` row (append-only audit trail) and publishes
-`workspaces.state_changed`.
+Rented: `requested -> awaiting_funds -> provisioning -> active <-> low_balance -> grace -> paused -> active`; any live
+state `-> ending -> ended`. Own server: `enrolling -> active <-> unreachable -> detached`. `failed` when the server could not
+be started (the paid period is kept and reused on retry). Every change is a `WorkspaceEvent` row (append-only) and
+publishes `workspaces.state_changed`. A group has at most one live workspace (unique `live_key`).
 
-`tick(db, now)` (run hourly by a scheduler; also `POST /v1/workspaces/admin/tick` for staff):
-- requested/awaiting_funds: charge the first 30-day period from the group wallet, then create the server.
-  **Exactly one server per workspace (audit H3):** the charge and the `provisioning` state (no `instance_id` yet,
-  label `agora-ws-<workspace id>`) commit first; only then is the provider called (`ensure_instance`, from the
-  side-effect outbox `workspaces.create_instance` right after the route's commit, or from the next tick), under a
-  row lock (Postgres `FOR UPDATE`), and it first asks `provider.find_by_label(label)` and adopts a server it
-  already rented. A failed lookup never creates blind. The tick commits per workspace with a savepoint per
-  workspace (`jobs.each_item`), so a database error in one workspace cannot roll back another's `instance_id`.
-  `wipe` also finds an unrecorded server by its label. Because the server is rented after commit, the create route
-  answers `provisioning`; a provider refusal shows as `failed` on the next read.
-- provisioning: poll the provider; when running, go `active` and post the URL into the group chat (once).
-- active: 7 days before renewal with too little in the wallet, one `low_balance` reminder per period.
-- due date: charge the next period (idempotency key `workspace:<id>:period:<n>` plus a unique
-  `(workspace_id, period)` row, so re-running tick never double-charges). Unpaid -> `grace`
-  (`grace_days`, default 14, configurable 1..60) with notifications.
-- grace expired: **snapshot first, then halt** -> `paused`. Never deleted.
-- paused: once the wallet covers a month, charge and resume (or an admin calls `/resume`).
-- ended: only after explicit confirmation (passed governance vote, or admin typing the group's exact name when
-  governance is not installed). Destroys the instance and **all** snapshots.
+`tick(db, now)` (every minute, `agora.jobs`; also `POST /admin/tick` for staff) handles each workspace in its own transaction:
+- awaiting_funds: charge the first 30 days from the group wallet, then rent. Not paid for 60 days: the order is dropped.
+- **Exactly one server per workspace:** the charge and `provisioning` commit first; then `provision.ensure_instance` (from
+  the outbox effect `workspaces.create_instance`, or from the next tick) takes a row lock, looks for a server with the
+  label `agora-ws-<id>` and adopts it, and only creates one when that lookup succeeded and found nothing. An unclear
+  answer to a create is followed by lookups, never by a blind second create.
+- provisioning: poll; when running go `active` and tell the group. If the private network cannot be joined, the workspace
+  fails (month kept) instead of opening to the internet.
+- renewal: reminder 7 days before; charge once per period (idempotency key and a unique row); unpaid -> `grace`
+  (`grace_days`, default 14, 1..60). A group that is archived or has no members left is not renewed.
+- grace over: snapshot, then halt -> `paused`. A snapshot that fails is retried for a day; then the server is halted
+  without one and the history says so. Nothing is deleted.
+- paused: resumes when the wallet covers a month (or an admin calls `/resume`).
+- ending: the wipe is repeated until the provider confirms that the server and every snapshot are gone. It starts only
+  after a passed vote, or, without governance, an admin typing the group's exact name. A month that was never served is
+  refunded to the group wallet.
+
+The `fake` provider cannot be selected in production. Windows servers cost the provider's price + 20% (rounded to the
+nearest cent), have no templates, bundles or upload rules, and their first sign-in is stored only age-encrypted to the admins'
+keys. The Vultr client does not offer Windows.
+
+## When people leave
+`group.member_left` and `user.deleted` remove the person's devices (retried until the network confirms), admin key, cost
+share or payer role, sponsorships and export requests; admins are told when a new recovery bundle is needed.
+`group.role_changed` removes a demoted admin's key; `user.banned` cuts off devices. Storage links last 5 minutes (15 at
+most) and are not issued to former members. Accounts inside the server's own apps are removed by a group admin.
 
 ## Keys held by the group (what Agora can and cannot see)
 - Admins register X25519 public keys (`age` recipients). Agora stores only the public key and a fingerprint.
@@ -76,6 +89,8 @@ on retry). Every change is a `WorkspaceEvent` row (append-only audit trail) and 
   admin password **on the server**, formats the encrypted data volume, and encrypts a recovery bundle to the
   admins' keys with `age`. Admins download `https://<host>/.well-known/agora-keys/bundle.age` and decrypt it on
   their own device. Plaintext never goes to Agora or the provider API.
+- When admins or keys change, `keys_changed_at` is set; an admin runs `sudo agora-rekey` with the list from
+  `GET /{id}/keys/recipients` and confirms with `POST /{id}/keys/applied`. Each admin registers only their own key.
 - After a reboot or resume, an admin unlocks with `agora-unlock` (the passphrase is not stored on disk).
 - Optional Shamir k-of-n split of the recovery secret among members: Agora stores only the policy `{k, n}`;
   the split runs client-side (`shamir.py` is the tested reference for the web/mobile ports).
@@ -99,24 +114,32 @@ Changes go through `governance.api.propose(..., "workspaces.set_upload_rules", .
 installed, group admins change them directly. After a change, an admin applies the file shown by
 `GET .../upload-rules/config` with `sudo agora-set-rules` (Agora has no access to the server).
 
-## Routes (prefix `/v1/workspaces`; membership checked on every route)
+## Agent firewall
+On by default on rented Linux servers (switching it off needs a reason, which is logged for the group), offered but off on own
+servers. The program (wall-e) is **not packaged yet**: the choice is stored, logged and written to the server, and every
+answer and screen says that agents run without it until it ships.
+
+## Routes (prefix `/v1/workspaces`; a workspace that is not yours and one that does not exist answer the same 403)
 | Method | Path | Who |
 |---|---|---|
-| GET | `/catalog?provider=fake\|vultr\|manual` | any user: regions, plans (minor units), templates, rules, `purchase`; `&installs=true` adds the tool-bundle catalogue |
-| GET | `/installs/catalog.json` | public, no auth: agora-install's catalogue byte for byte (`X-Catalog-SHA256`); new workspaces download it at boot |
-| POST | `/groups/{group_id}` | group admin, human only, **web only** (`X-Agora-Client: ios/android/mobile` -> 403) |
-| GET | `/groups/{group_id}` | member: `{"workspace": dict \| null, "purchase": {...}}` |
-| GET | `/{id}`, `/{id}/events` | member |
-| PUT | `/{id}/keys/me` | group admin, human |
-| PUT | `/{id}/upload-rules` | member proposes (vote); admins only when governance is missing |
+| GET | `/mine` | any user: own groups, role, live workspace or null, `features` (`renting` is false while the payments feature is off: then only own servers can be set up) |
+| GET | `/catalog?provider=` | any user: regions, plans (minor units, `windows_price_minor`), templates, rules, `features`; `&installs=true` adds tool bundles |
+| GET | `/installs/catalog.json` | public: agora-install's catalogue byte for byte (`X-Catalog-SHA256`) |
+| POST | `/groups/{group_id}` | group admin, adult human, **web only**; `expected_price_minor` answers 409 when the price changed |
+| GET | `/groups/{group_id}` | member: `{"workspace": dict \| null, "purchase"}` |
+| GET | `/{id}`, `/{id}/events?limit&before` | member |
+| PUT, DELETE | `/{id}/keys/me`, `/{id}/keys/{user_id}` | group admin (own key); remove: an admin or the key's owner |
+| GET, POST | `/{id}/keys/recipients`, `/{id}/keys/applied` | group admin |
+| PUT | `/{id}/upload-rules` | member proposes (vote); admins directly when governance is missing |
 | GET | `/{id}/upload-rules/config` | member |
-| PUT | `/{id}/billing-split` | group admin: `equal` \| `one_payer` \| `custom` weights |
-| GET | `/{id}/shares` | member: suggested monthly share per member (sums exactly to the price) |
-| PUT | `/{id}/shamir` | group admin: `{k, n}` policy |
-| POST | `/{id}/export` | member: export request (admins notified; `agora-export` runs on the server) |
-| POST | `/{id}/resume`, `/{id}/retry` (after `failed`) | group admin, human |
-| POST | `/{id}/end`, `/{id}/end/confirm` | group admin, human |
-| GET/POST | `/admin/operator-tasks`, `/admin/operator-tasks/{task_id}/complete`, `/admin/tick` | Agora staff |
+| PUT | `/{id}/agent-firewall` `{on, reason}` | group admin |
+| PUT, GET | `/{id}/billing-split`, `/{id}/shares` | group admin: `equal`, `one_payer`, `custom`, `usage`; member: parts, wallet, next charge |
+| PUT | `/{id}/shamir` | group admin: `{k, n}` |
+| POST, GET | `/{id}/export`, `/{id}/exports`, `/{id}/exports/{rid}/done\|cancel` | member, human; `done`: group admin |
+| GET | `/{id}/windows-sign-in` | group admin, human |
+| POST | `/{id}/resume`, `/{id}/retry` | group admin, adult human |
+| POST | `/{id}/end`, `/{id}/end/cancel`, `/{id}/end/confirm` | group admin, human |
+| GET, POST | `/admin/operator-tasks`, `/admin/operator-tasks/{task_id}/complete`, `/admin/tick`, `/admin/attention`, `/admin/workspaces/{id}/end` | Agora staff, audited; staff can end only a workspace whose group has no members |
 
 Every workspace response carries `purchase: {"channel": "web", "in_app_purchase": false}`: the mobile app only
 uses workspaces.
@@ -142,10 +165,13 @@ sign-off first). Member files live under `files/`; other prefixes (e.g. `houseex
 | Method | Path | Who |
 |---|---|---|
 | GET | `/{id}/storage` | member: usage, quota, backend |
-| GET | `/{id}/storage/objects?prefix=` | member |
-| POST | `/{id}/storage/upload-url` `{key, size, expires?}` | member, human: presigned PUT (413 over quota) |
+| GET | `/{id}/storage/objects?prefix&limit&cursor` | member: a page and `next_cursor` |
+| POST | `/{id}/storage/upload-url` `{key, size, expires?, overwrite?}` | member: presigned PUT (413 over quota, 409 when `overwrite` is false and the name is taken) |
 | POST | `/{id}/storage/download-url` `{key, expires?}` | member: presigned GET |
-| DELETE | `/{id}/storage/objects?key=` | group admin, human |
+| DELETE | `/{id}/storage/objects?key=` | group admin |
+
+All storage routes are for people only (no AI agents). The browser sends files straight to the storage server, so its
+address must be allowed in the web app's `connect-src` and in the storage server's CORS rules.
 
 ## `api.py`
 - `workspace_for_group(db, group_id) -> dict | None` (live workspace; caller checks membership)
@@ -153,13 +179,21 @@ sign-off first). Member files live under `files/`; other prefixes (e.g. `houseex
   `storage_get(db, group_id, workspace_id, key) -> bytes`, `storage_delete(db, group_id, workspace_id, key)`:
   raise `LookupError` without a live workspace of that group, `storage.QuotaExceeded` / `storage.StorageError` otherwise.
 - `tick(db, now=None) -> int`
+- `finish_ended(db, now=None) -> int` (job, also while the module is off: finishes wipes a group asked for, cuts off
+  revoked devices; never bills or rents)
+- `delete_user_data(db, user_id)`
 - `export_user_data(db, user_id) -> dict` (keys, export requests, actions; never workspace contents)
 
-## Events
-Publishes `workspaces.state_changed` `{workspace_id, group_id, from, to, action}` and `notify` events
-(`workspaces.low_balance`, `.grace`, `.paused`, `.resumed`, `.export_requested`). Consumes `group.member_left`
-(expire that member's mesh devices) and its own `workspaces.state_changed` (`to == "ended"`: wipe the storage bucket).
-Registers governance actions `workspaces.set_upload_rules` and `workspaces.end` at startup (if available).
+## Events and side effects
+Publishes `workspaces.state_changed` `{workspace_id, group_id, from, to, action}`. Consumes `group.member_left`,
+`group.role_changed`, `user.banned`, `user.deleted` and its own `workspaces.state_changed` (finished: delete keys, devices
+and storage). Outbox effects: `workspaces.create_instance`, `workspaces.wipe`, `workspaces.destroy_storage`,
+`workspaces.sync_network_policy`. Governance actions: `workspaces.set_upload_rules`, `workspaces.end`.
+
+## Web
+`web/src/components/collab/workspaces/`, route `/workspaces` (`?w=<id>&tab=`, `?new=<group id>`): list, guided set-up, and a
+page with Overview, People and keys, Storage, Devices, Costs, Tools and Danger zone. An admin's key pair is made in the browser
+in the format of the `age` program; the private half is shown once and never sent.
 
 ## Depends on (lazy, degrade gracefully)
 `payments.api.get_or_create_wallet / wallet_balance / charge_wallet` (missing -> workspace stays
@@ -168,7 +202,7 @@ Registers governance actions `workspaces.set_upload_rules` and `workspaces.end` 
 
 ## Stubbed / not done
 Real provisioning (fake by default; Vultr unverified live), DNS records for `ws-<id>.<AGORA_WORKSPACES_DOMAIN>`, Vultr reseller terms,
-pay-it-forward pool and sponsors (fair-share split only), private AI and publish/fork ideas, image/package
+private AI and publish/fork ideas, image/package
 versions in templates (marked UNVERIFIED), rendered cloud-init never booted on a real VM. Every template x
 {public, mesh} x {encrypted, plain} rendering passes `cloud-init schema` (cloud-init 26.2, Ubuntu 24.04) and every
 embedded shell script passes `bash -n` (`tests/workspaces/test_live_cloud_init.py`); that proves the user-data is
@@ -210,13 +244,11 @@ the group's institution has approved; Agora does not certify one.
 Mesh: `POST /{id}/mesh/devices {label}` (member, human) returns a 15 minute single-use key once; `GET /{id}/mesh/devices`;
 `DELETE /{id}/mesh/devices/{device_id}` (owner or admin); staff `POST /mesh/policy/sync`. `handlers.py` subscribes to
 `group.member_left` and expires that member's keys and nodes. Rented servers join the mesh by default (mesh-only, public
-80/443 closed); `AGORA_WORKSPACES_ACCESS=public` or any mesh failure gives public Caddy TLS.
+80/443 closed); only `AGORA_WORKSPACES_ACCESS=public` gives public Caddy TLS, a mesh failure never does.
 Env: `AGORA_MESH_PROVIDER` (`fake` default | `headscale` | `tailscale`), `AGORA_HEADSCALE_URL`, `AGORA_HEADSCALE_API_KEY`,
 `AGORA_HEADSCALE_PUBLIC_URL`, `AGORA_MESH_DOMAIN`, `AGORA_PUBLIC_URL`.
-New `api.py`: unchanged (`workspace_for_group` now also returns own-server workspaces; `provider` tells which).
-Events: still only `workspaces.state_changed` (now with the own-server states) and notify kind `workspaces.unreachable`.
-Not built: node reconcile/alert job, DNS names for
-mesh hosts, mobile client for device keys. `TailscaleProvider` stays a deliberate "manage it in your own tailnet" stub
+`api.workspace_for_group` also returns own-server workspaces; `provider` tells which.
+Not built: DNS names for mesh hosts, mobile client for device keys. `TailscaleProvider` stays a deliberate "manage it in your own tailnet" stub
 (Agora never holds a group's Tailscale key).
 
 **Headscale, verified live (2026-12-06, Headscale v0.29.7 + Tailscale v1.104.7, `scripts/live_workspaces.sh`):** Agora's
@@ -234,9 +266,9 @@ stop an API-key holder from minting any tag (isolation relies on Agora only mint
   splits the monthly price exactly by those. Equal split until a report exists. Usage comes from an admin for now (no
   signed server-side usage report for rented servers yet; own servers could add one to the signed heartbeat).
 - Flag `AGORA_FLAG_WORKSPACE_SPONSORS=1` (OFF: money between users needs FINTRAC/RPAA review): `POST /{id}/sponsors`
-  `{beneficiary_user_id, max_monthly_minor}`, `DELETE /{id}/sponsors/{sid}`, `POST /{id}/sponsors/settle` (admin: moves each
+  `{beneficiary_user_id, max_monthly_minor}` (one per pair: a new amount replaces the old), `GET /{id}/sponsors`, `DELETE /{id}/sponsors/{sid}`, `POST /{id}/sponsors/settle` (admin: moves each
   sponsor's cover, capped, into the group wallet via `payments.api.transfer_between_wallets`, idempotent per period; the
-  sponsor's standing cap is the consent; settlement is NOT yet called by `tick`), `POST /pool/donate {amount_minor}`,
+  sponsor's standing cap is the consent; settlement is NOT yet called by `tick`), `POST /pool/donate {amount_minor, request_id}`,
   `POST /pool/grant` (staff only: a human reviewer decides who qualifies; Agora computes no eligibility). Records only: Agora
   never holds funds.
 - Lab templates added: `lab-bioinformatics`, `lab-gpu-ml` (the GPU one needs a GPU server with NVIDIA toolkit, prepared by a human).

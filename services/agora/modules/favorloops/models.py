@@ -23,7 +23,7 @@ class FLItem(Base, IdMixin, TimestampMixin):
     remote_ok: Mapped[bool] = mapped_column(Boolean, default=True)
     constraints: Mapped[dict] = mapped_column(JSONType, default=dict)
     embedding: Mapped[list | None] = mapped_column(EmbeddingType(256), nullable=True)
-    # draft (agent-made, awaiting human) | open | review (rule check hit, moderator must decide)
+    # draft (agent-made, awaiting human) | open | paused | review (rule check hit, moderator must decide)
     # | reserved (in a proposed/active loop) | used | withdrawn | rejected
     status: Mapped[str] = mapped_column(String(12), default="open", index=True)
     via_agent_id: Mapped[str | None] = mapped_column(String(64))
@@ -38,6 +38,8 @@ class FLLoop(Base, IdMixin, TimestampMixin):
     size: Mapped[int] = mapped_column(Integer, default=3)
     score: Mapped[float] = mapped_column(Float, default=0.0)
     run_key: Mapped[str] = mapped_column(String(40), default="")
+    # set when the last member accepts; names are shared only for loops that have it
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class FLMember(Base, IdMixin):
@@ -58,3 +60,12 @@ class FLLeg(Base, IdMixin, TimestampMixin):
     note: Mapped[str] = mapped_column(Text, default="")
     assist_id: Mapped[str | None] = mapped_column(String(64))
     assist_error: Mapped[str | None] = mapped_column(String(200))
+
+
+class FLMessage(Base, IdMixin, TimestampMixin):
+    """A short note between the members of an accepted loop, to arrange the favours."""
+
+    __tablename__ = "favorloops_messages"
+    loop_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    body: Mapped[str] = mapped_column(Text)

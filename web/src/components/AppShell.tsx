@@ -26,6 +26,7 @@ import { Toaster } from "./kit/Toast";
 import { TopBarTitleProvider, useTopBarBackValue } from "./kit/topBar";
 import { useFocusTrap } from "./kit/useFocusTrap";
 import { useDragDismiss } from "./kit/useDragDismiss";
+import { ErrorState } from "./kit/States";
 import { NotAvailable } from "./NotAvailable";
 import { FeedReconnectPrompt } from "./FeedLink";
 import { useFeatures } from "@/lib/useFeatures";
@@ -109,7 +110,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : <span className="acct-btn acct-boot" aria-hidden="true"><span className="kit-avatar kit-avatar-sm"><span className="avatar avatar-loading" /></span></span>;
   const skeleton = <RouteSkeleton pathname={pathname} label={t("shell.loading")} />;
   const content = booting ? skeleton
-    : routeAllowed ? children : pageModule && !features.data && !features.error ? skeleton : <NotAvailable />;
+    : routeAllowed ? children : pageModule && !features.data && !features.error ? skeleton
+    : pageModule && !features.data ? <ErrorState message={t("shell.featuresFailed")} onRetry={features.reload} /> : <NotAvailable />;
 
   return (
     <TopBarTitleProvider>

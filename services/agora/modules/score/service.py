@@ -323,9 +323,12 @@ def wipe(db: Session, pid: str, user_id: str) -> ScoreProposal:
     p, _mine = _locked(db, pid, user_id)
     if p.status not in ("open", "scored", "released", "failed") or not p.session_id:
         raise Conflict("there is nothing to wipe")
-    if ground.call(db, "session_status", p.session_id)["status"] == "open":
+    if ground.call(db, "session_status", p.session_id)["status"] != "wiped":
         with ground.acting(db):
-            ground.call(db, "wipe", p.session_id, user_id)  # raises when the ground could not be destroyed
+            room = ground.call(db, "wipe", p.session_id, user_id)
+        if room["status"] != "wiped":  # closed, but not confirmed erased: the ground's job tries again and tells us
+            db.flush()
+            return p
     after_wipe(db, p, user_id)
     return p
 

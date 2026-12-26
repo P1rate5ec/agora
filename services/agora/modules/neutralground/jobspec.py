@@ -1,7 +1,7 @@
 """Signed job envelopes between the control plane (API) and a separate execution worker.
 
 The API holds an Ed25519 private key; the worker holds only the public key, so reading the worker's configuration
-does not let anyone forge jobs. Every call to the worker (provision, stage, run, read_output, destroy) is an envelope
+does not let anyone forge jobs. Every call to the worker (provision, stage, unstage, run, read_output, destroy) is an envelope
 `{"v": 1, "op", "job_id", "iat", "exp", "body", "sig"}`; `sig` covers the canonical JSON of everything else. The
 `run` body is the job spec: input hashes, code hash, image, output schema (+ hash), limits and budget.
 The worker verifies signature, expiry, single use (job_id) and every hash before it acts.
@@ -18,7 +18,7 @@ import time
 
 from agora.core.ids import new_id
 
-OPS = ("provision", "stage", "run", "read_output", "destroy")
+OPS = ("provision", "stage", "unstage", "run", "read_output", "destroy")
 CLOCK_SKEW_S = 60
 
 

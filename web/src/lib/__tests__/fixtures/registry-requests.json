@@ -168,18 +168,6 @@
   "single": false
  },
  {
-  "name": "GET assists / Received",
-  "method": "GET",
-  "path": "/assists/received",
-  "single": false
- },
- {
-  "name": "GET assists / Given",
-  "method": "GET",
-  "path": "/assists/given",
-  "single": false
- },
- {
   "name": "GET neutral-ground / Sessions",
   "method": "GET",
   "path": "/neutralground/sessions",
@@ -270,40 +258,10 @@
   "single": false
  },
  {
-  "name": "GET many-hands / Open studies",
-  "method": "GET",
-  "path": "/manyhands/studies",
-  "single": false
- },
- {
-  "name": "GET many-hands / Mine",
-  "method": "GET",
-  "path": "/manyhands/mine",
-  "single": false
- },
- {
   "name": "GET settle-it / My disagreements",
   "method": "GET",
   "path": "/settleit/disputes",
   "single": false
- },
- {
-  "name": "GET pro-am / Open requests",
-  "method": "GET",
-  "path": "/proam/requests",
-  "single": false
- },
- {
-  "name": "GET pro-am / My requests",
-  "method": "GET",
-  "path": "/proam/requests/mine",
-  "single": false
- },
- {
-  "name": "GET pro-am / My amateur profile",
-  "method": "GET",
-  "path": "/proam/profile",
-  "single": true
  },
  {
   "name": "GET over-my-shoulder / My help requests",
@@ -460,18 +418,6 @@
   "method": "GET",
   "path": "/humanhand/records",
   "single": false
- },
- {
-  "name": "GET rulebooks / Templates",
-  "method": "GET",
-  "path": "/rulebooks/templates",
-  "single": false
- },
- {
-  "name": "GET rulebooks / This group's rulebook",
-  "method": "GET",
-  "path": "/rulebooks/groups/$group",
-  "single": true
  },
  {
   "name": "POST ip-registry / My records",
@@ -874,25 +820,6 @@
   }
  },
  {
-  "name": "POST assists / Given",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-  }
- },
- {
-  "name": "POST assists / Given (all fields)",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission.",
-   "link": "https://example.org/notes"
-  }
- },
- {
   "name": "POST neutral-ground / Sessions",
   "method": "POST",
   "path": "/neutralground/sessions",
@@ -1058,56 +985,6 @@
   }
  },
  {
-  "name": "POST many-hands / Mine",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST many-hands / Mine (all fields)",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "required_methods": [
-    "example"
-   ],
-   "target_labs": 20,
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
-  }
- },
- {
   "name": "POST settle-it / My disagreements",
   "method": "POST",
   "path": "/settleit/disputes",
@@ -1126,53 +1003,6 @@
    "topic": "example text for the contract check",
    "source_kind": "none",
    "source_ref": "example text for the contract check"
-  }
- },
- {
-  "name": "POST pro-am / My requests",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST pro-am / My requests (all fields)",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   },
-   "region": "CA-ON"
   }
  },
  {
@@ -1374,44 +1204,6 @@
    ],
    "price_minor": 1,
    "currency": "USD"
-  }
- },
- {
-  "name": "POST if-we-vanish / New deposit",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
-  }
- },
- {
-  "name": "POST if-we-vanish / New deposit (all fields)",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
   }
  },
  {
@@ -2135,78 +1927,6 @@
    "source_kind": "group"
   },
   "option": "source_kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=build]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "build",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=data_collection]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "data_collection",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=field_recording]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "field_recording",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
  },
  {
   "name": "POST over-my-shoulder / My help requests [urgency=high]",

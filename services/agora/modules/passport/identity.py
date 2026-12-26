@@ -1,35 +1,85 @@
 """Look up agents of either kind (built-in `agents_agents` or bring-your-own `byoagent_agents`) without importing their services."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core.notify import notify
+from agora.core.errors import NotFound
+from agora.core.models import User
+
+HIDDEN_OWNER = "An Agora member"
+_BIDI = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 
 
-def resolve(db: Session, agent_id: str) -> dict[str, Any] | None:
-    """{agent_id, kind, user_id, owner_id, name, status, created_at, revoked_at} or None."""
+def _byo(b: Any) -> dict[str, Any]:
+    return {"agent_id": b.id, "kind": "byoagent", "user_id": b.user_id, "owner_id": b.owner_id, "name": b.name,
+            "status": b.status, "created_at": b.created_at, "revoked_at": b.revoked_at}
+
+
+def _builtin(a: Any) -> dict[str, Any]:
+    return {"agent_id": a.id, "kind": "builtin:" + a.kind, "user_id": a.user_id, "owner_id": a.owner_user_id, "name": a.name,
+            "status": "active" if a.enabled else "revoked", "created_at": a.created_at, "revoked_at": None}
+
+
+def resolve(db: Session, agent_id: str, *, fresh: bool = False) -> dict[str, Any] | None:
+    """{agent_id, kind, user_id, owner_id, name, status, created_at, revoked_at, owner_status} or None.
+
+    status: active | paused (the owner's account is not active right now) | revoked. `fresh` re-reads the rows, for a
+    decision taken after waiting for a lock."""
+    info: dict[str, Any] | None = None
     try:
         from agora.modules.byoagent.models import ByoAgent
 
-        b = db.get(ByoAgent, agent_id)
-        if b is not None:
-            return {"agent_id": b.id, "kind": "byoagent", "user_id": b.user_id, "owner_id": b.owner_id, "name": b.name,
-                    "status": b.status, "created_at": b.created_at, "revoked_at": b.revoked_at}
+        b = db.get(ByoAgent, agent_id, populate_existing=fresh)
+        info = _byo(b) if b is not None else None
+    except ImportError:
+        pass
+    if info is None:
+        try:
+            from agora.modules.agents.models import Agent
+
+            a = db.get(Agent, agent_id, populate_existing=fresh)
+            info = _builtin(a) if a is not None else None
+        except ImportError:
+            pass
+    if info is None:
+        return None
+    owner = db.get(User, info["owner_id"], populate_existing=fresh) if info["owner_id"] else None
+    info["owner_status"] = "none" if not info["owner_id"] else owner.status if owner is not None else "deleted"
+    if info["status"] == "active" and info["owner_status"] not in ("none", "active"):
+        info["status"] = "paused"
+    return info
+
+
+def owned(db: Session, owner_id: str, agent_id: str) -> dict[str, Any]:
+    """The agent, for its owner; everyone else gets the same 404 as for an agent that does not exist."""
+    info = resolve(db, agent_id)
+    if info is None or not owner_id or info["owner_id"] != owner_id:
+        raise NotFound("agent not found")
+    return info
+
+
+def agents_of(db: Session, owner_id: str, limit: int = 200) -> list[dict[str, Any]]:
+    """The member's own agents of both kinds, working ones first, newest first."""
+    out: list[dict[str, Any]] = []
+    try:
+        from agora.modules.byoagent.models import ByoAgent
+
+        out += [_byo(b) for b in db.execute(select(ByoAgent).where(ByoAgent.owner_id == owner_id)
+                                            .order_by(ByoAgent.created_at.desc()).limit(limit)).scalars()]
     except ImportError:
         pass
     try:
         from agora.modules.agents.models import Agent
 
-        a = db.get(Agent, agent_id)
-        if a is not None:
-            return {"agent_id": a.id, "kind": "builtin:" + a.kind, "user_id": a.user_id, "owner_id": a.owner_user_id, "name": a.name,
-                    "status": "active" if a.enabled else "revoked", "created_at": a.created_at, "revoked_at": None}
+        out += [_builtin(a) for a in db.execute(select(Agent).where(Agent.owner_user_id == owner_id)
+                                                .order_by(Agent.created_at.desc()).limit(limit)).scalars()]
     except ImportError:
         pass
-    return None
+    return sorted(out, key=lambda i: i["status"] != "active")[:limit]
 
 
 def agent_id_for_user(db: Session, user_id: str) -> str | None:
@@ -57,56 +107,54 @@ def is_blocked(db: Session, a: str, b: str) -> bool:
     return mod.is_blocked(db, a, b)
 
 
-def pending_spend_approval(db: Session, info: dict, amount: int, purpose: str, cp: str, why: str) -> str | None:
-    """Create (or reuse an identical pending) spend approval in the agents approvals queue."""
-    try:
-        from agora.modules.agents.models import Approval
-    except ImportError:
-        return None
-    payload = {"amount_minor": amount, "purpose": purpose, "counterparty_id": cp, "reason": why, "via": "passport.allowance"}
-    for a in db.execute(select(Approval).where(Approval.owner_id == info["owner_id"], Approval.agent_id == info["agent_id"],
-                                               Approval.action == "spend", Approval.status == "pending")).scalars():
-        if all((a.payload or {}).get(k) == payload[k] for k in ("amount_minor", "purpose", "counterparty_id")):
-            return a.id
-    appr = Approval(owner_id=info["owner_id"], agent_id=info["agent_id"], action="spend", payload=payload, status="pending")
-    db.add(appr)
-    db.flush()
-    notify(db, info["owner_id"], "agents.approval", "Your AI agent wants to spend money: approval needed", "", {"approval_id": appr.id})
-    return appr.id
+def clean_name(value: object, limit: int = 100) -> str:
+    """One printable line without control or direction-override characters, which could disguise a name."""
+    text = "".join(ch for ch in str(value or "") if ch.isprintable() and ch not in _BIDI)
+    return " ".join(text.split())[:limit]
 
 
-def approved_spend(db: Session, info: dict, approval_id: str, amount: int, purpose: str, cp: str) -> tuple[bool, str]:
-    try:
-        from agora.modules.agents.models import Approval
-    except ImportError:
-        return False, "approvals unavailable"
-    a = db.get(Approval, approval_id)
-    if a is None or a.owner_id != info["owner_id"] or a.agent_id != info["agent_id"] or a.action != "spend":
-        return False, "approval not found"
-    if a.status != "approved":
-        return False, f"approval is {a.status}"
-    p = a.payload or {}
-    if (p.get("amount_minor"), p.get("purpose"), p.get("counterparty_id")) != (amount, purpose, cp):
-        return False, "approval does not match this spend"
-    return True, ""
+def pen_name_of(db: Session, user_id: str) -> dict[str, Any] | None:
+    from agora.modules.profile import api as profile
+
+    return profile.persona_for(db, user_id)
 
 
 def owner_label(db: Session, owner_id: str | None, prefer: str) -> dict[str, Any]:
     if not owner_id:
         return {"kind": "system", "name": "Agora"}
     if prefer == "pen_name":
-        try:
-            from agora.modules.profile import api as profile
-
-            p = profile.persona_for(db, owner_id)
-        except ImportError:
-            p = None
+        p = pen_name_of(db, owner_id)
         if p:
-            return {"kind": "pen_name", "name": p["pen_name"], "badges": p.get("badges", [])}
-    from agora.core.models import User
-
+            return {"kind": "pen_name", "name": clean_name(p["pen_name"]), "badges": p.get("badges", [])}
+        return {"kind": "hidden", "name": HIDDEN_OWNER}  # the pen name was switched off: never fall back to the real name
     u = db.get(User, owner_id)
-    return {"kind": "name", "name": (u.display_name if u else "") or "Agora member"}
+    return {"kind": "name", "name": clean_name(u.display_name if u else "") or HIDDEN_OWNER}
+
+
+def public_agent_name(db: Session, info: dict[str, Any], owner: dict[str, Any]) -> str:
+    """The agent's name as strangers see it. Personal agents are named after their owner by default ("<name> agent"),
+    so when the owner chose not to show their name, an agent name that contains it is replaced."""
+    name = clean_name(info["name"]) or "AI agent"
+    if owner["kind"] not in ("pen_name", "hidden"):
+        return name
+    u = db.get(User, info["owner_id"])
+    real = {w.casefold() for w in re.findall(r"\w+", u.display_name if u else "") if len(w) > 1}
+    if real & {w.casefold() for w in re.findall(r"\w+", name)}:
+        return f"{owner['name']}: AI agent" if owner["kind"] == "pen_name" else "AI agent"
+    return name
+
+
+def names_for(db: Session, viewer_id: str, user_ids: set[str]) -> dict[str, str]:
+    """Names of the people an owner's agent dealt with. Gone or blocked people are not named."""
+    from agora.modules.moderation import api as mod
+
+    ids = {i for i in user_ids if i}
+    if not ids:
+        return {}
+    blocked = mod.blocked_ids(db, viewer_id)
+    rows = db.execute(select(User.id, User.display_name, User.status).where(User.id.in_(ids))).all()
+    known = {uid: clean_name(name) or "A member" for uid, name, status in rows if status == "active" and uid not in blocked}
+    return {i: known.get(i, "Someone who is no longer available") for i in ids}
 
 
 def postable_groups(db: Session, info: dict) -> list:
@@ -129,8 +177,9 @@ def postable_groups(db: Session, info: dict) -> list:
 
 
 def scopes_and_groups(db: Session, info: dict) -> tuple[list[str], int]:
-    """(permissions, number of groups it may post in)."""
-
+    """(permissions, number of groups it may post in). An agent that is stopped or paused can do nothing."""
+    if info["status"] != "active":
+        return [], 0
     owner = info["owner_id"]
     if info["kind"] == "byoagent":
         from agora.core.ids import utcnow
@@ -158,18 +207,18 @@ def track_record(db: Session, info: dict) -> dict[str, int]:
     try:
         from agora.modules.byoagent.models import ByoAudit
 
-        actions += len(db.execute(select(ByoAudit.id).where(ByoAudit.agent_id == aid, ByoAudit.action == "call", ByoAudit.outcome == "ok")).all())
+        actions += db.scalar(select(func.count()).select_from(ByoAudit).where(
+            ByoAudit.agent_id == aid, ByoAudit.action == "call", ByoAudit.outcome == "ok")) or 0
     except ImportError:
         pass
     try:
         from agora.modules.agents.models import Approval, AuditLog
 
-        actions += len(db.execute(select(AuditLog.id).where(AuditLog.agent_id == aid, AuditLog.action.not_like("approval.%"),
-                                                           AuditLog.action != "agent.created")).all())
-        for status in db.execute(select(Approval.status).where(Approval.agent_id == aid)).scalars():
-            granted += status == "approved"
-            refused += status == "rejected"
-            pending += status == "pending"
+        actions += db.scalar(select(func.count()).select_from(AuditLog).where(
+            AuditLog.agent_id == aid, AuditLog.action.not_like("approval.%"), AuditLog.action != "agent.created")) or 0
+        by_status = {st: n for st, n in db.execute(select(Approval.status, func.count()).where(Approval.agent_id == aid)
+                                                   .group_by(Approval.status))}
+        granted, refused, pending = (by_status.get(k, 0) for k in ("approved", "rejected", "pending"))
     except ImportError:
         pass
     # A passport that cannot read its upheld reports is an error, never a clean record.
@@ -178,3 +227,12 @@ def track_record(db: Session, info: dict) -> dict[str, int]:
     upheld += moderation.upheld_report_count(db, "agent", [aid, info["user_id"]])
     return {"actions": actions, "approvals_granted": granted, "approvals_refused": refused, "approvals_pending": pending,
             "reports_upheld": upheld}
+
+
+def revoked_tokens(db: Session, info: dict) -> int:
+    if info["kind"] != "byoagent":
+        return 0
+    from agora.modules.byoagent.models import ByoToken
+
+    return db.scalar(select(func.count()).select_from(ByoToken).where(
+        ByoToken.agent_id == info["agent_id"], ByoToken.revoked_at.is_not(None))) or 0

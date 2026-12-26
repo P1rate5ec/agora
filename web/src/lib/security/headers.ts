@@ -46,7 +46,8 @@ export function connectOriginsFromEnv(env: Record<string, string | undefined>): 
   });
   // The chat app is linked to or framed (frameOriginsFromEnv), never fetched, so it is not in connect-src. The feed engine is not
   // either (audit Kimi M9): the browser reads the feed through the Agora API only.
-  const out = [cfg.apiUrl, cfg.oidcIssuer].map(originOf).filter((o): o is string => o !== null);
+  // Workspace files go straight between the browser and the storage server (presigned links); unset = no storage.
+  const out = [cfg.apiUrl, cfg.oidcIssuer, env["NEXT_PUBLIC_WORKSPACE_STORAGE_URL"]].map(originOf).filter((o): o is string => o !== null);
   return [...new Set(out)];
 }
 
