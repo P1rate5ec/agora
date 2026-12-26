@@ -19,13 +19,14 @@ export function usePeople(groupId?: string | null) {
 }
 
 /** Choose people by name. `exclude` hides people who cannot be picked (yourself, someone chosen elsewhere). */
-export function PeoplePicker({ label, hint, value, onChange, groupId, exclude = [], max = 20 }: {
+export function PeoplePicker({ label, hint, value, onChange, groupId, exclude = [], only, max = 20 }: {
   label: string; hint?: string; value: Person[]; onChange: (p: Person[]) => void; groupId?: string | null; exclude?: string[]; max?: number;
+  /** Offer only these people (e.g. members of the group, not your other connections). */ only?: (userId: string) => boolean;
 }) {
   const id = useId();
   const people = usePeople(groupId);
   const taken = new Set([...exclude, ...value.map((p) => p.user_id)]);
-  const free = (people.data ?? []).filter((p) => !taken.has(p.user_id));
+  const free = (people.data ?? []).filter((p) => !taken.has(p.user_id) && (!only || only(p.user_id)));
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>

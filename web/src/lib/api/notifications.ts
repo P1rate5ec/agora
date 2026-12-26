@@ -140,6 +140,7 @@ export function notificationLink(n: Notification): string | null {
   if (n.kind === "outsidetesters" && str(d.programme_id)) return `/outside-testers/${e(str(d.programme_id)!)}`;
   if (prefix === "anomaly" && str(d.match_id)) return `/anomaly-drawer/matches/${e(str(d.match_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "governance") return n.kind === "governance.vote_opened" ? `/governance${group ? `?group=${e(group)}` : ""}` : "/governance?tab=disputes";
   if (prefix === "publishing") return publishingLink(n.kind, d);
   const item = ITEM[prefix];
   if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;

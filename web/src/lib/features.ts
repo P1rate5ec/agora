@@ -207,7 +207,7 @@ const WAVE1_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "governance", label: "Governance", group: "Groups", module: "governance", needsGroup: true,
+    slug: "governance", label: "Governance", group: "Groups", module: "governance", needsGroup: true, custom: true,
     description: "Group charters, proposals and votes, and disputes with volunteer mediators.",
     notices: ["Mediation is community-run and is not legal advice or arbitration."],
     sections: [
@@ -249,7 +249,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "dead-ends", label: "Dead ends", group: "Research tools", module: "feed",
+    slug: "dead-ends", label: "Dead ends", group: "Research tools", module: "feed", custom: true,
     description: "Record approaches that did not work so others do not repeat them.",
     sections: [{
       title: "My dead ends", list: "/feed/dead-ends", titleKeys: ["title"], metaKeys: ["visibility", "methods"],

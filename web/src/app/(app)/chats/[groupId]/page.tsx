@@ -82,7 +82,7 @@ export default function GroupPage() {
       <ActionSheet open={menu} onClose={close} title={group.name}>
         {group.visibility === "public" && <ActionItem glyph="send" onClick={() => { close(); void copyGroupLink(group); }}>Copy group link</ActionItem>}
         {admin && <ActionItem glyph="send" href={`${manage}?open=links`}>Invite people</ActionItem>}
-        <WhenEnabled module="governance"><ActionItem glyph="govern" href="/governance">Rules and governance</ActionItem></WhenEnabled>
+        <WhenEnabled module="governance"><ActionItem glyph="govern" href={`/governance?group=${encodeURIComponent(group.id)}`}>Votes and rules</ActionItem></WhenEnabled>
         {admin && <ActionItem glyph="setup" href={manage}>Manage group</ActionItem>}
         <ActionItem glyph="write" onClick={() => { close(); setSharing(true); }}>Share an update on your feed</ActionItem>
         <ActionItem glyph="withdraw" danger onClick={() => { close(); setLeaving(true); }}>Leave group</ActionItem>

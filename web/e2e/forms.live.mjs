@@ -269,12 +269,22 @@ const own = [
     await posts(m, () => f.getByRole("button", { name: "Send invitation" }).click());
     await m.page.waitForURL(/\/settle-it\/[^/]+$/);
   }],
+  ["governance: adopt a charter", "governance", async (m) => {
+    await m.page.goto(`${WEB}/governance?group=${G.ada}`);
+    await m.page.getByRole("tab", { name: "Rules" }).click();
+    await posts(m, () => m.page.getByRole("button", { name: "Use these rules" }).click());
+  }],
+  ["governance: new proposal", "governance", async (m) => {
+    await m.page.goto(`${WEB}/governance?group=${G.ada}`);
+    await m.page.getByRole("button", { name: "New proposal" }).click();
+    const f = m.page.getByRole("form", { name: "New proposal" });
+    await f.getByLabel("Your question, answered with yes or no").fill(`Buy a microscope ${RUN}`);
+    await posts(m, () => f.getByRole("button", { name: "Start the vote" }).click());
+  }],
 ];
 const cases = [
   ["opportunities: share an opportunity", ada, { slug: "opportunities", path: "opportunities?tab=share", form: "Share an opportunity", values: { title: `Drought grant ${RUN}`, url: "https://example.org/call" } }],
   ["replicate: new challenge", ada, { slug: "replicate", path: "replicate?tab=new", form: "Ask for a replication", values: { subject_id: "10.1234/soil.2026", title: `Replicate soil result ${RUN}` } }],
-  ["governance: adopt a charter", ada, { slug: "governance", group: G.ada, form: "Adopt a charter" }],
-  ["governance: new proposal (registered action)", ada, { slug: "governance", group: G.ada, form: "New proposal", values: { title: `Buy a microscope ${RUN}` } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
   ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Become a helper", method: "PUT", values: { skills_text: "Microscopes, confocal" } }],
   ["cold-read: submit an abstract", ada, { slug: "cold-read", form: "Submit for a cold read", values: { title: `Soil ${RUN}`, abstract: "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests diversity alone does not guarantee resilience." } }],
