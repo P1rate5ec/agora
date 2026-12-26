@@ -143,7 +143,7 @@ def test_my_actions_include_category_content_and_appeal(client, db, make_user, s
         "kind": "feed_status", "target_id": "st1", "reason": "harassment", "target_user_id": bad.id}).json()["id"]
     client.post(f"/v1/moderation/queue/{rid}/resolve", json={"action": "remove_content"}, headers=auth(mod, "moderator"))
     (act,) = client.get("/v1/moderation/me/actions", headers=auth(bad)).json()
-    assert act["reason_category"] == "harassment" and act["content"] == {"kind": "feed_status", "target_id": "st1"}
+    assert act["reason_category"] == "harassment" and act["content"] == {"kind": "feed_status", "target_id": "st1", "label": "Post"}
     assert act["appeal"] is None and act["kind"] == "remove_content"
     client.post(f"/v1/moderation/actions/{act['id']}/appeal", json={"text": "context"}, headers=auth(bad))
     (act,) = client.get("/v1/moderation/me/actions", headers=auth(bad)).json()

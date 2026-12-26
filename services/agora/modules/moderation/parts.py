@@ -33,7 +33,8 @@ def _rows(db: Session, parent: content.Surface, row: Any) -> list[tuple[content.
             if value is None:
                 continue
             where = getattr(s.model, column) == value
-        out += [(s, r) for r in db.scalars(select(s.model).where(where).order_by(s.model.created_at.desc()).limit(MOST))]
+        newest = getattr(s.model, "created_at", s.model.id)  # a few tables keep no date of writing
+        out += [(s, r) for r in db.scalars(select(s.model).where(where).order_by(newest.desc()).limit(MOST))]
     return out
 
 
