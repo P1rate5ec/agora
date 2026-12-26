@@ -290,6 +290,7 @@ def test_a_profile_thank_you_survives_assists_being_off(client, world, db, monke
     r = _thank(client, world, cid, clean)
     assert r.status_code == 409 and "private note stays" in r.json()["detail"]
     view = client.get(f"{V}/conversations/{cid}", headers=auth(clean)).json()
+    assert view["thanks"].pop("id")  # what a report about it names
     assert view["thanks"] == {"text": LONG, "profile": "asked"}
 
 

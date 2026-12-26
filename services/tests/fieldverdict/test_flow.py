@@ -39,7 +39,7 @@ def test_end_to_end(db, make_user, client, monkeypatch):
     for judge in (p2, p3):
         for n in range(3):
             m = draw(client, judge).json()
-            assert set(m) == {"matchup_id", "field", "question", "answer_a", "answer_b", "yours"}
+            assert set(m) == {"matchup_id", "question_id", "field", "question", "answer_a", "answer_b", "yours"}
             r = vote(client, judge, m["matchup_id"], "A" if m["answer_a"] == "great answer" else "B")
             assert r.status_code == 200 and r.json()["left_today"] == 59 - n
             assert vote(client, judge, m["matchup_id"]).status_code == 409

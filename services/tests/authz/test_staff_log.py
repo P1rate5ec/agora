@@ -40,6 +40,8 @@ NOT_LOGGED = {
     "POST /v1/outsideear/admin/reports/{report_id}/open": IN_SERVICE,
     "POST /v1/outsideear/admin/reports/{report_id}/resolve": IN_SERVICE,
     "POST /v1/outsideear/admin/reports/{report_id}/identity": IN_SERVICE,
+    "GET /v1/staffaudit/health": COUNTS,
+    "GET /v1/staffaudit/today": COUNTS,
     "GET /v1/staffaudit/launch": COUNTS,
     "GET /v1/staffaudit/launch/health": COUNTS,
     "GET /v1/staffaudit/safety-checks": COUNTS,

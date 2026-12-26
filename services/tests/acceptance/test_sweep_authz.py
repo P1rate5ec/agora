@@ -6,7 +6,8 @@ path parameter is called (a) unauthenticated and (b) as an unrelated user B, wit
   - any 5xx is a defect;
   - any 2xx unauthenticated is a defect (except routes listed in PUBLIC);
   - any 2xx for B whose body contains A's private marker strings is a defect unless the route is in PUBLIC.
-Results are printed (run with -s) and written to .agent_team/verdicts/sweep_results.json.
+The rate limits are off for the walk: a 429 would hide what the route itself answers.
+Results are printed (run with -s); AGORA_SWEEP_OUT=<file> also writes them there.
 """
 from __future__ import annotations
 
@@ -50,6 +51,13 @@ def test_authorization_sweep(client, make_user, monkeypatch):
         monkeypatch.delenv(k)
     for flag in ("ESCROW", "IPREGISTRY", "WORKSPACES", "PAYMENTS", "GOVERNANCE", "VAULT", "SEAL", "MISSINGPIECE"):
         monkeypatch.setenv(f"AGORA_FLAG_{flag}", "1")
+    from agora.core import http
+
+    async def always(*_a, **_k) -> bool:
+        return True
+
+    monkeypatch.setattr(http, "allow_async", always)
+    monkeypatch.setattr(http, "check_user_rate", lambda *_a, **_k: True)
     a, b, c = make_user("Alice"), make_user("Bob"), make_user("Carol")
     ids = seed_world(client, a, c)
     spec = client.app.openapi()
@@ -73,10 +81,10 @@ def test_authorization_sweep(client, make_user, monkeypatch):
             elif r_b.status_code < 300 and leak and not public:
                 findings.append({**row, "issue": f"unrelated user sees A's data: {leak}"})
             rows.append(row)
-    out = Path(__file__).resolve().parents[3] / ".agent_team" / "verdicts" / "sweep_results.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"seeded_ids": sorted(ids), "routes_called": len(rows), "findings": findings,
-                               "rows": rows}, indent=1))
+    if out := os.environ.get("AGORA_SWEEP_OUT", ""):
+        Path(out).write_text(json.dumps({"seeded_ids": sorted(ids), "routes_called": len(rows), "findings": findings,
+                                         "rows": rows}, indent=1))
+    assert [r["path"] for r in rows if 429 in (r["anon"], r["unrelated"])] == []
     print(json.dumps({"seeded": sorted(ids), "n": len(rows), "findings": findings}, indent=1))
     known = {(f["method"], f["path"]) for f in findings}
     unexpected = known - KNOWN_DEFECTS

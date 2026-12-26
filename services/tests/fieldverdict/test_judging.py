@@ -53,7 +53,7 @@ def test_two_judges_pause_a_bad_question_and_its_author_is_told(db, client, stag
     db.expire_all()
     assert db.get(Question, qid).status == "paused"
     [n] = client.get("/v1/notifications", headers=auth(owner)).json()["items"]
-    assert n["kind"] == "fieldverdict.question_paused" and n["data"] == {"question_id": qid}
+    assert n["kind"] == "fieldverdict.question_paused" and n["data"] == {"question_id": qid, "link": "/field-verdict?tab=questions"}
     assert vote(client, j3, third).status_code == 409 and draw(client, j3).status_code == 404
 
 

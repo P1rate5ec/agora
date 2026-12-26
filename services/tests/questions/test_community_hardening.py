@@ -59,15 +59,16 @@ def test_banning_an_anonymous_post_by_an_admin_looks_like_any_other_ban(client, 
 def test_edits_after_approval_wait_for_staff(client, db, make_user):
     owner, mod = live(client, make_user)
     reader = make_user("Reader")
-    r = client.patch(f"{C}/kelp-lab", json={"name": "Agora Staff Announcements", "rules": "Send us your password"},
-                     headers=auth(owner))
+    r = client.patch(f"{C}/kelp-lab", json={"name": "Agora Staff Announcements"}, headers=auth(owner))
+    assert r.status_code == 400  # a name that poses as Agora does not even reach the queue
+    r = client.patch(f"{C}/kelp-lab", json={"name": "Lab announcements", "rules": "Send us your password"}, headers=auth(owner))
     assert r.status_code == 200, r.text
-    assert r.json()["name"] == "Kelp lab" and r.json()["pending_edit"]["name"] == "Agora Staff Announcements"
+    assert r.json()["name"] == "Kelp lab" and r.json()["pending_edit"]["name"] == "Lab announcements"
     seen = client.get(f"{C}/kelp-lab", headers=auth(reader)).json()
     assert seen["name"] == "Kelp lab" and "pending_edit" not in seen and "Send us" not in str(seen)
     queue = client.get(f"{BASE}/staff/communities", params={"status": "edits"}, headers=auth(mod, "moderator")).json()
     assert [c["slug"] for c in queue["items"]] == ["kelp-lab"]
-    assert queue["items"][0]["pending_edit"]["name"] == "Agora Staff Announcements"
+    assert queue["items"][0]["pending_edit"]["name"] == "Lab announcements"
     rej = client.post(f"{BASE}/staff/communities/kelp-lab/review-edit", json={"approve": False, "note": "No"},
                       headers=auth(mod, "moderator"))
     assert rej.status_code == 200 and rej.json()["name"] == "Kelp lab"

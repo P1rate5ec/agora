@@ -253,7 +253,7 @@ def test_export_and_deletion_work_while_the_module_is_switched_off(w, db, monkey
     alum = w.alums[0]
     monkeypatch.setattr(release, "is_running", lambda module: module != "labrefs")
     for name, fn in list(vars(api).items()):
-        if inspect.isfunction(fn) and release.module_of(fn) == "labrefs" and not release_gate._exempt(name):
+        if inspect.isfunction(fn) and release.module_of(fn) == "labrefs" and not release_gate._exempt("labrefs", name):
             monkeypatch.setattr(api, name, release_gate._wrap("labrefs", fn))
     assert api.export_user_data(db, alum.id)["threads"]
     api.delete_user_data(db, alum.id)

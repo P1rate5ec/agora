@@ -107,5 +107,5 @@ def test_staff_queue_keep_and_remove(client, db, world, make_user):  # noqa: F81
     assert page["removed"] and "cruel" not in str(page)
     kinds = set(db.scalars(select(StaffAccess.action)))
     assert {"tickles.remove", "tickles.keep", "tickles.reported_view"} <= kinds
-    report(b, "proposal", other["id"])  # a later report brings it back
+    report(a, "proposal", other["id"])  # a later report brings it back
     assert len(client.get(queue, headers=mod).json()) == 1

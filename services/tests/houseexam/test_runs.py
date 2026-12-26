@@ -53,7 +53,7 @@ def test_a_real_run_is_queued_and_the_worker_finishes_it(db, make_user, client, 
     assert "What is" not in str(done) and "answer_ref" not in str(done)
     notes = client.get("/v1/notifications", headers=auth(a)).json()["items"]
     mine = [n for n in notes if n["kind"] == "houseexam.run_finished"]
-    assert len(mine) == 1 and mine[0]["data"] == {"exam_id": eid, "run_id": r["id"]}
+    assert len(mine) == 1 and mine[0]["data"] == {"exam_id": eid, "run_id": r["id"], "link": f"/house-exam/{eid}?run={r['id']}"}
     answers = client.get(f"{E}/{eid}/runs/{r['id']}/answers", params={"limit": 2}, headers=auth(b)).json()
     assert answers["total"] == 3 and len(answers["items"]) == 2 and answers["items"][1]["answer"] == "2"
 
