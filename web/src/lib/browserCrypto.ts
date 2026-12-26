@@ -23,11 +23,6 @@ export async function sha256Hex(file: Blob): Promise<string> {
   return toHex(await crypto.subtle.digest("SHA-256", await readBytes(file)));
 }
 
-/** A random key of `n` bytes, base64. */
-export function randomKeyB64(n = 32): string {
-  return toB64(crypto.getRandomValues(new Uint8Array(n)));
-}
-
 /**
  * Encrypt a file with a fresh AES-256-GCM key. Returns the ciphertext (12-byte IV followed by the GCM output), its
  * SHA-256 (hex) and the raw key (base64). Key and IV are new for every call, so no pair is ever used twice. The parts are not

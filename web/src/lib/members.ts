@@ -91,11 +91,6 @@ function useBatchedState<T>(b: ReturnType<typeof batcher<T>>, id: string | null 
   return got?.id === id ? got.value : b.peek(id);
 }
 
-/** The member's avatar as the signed-in viewer may see it, or null while loading / when hidden. */
-export function useMemberAvatar(userId: string | null | undefined): PublicAvatar | null {
-  return useBatched(avatarBatch, userId);
-}
-
 /** The member's avatar: `undefined` while loading, `null` when hidden or none, else the avatar. */
 export function useMemberAvatarState(userId: string | null | undefined): PublicAvatar | null | undefined {
   return useBatchedState(avatarBatch, userId);

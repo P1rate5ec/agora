@@ -1,7 +1,7 @@
 /**
  * Wave-2 feature registry entries (routers that landed during wave 2). Same shape as FEATURES in features.ts,
- * matched to each module's router.py on 2026-12-05 ~11:45 UTC. Only list/create/item routes without extra path
- * params are wired generically; deeper flows (per-item pages) are listed as follow-ups in web/README.md.
+ * matched to each module's router.py on 2026-12-05 ~11:45 UTC. For features with their
+ * own screens the sections are sample requests for the API contract tests (see `custom` in features.ts).
  */
 import type { Feature } from "./features";
 
@@ -186,7 +186,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Signing keys", list: "/passport/keys", single: true }],
   },
   {
-    slug: "own-agent", label: "AI access keys", group: "AI", module: "byoagent",
+    slug: "own-agent", label: "AI access keys", group: "AI", module: "byoagent", custom: true,
     description: "Access keys for AI tools that cannot sign in. Each is limited, expires and is labelled AI everywhere.",
     sections: [
       { title: "My agents", list: "/byoagent/agents", titleKeys: ["name"], metaKeys: ["status"],

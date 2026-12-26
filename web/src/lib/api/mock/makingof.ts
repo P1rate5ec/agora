@@ -44,7 +44,6 @@ function view(s: S, me: string): Story {
 export function makingofMock(method: string, path: string, body: unknown, me: string, query: Record<string, unknown>): Result {
   const ok = (out: unknown): Result => ({ hit: true, out });
   const err = (status: number, error: string): Result => ({ hit: true, status, error });
-  if (method === "GET" && path === "/publishing/manuscripts") return ok([{ id: "ms_1", title: "Noise-induced patterns" }]);
   if (!path.startsWith("/makingof")) return { hit: false };
   const b = (body ?? {}) as Record<string, unknown>;
   if (path === "/makingof/dead-ends") return ok([{ id: "de_1", title: "Coarse grids hide the pattern" }]);

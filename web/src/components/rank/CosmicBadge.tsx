@@ -11,7 +11,6 @@ import type { ReactElement } from "react";
 
 export const TIERS = ["Scholar", "Encyclopedist", "Psychohistorian", "First Speaker", "Bombadil"] as const;
 export const LEVELS = ["Rama", "Delta-V", "Baxter", "Axiom", "Parallax"] as const;
-export const TIER_OBJECT = ["moon", "planet", "star", "nebula", "galaxy"] as const;
 
 /** Step 1..25 to [tier index 0..4, level index 0..4]. Out-of-range steps are clamped. */
 export function stepParts(step: number): [number, number] {

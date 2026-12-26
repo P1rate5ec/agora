@@ -1,7 +1,7 @@
 // Missing Piece, Opportunities and Replicate This.
 const stamp = () => Date.now().toString(36).slice(-4);
 
-export default {
+const flows = {
   async "Missing Piece"(h) {
     const [ada, bea] = [await h.member("ada"), await h.member("bea")];
     const title = `Separating soil fungi signals ${stamp()}`;
@@ -146,3 +146,5 @@ export default {
     });
   },
 };
+
+export default flows;

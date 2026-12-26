@@ -7,8 +7,6 @@ import type {
 
 export type * from "./escrowTypes";
 
-/** Card currencies the API accepts (escrow/compliance.py); Bitcoin deals are always in satoshis. */
-export const CARD_CURRENCIES = ["USD", "EUR", "GBP", "CAD"] as const;
 export const SATS_PER_BTC = 100_000_000;
 const e = encodeURIComponent;
 const d = (id: string) => `/escrow/deals/${e(id)}`;

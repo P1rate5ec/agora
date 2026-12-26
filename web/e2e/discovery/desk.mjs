@@ -1,5 +1,5 @@
 // Front Desk: a desk waits for a moderator, a visitor without an account asks, the owner answers and publishes.
-export default {
+const flows = {
   async "Front Desk"(h) {
     const ada = await h.member("ada");
     const tag = h.seed.tag;
@@ -72,3 +72,5 @@ export default {
     });
   },
 };
+
+export default flows;

@@ -22,7 +22,7 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `web-contract` | `scripts/web_contract.py`: the API schema the web tests check every call against (`web/src/lib/__tests__/fixtures/openapi.json`) equals the one generated from the code with every module on; names what drifted. Fix: `npm run openapi` in `web/`, always the whole file, then the web tests | push (services job), local (part of `web`) |
 | `web` | `web-contract`, `npm ci`, lint, vitest, `next build` | push, local |
 | `flutter` | `flutter pub get`, `flutter analyze`, `flutter test` in `mobile/` (skipped locally when no Flutter is installed) | push, local |
-| `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page | push, local |
+| `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page. Then `journey`, `viewports`, `consistency`, `shell`, `waitlist`, `invite` and `chat-embed` (same folder; each file's header says what it checks) | push, local |
 | `compose` | `docker compose config` for all profiles, realm JSON parses, every image in `infra/docker-compose.yml` and both Dockerfile base images pinned by digest, the Caddyfile validates on the pinned Caddy image (when Docker is there), the chat e-mail template override matches the pinned engine version | push, local |
 | `edge` | `infra/caddy/test/`: the real Caddyfile and `engine-edge` service on the pinned images with a stub in Keycloak's place: sign-in passes, bursts get 429, forged forwarding headers change nothing, addresses are independent (IPv6 per /64), theme files are never limited, no address in any log, access logs roll and are deleted; plus the host log cleanup on a temp folder. Needs Docker, ~3 min | push, local |
 | `docs` | `scripts/check_docs.py`: the launch-core list and module counts in the docs equal `services/agora/release_manifest.json` and the module folders | push (compose job), local |
@@ -32,7 +32,7 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 | - | `scripts/live_hidden.sh`: the switched-off features (payments, deals, Look Then Pay, idea market, IP registry, Clean Title, seals, ledger, Settle It, tickles, business, surveys) walked in Chromium by six members on the real API with a throwaway Postgres; stand-in payment, chat and feed services only (~10 min; `LIVE_HIDDEN_ONLY=seal,ledger` for some, `LIVE_HIDDEN_PG_URL` for your own Postgres) | local on request |
 
-Chats inside Agora: `web/e2e/chat-embed.mock.mjs` is run by hand (its header has the two commands). It opens conversations
+Chats inside Agora: `web/e2e/chat-embed.mock.mjs` (part of `e2e-mock`; its header has the commands to run it alone) opens conversations
 in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine run
 `scripts/live_embed.sh`: the chat engine and Keycloak behind the production edge files, the API and a production build of the
 web app on `https://{app,api,chat,id}.agora.test` (app, chat and sign-in must be on one https site for the session cookies to

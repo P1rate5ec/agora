@@ -1,5 +1,5 @@
 // Pilot Match: a lab admin opts in, a maker offers a tool, the lab accepts the terms, checks in and publishes a verdict.
-export default {
+const flows = {
   async "Pilot Match"(h) {
     const [ada, cy] = [await h.member("ada"), await h.member("cy")];
     const title = `Fungi image segmentation tool ${h.width}`;
@@ -56,3 +56,5 @@ export default {
     });
   },
 };
+
+export default flows;

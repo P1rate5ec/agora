@@ -31,7 +31,11 @@ function useProgress(id: string, state: ApiState<Engagement>, pollMs: number): v
       ftlabs.progress(id).then((p) => {
         if (!on) return;
         const by = new Map<string, JobProgress>(p.jobs.map((j) => [j.id, j]));
-        if (!p.jobs.some((j) => j.status === "queued" || j.status === "running")) reload();
+        if (!p.jobs.some((j) => j.status === "queued" || j.status === "running")) {
+          on = false; // a slow answer still on its way must not load it a second time
+          clearInterval(timer);
+          reload();
+        }
         else setData((cur) => (cur ? { ...cur, status: p.status, jobs: cur.jobs.map((j) => ({ ...j, ...by.get(j.id) })) } : cur!));
       }).catch(() => { /* a missed look is fine; the next one comes */ });
     }, pollMs);

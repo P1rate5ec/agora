@@ -19,7 +19,7 @@ export async function unlock(h, page, pass = PASS) {
   await h.see(page, /your vault key is unlocked/i, 60_000);
 }
 
-export default {
+const flows = {
   async "Two-Way References"(h) {
     const [ada, dee] = [await h.member("ada"), await h.member("dee")];
     const lab = `Meadow Lab ${h.seed.tag}`;
@@ -190,3 +190,5 @@ export default {
     });
   },
 };
+
+export default flows;
