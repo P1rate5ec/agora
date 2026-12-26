@@ -1,4 +1,4 @@
-// surveys: a free group poll whose totals stay closed below three answers, one with three answers, an Agora-wide survey
+// surveys: a free group poll whose totals stay closed below five answers, one with five answers, an Agora-wide survey
 // paid from the wallet with its results threshold, withdrawing, a sponsored one that staff refuses and refunds.
 import { check, choose, confirm, download, expectStatus, fits, helper, isOn, must, open, outsiderSees, press, sees, settle, step, tab, text } from "./lib.mjs";
 
@@ -50,12 +50,14 @@ export default async function surveys(w) {
     await open(ada, `/surveys/${st.small}`);
     await sees(ada, "Group poll results appear when the poll closes");
     await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Fewer than 3 people answered/);
+    await sees(ada, /Fewer than 5 people answered/);
     check(!/North field.{0,20}\b1\b/.test(await text(ada)), "a single answer is shown");
   });
   await step("surveys: a member cannot answer twice, can withdraw and answer again", async () => {
-    const j = await must(cyrus, "POST", `/groups/${group.id}/join-requests`, {});
-    await must(ada, "POST", `/groups/${group.id}/join-requests/${j.id}/approve`, {});
+    for (const m of [cyrus, stella]) {
+      const j = await must(m, "POST", `/groups/${group.id}/join-requests`, {});
+      await must(ada, "POST", `/groups/${group.id}/join-requests/${j.id}/approve`, {});
+    }
     st.poll = await poll("Which day suits the lab");
     await take(bea, "Which day suits the lab", ["North field"]);
     expectStatus(bea, 409, `/surveys/${st.poll}`);
@@ -66,11 +68,11 @@ export default async function surveys(w) {
     await confirm(bea, "Withdraw my answers", "Withdraw", undefined, bea.page.getByRole("listitem").filter({ hasText: "Which day suits the lab" }));
     await sees(bea, "Your answers were withdrawn and deleted.");
   });
-  await step("surveys: with three answers the closed poll shows totals, small counts hidden, and exports", async () => {
-    for (const m of [bea, dana, cyrus]) await take(m, "Which day suits the lab", ["South field"]);
+  await step("surveys: with five answers the closed poll shows totals, small counts hidden, and exports", async () => {
+    for (const m of [bea, dana, cyrus, stella, ada]) await take(m, "Which day suits the lab", ["South field"]);
     await open(ada, `/surveys/${st.poll}`);
     await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Totals from 3 answers/);
+    await sees(ada, /Totals from 5 people/);
     const d = await download(ada, () => press(ada, "Download summary (JSON)"));
     const body = d.bytes.toString();
     check(JSON.parse(body) && ![bea.id, dana.id, cyrus.id, bea.name].some((x) => body.includes(x)), "the export names who answered");
@@ -141,7 +143,7 @@ export default async function surveys(w) {
     await open(ada, `/surveys/${st.study}`);
     await sees(ada, "We post samples in padded bags.");
     await confirm(ada, "Close now", "Close it");
-    await sees(ada, /Totals from 5 answers/);
+    await sees(ada, /Totals from 5 people/);
     const totals = await ada.page.getByRole("region", { name: "Results" }).innerText();
     for (const m of everyone) check(!totals.includes(m.name) && !totals.includes(m.id), `the totals name ${m.name}`);
   });

@@ -123,6 +123,7 @@ export async function mainAction(module) {
     await run("hidden-features.live.mjs", { LIVE_HIDDEN_ONLY: w.name, LIVE_HIDDEN_PY: PY, LIVE_HIDDEN_HELPER: join(ROOT, "scripts/live_hidden_helper.py") });
   } else if (w.kind === "collab") {
     execFileSync(PY, [join(ROOT, "web/e2e/collab_seed.py")], { env: { ...env, ...current }, cwd: join(ROOT, "services"), stdio: "pipe" });
+    people(); // onboarding is behind them
     for (const f of w.files) await run(`collab/${f}.live.mjs`, { AGORA_LIVE_PYTHON: PY, AGORA_LIVE_KEYS: join(shots, `keys-${Date.now()}`) });
   } else if (w.kind === "story") await run("story.live.mjs", { AGORA_STORY_ONLY: w.only });
   else if (w.kind === "models") {
