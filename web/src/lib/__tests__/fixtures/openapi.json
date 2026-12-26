@@ -2503,6 +2503,23 @@
       "title": "Digest",
       "type": "string"
      },
+     "platform": {
+      "default": "web",
+      "enum": [
+       "web",
+       "ios",
+       "android"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "release": {
+      "default": "",
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9._+-]{0,40}$",
+      "title": "Release",
+      "type": "string"
+     },
      "route": {
       "maxLength": 300,
       "pattern": "^/$|^(/([a-z][a-z-]{0,30}|\\[([A-Za-z]{1,30}|\\.\\.\\.)\\])){1,8}$",
@@ -119207,6 +119224,58 @@
     ]
    }
   },
+  "/v1/staffaudit/health": {
+   "get": {
+    "description": "Status in plain words, slowest routes, error rate, queues and each new feature's first week.",
+    "operationId": "service_health_v1_staffaudit_health_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Service Health V1 Staffaudit Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Service Health",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
   "/v1/staffaudit/launch": {
    "get": {
     "description": "The funnel, day by day and by invite week, as ranges of five people. Counted once a day.",
@@ -119813,7 +119882,7 @@
   },
   "/v1/support/crash": {
    "post": {
-    "description": "The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored.",
+    "description": "The web or phone app hit an error. Anonymous on purpose: any sign-in sent along is ignored.",
     "operationId": "crash_v1_support_crash_post",
     "requestBody": {
      "content": {
