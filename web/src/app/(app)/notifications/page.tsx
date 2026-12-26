@@ -17,7 +17,7 @@ const FILTERS: { id: NotifFilter; key: "notif.tab.all" | "notif.tab.mentions" | 
 ];
 /** M32: each filter says what would show up there. */
 const EMPTY = {
-  mentions: { glyph: "ear", title: "notif.empty.mentions.title", text: "notif.empty.mentions.text" },
+  mentions: { glyph: "talk", title: "notif.empty.mentions.title", text: "notif.empty.mentions.text" },
   requests: { glyph: "bond", title: "notif.empty.requests.title", text: "notif.empty.requests.text" },
   groups: { glyph: "group", title: "notif.empty.groups.title", text: "notif.empty.groups.text" },
 } as const;
@@ -120,7 +120,7 @@ export default function NotificationsPage() {
                 {shown.length === 0 ? (
                   filter === "all"
                     ? <EmptyState glyph="done" title={t("common.empty.caughtUp")} text={t("notif.empty.text")}
-                        actions={[{ label: t("notif.settings"), href: "/settings/notifications" }]} />
+                        actions={[{ label: t("feed.empty.discover"), href: "/discover" }, { label: t("notif.settings"), href: "/settings/notifications" }]} />
                     : <EmptyState glyph={EMPTY[filter].glyph} title={t(EMPTY[filter].title)} text={t(EMPTY[filter].text)}
                         actions={[{ label: t("notif.seeAll"), onClick: () => setFilter("all") }]} />
                 ) : (<>

@@ -133,19 +133,19 @@ export function ProfileView({ p, works, posts = false, actions, own = false, onE
 export function ProfileSkeleton() {
   return (
     <div className="pv" aria-busy="true">
-      <div className="card pv-head">
-        <SkeletonGroup label="Loading profile">
+      <SkeletonGroup label="Loading profile" className="pv-head">
+          <div className="pv-cover" aria-hidden="true" />
           <div className="pv-id">
             <SkeletonShape variant="avatar" width={88} height={88} />
-            <div className="pv-names" style={{ flex: 1 }}>
-              <SkeletonShape variant="line" width="60%" height={28} />
-              <SkeletonShape variant="line" width="40%" />
+            <div className="pv-names pv-names-sk">
+              <SkeletonShape variant="line" width={200} height={28} />
+              <SkeletonShape variant="line" width={140} />
             </div>
           </div>
           <SkeletonShape variant="line" width="90%" />
           <SkeletonShape variant="line" width="70%" />
-        </SkeletonGroup>
-      </div>
+          <SkeletonShape variant="block" height={44} />
+      </SkeletonGroup>
       <Skeleton variant="card" count={2} />
     </div>
   );

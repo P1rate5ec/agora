@@ -196,9 +196,11 @@
 .cmp:focus-within .cmp-text:focus-visible { outline: none; }
 /* The composer box takes the one focus ring (S12, N28) while its text field has focus. */
 .cmp-inline:has(.cmp-text:focus-visible) { outline: 2px solid transparent; outline-offset: -1px; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-/* In the sheet the writing area has no border of its own: the ring is a 2px outline that follows its corners (D1). */
+/* In the sheet the whole dialog is the writing area and the text field has the caret from the start: a box around it
+   would only add a frame. The rule under it takes the colour; the transparent outline shows in forced colours. */
 .cmp-sheet .cmp-write { border-radius: var(--radius-control); }
-.cmp-sheet:has(.cmp-text:focus-visible) .cmp-write { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cmp-sheet:has(.cmp-text:focus-visible) .cmp-write { outline: 2px solid transparent; outline-offset: 2px; }
+.cmp-sheet:has(.cmp-text:focus-visible) .cmp-tools { border-top-color: var(--primary); }
 .cmp-inline:focus-within { border-color: var(--focus); }
 .cmp-note { margin: 0; font-size: 12px; color: var(--muted); }
 .cmp-cw { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3);
@@ -275,6 +277,8 @@
 .home-sugg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .home-sugg-row { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; }
 .home-sugg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+:is(.home-sugg-name, .home-sugg-text > a, .home-sugg-why) { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.home-sugg-name { font-weight: 600; overflow-wrap: anywhere; }
 .home-sugg-text a { color: var(--text); text-decoration: none; font-weight: 600; }
 @media (hover: hover) { .home-sugg-text a:hover { text-decoration: underline; } }
 .home-sugg-why { font-size: 12px; color: var(--muted); }

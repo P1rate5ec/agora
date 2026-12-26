@@ -3,7 +3,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { groups } from "@/lib/api";
 import { useQuery } from "@/lib/useApi";
-import { ActionItem, ActionSheet, Avatar, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape,
+import { ActionItem, ActionSheet, Avatar, EmptyState, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape,
   useTopBarBack, useTopBarTitle } from "@/components/kit";
 import { GroupMembers } from "@/components/groups/GroupMembers";
 import { copyGroupLink, LeaveGroupSheet } from "@/components/groups/GroupActions";
@@ -37,12 +37,17 @@ export default function GroupPage() {
   useTopBarTitle("Group");
   useTopBarBack({ href: "/chats", label: "Chats" });
 
+  // Gone, private or left is not a failure to retry (and the page does not say which of these it is).
+  if (g.error && /not found/i.test(g.error)) {
+    return <EmptyState glyph="group" title="Group not available" text="This group does not exist, or you are not a member."
+      actions={[{ label: "Find a group", href: "/groups/explore" }, { label: "Back to chats", href: "/chats" }]} />;
+  }
   if (g.error) return <ErrorState message={`Could not open this group: ${g.error}`} onRetry={g.reload} />;
   if (g.loading || !g.data) {
     return (
       <SkeletonGroup>
-        <div className="ghead"><SkeletonShape variant="avatar" width={72} height={72} /><div style={{ flex: 1 }}><SkeletonShape width="60%" /><SkeletonShape width="40%" /></div></div>
-        <SkeletonShape width="100%" height={48} />
+        <div className="ghead"><SkeletonShape variant="block" width={64} height={64} /><div className="kit-sk-lines"><SkeletonShape width="70%" height={20} /><SkeletonShape width="45%" /></div></div>
+        <SkeletonShape variant="block" height={48} />
         <Skeleton variant="row" count={4} />
       </SkeletonGroup>
     );
@@ -92,7 +97,7 @@ export default function GroupPage() {
 
       {(group.description || group.size_note || agentsOn) && (
         <section className="gsection" aria-labelledby="about-h">
-          <SectionHeading id="about-h" glyph="know">About</SectionHeading>
+          <SectionHeading id="about-h" glyph="discourse">About</SectionHeading>
           {group.description && <p className="gabout">{group.description}</p>}
           {group.size_note && <p className="small muted">{group.size_note}</p>}
           {agentsOn && <p className="small muted">{AI_POLICY_CHIP[group.ai_policy].help}</p>}

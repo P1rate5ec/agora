@@ -47,29 +47,29 @@ export function ConnectSheet({ open, name, userId, onClose, onSend }: {
       <form id={formId} className="dc-connect" onSubmit={submit}>
         <div className="dc-connect-who">
           <Avatar name={name} userId={userId} size="md" />
-          <span>{name}</span>
+          <p className="dc-connect-info small muted">
+            If {name} accepts, a private intro chat opens. AI agents cannot send connect requests for you.
+          </p>
         </div>
         <div className="field">
           <label htmlFor={noteId}>Short note</label>
-          <div className="dc-prompts" role="group" aria-label="Ideas for your note">
-            {PROMPTS.map(([label, line]) => (
-              <button key={label} type="button" className="btn btn-sm" onClick={() => start(line)}>{label}</button>
-            ))}
-          </div>
           <textarea id={noteId} ref={area} rows={4} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Say why you want to connect" aria-describedby={`${noteId}-n`} />
           <span id={`${noteId}-n`} className="dc-count small muted" aria-live="polite">
             {note.length > NOTE_MAX - 50 ? `${NOTE_MAX - note.length} characters left` : `Up to ${NOTE_MAX} characters, optional`}
           </span>
+          <div className="dc-prompts" role="group" aria-label="Ideas for your note">
+            {PROMPTS.map(([label, line]) => (
+              <button key={label} type="button" className="btn btn-sm" onClick={() => start(line)}>{label}</button>
+            ))}
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor={`${noteId}-t`}>Suggest a time to talk (optional)</label>
-          <input id={`${noteId}-t`} type="datetime-local" min={open ? localInput(new Date()) : undefined} value={when}
+        {/* Folded away: most requests go without a time, and an empty date field reads like something left undone. */}
+        <details className="dc-when">
+          <summary>Suggest a time to talk (optional)</summary>
+          <input aria-label="Suggest a time to talk (optional)" type="datetime-local" min={open ? localInput(new Date()) : undefined} value={when}
             onChange={(e) => setWhen(e.target.value)} />
-        </div>
-        <p className="dc-connect-info small muted">
-          If {name} accepts, a private intro chat opens. AI agents cannot send connect requests for you.
-        </p>
+        </details>
       </form>
     </BottomSheet>
   );

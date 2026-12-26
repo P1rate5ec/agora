@@ -8,7 +8,7 @@ export function NotFoundBody({ as: Tag = "main" }: { as?: "main" | "div" }) {
   return (
     <Tag className="nf">
       <div className="entry-glow" aria-hidden="true" />
-      <Glyph k="empty" className="nf-glyph" />
+      <Glyph k="seek" className="nf-glyph" />
       <h1>Page not found</h1>
       <p>This page does not exist, or you do not have access to it.</p>
       <div className="row">

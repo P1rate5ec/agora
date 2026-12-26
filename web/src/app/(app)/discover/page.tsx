@@ -15,7 +15,7 @@ import { CollisionCard } from "./CollisionCard";
 import { ColleaguesRow } from "./ColleaguesRow";
 import { MatchQuestions } from "./MatchQuestions";
 import { SavedList } from "./SavedList";
-import { Deck } from "./Deck";
+import { Deck, DeckSkeleton } from "./Deck";
 import "@/styles/discover.css";
 
 const LEAVE_MS = 220;
@@ -235,7 +235,7 @@ export default function DiscoverPage() {
           )}>
           Suggestions
         </SectionHeading>
-        <Async state={list} skeleton="card" skeletonCount={phone ? 1 : 2}>
+        <Async state={list} skeletonShape={<DeckSkeleton count={phone ? 1 : 2} />}>
           {(items) => (
             <Deck items={items.filter((s) => !gone.has(s.user_id))} stack={stack} leaving={leaving} back={back}
               featured={featured} after={weekly} hint={hint} onSave={(s) => act(s, "save")} onSkip={(s) => act(s, "skip")}

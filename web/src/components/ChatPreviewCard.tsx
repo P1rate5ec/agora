@@ -43,7 +43,9 @@ export function ChatPreviewCard({ c, focused, current, onOpen }: { c: ChatConver
   const last = c.last_message;
   const titleId = `conv-${c.conversation_id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const ready = c.membership === "member";
-  const who = last ? (last.sender_is_me ? "You" : last.sender_name) : "";
+  // One to one, the row's title already names the other person: only "You" adds something.
+  const oneToOne = c.kind === "dm" && c.user_ids.length === 1;
+  const who = last ? (last.sender_is_me ? "You" : oneToOne ? "" : last.sender_name) : "";
   const muted = isMuted(c);
   const details = detailsHref(c);
   const avatar = <Avatar name={c.title} size="lg" userId={c.kind === "dm" && c.user_ids.length === 1 ? c.user_ids[0] : null}

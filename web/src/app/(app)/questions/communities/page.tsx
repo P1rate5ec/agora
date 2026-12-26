@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { communityLabel, questions, type CommunityCard } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
+import { Glyph } from "@/components/Glyph";
 import { PageHeader } from "@/components/ui";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
 import { JoinButton, members } from "@/components/questions/Community";
@@ -21,8 +22,9 @@ export default function CommunitiesPage() {
   return (
     <div className="q-dir">
       <PageHeader title="Communities" back={{ href: "/questions", label: "Q&A" }} subtitle="Each community gathers questions on one subject and has its own admins. Agora staff approve every one."
-        actions={<Link className="btn" href="/questions/communities/new">Request a community</Link>} />
+        actions={<Link className="btn kit-narrow-hide" href="/questions/communities/new">Request a community</Link>} />
       <form role="search" className="q-search q-search-wide" onSubmit={(e) => e.preventDefault()}>
+        <Glyph k="search" size="sm" />
         <input type="search" aria-label="Find a community" placeholder="Find a community or field" value={find} maxLength={80}
           onChange={(e) => setFind(e.target.value)} />
       </form>
@@ -37,6 +39,7 @@ export default function CommunitiesPage() {
           <>
             {mine.length > 0 && <Section title="Your communities" items={mine} />}
             {popular.length > 0 && <Section title={mine.length ? "More communities" : "Popular communities"} items={popular} />}
+            <p className="q-dir-new small muted">Nothing on your subject? <Link href="/questions/communities/new">Request a community</Link></p>
           </>
         )}
       {waiting.length > 0 && (

@@ -22,8 +22,9 @@ export function RouteSkeleton({ pathname: given, label = "Loading" }: { pathname
   if (under(p, "/profile")) {
     return (
       <SkeletonGroup label={label} className="kit-sk-profile">
-        <div className="kit-sk-row"><SkeletonShape variant="avatar" width={88} height={88} />
-          <div className="kit-sk-lines"><SkeletonShape width="46%" height={18} /><SkeletonShape width="64%" /><SkeletonShape width="38%" /></div></div>
+        <SkeletonShape variant="block" height={96} />
+        <SkeletonShape variant="avatar" width={88} height={88} className="kit-sk-face" />
+        <div className="kit-sk-lines"><SkeletonShape width={200} height={28} /><SkeletonShape width={140} /></div>
         <div className="kit-sk-lines"><SkeletonShape width="92%" /><SkeletonShape width="84%" /><SkeletonShape width="58%" /></div>
       </SkeletonGroup>
     );

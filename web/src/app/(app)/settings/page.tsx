@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/ui";
+import { Skeleton } from "@/components/kit";
 import { SettingsIndex } from "@/components/settings/SettingsNav";
 import { legacyTarget } from "@/components/settings/sections";
 import { useT } from "@/lib/i18n";
@@ -26,7 +27,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title={t("settings.title")} />
-      {!leaving && <SettingsIndex />}
+      {leaving ? <Skeleton variant="field" count={4} /> : <SettingsIndex />}
     </>
   );
 }

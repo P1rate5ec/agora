@@ -50,7 +50,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
       {swipe && (
         <>
           <span className="dc-swipe-hint is-connect" aria-hidden="true" style={{ opacity: dx > 0 ? hint : 0 }}><Glyph k="bond" />Connect</span>
-          <span className="dc-swipe-hint is-skip" aria-hidden="true" style={{ opacity: dx < 0 ? hint : 0 }}>Skip<Glyph k="forget" /></span>
+          <span className="dc-swipe-hint is-skip" aria-hidden="true" style={{ opacity: dx < 0 ? hint : 0 }}>Skip</span>
         </>
       )}
       <header className="dc-head">
@@ -81,7 +81,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
       )}
       <div className="dc-acts">
         <button type="button" className="dc-act press" onClick={() => onSkip(s)} title={`Skip ${s.display_name}`}>
-          <Glyph k="forget" /><span>Skip</span>
+          <span className="dc-act-x" aria-hidden="true">×</span><span>Skip</span>
         </button>
         <button type="button" className="btn btn-primary dc-connect-btn" onClick={() => setComposing(true)}>Connect</button>
         <button type="button" className="dc-act press" onClick={() => onSave(s)} title={`Save ${s.display_name} for later`}>

@@ -20,6 +20,11 @@ import { Avatar } from "./kit/Avatar";
 import { LEGAL_LINKS } from "./help/LegalFooter";
 
 export const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+/** "Profile" means your own: someone else's page (/profile/<id>) does not light it. */
+const OWN_PROFILE = ["/profile/edit", "/profile/avatar"];
+export const isCurrentNav = (pathname: string, href: string, userId: string | null) => (href === "/profile"
+  ? pathname === href || OWN_PROFILE.some((p) => isCurrent(pathname, p)) || (!!userId && pathname === `/profile/${encodeURIComponent(userId)}`)
+  : isCurrent(pathname, href));
 /** Main nav labels are translated by href ("nav./home"); items without a translation keep their English label. */
 export const navLabel = (t: T, href: string, fallback: string) => {
   const key = `nav.${href}`;
@@ -62,7 +67,7 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
         return (
           <ul key={tier} className={`nav nav-${tier}`} aria-label={tier === "primary" ? undefined : t(TIER_LABEL[tier])}>
             {items.map((n) => (
-              <NavLink key={n.href} n={n} pathname={pathname} features={features} label={navLabel(t, n.href, n.label)}
+              <NavLink key={n.href} n={n} current={isCurrentNav(pathname, n.href, userId)} features={features} label={navLabel(t, n.href, n.label)}
                 desktopHidden={(tier === "account" && !DESKTOP_ACCOUNT.has(n.href)) || tier === "staff"}
                 unread={n.href === "/notifications" ? unread : n.href === "/chats" ? chatUnread : 0} />
             ))}
@@ -80,7 +85,7 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
               <span>{g.group}</span><span className="nav-count" aria-hidden="true">{items.length}</span>
             </summary>
             <ul className="nav nav-later">
-              {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features} label={n.label} unread={0} />)}
+              {items.map((n) => <NavLink key={n.href} n={n} current={isCurrent(pathname, n.href)} features={features} label={n.label} unread={0} />)}
             </ul>
           </details>
         );
@@ -111,14 +116,14 @@ export function NavGlyph({ href }: { href: string }) {
 }
 
 /** One nav link with its icon, unread badge and release-state label (Labs, Alpha, Beta). */
-function NavLink({ n, pathname, features, label, unread, desktopHidden = false }: {
-  n: NavItem; pathname: string; features: FeatureSet | undefined; label: string; unread: number; desktopHidden?: boolean;
+function NavLink({ n, current, features, label, unread, desktopHidden = false }: {
+  n: NavItem; current: boolean; features: FeatureSet | undefined; label: string; unread: number; desktopHidden?: boolean;
 }) {
   const t = useT();
   const stage = releaseLabel(channelOf(features, n.module));
   return (
     <li className={desktopHidden ? "drawer-only-row" : undefined}>
-      <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
+      <Link href={n.href} aria-current={current ? "page" : undefined}>
         <NavGlyph href={n.href} />
         <span className="nav-label">{label}</span>
         {stage && <span className="tag tag-stage" data-stage={stage.toLowerCase()}>{stage}</span>}

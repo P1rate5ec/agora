@@ -41,6 +41,8 @@ export default function PostPage() {
       <PageHeader title={t("post.threadTitle")} back={{ href: "/home", label: t("nav./home") }} />
       <OfflineNote />
       {th.error && !d && paused ? <FeedLinkCard unavailable />
+        : th.error && !d && /not found/i.test(th.error) ? <EmptyState glyph="voice" title={t("post.gone")} text={t("post.goneText")}
+          actions={[{ label: t("post.goneBack"), href: "/home" }]} />
         : th.error && !d ? <ErrorState message={th.error} onRetry={th.reload} retryLabel={t("post.retry")} />
         : !d ? <FeedSkeleton n={2} /> : (
         <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>

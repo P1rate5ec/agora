@@ -169,7 +169,7 @@ function Empty({ scope, filtered, sort, askHref, onClear }: { scope: Scope; filt
       return <EmptyState glyph="group" title="Your communities are quiet" text="Join a few communities, or add research fields to your profile, to fill this tab."
         actions={[{ label: "Browse communities", href: "/questions/communities" }, ask]} />;
     case "following":
-      return <EmptyState glyph="ear" title="You follow no questions yet" text="Follow a question to see it here when it gets new answers."
+      return <EmptyState glyph="bell" title="You follow no questions yet" text="Follow a question to see it here when it gets new answers."
         actions={[{ label: "Browse all questions", href: "/questions" }]} />;
     case "saved":
       return <EmptyState glyph="shelf" title="Nothing saved yet" text="Tap Save on a question to keep it here. Only you see what you save."

@@ -24,7 +24,7 @@ export function matchesFilter(n: Notification, f: NotifFilter): boolean {
 export function glyphFor(n: Notification): GlyphName {
   const k = n.kind;
   if (FEED_GLYPHS[k]) return FEED_GLYPHS[k]!;
-  if (isMention(n)) return "ear";
+  if (isMention(n)) return "talk";
   const feature = FEATURE_GLYPHS[k.split(".")[0]!];
   if (feature) return feature;
   if (/favou?rite|like|(^|[._])star(red)?$/.test(k)) return "star";
@@ -51,7 +51,7 @@ const FEATURE_GLYPHS: Record<string, GlyphName> = {
 
 /** Feed kinds (services notifications handlers: feed.<type>, feed.other for anything else). */
 const FEED_GLYPHS: Record<string, GlyphName> = {
-  "feed.mention": "ear", "feed.favourite": "star", "feed.reblog": "again", "feed.follow": "bond", "feed.follow_request": "bond",
+  "feed.mention": "talk", "feed.favourite": "star", "feed.reblog": "again", "feed.follow": "bond", "feed.follow_request": "bond",
   "feed.status": "voice", "feed.poll": "vote", "feed.update": "write", "feed.quote": "voice", "feed.other": "voice",
 };
 /** Plain labels (i18n keys) for feed kinds: used when a row has no title and as the kind's accessible name. Any other

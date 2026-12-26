@@ -30,7 +30,7 @@ export function SavedList({ saved, extra, removed, onRemove }: {
                   {s.headline && <span className="small muted dc-saved-headline">{s.headline}</span>}
                   {s.why && <span className="small dc-saved-why">{s.why}</span>}
                 </div>
-                <IconButton label={`Remove ${s.display_name} from saved`} icon="forget" className="dc-saved-remove" onClick={() => onRemove(s)} />
+                <IconButton label={`Remove ${s.display_name} from saved`} icon="refuse" className="dc-saved-remove" onClick={() => onRemove(s)} />
               </li>
             ))}
           </ul>

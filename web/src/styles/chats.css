@@ -20,8 +20,8 @@
 /* S6 meta line (Chats and Alerts): status on the left, "Mark all read" as a right-aligned text button. */
 .inbox-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; margin: 0 0 var(--space-1); }
 .inbox-meta .small { margin: 0; }
-.inbox-meta .chat-note-chip { margin: 0; padding-left: var(--space-2); }
-.inbox-meta-note { min-width: 0; padding-left: var(--space-2); font-size: 12px; color: var(--muted); }
+.inbox-meta .chat-note-chip { margin: 0; padding-left: 0; }
+.inbox-meta-note { min-width: 0; font-size: 12px; color: var(--muted); }
 .inbox-meta-acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
 .inbox-meta-act { min-height: 44px; white-space: nowrap; }
 /* Nothing unread, nothing to mark: the button keeps its place but does not show. */
@@ -36,6 +36,8 @@
 .inbox { list-style: none; margin: 0; padding: 0; }
 /* M33: no dividers; rows are separated by a 4px gap so tinted (unread) rows never touch and nothing pokes out. */
 .inbox > li + li { margin-top: 4px; }
+/* Rows keep their 8px hover inset outside the column, so avatars line up with the search field and the tabs. */
+.inbox-row, .notif-row { margin-inline: calc(var(--space-2) * -1); }
 .inbox-row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 72px; padding: 10px var(--space-2);
   border-radius: var(--radius-lg); transition: background-color var(--dur-fast) var(--ease-standard); -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .inbox-row:hover { background: var(--wash); } }
@@ -73,10 +75,9 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .inbox-muted { flex: none; display: inline-flex; color: var(--muted); }
 .inbox-row.is-muted .inbox-name, .inbox-row.is-muted .inbox-preview, .inbox-row.is-muted .inbox-who { color: var(--muted); font-weight: 500; }
 .inbox-section { margin-top: var(--space-6); }
-.notif-day { margin: 0 0 var(--space-2); padding: 0 var(--space-2); font-size: 11px; font-weight: 500; color: var(--muted);
+.notif-day { margin: 0 0 var(--space-2); font-size: 11px; font-weight: 500; color: var(--muted);
   letter-spacing: var(--track); text-transform: uppercase; }
-.inbox-section > p.small { padding: 0 var(--space-2); }
-.inbox-section .kit-section-head { padding: 0 var(--space-2); margin-bottom: var(--space-2); }
+.inbox-section .kit-section-head { margin-bottom: var(--space-2); }
 .ginvites, .gstates { margin: var(--space-2) 0 var(--space-4); }
 .gstate-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2); }
 .gstate-main { flex: 1; min-width: 0; display: grid; gap: 2px; }

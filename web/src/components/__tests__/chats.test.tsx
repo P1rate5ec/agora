@@ -31,7 +31,9 @@ describe("chat list", () => {
   it("shows previews, times and unread counts, not just links", async () => {
     render(<ChatList />);
     const dm = await card(/Lin Haoran/);
-    expect(within(dm).getByTestId("chat-preview")).toHaveTextContent("Lin Haoran: Shared the IMEX notebook");
+    // One to one, the title already names the sender; in a group the preview says who wrote.
+    expect(within(dm).getByTestId("chat-preview")).toHaveTextContent(/^Shared the IMEX notebook/);
+    expect(within(await card(/Bayesian Methods Reading Group/)).getByTestId("chat-preview")).toHaveTextContent(/^Sof[ií]a Reyes: Chapter 5/);
     expect(dm.querySelector(".inbox-badge")).toHaveTextContent("2 unread");
     expect(dm.querySelector("time")).toHaveAttribute("dateTime");
     // Tab badges count conversations with unread messages in that tab (M9): Direct has one.

@@ -100,19 +100,21 @@ export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: R
 /** Loading / error / empty wrapper for API-backed sections. Loading shows a skeleton (`skeleton` picks the shape,
  * `skeletonCount` how many); errors show a retry when the state can reload (Kimi UI gate 6); `emptyState` replaces
  * the default empty message. Content that replaces the skeleton fades in (kit `reveal`); cached data shows at once. */
-export function Async<T>({ state, empty, emptyState, skeleton = "card", skeletonCount = 2, children }: {
+export function Async<T>({ state, empty, emptyState, skeleton = "card", skeletonCount = 2, skeletonShape, children }: {
   state: { data: T | undefined; error: string | null; loading: boolean; reload?: () => void };
   empty?: (d: T) => boolean;
   emptyState?: ReactNode;
   skeleton?: SkeletonVariant;
   skeletonCount?: number;
+  /** A placeholder of the screen's own shape, instead of a kit variant. */
+  skeletonShape?: ReactNode;
   children: (d: T) => ReactNode;
 }) {
   const waiting = state.loading || state.data === undefined;
   const [sawSkeleton, setSawSkeleton] = useState(false);
   if (waiting && !state.error && !sawSkeleton) setSawSkeleton(true);
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} compact />;
-  if (waiting || state.data === undefined) return <Skeleton variant={skeleton} count={skeletonCount} />;
+  if (waiting || state.data === undefined) return <>{skeletonShape ?? <Skeleton variant={skeleton} count={skeletonCount} />}</>;
   if (empty?.(state.data)) return <>{emptyState ?? <EmptyState />}</>;
   const out = children(state.data);
   return <>{sawSkeleton ? reveal(out) : out}</>;

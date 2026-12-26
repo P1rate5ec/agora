@@ -37,6 +37,7 @@
 .kit-sk-acts { display: flex; gap: var(--space-5); padding-top: var(--space-2); }
 .kit-sk-field { display: flex; flex-direction: column; gap: var(--space-2); }
 .kit-sk-rows { gap: var(--space-4); }
+.kit-sk-face { margin: -64px 0 0 var(--space-3); box-shadow: 0 0 0 4px var(--bg); background: var(--surface-2); }
 
 /* ---- Icon button, FAB, counts ---- */
 .kit-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
@@ -104,6 +105,12 @@
   background: color-mix(in srgb, var(--danger) 7%, transparent); }
 .kit-error-glyph { color: var(--danger); }
 .kit-error-body { flex: 1; min-width: 12ch; }
+/* Phones: the words take the full width and the button goes under them, not beside a four-line column. */
+@media (max-width: 560px) {
+  .kit-error { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: var(--space-4); }
+  .kit-error > .btn { grid-column: 2; justify-self: start; }
+  .kit-error-glyph { margin-top: 3px; }
+}
 .kit-error-msg { margin: 0; color: var(--text); }
 .kit-error-more { margin: var(--space-1) 0 0; font-size: 13px; }
 
@@ -238,7 +245,10 @@
 :root[data-motion="subtle"]::view-transition-new(.page-swap) { animation-name: kit-reveal; }
 :root[data-motion="reduce"]::view-transition-group(*), :root[data-motion="reduce"]::view-transition-old(*),
 :root[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
+/* Without the fade the old screen must not lie over the new one for the length of the swap (doubled text). */
+:root[data-motion="reduce"]::view-transition-old(*) { display: none; }
 @media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="allow"])::view-transition-old(*) { display: none; }
   :root:not([data-motion="allow"])::view-transition-group(*), :root:not([data-motion="allow"])::view-transition-old(*),
   :root:not([data-motion="allow"])::view-transition-new(*) { animation: none !important; }
 }
@@ -260,3 +270,11 @@
 @media (hover: hover) { :root[data-motion="reduce"] a.card:hover { transform: none !important; } }
 /* Subtle tier: shimmer and pop are decoration. */
 :root[data-motion="subtle"] .kit-pop, :root[data-motion="subtle"] .kit-sk::after { animation: none !important; }
+
+/* Members' own words follow their own script: right-to-left text starts at the right, and its full stop ends it. Names
+   in rows stay where the row puts them. */
+:is(.pc-body, .q-p, .q-excerpt, .pv-bio, .dc-why, .dc-headline, .dc-saved-why, .home-sugg-why, .inbox-preview, .notif-body, .rq-note, .sr-snippet,
+  .gabout, .q-dir-desc, textarea) { unicode-bidi: plaintext; }
+
+/* Long lists (hundreds of chats, alerts, results): rows off screen are not laid out or painted until they come near. */
+:is(.inbox-row, .notif-row, .sr-row, .rq-conn) { content-visibility: auto; contain-intrinsic-size: auto 76px; }

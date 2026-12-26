@@ -65,12 +65,13 @@
 @media (hover: hover) { .dc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
 .dc-headline { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dc-deck-sk { gap: var(--space-4); }
+.dc-deck-sk .dc-card { min-height: 280px; }
+.dc-deck-sk .dc-card > .kit-sk-lines { gap: var(--space-3); }
 /* The differentiator: why you match, set large. */
 .dc-why { margin: 0; font-size: 17px; line-height: 1.6; color: var(--text); text-wrap: pretty; overflow-wrap: anywhere; flex: 1; }
 .dc-why-label { display: block; margin-bottom: var(--space-2); font-size: 11px; font-weight: 600; letter-spacing: var(--track);
-  text-transform: uppercase; background: linear-gradient(90deg, var(--orange), var(--pink)); -webkit-background-clip: text;
-  background-clip: text; color: transparent; }
-[data-theme="sumi"] .dc-why-label { background: none; color: var(--orange); }
+  text-transform: uppercase; color: var(--muted); }
 .dc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dc-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; min-width: 0; }
 .dc-badge .glyph { font-size: 12px; }
@@ -84,6 +85,7 @@
 .dc-act .glyph { font-size: 18px; line-height: 1; }
 .dc-act .glyph[data-glyph="shelf"] { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 @media (hover: hover) { .dc-act:hover { border-color: var(--line-3); background: var(--surface-2); } }
+.dc-act-x { font-size: 22px; line-height: 18px; }
 .dc-act:active { transform: scale(0.94); }
 .dc-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -129,8 +131,9 @@
 .dc-cotw.is-compact .dc-cotw-bridge { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-cotw.is-compact .dc-cotw-more, .dc-cotw.is-strip .dc-cotw-more { margin: 0; align-self: center; }
 /* The weekly person is also a suggestion: a one-line strip that points at their badged card. */
-.dc-cotw.is-strip { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "eyebrow more" "line more"; row-gap: 2px;
+.dc-cotw.is-strip { background: none; border-color: var(--line-1); grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "eyebrow more" "line more"; row-gap: 2px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); align-items: center; }
+.dc-cotw.is-strip .dc-eyebrow { color: var(--muted); }
 .dc-cotw-line { grid-area: line; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .dc-deck-insert { grid-column: 1 / -1; display: flex; flex-direction: column; }
 .dc-badge-week { color: var(--orange); border-color: color-mix(in srgb, var(--orange) 45%, var(--line-1)); }
@@ -161,12 +164,18 @@
 
 /* Connect sheet */
 .dc-connect { display: flex; flex-direction: column; gap: var(--space-4); }
-.dc-connect-who { display: flex; align-items: center; gap: var(--space-3); font-weight: 600; }
-.dc-connect .field { display: flex; flex-direction: column; gap: var(--space-1); }
+.dc-connect-who { display: flex; align-items: center; gap: var(--space-3); }
+.dc-connect .field { display: flex; flex-direction: column; gap: var(--space-2); }
 .dc-connect textarea { min-height: 112px; resize: none; field-sizing: content; max-height: 40vh; }
 .dc-connect .dc-count { align-self: flex-end; }
-.dc-prompts { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: 2px; }
-.dc-prompts .btn { padding: 4px 7px; border-color: var(--line-2); border-radius: var(--radius-pill); font-size: 12px; font-weight: 400; }
+.dc-prompts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dc-prompts .btn { padding: 4px 12px; border-color: var(--line-2); border-radius: var(--radius-pill); font-size: 12px; font-weight: 400; }
+.dc-when > summary { display: flex; align-items: center; min-height: var(--touch-min); cursor: pointer; font-size: 14px; color: var(--muted); list-style: none; }
+.dc-when > summary::-webkit-details-marker { display: none; }
+.dc-when > summary::before { content: "+"; width: 20px; color: var(--primary); }
+.dc-when[open] > summary::before { content: "−"; }
+.dc-when[open] > summary { color: var(--text); }
+.dc-when > input { width: 100%; }
 .dc-connect-info { margin: 0; line-height: 1.5; }
 .dc-sheet-foot > .btn { white-space: nowrap; }
 .dc-sheet-foot { display: flex; gap: var(--space-3); justify-content: flex-end; width: 100%; }
@@ -174,6 +183,7 @@
 
 /* ---------- Requests ---------- */
 .rq-page { display: flex; flex-direction: column; gap: var(--space-4); }
+.rq-page .rq-page > .kit-tabs { margin-bottom: 0; }
 .rq-calls { display: flex; flex-direction: column; gap: var(--space-3); }
 .rq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .rq-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line-1);
@@ -240,9 +250,10 @@
 .sr-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
   border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); }
 .sr-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.sr-title { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; }
+.sr-title { display: flex; gap: var(--space-1) var(--space-2); align-items: baseline; }
 .sr-title a, .sr-title > span:first-child { font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
 @media (hover: hover) { .sr-title a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
+.sr-title > .tag { flex: none; }
 .sr-snippet { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sr-page mark { background: color-mix(in srgb, var(--primary) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }

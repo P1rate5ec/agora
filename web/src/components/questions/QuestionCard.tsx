@@ -28,20 +28,23 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
         </div>
         <h2 className="q-title" id={`qt-${q.id}`}><Link href={href} className="q-stretch">{q.title}</Link></h2>
         {q.excerpt && <p className="q-excerpt">{q.excerpt}</p>}
-        <div className="q-card-foot">
-          <AuthorLine author={q.author} at={q.created_at} edited={q.edited_at} />
-          <span className="q-card-stats small">
-            <StatusBadge answered={q.answered} status={q.status} />
-            <span className={`q-count${n === 0 ? " is-zero" : ""}`}>{n === 0 ? "No answers yet" : `${n} answer${n === 1 ? "" : "s"}`}</span>
-            {/* Save sits in the meta row, not stranded under the vote pill (D3). */}
-            {q.saved !== undefined && <SaveButton key={String(q.saved)} id={q.id} saved={q.saved} title={q.title} />}
-          </span>
-        </div>
         {q.tags.length > 0 && (
           <div className="q-tags small">
             {q.tags.map((t) => <Link key={t} href={`/questions?tag=${encodeURIComponent(t)}`} className="q-tag">#{t}</Link>)}
           </div>
         )}
+        <div className="q-card-foot">
+          {/* Status and answers follow the author and wrap under it; the bookmark alone keeps the right edge on every card. */}
+          <div className="q-card-by">
+            <AuthorLine author={q.author} at={q.created_at} edited={q.edited_at} />
+            <span className="q-card-stats small">
+              <StatusBadge answered={q.answered} status={q.status} />
+              <span className={`q-count${n === 0 ? " is-zero" : ""}`}>{n === 0 ? "No answers yet" : `${n} answer${n === 1 ? "" : "s"}`}</span>
+            </span>
+          </div>
+            {/* Save sits in the meta row, not stranded under the vote pill (D3). */}
+            {q.saved !== undefined && <SaveButton key={String(q.saved)} id={q.id} saved={q.saved} title={q.title} />}
+        </div>
       </div>
     </article>
   );

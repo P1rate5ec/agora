@@ -28,7 +28,7 @@ export default function QuestionPage() {
   useTopBarTitle(c?.name || "Question");
   useTopBarBack(c ? { href: `/questions?c=${encodeURIComponent(c.slug)}`, label: c.name || "Community" } : { href: "/questions", label: "Q&A" });
   if (res.error) {
-    if (res.error === "question not found") {
+    if (/not found/i.test(res.error)) {
       return <EmptyState glyph="lack" title="Question not found" text="It does not exist, was deleted, or you can't see it."
         actions={[{ label: "Back to Questions", href: "/questions" }]} />;
     }
@@ -155,7 +155,7 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
             {q.can.follow && (
               <button type="button" className={`q-act q-follow press${following ? " is-on" : ""}`} aria-pressed={following} onClick={follow}
                 title={following ? "Following: you hear about new answers" : "Follow: hear about new answers"}>
-                <Glyph k="ear" size="sm" /><span className="q-follow-text">{following ? "Following" : "Follow"}</span>
+                <Glyph k="bell" size="sm" /><span className="q-follow-text">{following ? "Following" : "Follow"}</span>
               </button>
             )}
             <span className="q-bar-gap" />

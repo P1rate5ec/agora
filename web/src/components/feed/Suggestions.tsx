@@ -97,7 +97,7 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
     <li className="home-sugg-row home-sugg-group">
       <Avatar name={name} size="sm" kind="group" />
       <span className="home-sugg-text">
-        <span>{name}</span>
+        <span className="home-sugg-name">{name}</span>
         <span className="home-sugg-why">{t("home.group")}</span>
         {err && <span className="home-sugg-why" role="status">{err}</span>}
       </span>
