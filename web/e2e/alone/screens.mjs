@@ -10,7 +10,7 @@ const GONE = /^(not available yet|page not found|not found|this page (does not e
 /** An inbox that says what will bring something into it ("When someone names you, it shows here") needs no button. */
 const WAITING = /^No feature queue|\bWhen .+\b(here|you)\b/;
 /** Answers that are how a screen asks "is there one yet?", with a designed state for "no". */
-const ASKING = [/^404 GET \/v1\/vault\/keys\//];
+const ASKING = [/^404 GET \/v1\/(vault\/keys\/|secondopinion\/expert$|proam\/profile$)/];
 const trim = (s, n = 160) => String(s).replace(/\s+/g, " ").trim().slice(0, n);
 
 export function screens({ browser, app, routes, enabled, module }) {
