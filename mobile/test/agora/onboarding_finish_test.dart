@@ -111,8 +111,8 @@ void main() {
     await tapShown(tester, find.text('Skip for now')); // what was typed is kept all the same
     check(fake.lastBody(_put)).deepEquals({'step': 'research', 'data': {'topics': ['ageing', 'sleep']}, 'skip': true});
     expect(find.text('PhD'), findsOneWidget);
-    check(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'data sharing')).selected).isTrue();
-    await tapShown(tester, find.text('mentee'));
+    check(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Data sharing')).selected).isTrue();
+    await tapShown(tester, find.text('Mentee'));
     await next(tester);
     check(fake.lastBody(_put)['data']).isA<Map<String, Object?>>().deepEquals({'goals': ['mentor', 'data sharing', 'mentee']});
     check(box(tester, 'open_questions')).equals('Why?\nHow?');

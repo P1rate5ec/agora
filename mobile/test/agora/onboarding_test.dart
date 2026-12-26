@@ -7,6 +7,7 @@ import 'package:zulip/agora/screens/onboarding.dart';
 import 'package:zulip/agora/services.dart';
 
 import 'fake_http.dart';
+import 'screen_helpers.dart';
 
 Widget host(AgoraServices s, Widget child) =>
   AgoraScope(services: s, child: MaterialApp(home: child));
@@ -46,8 +47,7 @@ void main() {
     }
     check(fake.lastBody('PUT /v1/profile/onboarding'))
       .deepEquals({'step': 'goals', 'data': <String, Object?>{}, 'skip': true});
-    await tester.tap(find.text('Finish'));
-    await tester.pumpAndSettle();
+    await tapShown(tester, find.text('Finish'));
     check(done).isTrue();
   });
 

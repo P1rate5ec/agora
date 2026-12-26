@@ -10,7 +10,7 @@ import '../widgets/errors.dart';
 import '../widgets/match_answers.dart';
 import '../widgets/parts.dart';
 import 'age_step.dart';
-import 'papers.dart' show PapersImport;
+import 'papers.dart' show PapersScreen;
 import 'privacy.dart' show VisibilityScreen;
 import 'profile_edit.dart' show capital, goalOptions, splitList;
 import 'profile_preview.dart';
@@ -57,19 +57,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Set<String> _goals = {}, _keptGoals = {};
 
   static const _titles = ['Confirm your age', 'About you', 'Your research', 'What you are looking for',
-    'Open questions', 'Better matches (optional)', 'Your papers (optional)', 'Who sees what (optional)'];
+    'Open questions', 'Better matches (optional)'];
   static const _stepNames = ['', 'basics', 'research', 'goals', 'open'];
 
   /// The matching questions, when the server offers them: not one of its profile steps, so passing them by saves
   /// nothing and nothing is asked again.
   static const _matchPage = 5;
-
-  /// Papers and privacy: each saves for itself, like the matching questions.
-  static const _papersPage = 6, _privacyPage = 7;
   MatchDraft? _match;
 
   /// The pages after the age check, in order.
-  List<int> get _pages => [1, 2, _papersPage, 3, if (_match != null) _matchPage, _privacyPage, 4];
+  List<int> get _pages => [1, 2, 3, if (_match != null) _matchPage, 4];
   int get _at => _pages.indexOf(_index);
   bool get _last => _index == _pages.last;
 
@@ -161,7 +158,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (!skip && _match!.dirty) await _match!.save(AgoraScope.of(context).agora.matching);
       return;
     }
-    if (step == _papersPage || step == _privacyPage) return;
     // As sent: what is typed while the call runs is not saved yet.
     final sent = {for (final k in _boxes[step]) k: _now(k)};
     final stage = _stage, goals = {..._goals};
@@ -262,21 +258,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         label: Text(capital(g)), selected: _goals.contains(g),
         onSelected: (on) => setState(() => on ? _goals.add(g) : _goals.remove(g)))]),
     ],
-    _papersPage => const [
-      HelpText('Your papers say best what you work on. You can also do this later under Settings.',
-        padding: EdgeInsets.only(bottom: 12)),
-      PapersImport(),
-    ],
-    _privacyPage => [
-      const HelpText('Your name is visible to members. Most other parts start with your connections only. Look at it as '
-        'somebody else, and change what you like.', padding: EdgeInsets.only(bottom: 12)),
-      ListTile(contentPadding: EdgeInsets.zero, key: const Key('ob-visibility'), title: const Text('Who sees each field'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const VisibilityScreen()))),
-      ListTile(contentPadding: EdgeInsets.zero, key: const Key('ob-preview'), title: const Text('What others see'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ProfilePreviewScreen()))),
-    ],
     _matchPage => [MatchAnswersFields(draft: _match!, busy: _busy)],
     _ => [
       _box('open_questions', 'Open questions (one per line)', lines: 6),
@@ -284,8 +265,19 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (_missing.isNotEmpty) Semantics(liveRegion: true, child: Text(
         'Still empty: ${_missing.join(', ')}. You can finish now and add them any time from Profile.',
         key: const Key('ob-missing'))),
+      const Padding(padding: EdgeInsets.only(top: 24), child: Text('Optional, now or later: bring in your papers, which '
+        'say best what you work on, and choose who sees what. Your name is visible to members; most other parts start '
+        'with your connections only.')),
+      _link('ob-papers', 'Your papers', const PapersScreen()),
+      _link('ob-visibility', 'Who sees each field', const VisibilityScreen()),
+      _link('ob-preview', 'What others see', const ProfilePreviewScreen()),
     ],
   });
+
+  /// Something that saves for itself, on its own screen.
+  Widget _link(String key, String title, Widget screen) => ListTile(key: Key(key), contentPadding: EdgeInsets.zero,
+    title: Text(title), trailing: const Icon(Icons.chevron_right),
+    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)));
 
   Widget _steps(BuildContext context) {
     Widget inset(List<Widget> children) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
