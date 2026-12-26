@@ -11,6 +11,7 @@ import { BlockReport } from "../BlockReport";
 import { Glyph } from "../Glyph";
 import { ChatLink } from "../chat/ChatLink";
 import { FollowButton } from "./FollowButton";
+import { RemoveConnection } from "./RemoveConnection";
 
 /** Someone else's profile: a "Connected" status chip (M20), then Message or Connect as the wide primary button,
  * Follow, and More. Connect opens the note form. Block, Mute, Restrict and Report sit
@@ -72,6 +73,7 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
       <BottomSheet open={more} onClose={() => setMore(false)} title={name} width={480}
         description="Block, mute and restrict are private: they are not told. Reports go to Agora's moderators.">
         <BlockReport targetId={userId} userId={userId} name={name} layout="sheet" />
+        {conn && <RemoveConnection userId={userId} name={name} onDone={() => setMore(false)} />}
       </BottomSheet>
     </>
   );
