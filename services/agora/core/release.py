@@ -66,11 +66,17 @@ ALWAYS_HANDLERS = frozenset({
     "agora.modules.agents.identity:_close_account",
     "agora.modules.bots.identity:_retire",
 })
-# Retention jobs that run even when their module is off: what a member was told is deleted after N days is deleted.
-# A name whose module does not define that job (yet) is ignored. Such a job must only delete or expire that module's
-# own rows and must not call another gated module.
-ALWAYS_JOBS = frozenset({"agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
-                         "overmyshoulder.purge_expired", "securemsg.purge_expired"})
+# Protective jobs that run even when their module is off: what must be wiped, cut off or deleted by a promised time.
+# Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then). It must
+# only delete or expire its own rows and never call another gated module.
+ALWAYS_JOBS = frozenset({
+    "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
+    "tally.purge_expired",  # raw answers of questions that are over
+    "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+    # AI and agent features: what a member was told is deleted after N days is deleted.
+    "agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
+    "overmyshoulder.purge_expired", "securemsg.purge_expired",
+})
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
 

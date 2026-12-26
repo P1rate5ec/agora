@@ -13,6 +13,8 @@ paths = [
   '''web/src/lib/securemsg/__fixtures__/py-vector\.json''',
   '''web/src/lib/vault/__tests__/vectors\.json''',
   '''mobile/test/agora/fixtures/vault_v1\.json''',
+  # Reviewed 2026-12-25: a sealed test prediction with its throwaway key (web client seals, server test opens)
+  '''web/src/lib/blindvalidation/__tests__/vector\.json''',
   # Reviewed 2026-12-10 (public-copy CI): fixed test vectors and dummy tokens used only by tests
   # Reviewed 2026-12-23: a made-up invite token (decodes to "fakesignature") in a widget test
   '''mobile/test/agora/group_manage_test\.dart''',
@@ -29,6 +31,8 @@ paths = [
   # Throwaway local test harness (containers on the build machine only, never deployed)
   '''infra/live-local/compose\.yml''',
   # Reviewed 2026-12-12 (repository made public): a dummy chat token in a web test
+  # Reviewed 2026-12-25: the public example recipient from the age documentation (a public key) in a web test
+  '''web/src/components/collab/workspaces/workspaces\.test\.tsx''',
   '''web/src/components/__tests__/chats-screens\.test\.tsx''',
 ]
 regexTarget = "match"

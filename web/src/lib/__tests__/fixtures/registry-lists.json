@@ -400,37 +400,6 @@
   }
  },
  {
-  "section": "assists / Received",
-  "list": "/assists/received",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "giver_id",
-   "visible"
-  ]
- },
- {
-  "section": "assists / Given",
-  "list": "/assists/given",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "receiver_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/assists",
-   "body": {
-    "receiver_id": "$user",
-    "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-   }
-  }
- },
- {
   "section": "neutral-ground / Sessions",
   "list": "/neutralground/sessions",
   "titleKeys": [
@@ -590,52 +559,6 @@
   ]
  },
  {
-  "section": "many-hands / Open studies",
-  "list": "/manyhands/studies",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "target_labs",
-   "deadline"
-  ]
- },
- {
-  "section": "many-hands / Mine",
-  "list": "/manyhands/mine",
-  "titleKeys": [
-   "title",
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/manyhands/studies",
-   "body": {
-    "title": "example text for the contract check",
-    "summary": "example text for the contract check",
-    "protocol": "example text for the contract check",
-    "data_schema": {
-     "fields": {
-      "effect_size": {
-       "type": "number",
-       "required": true
-      },
-      "n": {
-       "type": "integer",
-       "required": true,
-       "min": 1
-      }
-     }
-    }
-   }
-  }
- },
- {
   "section": "settle-it / My disagreements",
   "list": "/settleit/disputes",
   "titleKeys": [
@@ -651,50 +574,6 @@
     "other_user_id": "$user",
     "topic": "example text for the contract check",
     "source_kind": "none"
-   }
-  }
- },
- {
-  "section": "pro-am / Open requests",
-  "list": "/proam/requests",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "kind",
-   "region",
-   "deadline"
-  ]
- },
- {
-  "section": "pro-am / My requests",
-  "list": "/proam/requests/mine",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/proam/requests",
-   "body": {
-    "title": "example text for the contract check",
-    "kind": "observation",
-    "specs": "example text for the contract check",
-    "data_format": {
-     "fields": {
-      "region": {
-       "type": "string"
-      },
-      "observed_at": {
-       "type": "string"
-      },
-      "value": {
-       "type": "number"
-      }
-     }
-    }
    }
   }
  },
@@ -729,37 +608,6 @@
   ]
  },
  {
-  "section": "folklore / Entries",
-  "list": "/folklore/entries",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "scope_kind",
-   "scope_name",
-   "confirmations"
-  ]
- },
- {
-  "section": "folklore / My statements",
-  "list": "/folklore/statements/mine",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/folklore/statements",
-   "body": {
-    "scope_kind": "field",
-    "scope_name": "example text for the contract check",
-    "text": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "race-radar / Alerts",
   "list": "/raceradar/groups/$group/alerts",
   "titleKeys": [
@@ -791,107 +639,6 @@
   "metaKeys": [
    "status"
   ]
- },
- {
-  "section": "forgetful-referee / Sessions",
-  "list": "/referee/sessions",
-  "titleKeys": [
-   "purpose",
-   "id"
-  ],
-  "metaKeys": [
-   "status",
-   "version"
-  ]
- },
- {
-  "section": "traveling-analysis / Packages",
-  "list": "/travelinganalysis/packages",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "owner_group_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/travelinganalysis/packages",
-   "body": {
-    "owner_group_id": "$othergroup",
-    "title": "example text for the contract check",
-    "data_ref": "example text for the contract check",
-    "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "manifest": {
-     "language": "python",
-     "entrypoint": "main.py",
-     "output_schema": {
-      "columns": [
-       {
-        "name": "group",
-        "type": "category"
-       },
-       {
-        "name": "n",
-        "type": "count"
-       }
-      ]
-     }
-    }
-   }
-  }
- },
- {
-  "section": "score / Proposals",
-  "list": "/score/proposals",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "metrics"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/score/proposals",
-   "body": {
-    "model_group_id": "$group",
-    "data_group_id": "$othergroup",
-    "title": "example text for the contract check",
-    "metrics": [
-     "accuracy"
-    ],
-    "sheet_schema": {
-     "fields": [
-      {
-       "name": "accuracy",
-       "min": 0,
-       "max": 1,
-       "decimals": 3
-      }
-     ]
-    }
-   }
-  }
- },
- {
-  "section": "field-verdict / My questions",
-  "list": "/fieldverdict/questions/mine",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "field",
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/fieldverdict/questions",
-   "body": {
-    "field": "example text for the contract check",
-    "text": "example text for the contract check"
-   }
-  }
  },
  {
   "section": "fine-tuning-labs / Labs",
@@ -1005,64 +752,8 @@
   ]
  },
  {
-  "section": "publishing / This group's manuscripts",
-  "list": "/publishing/manuscripts?group_id=$group",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "license"
-  ]
- },
- {
-  "section": "publishing / Review invitations",
-  "list": "/publishing/invitations/mine",
-  "titleKeys": [
-   "manuscript_title",
-   "alias"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "making-of / Stories",
-  "list": "/makingof/stories?group_id=$group",
-  "titleKeys": [
-   "title",
-   "id"
-  ],
-  "metaKeys": [
-   "status",
-   "group_id"
-  ]
- },
- {
-  "section": "making-of / My opt-ins",
-  "list": "/makingof/optins",
-  "titleKeys": [
-   "item_kind",
-   "id"
-  ],
-  "metaKeys": [
-   "item_id"
-  ]
- },
- {
   "section": "human-hand / Categories",
   "list": "/humanhand/categories",
-  "titleKeys": [
-   "name",
-   "key"
-  ],
-  "metaKeys": [
-   "description"
-  ]
- },
- {
-  "section": "rulebooks / Templates",
-  "list": "/rulebooks/templates",
   "titleKeys": [
    "name",
    "key"

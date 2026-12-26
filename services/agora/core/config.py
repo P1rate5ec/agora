@@ -298,8 +298,8 @@ def selected_fakes(s: Settings) -> dict[str, str]:
         out["labrefs_orcid"] = "no real ORCID employment check exists yet; ORCID evidence never verifies"
     if _on(s.flag_coopmodel):
         out["coopmodel"] = "no real training location exists yet; turn AGORA_FLAG_COOPMODEL off"
-    if _on(s.flag_outside_testers):
-        out["outsidetesters"] = "no real sealed room exists yet; turn AGORA_FLAG_OUTSIDE_TESTERS off"
+    if _on(s.flag_outside_testers) and not ng:
+        out["outsidetesters"] = "set AGORA_NEUTRALGROUND_PROVIDER=container (the sealed room would be a practice room)"
     if not _on(s.integrations_live):
         out["integrations"] = "set AGORA_INTEGRATIONS_LIVE=1 (research imports would return nothing)"
     rs = s.rosetta_search.strip().lower()

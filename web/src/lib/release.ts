@@ -25,6 +25,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/tickles": "tickles",
   "/cold-read": "coldread",
   "/anomaly-drawer": "anomaly",
+  "/publishing": "publishing",
   "/desk": "frontdesk",
 };
 

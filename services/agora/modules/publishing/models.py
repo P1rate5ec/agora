@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -21,15 +21,18 @@ class PubManuscript(Base, IdMixin, TimestampMixin):
     license: Mapped[str] = mapped_column(String(32), default="CC-BY-4.0")
     funding: Mapped[list] = mapped_column(JSONType, default=list)
     references: Mapped[list] = mapped_column(JSONType, default=list)
-    # draft | ready | preprint_posted | under_review | reviewed | accepted
+    # draft | ready | preprint_posted | under_review | reviewed | accepted | published | withdrawn
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
     ledger_subject_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     doi: Mapped[str | None] = mapped_column(String(128), nullable=True)
     round: Mapped[int] = mapped_column(Integer, default=1)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    withdrawn_reason: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
 
 class PubVersion(Base, IdMixin, TimestampMixin):
     __tablename__ = "publishing_versions"
+    __table_args__ = (Index("uq_publishing_versions_number", "manuscript_id", "number", unique=True),)
 
     manuscript_id: Mapped[str] = mapped_column(String(64), index=True)
     number: Mapped[int] = mapped_column(Integer)
@@ -39,6 +42,8 @@ class PubVersion(Base, IdMixin, TimestampMixin):
     note: Mapped[str] = mapped_column(String(500), default="")
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     doi: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Text-overlap signature (integrity_text.signature), made when first needed: {"sig": [...], "n": shingle count}.
+    signature: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
 
 class PubAuthor(Base, IdMixin, TimestampMixin):
@@ -51,8 +56,12 @@ class PubAuthor(Base, IdMixin, TimestampMixin):
     roles: Mapped[list] = mapped_column(JSONType, default=list)  # CRediT roles
     source: Mapped[str] = mapped_column(String(12), default="manual")  # ledger | manual
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The version this author confirmed. A later version needs a new confirmation before it can be posted.
+    confirmed_version_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     orcid_consent: Mapped[bool] = mapped_column(Boolean, default=False)
     journal_consent: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The journal submission this author agreed to have published (consent never carries over to another one).
+    consent_submission_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class PubDeposit(Base, IdMixin, TimestampMixin):
@@ -61,7 +70,11 @@ class PubDeposit(Base, IdMixin, TimestampMixin):
     manuscript_id: Mapped[str] = mapped_column(String(64), index=True)
     version_id: Mapped[str] = mapped_column(String(64))
     target: Mapped[str] = mapped_column(String(16))  # zenodo | arxiv | biorxiv | medrxiv
-    status: Mapped[str] = mapped_column(String(24))  # published | package_prepared
+    # sending | published | failed | package_prepared | cancelled
+    status: Mapped[str] = mapped_column(String(24))
+    error: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    post_to_feed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     doi: Mapped[str | None] = mapped_column(String(128), nullable=True)
     record_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     package: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
@@ -71,12 +84,20 @@ class PubDeposit(Base, IdMixin, TimestampMixin):
 
 class PubInvitation(Base, IdMixin, TimestampMixin):
     __tablename__ = "publishing_invitations"
+    # One invitation per reviewer and round (rows of deleted accounts carry an empty reviewer_id).
+    __table_args__ = (Index("uq_publishing_invitations_round", "manuscript_id", "reviewer_id", "round", unique=True,
+                            postgresql_where=text("reviewer_id <> ''"), sqlite_where=text("reviewer_id <> ''")),)
 
     manuscript_id: Mapped[str] = mapped_column(String(64), index=True)
     reviewer_id: Mapped[str] = mapped_column(String(64), index=True)
     invited_by: Mapped[str] = mapped_column(String(64))
     round: Mapped[int] = mapped_column(Integer, default=1)
-    status: Mapped[str] = mapped_column(String(12), default="invited")  # invited|accepted|declined|submitted
+    # invited | accepted | declined | submitted | withdrawn | expired
+    status: Mapped[str] = mapped_column(String(12), default="invited")
+    version_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the version this round reviews
+    reinvited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # made by a revision
+    withdraw_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    draft: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # unfinished review, only for the reviewer
     anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     alias: Mapped[str] = mapped_column(String(32), default="")
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -111,6 +132,7 @@ class PubReview(Base, IdMixin, TimestampMixin):
     doi: Mapped[str | None] = mapped_column(String(128), nullable=True)
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     orcid_credit: Mapped[bool] = mapped_column(Boolean, default=False)
+    doi_status: Mapped[str] = mapped_column(String(16), default="none", server_default="none")  # see doi.py
 
 
 class PubResponse(Base, IdMixin, TimestampMixin):
@@ -139,16 +161,20 @@ class PubJournal(Base, IdMixin, TimestampMixin):
     field: Mapped[str] = mapped_column(String(100))
     issn: Mapped[str] = mapped_column(String(16), default="0000-0000")  # PLACEHOLDER until the ISSN centre assigns one
     policies: Mapped[dict] = mapped_column(JSONType, default=dict)
-    status: Mapped[str] = mapped_column(String(16), default="setup")  # setup | active
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(16), default="setup")  # setup | active | paused
     created_by: Mapped[str] = mapped_column(String(64))
 
 
 class PubBoardMember(Base, IdMixin, TimestampMixin):
     __tablename__ = "publishing_board"
+    __table_args__ = (Index("uq_publishing_board_member", "journal_id", "user_id", unique=True),)
 
     journal_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     role: Mapped[str] = mapped_column(String(24))  # editor_in_chief | handling_editor | board_member
+    # Nobody is on a board without saying yes: None = invited, not answered yet (has no powers, is not shown).
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PubSubmission(Base, IdMixin, TimestampMixin):
@@ -158,10 +184,14 @@ class PubSubmission(Base, IdMixin, TimestampMixin):
     manuscript_id: Mapped[str] = mapped_column(String(64), index=True)
     version_id: Mapped[str] = mapped_column(String(64))
     selected_by: Mapped[str] = mapped_column(String(64))
-    status: Mapped[str] = mapped_column(String(16), default="selected")  # selected|accepted|rejected|revise|published
+    origin: Mapped[str] = mapped_column(String(8), default="editor", server_default="editor")  # editor | author
+    # selected | accepted | rejected | revise | published | withdrawn
+    status: Mapped[str] = mapped_column(String(16), default="selected")
     integrity: Mapped[dict] = mapped_column(JSONType, default=dict)
     doi: Mapped[str | None] = mapped_column(String(128), nullable=True)
     crossref: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    doi_status: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PubDecision(Base, IdMixin, TimestampMixin):

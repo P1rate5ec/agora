@@ -227,6 +227,18 @@ def close_proposal(db: Session, p: GovProposal) -> GovProposal:
     return p
 
 
+def cancel_proposal(db: Session, proposal_id: str, action: str) -> bool:
+    """Ends an open vote without a result because the thing it was about was taken back. Only for the module that
+    opened it (`action` must match); a vote that already ended is left alone. False: nothing was open."""
+    p = db.execute(select(GovProposal).where(GovProposal.id == proposal_id, GovProposal.action == action)
+                   .with_for_update()).scalar_one_or_none()
+    if p is None or p.status != "open":
+        return False
+    p.status, p.closed_at = "cancelled", utcnow()
+    db.flush()
+    return True
+
+
 def close_due_votes(db: Session, now: datetime | None = None) -> list[str]:
     now = now or utcnow()
     due = db.execute(select(GovProposal).where(GovProposal.status == "open")).scalars().all()

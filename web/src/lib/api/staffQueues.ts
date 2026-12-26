@@ -10,13 +10,19 @@ export interface FavorItem { id: string; user_id: string; kind: string; category
 export interface FolkloreStatement { id: string; scope_kind: string; scope_name: string; text: string; status: string; reports: number; reasons: string[] }
 export interface StaffDesk { id: string; slug: string; title: string; authors: unknown[]; doi: string | null; arxiv_id: string | null; owner_id: string; status: string; verified: boolean; report_count: number; takedown_reason: string }
 export interface DeskReportedQuestion { id: string; desk_id: string; desk_title: string; text: string; answer: string; report_count: number }
-export interface ProamRequest { id: string; title: string; kind: string; specs: string; safety_notes: string | null; requester_id: string; review_reasons: string[] | null; region: string; required_equipment: string[] }
+export interface ProamRequest { id: string; title: string; kind: string; specs: string; safety_notes: string | null; requester_id: string; review_reasons: string[] | null; region: string; required_equipment: string[]; required_skills?: string[]; data_format?: { fields: Record<string, { unit?: string; values?: string[] }> } }
 export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string }
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
-export interface VerdictModels { models: { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean }[]; fields: { field: string; active_questions: number }[] }
+/** `problem`: why the model cannot answer right now, in plain words ("" when it can). */
+export interface VerdictModel { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean; provider?: string; has_key?: boolean; problem?: string }
+export interface VerdictCollection { id: string; field: string; status: "queued" | "done" | "failed"; answers: number; note: string; created_at: string }
+export interface VerdictModels { models: VerdictModel[]; fields: { field: string; active_questions: number }[]; collections?: VerdictCollection[] }
+export interface NewVerdictModel { label: string; vendor: string; provider: string; zero_retention: boolean; vendor_domains?: string[]; api_style?: "openai" | "anthropic"; base_url?: string; model_name?: string; api_key?: string }
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
+/** A server that may need a person: ids and states only. */
+export interface WorkspaceCare { id: string; group_id: string; provider: string; state: string; since: string; nobody_left: boolean }
 export type BudgetScope = "owner" | "group" | "system" | "global";
 export interface AiBudget { daily_tokens: number; monthly_tokens: number; daily_usd: number; monthly_usd: number }
 export interface BudgetView { budget: AiBudget; used: Record<"day" | "month", { tokens: number; usd: number }> }
@@ -45,15 +51,18 @@ export const staffQueues = {
   addBoard: (id: string, user_id: string, role: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/board`, { user_id, role }),
   activateJournal: (id: string, issn: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/activate`, issn ? { issn } : {}),
   verdictModels: () => http.get<VerdictModels>("/fieldverdict/admin/models"),
-  addVerdictModel: (m: { label: string; vendor: string; provider: string; zero_retention: boolean }) => http.post<unknown>("/fieldverdict/admin/models", m),
-  collectVerdicts: (field: string) => http.post<{ answers_created: number }>(`/fieldverdict/admin/fields/${e(field)}/collect`),
+  addVerdictModel: (m: NewVerdictModel) => http.post<unknown>("/fieldverdict/admin/models", m),
+  changeVerdictModel: (id: string, change: { active?: boolean; zero_retention?: boolean }) => http.patch<VerdictModel>(`/fieldverdict/admin/models/${e(id)}`, change),
+  collectVerdicts: (field: string) => http.post<{ answers_created: number; queued?: number; problems?: string[] }>(`/fieldverdict/admin/fields/${e(field)}/collect`),
   rotateVerdicts: () => http.post<{ retired: number }>("/fieldverdict/admin/rotate"),
   reportedSurveys: () => http.get<ReportedSurvey[]>("/surveys/moderation/queue"),
   moderateSurvey: (id: string, action: "restore" | "remove", note: string) => http.post<unknown>(`/surveys/${e(id)}/moderate`, { action, note }),
   skills: () => http.get<SkillVersion[]>("/signedskills/skills"),
   revokeSkill: (versionId: string, reason: string) => http.post<unknown>(`/signedskills/versions/${e(versionId)}/revoke`, { reason }),
   operatorTasks: async () => (await http.get<{ tasks: OperatorTask[] }>("/workspaces/admin/operator-tasks")).tasks,
-  completeTask: (id: string, r: { status: string; main_ip?: string; instance_ref?: string }) => http.post<unknown>(`/workspaces/admin/operator-tasks/${e(id)}/complete`, r),
+  completeTask: (id: string, r: { status: string; main_ip?: string; instance_ref?: string; sealed_credentials?: string }) => http.post<unknown>(`/workspaces/admin/operator-tasks/${e(id)}/complete`, r),
+  workspacesNeedingCare: async () => (await http.get<{ workspaces: WorkspaceCare[] }>("/workspaces/admin/attention")).workspaces,
+  endWorkspace: (id: string, reason: string) => http.post<unknown>(`/workspaces/admin/workspaces/${e(id)}/end`, { reason }),
   poolGrant: (workspace_id: string, amount_minor: number, reason: string) => http.post<{ ok: boolean }>("/workspaces/pool/grant", { workspace_id, amount_minor, reason }),
   labs: () => http.get<Lab[]>("/ftlabs/labs"),
   createLab: (l: { name: string; field: string; capacity: number; description: string }) => http.post<Lab>("/ftlabs/labs", l),

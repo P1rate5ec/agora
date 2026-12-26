@@ -1,7 +1,7 @@
 // Workspaces: the page of one workspace (status, keys, billing, storage, devices, sponsors, own-server enrolment)
 // and the group's own-server request. Routes: services/agora/modules/workspaces/*routes*.py and router.py.
 import type { Extension } from "./index";
-import { act, button, check, choice, idInPath, json, list, num, person, req, text, view } from "./dsl";
+import { act, button, check, choice, list, num, person, req, text, view } from "./dsl";
 
 const W = "/workspaces/{pid}";
 
@@ -25,12 +25,11 @@ export const WORKSPACES: Record<string, Extension> = {
             { name: "rules", label: "Rules", type: "multi", options: ["malware_scan", "strip_metadata", "redact_personal_data"], example: ["malware_scan"], required: true },
           ] }, hint: "A change goes to a group vote; an admin then applies it on the server." },
           { ...view("Usage and cost", `${W}/usage`), create: { label: "Change who pays", method: "PUT", path: `${W}/billing-split`, fields: [
-            choice("mode", "Split", ["equal", "single", "custom"], { required: true }),
-            person("payer_id", "Payer (for a single payer)", { includeMe: true }),
-            json("shares", "Shares (for a custom split)", { hint: "Member id to share, for example {\"<member id>\": 60, \"<member id>\": 40}.", example: {} }),
+            choice("mode", "Split", ["equal", "one_payer"], { required: true }),
+            person("payer_id", "Who pays (when one person pays)", { includeMe: true }),
           ] } },
           view("Storage", `${W}/storage`),
-          list("Stored files", `${W}/storage/objects`, { titleKeys: ["key"], metaKeys: ["size", "last_modified"], itemKey: "key", actions: [
+          list("Stored files", `${W}/storage/objects`, { titleKeys: ["key"], metaKeys: ["size"], itemKey: "key", actions: [
             button("Get download link", `${W}/storage/download-url`, { body: { key: "{id}" }, show: true }),
             button("Delete", `${W}/storage/objects?key={id}`, { method: "DELETE", danger: true }),
           ] }),
@@ -39,11 +38,13 @@ export const WORKSPACES: Record<string, Extension> = {
             num("expires", "Link lifetime in seconds", { initial: "900" }),
           ], { show: true, hint: "The link uploads straight to the workspace's storage; the file does not pass through Agora's app." }),
           act("Download link", "Get download link", `${W}/storage/download-url`, [req(text("key", "File name in storage", { example: "data/run-1.csv" })), num("expires", "Link lifetime in seconds", { initial: "900" })], { show: true }),
-          { ...list("My devices on the private network", `${W}/mesh/devices`, { titleKeys: ["label", "id"], metaKeys: ["status", "created_at"], actions: [
+          { ...list("My devices on the private network", `${W}/mesh/devices`, { titleKeys: ["label", "id"], metaKeys: ["state"], actions: [
             button("Remove", `${W}/mesh/devices/{id}`, { method: "DELETE", danger: true }),
           ] }), create: { label: "Add a device", path: `${W}/mesh/devices`, fields: [text("label", "Device name", { initial: "laptop" })], show: true } },
           act("Sponsor a member", "Add sponsorship", `${W}/sponsors`, [req(person("beneficiary_user_id", "Member you pay for")), req(num("max_monthly_minor", "Monthly limit (cents)", { initial: "1000" }))], { show: true }),
-          act("Stop a sponsorship", "Revoke sponsorship", `${W}/sponsors/{sponsorship_id}`, [idInPath("sponsorship_id", "Sponsorship id", "Shown when the sponsorship was added.")], { method: "DELETE" }),
+          list("Sponsorships", `${W}/sponsors`, { titleKeys: ["sponsor_user_id"], metaKeys: ["beneficiary_user_id", "max_monthly_minor"], actions: [
+            button("Stop", `${W}/sponsors/{id}`, { method: "DELETE", showIf: { key: "can_stop", values: [true] } }),
+          ] }),
           act("Settle sponsorships", "Settle this period", `${W}/sponsors/settle`, [], { show: true }),
           act("Own server: new enrolment code", "Issue a new code", `${W}/own-server/token`, [], { show: true, hint: "For a server the group already owns. The code is shown once." }),
           act("Own server: detach", "Detach this server", `${W}/own-server/detach`, [], { hint: "Agora forgets the server. Nothing on the server is touched." }),

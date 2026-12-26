@@ -1,0 +1,45 @@
+/* House Exam and Field Verdict. One hue (--primary) for magnitude; every value is also written out. */
+.ait-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.ait-next { border: 1px solid var(--line-2); border-left: 3px solid var(--primary); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);
+  display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
+.ait-next p { margin: 0; flex: 1 1 16em; }
+.ait-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.ait-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+.ait-steps { margin: 0; padding-left: 1.4em; }
+.ait-steps li { margin-bottom: var(--space-1); }
+.ait-bar { height: 8px; background: var(--line-1); border-radius: 4px; overflow: hidden; margin-top: var(--space-1); }
+.ait-bar > div { height: 100%; background: var(--primary); border-radius: 0 4px 4px 0; transition: width var(--dur-medium) var(--ease-standard); }
+.ait-bar.is-other > div { background: var(--muted); }
+
+/* A mark with its uncertainty: a thin band for the range and a dot for the estimate. */
+.ait-range { position: relative; height: 20px; min-width: 0; }
+.ait-range::before { content: ""; position: absolute; inset: 9.5px 0 auto; height: 1px; background: var(--line-2); }
+.ait-range > i { position: absolute; top: 7px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--primary) 45%, var(--bg)); }
+.ait-range > b { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--bg); }
+.ait-range > u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); }
+.ait-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+.ait-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+.ait-answer { border: 1px solid var(--line-2); border-radius: var(--radius-card); padding: var(--space-4); min-width: 0; }
+.ait-answer h3 { margin: 0 0 var(--space-2); }
+.ait-vote { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.ait-vote .btn { width: 100%; }
+@media (min-width: 861px) { .ait-vote { position: sticky; bottom: 0; background: var(--bg); padding: var(--space-3) 0; } }
+
+.ait-table { width: 100%; border-collapse: collapse; }
+.ait-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line-2); }
+.ait-table td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--line-1); vertical-align: middle; }
+.ait-table th[scope="row"] { font-size: inherit; color: var(--text); font-weight: 600; border-bottom: 1px solid var(--line-1); padding: var(--space-3) var(--space-3) var(--space-3) 0; vertical-align: middle; }
+.ait-table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ait-table .wide { width: 38%; }
+@media (max-width: 760px) {
+  .ait-pair { grid-template-columns: 1fr; }
+  .ait-vote { grid-template-columns: 1fr; }
+  .ait-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ait-table, .ait-table tbody, .ait-table tr, .ait-table td, .ait-table th[scope="row"] { display: block; width: auto; }
+  .ait-table tr { border-bottom: 1px solid var(--line-2); padding: var(--space-3) 0; }
+  .ait-table td, .ait-table th[scope="row"] { border: 0; padding: 2px 0; }
+  .ait-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .ait-table .wide { width: auto; }
+}
+@media (forced-colors: active) { .ait-bar > div, .ait-range > b { background: CanvasText; } .ait-range > i { background: GrayText; } }

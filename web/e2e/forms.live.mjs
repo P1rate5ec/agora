@@ -234,32 +234,16 @@ const cases = [
   ["governance: adopt a charter", ada, { slug: "governance", group: G.ada, form: "Adopt a charter" }],
   ["governance: new proposal (registered action)", ada, { slug: "governance", group: G.ada, form: "New proposal", values: { title: `Buy a microscope ${RUN}` } }],
   ["paper-rooms: start a journal club", ada, { slug: "paper-rooms", form: "Create journal club", values: { group_id: G.ada, name: `Club ${RUN}` } }],
-  ["workspaces: create (catalog options, X25519 key made in the browser)", ada, { slug: "workspaces", group: G.ada, form: "Create workspace", click: ["Generate in this browser"] }],
-  ["assists: give an assist", ada, { slug: "assists", form: "Give an assist", values: { receiver_id: () => bea.id, text: "Checked my priors and found the bug that blocked the drought model." } }],
-  ["neutral-ground: open a session", ada, { slug: "neutral-ground", form: "Open a session", values: { group_a_id: G.ada, group_b_id: () => st.beaGroup } }],
-  ["many-hands: propose a study (data schema)", ada, { slug: "many-hands", form: "Propose a study", values: { title: `Drought many labs ${RUN}`, summary: "Same drought protocol in many labs.", protocol: "Water stress for 21 days, then measure." } }],
   ["settle-it: start one (source kind from the API)", ada, { slug: "settle-it", form: "Start one", values: { other_user_id: () => bea.id, topic: "Whether fungal networks buffer drought" } }],
-  ["pro-am: post a request (specs, data format)", ada, { slug: "pro-am", form: "Post a request", values: { title: `Night sky photos ${RUN}`, specs: "Photos of the night sky every hour for a week.", region: "CA-ON" } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
   ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Become a helper", method: "PUT", values: { skills_text: "Microscopes, confocal" } }],
-  ["traveling-analysis: submit a package (code SHA-256, manifest)", ada, { slug: "traveling-analysis", form: "Submit a package", values: { owner_group_id: () => st.beaGroup, title: `Count by site ${RUN}`, data_ref: "soil-2026" }, files: { code_sha256: FILE } }],
-  ["house-exam: create exam", ada, { slug: "house-exam", form: "Create exam", values: { group_id: G.ada, title: `Exam ${RUN}` } }],
-  ["score: propose a scoring (metrics, sheet)", ada, { slug: "score", form: "Propose a scoring", values: { model_group_id: G.ada, data_group_id: () => st.beaGroup, title: `Score ${RUN}`, metrics: "accuracy" } }],
-  ["outside-testers: create programme (domain, field, finding)", ada, { slug: "outside-testers", form: "Create programme", values: { owner_group_id: G.solo, title: `Bounty ${RUN}`, model_label: "soil-model-1", field: "ecology", finding_definition: "A wrong calculation in an answer.", scope: "Calculations about soil water.", rules: "No personal data.", arbiter_id: () => bea.id } }],
   ["look-then-pay: create listing (file hash, assertions)", ada, { slug: "look-then-pay", form: "Create listing", values: { title: `Soil data ${RUN}`, price_minor: 5000 }, files: { artifact_sha256: FILE } }],
-  ["if-we-vanish: create deposit (encrypted in the browser)", ada, { slug: "if-we-vanish", form: "Create deposit", values: { title: `Model weights ${RUN}`, ciphertext_location: "https://example.org/deposit.enc", release_agents: () => `${bea.id}, ${cy.id}` }, files: { artifact_sha256: FILE } }],
-  ["favor-loops: add an offer", ada, { slug: "favor-loops", form: "Add an offer or ask", values: { title: `Proofread a methods section ${RUN}` } }],
   ["cold-read: submit an abstract", ada, { slug: "cold-read", form: "Submit for a cold read", values: { title: `Soil ${RUN}`, abstract: "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests diversity alone does not guarantee resilience." } }],
   ["missing-piece: post a missing piece", ada, { slug: "missing-piece", form: "Post a missing piece", values: { title: `Need a crystallographer ${RUN}` } }],
   ["payments: new split plan", ada, { slug: "payments", group: G.ada, form: "New split plan", values: { monthly_amount_minor: 2000 } }],
 ];
 const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
-  governance: "governance", "paper-rooms": "paperrooms", workspaces: "workspaces", assists: "assists", "neutral-ground": "neutralground",
-  "many-hands": "manyhands", "settle-it": "settleit", "pro-am": "proam", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear",
-  "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score", "outside-testers": "outsidetesters",
-  "look-then-pay": "lookthenpay", "if-we-vanish": "ifwevanish", "favor-loops": "favorloops", "anomaly-drawer": "anomaly",
-  "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss", publishing: "publishing",
-  "making-of": "makingof" };
+  governance: "governance", "paper-rooms": "paperrooms", "settle-it": "settleit", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear", "look-then-pay": "lookthenpay", "anomaly-drawer": "anomaly", "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss" };
 const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
 const skipped = [];
 async function offOrRun(name, slug, run) {
@@ -296,7 +280,23 @@ await offOrRun("anomaly-drawer: log a result", "anomaly-drawer", async () => {
   const r = await resp;
   check(r.status() === 201, `POST ${r.url().slice(API.length)} -> ${r.status()}`);
 });
-for (const slug of ["near-miss", "publishing", "making-of"])
+// Features with their own screens (no generic form): hidden while off, and the page opens without an error while on.
+const OWN_SCREEN = { publishing: "publishing", "making-of": "makingof", rosetta: "rosetta", folklore: "folklore", "forgetful-referee": "referee",
+  score: "score", "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", "field-verdict": "fieldverdict",
+  "blind-validation": "blindvalidation", "outside-testers": "outsidetesters", "signed-skills": "signedskills", "human-hand": "humanhand" };
+Object.assign(MODULE, OWN_SCREEN);
+for (const slug of Object.keys(OWN_SCREEN))
+  await offOrRun(`${slug}: its screen opens`, slug, async () => {
+    const bad = [];
+    const on = (r) => { if (r.url().startsWith(API) && r.status() >= 500) bad.push(`${r.status()} ${r.url().slice(API.length)}`); };
+    ada.page.on("response", on);
+    await ada.page.goto(`${WEB}/${slug}`);
+    await ada.page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 20000 });
+    await ada.page.waitForLoadState("networkidle");
+    ada.page.off("response", on);
+    check(bad.length === 0, bad.join(", "));
+  });
+for (const slug of ["near-miss"])
   await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
 await browser.close();

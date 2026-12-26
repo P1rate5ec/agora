@@ -19,8 +19,13 @@ from tests.bots.test_bots import _register, say
 from tests.byoagent.test_byoagent import mk, rpc
 from tests.conftest import auth
 
-# Routes that hand out a bulk copy of data but are exempt from the "exports" switch (none today).
-EXPORT_EXEMPT: set[tuple[str, str]] = set()
+# Paths that say "export" but hand out no data: the status of a workspace copy request (ids and dates), an admin's "done"
+# mark for work on the group's own server, and taking a request back. Asking for a copy does follow the switch.
+EXPORT_EXEMPT: set[tuple[str, str]] = {
+    ("GET", "/v1/workspaces/{workspace_id}/exports"),
+    ("POST", "/v1/workspaces/{workspace_id}/exports/{request_id}/done"),
+    ("POST", "/v1/workspaces/{workspace_id}/exports/{request_id}/cancel"),
+}
 
 
 @pytest.fixture(autouse=True)

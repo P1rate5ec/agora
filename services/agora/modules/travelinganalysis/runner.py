@@ -70,7 +70,8 @@ class ContainerRunner:
         archive = store.load_archive(package_id, code_sha256)  # raises if missing or not the sealed bytes
         data = store.load_dataset(owner_group_id, data_ref)
         res = ng_api.sealed_job({"a": {"package.tar.gz": archive}, "b": data}, self.command(manifest),
-                                purpose="travelinganalysis", timeout_s=self.timeout_s + 60, db=session)
+                                purpose="travelinganalysis", timeout_s=self.timeout_s + 60,
+                                output_files=["result.json"], db=session)
         evidence = {"runner": self.name, "ground": res["provider"], "image": res["image"], "status": res["status"],
                     "exit_code": res["exit_code"], "duration_ms": res["duration_ms"], "limits": res["limits"],
                     "network": res["limits"].get("network", "none"), "code_sha256_verified": code_sha256,
@@ -96,15 +97,48 @@ def _default() -> Runner:
 
 
 _runner: Runner | None = None
+_override: Runner | None = None
 
 
 def get_runner() -> Runner:
     global _runner
+    if _override is not None:
+        return _override
     if _runner is None:
         _runner = _default()
     return _runner
 
 
 def set_runner(r: Runner | None) -> None:
-    global _runner
-    _runner = r
+    """Swap the runner (tests). None = choose from the settings again."""
+    global _runner, _override
+    _runner, _override = None, r
+
+
+NOT_SET_UP = "Traveling Analysis needs a sealed place to run programs in, and this server does not have one yet."
+SEALED = ("Approved code runs in a locked container with no network, next to a read-only copy of the data, on Agora's "
+          "own server.")
+DEMO = "This is a test server: nothing really runs and results are made up. Do not use real data."
+
+
+def availability() -> dict:
+    """{"available", "text", "stand_in", "languages"}. Outside dev and tests a stand-in is never used, and code and
+    data are only accepted when the operator chose where they are kept."""
+    from agora.core import release
+    from agora.core.config import get_settings
+
+    from .policy import LANGUAGES
+
+    r = get_runner()
+    real = isinstance(r, ContainerRunner)
+    languages = ["python"] if real else sorted(LANGUAGES)
+    dev = get_settings().env in ("dev", "test")
+    if real:
+        ok = _override is not None or (
+            os.environ.get("AGORA_NEUTRALGROUND_PROVIDER", "fake").strip().lower() == "container"
+            and (dev or bool(os.environ.get("AGORA_TA_PACKAGE_DIR") and os.environ.get("AGORA_TA_DATA_DIR"))))
+    else:
+        ok = dev
+    ok = ok and release.is_running("neutralground")
+    return {"available": ok, "text": (SEALED if real else DEMO) if ok else NOT_SET_UP, "stand_in": ok and not real,
+            "languages": languages}

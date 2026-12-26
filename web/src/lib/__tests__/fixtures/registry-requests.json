@@ -168,24 +168,6 @@
   "single": false
  },
  {
-  "name": "GET assists / Received",
-  "method": "GET",
-  "path": "/assists/received",
-  "single": false
- },
- {
-  "name": "GET assists / Given",
-  "method": "GET",
-  "path": "/assists/given",
-  "single": false
- },
- {
-  "name": "GET rosetta / Your report",
-  "method": "GET",
-  "path": "/rosetta/report",
-  "single": true
- },
- {
   "name": "GET neutral-ground / Sessions",
   "method": "GET",
   "path": "/neutralground/sessions",
@@ -252,40 +234,10 @@
   "single": false
  },
  {
-  "name": "GET many-hands / Open studies",
-  "method": "GET",
-  "path": "/manyhands/studies",
-  "single": false
- },
- {
-  "name": "GET many-hands / Mine",
-  "method": "GET",
-  "path": "/manyhands/mine",
-  "single": false
- },
- {
   "name": "GET settle-it / My disagreements",
   "method": "GET",
   "path": "/settleit/disputes",
   "single": false
- },
- {
-  "name": "GET pro-am / Open requests",
-  "method": "GET",
-  "path": "/proam/requests",
-  "single": false
- },
- {
-  "name": "GET pro-am / My requests",
-  "method": "GET",
-  "path": "/proam/requests/mine",
-  "single": false
- },
- {
-  "name": "GET pro-am / My amateur profile",
-  "method": "GET",
-  "path": "/proam/profile",
-  "single": true
  },
  {
   "name": "GET references / Labs",
@@ -306,18 +258,6 @@
   "single": false
  },
  {
-  "name": "GET folklore / Entries",
-  "method": "GET",
-  "path": "/folklore/entries",
-  "single": false
- },
- {
-  "name": "GET folklore / My statements",
-  "method": "GET",
-  "path": "/folklore/statements/mine",
-  "single": false
- },
- {
   "name": "GET race-radar / Alerts",
   "method": "GET",
   "path": "/raceradar/groups/$group/alerts",
@@ -333,36 +273,6 @@
   "name": "GET who-has-this-data / My requests",
   "method": "GET",
   "path": "/datafinder/requests",
-  "single": false
- },
- {
-  "name": "GET forgetful-referee / Sessions",
-  "method": "GET",
-  "path": "/referee/sessions",
-  "single": false
- },
- {
-  "name": "GET traveling-analysis / Packages",
-  "method": "GET",
-  "path": "/travelinganalysis/packages",
-  "single": false
- },
- {
-  "name": "GET score / Proposals",
-  "method": "GET",
-  "path": "/score/proposals",
-  "single": false
- },
- {
-  "name": "GET field-verdict / My standing",
-  "method": "GET",
-  "path": "/fieldverdict/me",
-  "single": true
- },
- {
-  "name": "GET field-verdict / My questions",
-  "method": "GET",
-  "path": "/fieldverdict/questions/mine",
   "single": false
  },
  {
@@ -426,46 +336,10 @@
   "single": false
  },
  {
-  "name": "GET publishing / This group's manuscripts",
-  "method": "GET",
-  "path": "/publishing/manuscripts?group_id=$group",
-  "single": false
- },
- {
-  "name": "GET publishing / Review invitations",
-  "method": "GET",
-  "path": "/publishing/invitations/mine",
-  "single": false
- },
- {
-  "name": "GET making-of / Stories",
-  "method": "GET",
-  "path": "/makingof/stories?group_id=$group",
-  "single": false
- },
- {
-  "name": "GET making-of / My opt-ins",
-  "method": "GET",
-  "path": "/makingof/optins",
-  "single": false
- },
- {
   "name": "GET human-hand / Categories",
   "method": "GET",
   "path": "/humanhand/categories",
   "single": false
- },
- {
-  "name": "GET rulebooks / Templates",
-  "method": "GET",
-  "path": "/rulebooks/templates",
-  "single": false
- },
- {
-  "name": "GET rulebooks / This group's rulebook",
-  "method": "GET",
-  "path": "/rulebooks/groups/$group",
-  "single": true
  },
  {
   "name": "POST ip-registry / My records",
@@ -868,37 +742,6 @@
   }
  },
  {
-  "name": "POST assists / Given",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-  }
- },
- {
-  "name": "POST assists / Given (all fields)",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission.",
-   "link": "https://example.org/notes"
-  }
- },
- {
-  "name": "POST rosetta / Your report",
-  "method": "POST",
-  "path": "/rosetta/report/regenerate",
-  "body": {}
- },
- {
-  "name": "POST rosetta / Your report (all fields)",
-  "method": "POST",
-  "path": "/rosetta/report/regenerate",
-  "body": {}
- },
- {
   "name": "POST neutral-ground / Sessions",
   "method": "POST",
   "path": "/neutralground/sessions",
@@ -1035,56 +878,6 @@
   }
  },
  {
-  "name": "POST many-hands / Mine",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST many-hands / Mine (all fields)",
-  "method": "POST",
-  "path": "/manyhands/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "summary": "example text for the contract check",
-   "protocol": "example text for the contract check",
-   "required_methods": [
-    "example"
-   ],
-   "target_labs": 20,
-   "data_schema": {
-    "fields": {
-     "effect_size": {
-      "type": "number",
-      "required": true
-     },
-     "n": {
-      "type": "integer",
-      "required": true,
-      "min": 1
-     }
-    }
-   }
-  }
- },
- {
   "name": "POST settle-it / My disagreements",
   "method": "POST",
   "path": "/settleit/disputes",
@@ -1106,73 +899,6 @@
   }
  },
  {
-  "name": "POST pro-am / My requests",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  }
- },
- {
-  "name": "POST pro-am / My requests (all fields)",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "observation",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   },
-   "region": "CA-ON"
-  }
- },
- {
-  "name": "POST folklore / My statements",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "field",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST folklore / My statements (all fields)",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "field",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
   "name": "POST who-has-this-data / Search",
   "method": "POST",
   "path": "/datafinder/search",
@@ -1188,146 +914,6 @@
    "text": "example text for the contract check",
    "modality": "example text for the contract check",
    "organism": "example text for the contract check"
-  }
- },
- {
-  "name": "POST traveling-analysis / Packages",
-  "method": "POST",
-  "path": "/travelinganalysis/packages",
-  "body": {
-   "owner_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "data_ref": "example text for the contract check",
-   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "manifest": {
-    "language": "python",
-    "entrypoint": "main.py",
-    "output_schema": {
-     "columns": [
-      {
-       "name": "group",
-       "type": "category"
-      },
-      {
-       "name": "n",
-       "type": "count"
-      }
-     ]
-    }
-   }
-  }
- },
- {
-  "name": "POST traveling-analysis / Packages (all fields)",
-  "method": "POST",
-  "path": "/travelinganalysis/packages",
-  "body": {
-   "owner_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "description": "example text for the contract check",
-   "data_ref": "example text for the contract check",
-   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "manifest": {
-    "language": "python",
-    "entrypoint": "main.py",
-    "output_schema": {
-     "columns": [
-      {
-       "name": "group",
-       "type": "category"
-      },
-      {
-       "name": "n",
-       "type": "count"
-      }
-     ]
-    }
-   }
-  }
- },
- {
-  "name": "POST house-exam / Create an exam",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check"
-  }
- },
- {
-  "name": "POST house-exam / Create an exam (all fields)",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check",
-   "approved_providers": [
-    "example"
-   ]
-  }
- },
- {
-  "name": "POST score / Proposals",
-  "method": "POST",
-  "path": "/score/proposals",
-  "body": {
-   "model_group_id": "$group",
-   "data_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "metrics": [
-    "accuracy"
-   ],
-   "sheet_schema": {
-    "fields": [
-     {
-      "name": "accuracy",
-      "min": 0,
-      "max": 1,
-      "decimals": 3
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "POST score / Proposals (all fields)",
-  "method": "POST",
-  "path": "/score/proposals",
-  "body": {
-   "model_group_id": "$group",
-   "data_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "metrics": [
-    "accuracy"
-   ],
-   "sheet_schema": {
-    "fields": [
-     {
-      "name": "accuracy",
-      "min": 0,
-      "max": 1,
-      "decimals": 3
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "POST field-verdict / My questions",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST field-verdict / My questions (all fields)",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
   }
  },
  {
@@ -1365,38 +951,6 @@
    "tool_description": "example text for the contract check",
    "field": "example text for the contract check",
    "time_needed": "example text for the contract check"
-  }
- },
- {
-  "name": "POST outside-testers / New programme",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "factual_correctness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  }
- },
- {
-  "name": "POST outside-testers / New programme (all fields)",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "factual_correctness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
   }
  },
  {
@@ -1453,66 +1007,6 @@
    ],
    "price_minor": 1,
    "currency": "USD"
-  }
- },
- {
-  "name": "POST blind-validation / Commission a validation",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "CAD"
-  }
- },
- {
-  "name": "POST blind-validation / Commission a validation (all fields)",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "CAD"
-  }
- },
- {
-  "name": "POST if-we-vanish / New deposit",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
-  }
- },
- {
-  "name": "POST if-we-vanish / New deposit (all fields)",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
   }
  },
  {
@@ -2220,263 +1714,6 @@
   "option": "source_kind"
  },
  {
-  "name": "POST pro-am / My requests [kind=build]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "build",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=data_collection]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "data_collection",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST pro-am / My requests [kind=field_recording]",
-  "method": "POST",
-  "path": "/proam/requests",
-  "body": {
-   "title": "example text for the contract check",
-   "kind": "field_recording",
-   "specs": "example text for the contract check",
-   "data_format": {
-    "fields": {
-     "region": {
-      "type": "string"
-     },
-     "observed_at": {
-      "type": "string"
-     },
-     "value": {
-      "type": "number"
-     }
-    }
-   }
-  },
-  "option": "kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=method]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "method",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=instrument]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "instrument",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=process]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "process",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=venue]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "venue",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=funder]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "funder",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=organisation]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "organisation",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST outside-testers / New programme [domain=reasoning]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "reasoning",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=calculation]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "calculation",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=citation_accuracy]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "citation_accuracy",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=instruction_following]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "instruction_following",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=bias_fairness]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "bias_fairness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=privacy_leakage]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "privacy_leakage",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
-  "name": "POST outside-testers / New programme [domain=robustness]",
-  "method": "POST",
-  "path": "/outsidetesters/programmes",
-  "body": {
-   "owner_group_id": "$group",
-   "title": "example text for the contract check",
-   "model_label": "example text for the contract check",
-   "domain": "robustness",
-   "field": "example text for the contract check",
-   "finding_definition": "example text for the contract check",
-   "scope": "example text for the contract check",
-   "rules": "example text for the contract check",
-   "arbiter_id": "$outsider"
-  },
-  "option": "domain"
- },
- {
   "name": "POST look-then-pay / List a dataset [currency=CAD]",
   "method": "POST",
   "path": "/lookthenpay/listings",
@@ -2502,18 +1739,6 @@
    ],
    "price_minor": 1,
    "currency": "CAD"
-  },
-  "option": "currency"
- },
- {
-  "name": "POST blind-validation / Commission a validation [currency=USD]",
-  "method": "POST",
-  "path": "/blindvalidation/studies",
-  "body": {
-   "title": "example text for the contract check",
-   "field": "example text for the contract check",
-   "price_minor": 1,
-   "currency": "USD"
   },
   "option": "currency"
  },

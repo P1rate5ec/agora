@@ -27,14 +27,15 @@ def _heredoc(path: str, perm: str, content: str) -> str:
 
 def render_install_script(*, workspace_id: str, template: str, hostname: str, node_name: str, recipients: list[str],
                           upload_rules: list[str], encrypted_volume: bool, data_volume_gb: int, agora_url: str,
-                          login_server: str, token: str, installs: dict | None = None) -> str:
+                          login_server: str, token: str, installs: dict | None = None,
+                          agent_firewall: str | None = None) -> str:
     from .installs import catalog_url
 
     rendered = render_cloud_init(
         workspace_id=workspace_id, template=template, hostname=hostname, recipients=recipients,
         upload_rules=upload_rules, data_volume_gb=data_volume_gb, access="mesh", encrypted_volume=encrypted_volume,
         mesh={"login_server": login_server, "node_name": node_name, "manage_firewall": False},
-        installs=installs, catalog_url=catalog_url(agora_url))
+        installs=installs, catalog_url=catalog_url(agora_url), agent_firewall=agent_firewall, workspace_kind="own")
     doc = yaml.safe_load(rendered)
     pkgs = [p for p in doc.get("packages", []) if p not in SKIP_PACKAGES]
     root: Path = templates_dir()

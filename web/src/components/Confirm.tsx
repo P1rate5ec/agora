@@ -43,7 +43,7 @@ export function ConfirmButton({ label, question, yesLabel, onConfirm, danger = t
 }
 
 /** A button that opens a one-line text box in place and sends what the member typed. */
-export function AskButton({ label, prompt, submitLabel, onSubmit, required = false, danger = false, className = "btn-sm" }: {
+export function AskButton({ label, prompt, submitLabel, onSubmit, required = false, danger = false, className = "btn-sm", maxLength }: {
   label: ReactNode;
   prompt: string;
   submitLabel?: string;
@@ -51,6 +51,8 @@ export function AskButton({ label, prompt, submitLabel, onSubmit, required = fal
   required?: boolean;
   danger?: boolean;
   className?: string;
+  /** The longest text the server takes: a longer one would be refused and lost. */
+  maxLength?: number;
 }) {
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState("");
@@ -73,7 +75,7 @@ export function AskButton({ label, prompt, submitLabel, onSubmit, required = fal
         setBusy(false);
       }
     }}>
-      <input aria-label={prompt} placeholder={prompt} value={text} onChange={(e) => setText(e.target.value)} required={required} autoFocus />
+      <input aria-label={prompt} placeholder={prompt} value={text} onChange={(e) => setText(e.target.value)} required={required} maxLength={maxLength} autoFocus />
       <button type="submit" className={`btn ${className}${danger ? " btn-danger" : " btn-primary"}`} disabled={busy}>
         {busy ? "Working…" : submitLabel ?? "Send"}
       </button>

@@ -21,7 +21,7 @@ def _flag(monkeypatch):
 def _work(db, user, n, keys=(), doi=None, topic="cryo-em"):
     db.add(IntegrationWork(user_id=user.id, source="openalex", external_id=f"W{user.id}{n}", doi=doi or f"10.9/{user.id}/{n}",
                            title="A structure", topics=[{"name": topic, "field": "structural biology"}],
-                           coauthor_keys=list(keys), created_at=datetime.now(UTC)))
+                           coauthor_keys=list(keys), unverified=False, created_at=datetime.now(UTC)))
     db.commit()
 
 

@@ -34,7 +34,7 @@ exec-worker takes `DOCKER_HOST` pointing at a daemon or socket proxy a human pro
 | `AGORA_WEB_URL` (optional) | api, worker | base of the token-free `/meet/{kind}/{ref}` links (default: api.<domain> -> app.<domain>) |
 | `AGORA_WORKER_JOBS`, `AGORA_WORKER_EXCLUDE` | worker, split workers | job filter (same as `--only`/`--exclude`) |
 | `AGORA_PAYMENTS_*`, `AGORA_ESCROW_*` (Stripe, BTCPay, Bitcoin RPC) | api (transitional), worker (transitional), payments-worker | checkout/escrow routes call providers; `payments.run_daily`, `escrow.tick` jobs |
-| `AGORA_HOUSEEXAM_MASTER_KEY`, `AGORA_FIELDVERDICT_MASTER_KEY` | api, worker (transitional), payments-worker | encryption of exam/verdict material at rest; `fieldverdict.retire_due` job |
+| `AGORA_HOUSEEXAM_MASTER_KEY`, `AGORA_FIELDVERDICT_MASTER_KEY` | api, worker (jobs `houseexam.run_due`, `verdict.collect_due`), payments-worker | encryption of exam/verdict material at rest; `fieldverdict.retire_due` job |
 | `AGORA_WORKSPACE_S3_*`, `AGORA_HEADSCALE_*`, `AGORA_MESH_*`, `AGORA_WORKSPACES_*` (incl. `_VULTR_API_KEY`) | api (transitional), worker (transitional), workspace-worker | workspace routes; `workspaces.tick` creates/destroys servers |
 | `AGORA_NEUTRALGROUND_*`, `AGORA_TA_*`, `AGORA_SCORE_*`, `AGORA_REFEREE_*`, `DOCKER_HOST` | exec-worker (api/worker only the provider selectors, transitional) | sealed rooms and analysis containers |
 | `AGORA_PUBLISHING_REAL`, `AGORA_ZENODO_*`, `AGORA_CROSSREF_*` | api, worker (transitional) | deposit routes, reminders |

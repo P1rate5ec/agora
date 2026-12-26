@@ -1,10 +1,9 @@
 // The remaining item flows: Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
 // Radar, Score, Second Opinion (expert side), Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
-import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
+import { act, area, button, check, choice, idInPath, list, myGroup, num, req, tags, text, view } from "./dsl";
 
 const PI = "/pilotmatch/invites/{pid}";
-const SC = "/score/proposals/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
 
 export const MORE: Record<string, Extension> = {
@@ -26,22 +25,6 @@ export const MORE: Record<string, Extension> = {
       ] },
       act("A group's reading map", "Show map", "/paperrooms/maps/{group_id}", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
       act("Translate a passage", "Translate", "/paperrooms/translate", [req(area("text", "Text")), req(text("target_language", "Into", { example: "French" }))], { show: true, hint: "Machine translation by AI; check anything that matters against the original." }),
-    ],
-  },
-  "agent-passport": {
-    sections: [
-      { title: "Open an agent's passport", lookup: { label: "Agent id" }, detail: [
-        view("Passport", "/passport/{pid}"), view("Groups", "/passport/agents/{pid}/groups"),
-        { ...view("Spending allowance", "/passport/agents/{pid}/allowance"), create: { label: "Set allowance", method: "PUT", path: "/passport/agents/{pid}/allowance", fields: [
-          req(num("per_tx_minor", "Per payment (cents)", { initial: "0" })), req(num("per_day_minor", "Per day (cents)", { initial: "0" })), req(num("per_month_minor", "Per month (cents)", { initial: "0" })),
-          choice("currency", "Currency", ["CAD", "USD", "EUR"]), check("enabled", "Allowance is on", { initial: "off" }),
-        ] }, hint: "An agent can never spend more than this, and never without payments being switched on for this server." },
-        act("How the owner is shown", "Save", "/passport/agents/{pid}/prefs", [req(text("owner_display", "Owner shown as", { example: "pen_name" }))], { method: "PUT" }),
-      ] },
-      act("Read the terms an agent or group offers", "Show terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "GET", show: true }),
-      act("Publish terms", "Save terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id"), req(json("offers", "Offers", { initial: "[]", example: [{ what: "review", price_minor: 0 }] }))], { method: "PUT", show: true }),
-      act("Withdraw terms", "Remove terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "DELETE" }),
-      act("Check a passport someone sent you", "Verify", "/passport/verify", [req(json("passport", "Passport", { initial: "{}", example: { agent_id: "x" } }))], { show: true }),
     ],
   },
   "pilot-match": {
@@ -68,32 +51,6 @@ export const MORE: Record<string, Extension> = {
       act("Let pilots be offered to my group", "Save", "/pilotmatch/groups/{group_id}/optin", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, check("enabled", "Offer us pilots"), num("monthly_cap", "At most per month", { initial: "2" })], { method: "PUT" }),
     ],
   },
-  "pro-am": {
-    patch: {
-      "Open requests": {
-        actions: [button("Take this on", "/proam/requests/{id}/claim", { prompt: { key: "note", label: "A line about how you can help" } })],
-        detail: [view("Request", "/proam/requests/{pid}")],
-      },
-      "My requests": {
-        detail: [
-          view("People who fit", "/proam/requests/{pid}/matches"),
-          list("Offers to help", "/proam/requests/{pid}/claims", { titleKeys: ["claimant_name", "user_id", "id"], metaKeys: ["status", "note"], actions: [
-            button("Accept", "/proam/claims/{id}/decide", { body: { accept: true } }), button("Decline", "/proam/claims/{id}/decide", { body: { accept: false } }),
-          ] }),
-          list("What came in", "/proam/requests/{pid}/submissions", { titleKeys: ["notes", "id"], metaKeys: ["status", "links"], actions: [
-            button("Accept", "/proam/submissions/{id}/decide", { body: { accept: true } }), button("Send back", "/proam/submissions/{id}/decide", { prompt: { key: "note", label: "What is missing" }, body: { accept: false } }),
-          ] }),
-        ],
-      },
-    },
-    sections: [
-      act("Someone's amateur profile", "Show profile", "/proam/profiles/{uid}", [idInPath("uid", "Member id")], { method: "GET", show: true }),
-      list("What I took on", "/proam/claims/mine", { titleKeys: ["request_title", "id"], metaKeys: ["status"], actions: [
-        button("Hand in", "/proam/claims/{id}/submissions", { fields: [area("notes", "Notes"), tags("links", "Links"), req(json("metadata", "Details", { initial: "{}", hint: "Where and when, as the request asks.", example: { place: "x" } }))] }),
-        button("Withdraw", "/proam/claims/{id}/withdraw", { danger: true }),
-      ] }),
-    ],
-  },
   "race-radar": {
     patch: { Fingerprints: { actions: [button("Delete", "/raceradar/fingerprints/{id}", { method: "DELETE", danger: true })] } },
     sections: [
@@ -103,22 +60,6 @@ export const MORE: Record<string, Extension> = {
           button("Stay unknown", "/raceradar/groups/{group_id}/overlaps/{id}/consent", { body: { agree: false } }),
         ] }),
     ],
-  },
-  score: {
-    patch: {
-      Proposals: {
-        detail: [
-          view("Proposal", SC),
-          act("Data owner: approve", "Approve", `${SC}/approve`), act("Data owner: reject", "Reject", `${SC}/reject`),
-          act("List what we will bring", "Save manifest", `${SC}/manifest`, [req(myGroup("group_id", "Your group")), req(json("items", "Files", { initial: "[{\"name\": \"\", \"sha256\": \"\", \"size\": 0}]", example: [{ name: "model.bin", sha256: "a".repeat(64), size: 10 }] }))]),
-          act("Stage a file in the room", "Upload", `${SC}/inputs`, [req(myGroup("group_id", "Your group")), req(text("name", "File name, as in your manifest", { example: "model.bin" })), { name: "file", label: "File", type: "upload-raw", required: true }], { show: true }),
-          act("Run the scoring", "Run", `${SC}/run`, [], { show: true }),
-          act("Sign the scorecard", "Sign", `${SC}/sign`, [], { show: true }),
-          act("Wipe the room", "Wipe now", `${SC}/wipe`),
-        ],
-      },
-    },
-    sections: [{ title: "Read a published scorecard", lookup: { label: "Proposal id" }, detail: [view("Scorecard", "/score/public/{pid}")] }],
   },
   "second-opinion": {
     patch: {
@@ -143,28 +84,9 @@ export const MORE: Record<string, Extension> = {
       },
     },
   },
-  rosetta: {
-    sections: [
-      act("Tell us about a suggestion", "Send feedback", "/rosetta/feedback", [req(text("item_key", "Which suggestion", { hint: "The key shown next to it in your report." })), choice("verdict", "It was", ["useful", "not_new", "wrong"], { required: true })]),
-    ],
-  },
   "near-miss": {
     sections: [
       act("Read one test", "Open test", "/nearmiss/tests/{test_id}", [idInPath("test_id", "Test id"), req(myGroup("group_id", "Group"))], { method: "GET", show: true }),
-    ],
-  },
-  "has-anyone-tried": {
-    patch: { "My questions": { detail: [view("Tally", "/tally/questions/{pid}", "Counts only, and only once enough groups answered.")] } },
-    sections: [
-      act("Questions for my group", "Show", "/tally/groups/{group_id}/inbox", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Answer for my group", "Answer", "/tally/inbox/{delivery_id}/respond", [
-        idInPath("delivery_id", "Question id from the list above"), choice("choice", "How to answer", ["answer", "count", "silent"], { required: true }),
-        check("tried", "We tried this", { initial: "off" }), choice("outcome", "What happened", ["worked", "could_not_reproduce", "mixed"]), text("note", "Note"),
-      ], { hint: "\"count\" adds you to the count without details; \"silent\" tells nobody anything." }),
-      act("Draft an answer from our notes", "Draft", "/tally/inbox/{delivery_id}/draft", [idInPath("delivery_id", "Question id")], { show: true, hint: "Drafted by AI from your group's own notes. Nothing is sent until a member answers." }),
-      act("Our notes on what we tried", "Show notes", "/tally/groups/{group_id}/notes", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Add a note", "Save note", "/tally/groups/{group_id}/notes", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, req(area("text", "What you tried and what happened"))]),
-      act("Group settings", "Save", "/tally/groups/{group_id}/settings", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, check("opted_out", "Do not send my group these questions", { initial: "off" }), tags("topics", "Topics we can answer")], { method: "PUT" }),
     ],
   },
   payments: {

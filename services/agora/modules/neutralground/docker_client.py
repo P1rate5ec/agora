@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import subprocess
 import tarfile
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -42,6 +43,7 @@ class ContainerSpec:
         out = ["run", "-d", "--name", self.name, "--pull", "never",
                "--network", "none", "--read-only", "--cap-drop", "ALL",
                "--security-opt", "no-new-privileges", "--user", self.user, "--ipc", "none",
+               "--log-driver", "none",  # a job may write to PID 1's stdout; that must not reach a log on the host
                "--cpus", str(self.cpus), "--memory", f"{self.memory_mb}m", "--memory-swap", f"{self.memory_mb}m",
                "--pids-limit", str(self.pids_limit),
                "--ulimit", f"nofile={self.nofile_limit}:{self.nofile_limit}", "--ulimit", "core=0",
@@ -78,7 +80,10 @@ class DockerClient(Protocol):
 
     def start(self, spec: ContainerSpec) -> None: ...
 
-    def exec(self, name: str, argv: list[str], timeout_s: float) -> ExecResult: ...
+    def exec(self, name: str, argv: list[str], timeout_s: float, max_stdout: int = 0) -> ExecResult:
+        """Run argv in the container. Stdout is thrown away unless `max_stdout` > 0; more output than that is an error
+        (a job must not be able to fill the caller's memory)."""
+        ...
 
     def remove(self, name: str) -> None:
         """Force-remove (kills every process, drops its tmpfs)."""
@@ -114,23 +119,51 @@ class DockerCLIClient:
     def start(self, spec: ContainerSpec) -> None:
         self._run(spec.args())
 
-    def exec(self, name: str, argv: list[str], timeout_s: float) -> ExecResult:
+    def exec(self, name: str, argv: list[str], timeout_s: float, max_stdout: int = 0) -> ExecResult:
+        keep = max_stdout > 0
+        p = subprocess.Popen([self.docker_bin, "exec", name, *argv], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE if keep else subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        got: list[bytes] = []
+        reader = None
+        if keep:
+            def read() -> None:
+                got.append(p.stdout.read(max_stdout + 1))  # type: ignore[union-attr]
+                if len(got[0]) > max_stdout:
+                    p.kill()
+
+            reader = threading.Thread(target=read, daemon=True)
+            reader.start()
         try:
-            p = subprocess.run([self.docker_bin, "exec", name, *argv], capture_output=True, timeout=timeout_s,
-                               check=False)
+            code = p.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             # The exec'd process keeps running inside the container until the caller removes the container.
             return ExecResult(exit_code=-1, timed_out=True)
-        return ExecResult(exit_code=p.returncode, stdout=p.stdout)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            if reader:
+                reader.join(timeout=30)
+            if p.stdout:
+                p.stdout.close()
+        out = got[0] if got else b""
+        if len(out) > max_stdout:
+            raise DockerError("the container sent more output than allowed")
+        return ExecResult(exit_code=code, stdout=out)
 
     def remove(self, name: str) -> None:
         self._run(["rm", "-f", "-v", name], check=False)
 
     def remove_labeled(self, label: str) -> list[str]:
-        p = self._run(["ps", "-a", "--filter", f"label={label}", "--format", "{{.Names}}"], check=False)
-        names = [n for n in p.stdout.decode().split() if n]
+        def listed() -> list[str]:  # raises when the daemon does not answer: "no containers" must be a fact
+            p = self._run(["ps", "-a", "--filter", f"label={label}", "--format", "{{.Names}}"])
+            return [n for n in p.stdout.decode().split() if n]
+
+        names = listed()
         for n in names:
             self.remove(n)
+        if names and listed():
+            raise DockerError("a container could not be removed")
         return names
 
     def available(self) -> bool:
@@ -177,7 +210,7 @@ class FakeDockerClient:
         self.started.append(spec)
         self.running[spec.name] = spec
 
-    def exec(self, name: str, argv: list[str], timeout_s: float) -> ExecResult:
+    def exec(self, name: str, argv: list[str], timeout_s: float, max_stdout: int = 0) -> ExecResult:
         self.execs.append((name, list(argv)))
         spec = self.running[name]
         if argv[:2] == ["tar", "-C"]:

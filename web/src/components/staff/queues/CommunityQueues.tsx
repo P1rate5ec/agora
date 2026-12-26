@@ -177,6 +177,7 @@ export function ProamQueue() {
               </>}>
               <p className="small staff-row-text">{r.specs}</p>
               {r.safety_notes && <p className="small flush">Safety: {r.safety_notes}</p>}
+              {r.data_format && <p className="small flush">Asks to get back: {Object.entries(r.data_format.fields).map(([name, f]) => [name, f.unit, f.values?.join("/")].filter(Boolean).join(" ")).join(", ")}{!!r.required_skills?.length && ` · skills: ${r.required_skills.join(", ")}`}</p>}
               {!!r.review_reasons?.length && <p className="small flush">Stopped for: {r.review_reasons.map(words).join(", ")}</p>}
             </StaffRow>
           ))}

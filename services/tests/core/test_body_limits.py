@@ -29,7 +29,13 @@ def test_defaults():
     s = get_settings()
     assert (s.max_body_bytes, s.upload_max_body_bytes) == (MIB, 12 * MIB)
     assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [
-        r"^/v1/publishing/manuscripts/[^/]+/figures$", r"^/v1/ftlabs/engagements/[^/]+/sources/[^/]+/file$"]
+        r"^/v1/publishing/manuscripts/[^/]+/figures$",
+        r"^/v1/ftlabs/engagements/[^/]+/sources/[^/]+/file$",
+        r"^/v1/travelinganalysis/packages/[^/]+/archive$",
+        r"^/v1/travelinganalysis/datasets/[^/]+/files$",
+        r"^/v1/score/proposals/[^/]+/inputs$",
+        r"^/v1/neutralground/sessions/[^/]+/inputs$",
+    ]
 
 
 @pytest.mark.parametrize("chunked", [False, True])

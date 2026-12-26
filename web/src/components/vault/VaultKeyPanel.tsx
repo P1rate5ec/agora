@@ -68,6 +68,11 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
     if (p1 !== String(fd.get("pass2") ?? "")) { setErr("Passphrases do not match"); return; }
     if (registered && !ack) { setErr("Tick the box to confirm you want to replace your vault key"); return; }
     void guard(async () => {
+      if (registered === undefined) {  // the first look-up failed or is slow: never risk replacing a key unasked
+        const known = (await myRegisteredKey()).key;
+        setRegistered(known);
+        if (known) throw new Error("You already have a vault key. Read the note above before you replace it.");
+      }
       const fresh = await generateIdentity();
       const w = await exportIdentity(fresh, p1);
       const id = await toNonExtractable(fresh);

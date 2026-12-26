@@ -27,7 +27,7 @@ export function glyphFor(n: Notification): GlyphName {
   if (isMention(n)) return "ear";
   const feature = FEATURE_GLYPHS[k.split(".")[0]!];
   if (feature) return feature;
-  if (/favou?rite|like|star/.test(k)) return "star";
+  if (/favou?rite|like|(^|[._])star(red)?$/.test(k)) return "star";
   if (/follow/.test(k)) return "bond";
   if (k.startsWith("escrow") || /pay|payout|money/.test(k)) return "money";
   if (k.startsWith("moderation") || k.startsWith("safety") || k === "chat_safety") return "protect";

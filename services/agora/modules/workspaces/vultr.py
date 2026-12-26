@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import time
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import httpx
 
@@ -25,7 +26,16 @@ DEFAULT_OS_ID = 2284
 class VultrHTTPError(ProviderError):
     def __init__(self, message: str, status: int):
         super().__init__(message)
-        self.status = status
+        self.status = status  # 0: no answer at all
+        self.ambiguous = not 400 <= status < 500  # a 4xx is a clear refusal; anything else may have worked
+
+
+def cents(monthly_cost: object) -> int:
+    """USD dollars (a JSON number) to whole cents, half a cent rounded up; 0 when it is not a price."""
+    try:
+        return int((Decimal(str(monthly_cost)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError, OverflowError):
+        return 0
 
 
 class VultrProvider(VpsProvider):
@@ -81,17 +91,24 @@ class VultrProvider(VpsProvider):
 
     def list_plans(self) -> list[Plan]:
         # checked (govultr plan.go): GET /plans -> {"plans": [{"id","vcpu_count","ram","disk","monthly_cost","locations"}]}
-        return [Plan(p["id"], p.get("vcpu_count", 0), p.get("ram", 0), p.get("disk", 0),
-                     round(float(p.get("monthly_cost", 0)) * 100), "USD", list(p.get("locations", [])))
-                for p in self._paged("/plans", "plans")]
+        # A plan without a price is left out: it must never be rented for nothing.
+        plans = [Plan(p["id"], p.get("vcpu_count", 0), p.get("ram", 0), p.get("disk", 0),
+                      cents(p.get("monthly_cost", 0)), "USD", list(p.get("locations", [])))
+                 for p in self._paged("/plans", "plans")]
+        return [p for p in plans if p.monthly_price_minor > 0]
 
-    def create_instance(self, region: str, plan: str, user_data: str, label: str) -> str:
+    def create_instance(self, region: str, plan: str, user_data: str, label: str, os_kind: str = "linux") -> str:
+        if os_kind != "linux":
+            raise ProviderError("Windows servers are not offered through Vultr yet")
         # checked (govultr): POST /instances {region, plan, os_id, user_data, label, tags, backups, enable_ipv6}
         # -> {"instance": {...}}. user_data is base64 (govultr docs say userdata is base64-encoded).
         body = {"region": region, "plan": plan, "os_id": self.os_id, "label": label[:60],
                 "user_data": base64.b64encode(user_data.encode()).decode(), "tags": ["agora-workspace"],
                 "backups": "disabled", "enable_ipv6": True}
-        return self._req("POST", "/instances", json=body)["instance"]["id"]
+        try:
+            return str(self._req("POST", "/instances", json=body)["instance"]["id"])
+        except (KeyError, TypeError):  # it may have been rented: the caller looks it up by label
+            raise VultrHTTPError("vultr POST /instances answered without an instance id", 0) from None
 
     def find_by_label(self, label: str) -> str | None:
         # checked (govultr instance.go ListOptions): GET /instances?label=<label> -> {"instances": [...], "meta"}.
@@ -130,7 +147,14 @@ class VultrProvider(VpsProvider):
 
     def destroy(self, instance_id: str) -> None:
         # checked (govultr): DELETE /instances/{id}
-        self._req("DELETE", f"/instances/{instance_id}")
+        self._delete(f"/instances/{instance_id}")
+
+    def _delete(self, path: str) -> None:
+        try:
+            self._req("DELETE", path)
+        except VultrHTTPError as exc:
+            if exc.status != 404:  # already gone is what we want
+                raise
 
     def list_snapshots(self, instance_id: str | None = None) -> list[Snapshot]:
         # checked (govultr): GET /snapshots -> {"snapshots": [{"id","description","status",...}]} (no instance id;
@@ -143,4 +167,4 @@ class VultrProvider(VpsProvider):
 
     def delete_snapshot(self, snapshot_id: str) -> None:
         # checked (govultr): DELETE /snapshots/{id}
-        self._req("DELETE", f"/snapshots/{snapshot_id}")
+        self._delete(f"/snapshots/{snapshot_id}")

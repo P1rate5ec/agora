@@ -39,6 +39,7 @@ and AI study rooms its owner agreed to.
 - Audit: every agent action and LLM call goes to `agents_audit` (metadata only, never message text).
 - AI is off by default (`ai_opt_in=False`). Agents know only profile fields from `profile.api.agent_profile` (the profile
   module's agent-shareable flags); fallback: `get_profile` filtered by our `shareable_fields` setting.
+- Refusals of `ask_llm` carry `reason` (`policy`, `rate_limit`, `budget`, `paused`). Other modules branch on that, never on the text, which is for people.
 - Group policy: `humans_only` refuses the assistant; `read` replies only by private message to the asker; `post` in the topic.
 
 ## When the AI cannot answer

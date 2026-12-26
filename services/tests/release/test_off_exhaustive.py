@@ -182,6 +182,13 @@ def test_every_periodic_job_has_an_owner_and_off_jobs_are_disabled(launch):
         assert release.job_allowed(job) == (release.is_running(m) or job.name in release.ALWAYS_JOBS), job.name
 
 
+def test_the_protective_jobs_exist(launch):
+    """A renamed job must not silently fall off the list."""
+    from agora.jobs import all_jobs
+
+    assert {j.name for j in all_jobs() if j.available} >= release.ALWAYS_JOBS
+
+
 def test_off_module_side_effect_kinds_are_held(launch):
     from agora.core import sideeffects
 

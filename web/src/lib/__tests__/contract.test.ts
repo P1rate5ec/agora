@@ -357,6 +357,40 @@ describe("dedicated screens match the API", () => {
     }
   }
 
+  it("House Exam and Field Verdict: every call of both clients", async () => {
+    setMockMode(true);
+    resetMock();
+    const { houseExam } = await import("@/lib/api/houseExam");
+    const { fieldVerdict } = await import("@/lib/api/fieldVerdict");
+    const used = { exam: new Set<string>(), verdict: new Set<string>() };
+    const watched = <T extends object>(api: T, seen: Set<string>) => new Proxy(api, { get: (t, k) => { seen.add(String(k)); return Reflect.get(t, k); } });
+    const h = watched(houseExam, used.exam), f = watched(fieldVerdict, used.verdict);
+    check(await record(async () => {
+      const q = { question: "Q", reference: "1", kind: "numeric" as const, rubric: "", tolerance: 0.1, relative: true };
+      await h.list(); await h.storage("g_bayes"); await h.create("g_bayes", "New"); await h.get("ex_1"); await h.rename("ex_1", "B");
+      await h.approve("ex_1", ["builtin:standard", "group_server"]);
+      const it1 = await h.addItem("ex_1", q);
+      await h.review("ex_1", it1.id, true, q); await h.review("ex_1", (await h.addItem("ex_1", q)).id, true); await h.retire("ex_1", it1.id);
+      await h.keep("ex_1", { question: "Q", answer: "A", correct: false, correction: "B" }); await h.draft("ex_1", "notes"); await h.items("ex_1", "draft", 50);
+      await h.endpoints("ex_1");
+      const ep = await h.addEndpoint("ex_1", { label: "M", api_style: "openai", base_url: "https://m.example.org", model: "m", api_key: "k" });
+      await h.checkEndpoint("ex_1", ep.id); await h.removeEndpoint("ex_1", ep.id);
+      const runs = await h.runs("ex_1"), wait = runs.find((r) => r.status === "needs_grading")!, [a, b] = runs.filter((r) => r.status === "done");
+      const mark = (await h.answers("ex_1", wait.id, true)).items[0]!;
+      await h.grade("ex_1", wait.id, mark.item_id, 0.5); await h.compare("ex_1", a!.id, b!.id); await h.useNow("ex_1", a!.id);
+      const r = await h.run("ex_1", "builtin:standard", "Mine", "builtin:standard");
+      await h.cancel("ex_1", r.id); await h.retry("ex_1", r.id); await h.confirm("ex_1", r.id); await h.download("ex_1");
+      await h.upload("ex_1", { bundle_id: "b", digest: "d", model_label: "m", canary_leak: false, results: [{ item_id: "i", score: null, graded_by: "needs_judge", answer: "x" }] });
+      await h.remove("ex_1");
+      await f.me(); await f.makers(); await f.declare("Northwind"); await f.withdraw("Northwind"); await f.addQuestion({ field: "ecology", text: "Q", is_gold: true, decoy: "no" });
+      const mine = await f.questions();
+      await f.retire(mine[0]!.id); await f.erase(mine[0]!.id); await f.vote((await f.matchUp("ecology")).matchup_id, "tie"); await f.skip((await f.matchUp("ecology")).matchup_id, "unclear");
+      await f.boards(); await f.board("ecology");
+    }));
+    expect([...used.exam].sort()).toEqual(Object.keys(houseExam).sort());
+    expect([...used.verdict].sort()).toEqual(Object.keys(fieldVerdict).sort());
+  });
+
   it("wave 3: picture visibility, community edit review, reputation export, delivery problems, search", async () => {
     setMockMode(true);
     resetMock();
@@ -403,6 +437,44 @@ describe("dedicated screens match the API", () => {
       const ad = (await surveys.queue())[0]!;
       await surveys.review(ad.id, "reject", "illegal", "a note of ten chars");
     }));
+  });
+
+  it("publishing: manuscripts, posting, reviews and journals", async () => {
+    setMockMode(true);
+    resetMock();
+    const { publishing: p } = await import("@/lib/api/publishing");
+    const calls = await record(async () => {
+      const m = await p.create({ group_id: "g_bayes", title: "New", format: "markdown", license: "CC-BY-4.0" });
+      await p.list(); await p.get(m.id);
+      await p.update(m.id, { title: "T", abstract: "A", format: "latex", keywords: ["k"], license: "CC0-1.0", funding: ["f"], references: ["r"] });
+      await p.addVersion(m.id, "One", "note"); await p.addVersion(m.id, "Two", "");
+      await p.version(m.id, 1); await p.diff(m.id, 1, 2); await p.integrity(m.id); await p.figures(m.id);
+      await p.ledgerProjects("g_bayes"); await p.authorsFromLedger(m.id, "bloom-timing"); await p.setAuthors(m.id, [{ user_id: "u_ada", roles: ["Software"] }]);
+      const r = await p.ready(m.id); await p.reopen(m.id); await p.ready(m.id);
+      await p.confirm(m.id, r.versions.at(-1)!.id, r.approval, true);
+      const d = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, false); await p.cancelDeposit(m.id, d.id);
+      const d2 = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, true); await p.reportPosted(m.id, d2.id, "2701.01234", true);
+      await p.badges(m.id); await p.claimBadge(m.id, { kind: "open_data", url: "https://example.org", ip_record_id: "x" }); await p.claimBadge(m.id, { kind: "open_code", url: "https://example.org", sha256: "a".repeat(64) });
+      await p.suggest(m.id); await p.invite(m.id, "u_mira", 21, "why"); await p.uninvite(m.id, "u_mira"); await p.round(m.id);
+      await p.withdraw(m.id, "A mistake in the data");
+      const done = "ms_review"; const review = (await p.reviews(done))[0]!;
+      await p.reply(review.id, "Thanks"); await p.closeRound(done); await p.revise(done, "Three", "n"); await p.closeRound(done);
+      await p.stepDown("ms_ready"); await p.remove("ms_ready");
+      await p.invitations(); await p.invitation("inv_new"); await p.respond("inv_new", true, true); await p.reviewCopy("inv_new");
+      const draft = { recommendation: "minor" as const, summary: "s", strengths: "", weaknesses: "", comments: "" };
+      await p.saveDraft("inv_new", draft); await p.submitReview("inv_new", draft, false, false);
+      await p.journals(); await p.journal("jn_ocean"); await p.createJournal({ name: "N", field: "F", description: "D" });
+      await p.updateJournal("jn_ocean", { description: "d", policies: { ethics: "e" } }); await p.answerBoard("jn_new", true); await p.addBoard("jn_ocean", "u_li", "board_member");
+      await p.candidates("jn_ocean"); await p.papers("jn_ocean"); await p.desk("jn_ocean", "sub_1");
+      await p.pick("jn_ocean", "ms_draft").catch(() => undefined); const s = await p.submit("jn_ocean", "ms_done"); await p.submissions("ms_done");
+      await p.decide("jn_ocean", s.id, "revise", "Please add the missing figure."); await p.resubmit("jn_ocean", s.id); await p.consent("jn_ocean", s.id);
+      await p.publish("jn_ocean", s.id); await p.withdrawFromJournal("jn_ocean", s.id); await p.activate("jn_ocean", "2049-3630").catch(() => undefined); await p.removeBoard("jn_ocean", "u_li");
+      await p.registryRecords().catch(() => undefined);
+    });
+    check(calls);
+    // The methods that send or fetch a file themselves.
+    for (const path of ["/publishing/manuscripts/x/versions/1/download", "/publishing/manuscripts/x/figures/y"]) expect(concrete(path.endsWith("y") ? "DELETE" : "GET", path)).not.toBeNull();
+    expect(Object.keys(concrete("POST", "/publishing/manuscripts/x/figures")!.requestBody!.content)).toContain("multipart/form-data");
   });
 
   it("secure messages: devices, groups, messages, history and reports", async () => {
@@ -453,4 +525,40 @@ describe("dedicated screens match the API", () => {
         ciphertext: "-----BEGIN PGP MESSAGE-----\n\nwV4=\n-----END PGP MESSAGE-----", sender_device_id: "dev_x", deliveries: [{ device_id: "dev_y" }], expires_in_seconds: 3600 }));
     }));
   }, 30_000);
+
+  it("referee, score and traveling analysis: every request of the three screens, uploads included", async () => {
+    setMockMode(true);
+    resetMock();
+    const { referee } = await import("@/lib/api/referee");
+    const { score, scoreUploadPath } = await import("@/lib/api/score");
+    const { traveling, archiveUploadPath, datasetUploadPath } = await import("@/lib/api/traveling");
+    const sha = "a".repeat(64);
+    const calls = await record(async () => {
+      await referee.info(); await referee.screen(["Do both agree?"]); await referee.list();
+      const s = await referee.propose({ kind: "user", id: "u_ada" }, { kind: "user", id: "u_lin" }, ["Do both agree?"], "why");
+      await referee.get(s.session_id); await referee.editQuestions(s.session_id, ["Do both texts agree?"]); await referee.history(s.session_id);
+      await referee.cancel(s.session_id); await referee.approve("ref_ask", 1); await referee.submit("ref_texts", "my text");
+      await score.info(); await score.list(); await score.get("sc_ask"); await score.approve("sc_ask");
+      const sc = await score.propose({ model_group_id: "g_bayes", data_group_id: "g_reef", title: "T", metrics: ["m"], sheet_schema: { fields: [{ name: "a", min: 0, max: 1, decimals: 2 }] }, visibility: "parties", price_minor: 0, currency: "EUR" });
+      await score.reject(sc.id);
+      await score.listFiles("sc_files", "g_bayes", [{ name: "d.csv", sha256: sha }]); await score.uploadFile("sc_files", "g_bayes", "d.csv", new Blob(["x"]));
+      await score.run("sc_files"); await score.sign("sc_sign", (await score.get("sc_sign")).sheet_sha256!); await score.wipe("sc_done"); await score.publicSheet("sc_done");
+      await traveling.info(); await traveling.datasets(); await traveling.datasets("g_reef"); await traveling.list();
+      const d = await traveling.createDataset({ owner_group_id: "g_bayes", title: "T", description: "", listed: true });
+      await traveling.updateDataset(d.dataset_id, { title: "T", description: "d", listed: false }); await traveling.addDatasetFile(d.dataset_id, "a.csv", new Blob(["x"]));
+      await traveling.removeDatasetFile(d.dataset_id, "a.csv"); await traveling.deleteDataset(d.dataset_id);
+      await traveling.get("ta_review"); await traveling.code("ta_review", "mean_by_region.py"); await traveling.history("ta_review");
+      await traveling.approve("ta_review", (await traveling.get("ta_review")).code_sha256, 10, "ok"); await traveling.run("ta_review"); await traveling.withdraw("ta_review");
+      await traveling.decide("res_1", true);
+      const p = await traveling.submit({ owner_group_id: "g_reef", title: "T", description: "", data_ref: "ds_reef", code_sha256: sha,
+        manifest: { language: "python", entrypoint: "a.py", allow_free_text: false, output_schema: { columns: [{ name: "n", type: "count" }, { name: "g", type: "category", values: ["x"] }], max_rows: 5 } } });
+      await traveling.uploadArchive(p.package_id, new Blob(["x"])); await traveling.decline(p.package_id, "no");
+    });
+    // Raw-body uploads go through `http.upload`; a "?" in a path is its query.
+    const uploads = [scoreUploadPath("p1", "g1", "a.csv"), archiveUploadPath("p1"), datasetUploadPath("d1", "a.csv")].map((path) => ({ method: "POST", path }));
+    check([...calls, ...uploads].map((c) => {
+      const [path, qs] = c.path.split("?") as [string, string | undefined];
+      return qs ? { ...c, path, query: Object.fromEntries(new URLSearchParams(qs)) } : c;
+    }));
+  });
 });

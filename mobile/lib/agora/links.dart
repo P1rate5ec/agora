@@ -8,6 +8,7 @@ import 'ai/rooms_screen.dart';
 import 'ai/skill_screen.dart';
 import 'ai/skills_screen.dart';
 import 'api/agora_models.dart';
+import 'features/assists_screen.dart';
 import 'features/private/links.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
@@ -79,6 +80,8 @@ AppLink? linkFor(AgoraNotification n) {
       final version = RegExp(r'^/signed-skills/([^/?#]+)$').firstMatch('${d['link']}')?.group(1);
       return AppLink(screen: () => version == null ? const SignedSkillsScreen(initialTab: 1)
         : SkillScreen(versionId: version));
+    case 'assist':
+      return AppLink(screen: () => const AssistsScreen());
     case 'questions':
       final q = _id(d['question_id']);
       return q == null ? const AppLink(tab: AgoraTab.questions)

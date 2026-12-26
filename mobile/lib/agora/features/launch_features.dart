@@ -31,7 +31,7 @@ abstract final class Feature {
   static const secureMessages = 'securemsg';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
-  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
+  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, vault,
     workspaces, payments, escrow, agents, byoagent, signedSkills, secureMessages,
     'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs'};
 }
