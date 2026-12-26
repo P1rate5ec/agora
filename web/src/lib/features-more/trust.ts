@@ -113,11 +113,11 @@ Object.assign(TRUST, {
   references: {
     patch: {
       Labs: {
-        create: { label: "Add a lab", path: "/labrefs/labs", fields: [req(text("name", "Lab name")), req(text("pi_orcid", "Lab head's ORCID iD", { example: "0000-0002-1825-0097" })), text("institution_domain", "Institution's web domain")] },
-        actions: [button("Ask about this lab", "/labrefs/inquiries", { body: { lab_id: "{id}" } })],
+        create: { label: "Add a lab", path: "/labrefs/labs", fields: [req(text("name", "Lab name")), req(text("pi_orcid", "Lab head's ORCID iD", { example: "0000-0002-1825-0097" })), text("institution", "Institution"), text("institution_domain", "Institution's web domain")] },
+        actions: [button("Ask about this lab", "/labrefs/inquiries", { body: { lab_id: "{id}", understood: true } })],
         detail: [
           view("Who can answer", "/labrefs/labs/{pid}/availability"),
-          act("I worked here", "Claim affiliation", "/labrefs/labs/{pid}/affiliations", [choice("evidence", "How this can be checked", ["coauthorship", "email_domain", "orcid_employment"], { required: true }), choice("status", "Status", ["former", "current"])], { show: true }),
+          act("I worked here", "Claim affiliation", "/labrefs/labs/{pid}/affiliations", [choice("evidence", "How this can be checked", ["coauthorship", "orcid_employment"], { required: true }), choice("status", "Status", ["former", "current"])], { show: true }),
         ],
       },
       "My inquiries": {
@@ -126,7 +126,7 @@ Object.assign(TRUST, {
       },
       Inbox: {
         actions: [
-          button("Accept", "/labrefs/invites/{id}/respond", { body: { accept: true }, showIf: { key: "status", values: ["pending"] } }),
+          button("Accept", "/labrefs/invites/{id}/respond", { body: { accept: true, understood: true }, showIf: { key: "status", values: ["pending"] } }),
           button("Decline", "/labrefs/invites/{id}/respond", { body: { accept: false }, showIf: { key: "status", values: ["pending"] } }),
         ],
       },
@@ -135,16 +135,17 @@ Object.assign(TRUST, {
       list("My affiliations", "/labrefs/affiliations/me", { titleKeys: ["lab_name", "lab_id"], metaKeys: ["status", "verified", "open_to_questions"], actions: [
         button("Open to questions", "/labrefs/affiliations/{id}", { method: "PATCH", body: { open_to_questions: true } }),
         button("Not open to questions", "/labrefs/affiliations/{id}", { method: "PATCH", body: { open_to_questions: false } }),
+        button("Remove", "/labrefs/affiliations/{id}", { method: "DELETE", danger: true }),
       ] }),
       { title: "Open a conversation", lookup: { label: "Conversation id", hint: "From your inquiry or your inbox." }, detail: [
         view("Conversation", "/labrefs/threads/{pid}"),
         act("Write", "Send message", "/labrefs/threads/{pid}/messages", [req(area("body", "Message"))]),
         act("Answer the standard questions", "Save answers", "/labrefs/threads/{pid}/answers", [
-          req(num("mentoring", "Mentoring (1 to 5)", { initial: "3" })), req(num("authorship_fairness", "Fair authorship (1 to 5)", { initial: "3" })),
-          req(num("funding_stability", "Funding stability (1 to 5)", { initial: "3" })), req(num("hours", "Typical hours per week", { initial: "45" })),
-          choice("would_join_again", "Would you join again?", ["yes", "no", "unsure"], { required: true }),
+          num("mentoring", "Mentoring (1 to 5)", { initial: "3" }), num("authorship_fairness", "Fair authorship (1 to 5)", { initial: "3" }),
+          num("funding_stability", "Funding stability (1 to 5)", { initial: "3" }), num("hours", "Sustainable hours (1 to 5)", { initial: "3" }),
+          choice("would_join_again", "Would you join again?", ["yes", "no", "unsure"]),
         ]),
-        act("Report this conversation", "Report", "/labrefs/threads/{pid}/report", [text("reason", "Reason", { initial: "abuse" }), check("close", "Also close the conversation", { initial: "off" })]),
+        act("Report this conversation", "Report", "/labrefs/threads/{pid}/report", [text("reason", "Reason", { initial: "other" }), text("details", "What happened"), check("close", "Also close the conversation", { initial: "off" })]),
       ] },
     ],
   },

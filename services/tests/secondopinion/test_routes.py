@@ -40,8 +40,8 @@ def test_expert_opt_in_and_credentials(client, db, make_user, monkeypatch):
     from agora.modules.integrations import api as integ
 
     monkeypatch.setattr(integ, "works_for", lambda db, uid: [
-        {"title": "Cryo-EM of membrane proteins", "abstract": "", "topics": [{"name": "Cryo-electron microscopy", "field": "Biology"}], "year": 2024},
-        {"title": "Unrelated poetry", "abstract": "", "topics": [], "year": 2020}])
+        {"title": "Cryo-EM of membrane proteins", "abstract": "", "topics": [{"name": "Cryo-electron microscopy", "field": "Biology"}], "year": 2024, "unverified": False},
+        {"title": "Unrelated poetry", "abstract": "", "topics": [], "year": 2020, "unverified": False}])
     r = client.put("/v1/secondopinion/expert", headers=auth(ex), json={"fields": ["cryo-EM membrane proteins"], "price_minor": 0})
     assert r.status_code == 200, r.text
     ev = r.json()["evidence"]

@@ -11,10 +11,6 @@ const now = () => new Date().toISOString();
 function seeds(): Record<string, unknown> {
   const t = "2026-12-04T10:00:00Z";
   return {
-    "/missingpiece/inbox": [{ id: "mp_1", title: "Need help fitting a mixed-effects model with crossed random effects", skills: ["R", "lme4"], status: "open", my_status: "pinged", created_at: t }],
-    "/missingpiece/board": [{ id: "mp_2", title: "Looking for someone with cryo-EM grid prep experience", skills: ["cryo-EM"], field: "Structural biology", created_at: t }],
-    "/missingpiece/opportunities": [{ id: "op_1", kind: "grant", title: "Open Science Seed Fund 2027", deadline: "2027-02-01", fields: ["Ecology"], created_at: t }],
-    "/missingpiece/replications": [{ id: "rc_1", title: "Replicate: soil fungi nitrogen transfer", subject_kind: "paper", status: "open", required_agreeing: 2, created_at: t }],
     "/seal/mine": [{ id: "seal_1", kind: "vault", status: "anchored", sha256: "2a36e5f5…d3da", created_at: t }],
     "/ipregistry/public": [{ id: "ip_1", kind: "dataset", title: "Alpine soil cores 2025", license: "CC-BY-4.0", created_at: t }],
     "/agents/approvals": [{ id: "ap_1", kind: "post", summary: "Draft post: weekly reading list", status: "pending", created_at: t }],
@@ -38,8 +34,6 @@ function seeds(): Record<string, unknown> {
         salmon: { name: "Salmon", tier: "open" }, fiji: { name: "Fiji", tier: "open" }, napari: { name: "napari", tier: "open" }, lean4: { name: "Lean 4", tier: "open" } } } },
     "/tally/questions": [],
     "/overmyshoulder/pings": [{ id: "oms_1", instrument: "Confocal microscope", problem: "Laser line drops out at 488 nm", urgency: "high", ping_status: "accepted" }],
-    "/coldread/invitations": [{ assignment_id: "cra_1", status: "invited", window_seconds: 60 }],
-    "/frontdesk/desks/mine": [{ id: "desk_1", slug: "soil-fungi-2026", title: "Soil fungi route nitrogen to seedlings", status: "active", away: false }],
   };
 }
 
@@ -56,13 +50,6 @@ export function genericMock(method: string, path: string, body: unknown, me: str
   // Every section at any depth (the per-item flows of src/lib/features-more) and the hand-built item pages.
   const deep = (list: Section[]): Section[] => list.flatMap((x) => [x, ...deep(x.detail ?? [])]);
   const sections = [...deep(FEATURES.flatMap((f) => f.sections)), ...deep(Object.values(ITEM_PAGES).flat())];
-  const cr = /^\/coldread\/reads\/([^/]+)\/(open|answer)$/.exec(path);
-  if (method === "POST" && cr) {
-    store["/coldread/invitations"] = ((store["/coldread/invitations"] as Obj[]) ?? []).map((a) => (a.assignment_id === cr[1] ? { ...a, status: cr[2] === "open" ? "opened" : "answered" } : a));
-    return { hit: true, out: cr[2] === "open"
-      ? { assignment_id: cr[1], title: "Mycorrhizal routing of nitrogen", text: "We show that fungal networks preferentially route nitrogen to shaded seedlings under drought.", window_seconds: 60, questions: { about: "What is this about?", found: "What did they find?", matters: "Why does it matter?", confused: "What confused you?" }, notice: "Confidential. Shown once." }
-      : { status: "answered" } };
-  }
   if (method === "GET") {
     if (path in store) return { hit: true, out: store[path] };
     const s = sections.find((x) => x.list && patternOf(x.list).test(path));

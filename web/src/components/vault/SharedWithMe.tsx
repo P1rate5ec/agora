@@ -1,49 +1,66 @@
 "use client";
-import { formatAbsolute } from "@/lib/format";
 import { useState } from "react";
-import { vault } from "@/lib/api";
+import Link from "next/link";
+import { formatAbsolute } from "@/lib/format";
+import { account, vault } from "@/lib/api";
+import { ApiError } from "@/lib/api/http";
+import type { VaultShare } from "@/lib/api/vault";
 import { useApi } from "@/lib/useApi";
-import { useAuth } from "@/lib/auth/AuthProvider";
-import { decryptEntry, decryptMeta, unwrapKey, type Identity } from "@/lib/vault/crypto";
-import { Watermarked } from "./Watermarked";
-import { EmptyState } from "@/components/ui";
-import { Skeleton, ErrorState } from "@/components/kit";
+import { unwrapKey, type Identity } from "@/lib/vault/crypto";
+import { openContent, type OpenedContent } from "@/lib/vault/entries";
+import { Async, EmptyState } from "@/components/ui";
+import { ContentView } from "./ContentView";
+
+const from = (s: VaultShare) => s.owner_name || "A connection";
 
 export function SharedWithMe({ identity }: { identity: Identity }) {
-  const { session } = useAuth();
+  const me = useApi(() => account.me(), []);
   const list = useApi(() => vault.sharedWithMe(), []);
-  const [opened, setOpened] = useState<{ text: string; watermark: string } | null>(null);
+  const [opened, setOpened] = useState<{ content: OpenedContent; code: string; share: VaultShare } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  async function open(shareId: string) {
+  async function open(s: VaultShare) {
     setErr(null);
-    let keyChanged = false;
+    setBusy(s.id);
     try {
-      const c = await vault.openShare(shareId);
-      keyChanged = !!c.recipient_key_changed;
-      const k = await unwrapKey(c.wrapped_key, identity);
-      const title = c.encrypted_meta ? String((await decryptMeta(c.encrypted_meta, k)).title ?? "") : "";
-      const text = await decryptEntry(c.ciphertext, c.nonce, k);
-      setOpened({ text: title ? `${title}\n\n${text}` : text, watermark: c.watermark_id });
+      const c = await vault.openShare(s.id);
+      const key = await unwrapKey(c.wrapped_key, identity).catch(() => { throw new Error(c.recipient_key_changed
+        ? "This was shared with your previous vault key. Ask them to share it again." : "This browser's key does not open it. Unlock the vault with the key it was shared with, or ask them to share it again."); });
+      const content = await openContent(c, key).catch(() => { throw new Error("The content could not be decrypted. Ask them to share it again."); });
+      setOpened({ content, code: c.watermark_id, share: s });
     } catch (x) {
-      setErr(keyChanged ? "This was shared with your previous vault key. Ask the owner to share it again."
-        : x instanceof Error ? x.message : "Could not open");
+      if (x instanceof ApiError && x.status === 410) {
+        setErr("This is no longer shared with you.");
+        list.reload();
+      } else setErr(x instanceof Error ? x.message : "Could not open it");
+    } finally {
+      setBusy(null);
     }
   }
   return (
     <div className="stack">
       {err && <p role="alert" className="alert alert-error">{err}</p>}
-      {opened && <Watermarked text={opened.text} watermark={opened.watermark} viewer={session?.userId ?? "you"} onClose={() => setOpened(null)} />}
-      <section className="card" aria-label="Shared with me">
-        <h2>Shared with me</h2>
-        {list.error ? <ErrorState message={list.error} onRetry={list.reload} />
-          : list.loading || !list.data ? <Skeleton variant="row" count={2} label="Loading shared entries" />
-          : list.data.length === 0 ? <EmptyState text="Nothing has been shared with you." />
-          : list.data.map((s) => (
-            <div key={s.id} className="spread">
-              <span>From {s.owner_id} <span className="small muted">until {formatAbsolute(s.expires_at)}</span></span>
-              <button className="btn btn-sm" onClick={() => open(s.id)}>Open (view-only)</button>
-            </div>
-          ))}
+      {opened && <ContentView content={opened.content} heading={`From ${from(opened.share)}`} note={`Shared by ${from(opened.share)} until ${formatAbsolute(opened.share.expires_at)}`}
+        watermark={{ name: me.data?.display_name || "You", code: opened.code }} onClose={() => setOpened(null)} />}
+      <section className="card stack" aria-labelledby="swm-h">
+        <h2 id="swm-h">Shared with me</h2>
+        <p className="small muted">The person who shared something can see when you open it.</p>
+        <Async state={list} skeleton="row" empty={(d) => d.length === 0}
+          emptyState={<EmptyState k="storehouse" title="Nothing here" text="When a connection shares a vault entry with you, it shows here until its time limit." />}>
+          {(rows) => (
+            <ul className="vault-rows">
+              {rows.map((s) => (
+                <li key={s.id} className="spread">
+                  <span>
+                    <span className="vault-row-title">From <Link href={`/profile/${encodeURIComponent(s.owner_id)}`}>{from(s)}</Link></span>
+                    <span className="small muted" style={{ display: "block" }}>Until {formatAbsolute(s.expires_at)}{s.recipient_key_changed ? " · locked to your previous key" : ""}</span>
+                  </span>
+                  <button type="button" className="btn btn-sm" disabled={busy === s.id} aria-label={`Open what ${from(s)} shared`} onClick={() => void open(s)}>{busy === s.id ? "Opening…" : "Open"}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Async>
       </section>
     </div>
   );

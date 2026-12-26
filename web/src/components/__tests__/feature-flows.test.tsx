@@ -229,7 +229,7 @@ describe("the registry's item flows", () => {
       }
     }
     expect(extendFeatures([]).length).toBe(0);
-    expect(Object.keys(EXTENSIONS).length).toBeGreaterThan(30);
+    expect(Object.keys(EXTENSIONS).length).toBeGreaterThan(20); // fewer over time: features move to screens of their own
   });
   it("no button label repeats inside one section (labels are keys and what a screen reader hears)", () => {
     const walk = (prefix: string, sections: Feature["sections"]): void => {

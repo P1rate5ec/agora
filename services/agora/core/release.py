@@ -62,6 +62,8 @@ ALWAYS_JOBS = frozenset({
     "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
     "tally.purge_expired",  # raw answers of questions that are over
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+    "vault.close_expired_recovery", "vault.forget_dead_keys", "grantshelf.forget_expired_keys",  # key copies past their use
+    "datafinder.expire_and_purge", "labrefs.erase",  # old search texts; references taken back and old conversations
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")

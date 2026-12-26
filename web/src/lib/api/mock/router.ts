@@ -24,6 +24,15 @@ import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { manyhandsMock, resetManyhands } from "./manyhands";
 import { resetSurveys, surveysMock } from "./surveys";
+import { missingpieceMock, resetMissingpiece } from "./missingpiece";
+import { pilotmatchMock, resetPilotmatch } from "./pilotmatch";
+import { paperroomsMock, resetPaperrooms } from "./paperrooms";
+import { labrefsMock, resetLabrefs } from "./labrefs";
+import { grantshelfMock, resetGrantshelf } from "./grantshelf";
+import { resetSecondOpinion, secondOpinionMock } from "./secondopinion";
+import { datafinderMock, resetDatafinder } from "./datafinder";
+import { raceradarMock, resetRaceradar } from "./raceradar";
+import { nearmissMock, resetNearmiss } from "./nearmiss";
 import { resetTally, tallyMock } from "./tally";
 import { coopmodelMock, resetCoopmodel } from "./coopmodel";
 import { favorloopsMock, resetFavorloops } from "./favorloops";
@@ -43,6 +52,8 @@ import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
 import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
+import { frontdeskMock, resetFrontdesk } from "./frontdesk";
+import { coldreadMock, resetColdread } from "./coldread";
 import { refereeMock, resetReferee } from "./referee";
 import { resetScore, scoreMock } from "./score";
 import { resetTraveling, travelingMock } from "./traveling";
@@ -96,8 +107,14 @@ export function resetMock(): void {
   resetWorkspaces();
   resetFeedlink();
   resetBusiness();
+  resetSurveys(); resetMissingpiece(); resetPilotmatch();
+  resetPaperrooms(); resetLabrefs();
+  resetGrantshelf();
+  resetSecondOpinion();
+  resetDatafinder();
+  resetRaceradar();
+  resetNearmiss();
   resetManyhands();
-  resetSurveys();
   resetTally();
   resetCoopmodel();
   resetFavorloops();
@@ -123,6 +140,8 @@ export function resetMock(): void {
   resetChat();
   resetGroupsJoin();
   resetQuestions();
+  resetFrontdesk();
+  resetColdread();
   resetReferee();
   resetScore();
   resetTraveling();
@@ -473,7 +492,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock]) {
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, missingpieceMock, pilotmatchMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

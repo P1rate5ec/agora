@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
+from agora.core.db import Base, EmbeddingType, IdMixin, JSONType, TimestampMixin
 
 
 class Expert(Base, IdMixin, TimestampMixin):
@@ -22,6 +22,8 @@ class Expert(Base, IdMixin, TimestampMixin):
     availability_note: Mapped[str] = mapped_column(String(300), default="")
     institution: Mapped[str] = mapped_column(String(300), default="")  # self-declared, used by conflict filters
     accepts_confidential: Mapped[bool] = mapped_column(Boolean, default=True)
+    # how many questions this expert will take in any 7 days ("pause" is `available` = False)
+    weekly_cap: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     # topic-evidence summary computed from integrations.api.works_for: {n_works, fields_evidence: {field: {n, titles}}}
     evidence: Mapped[dict] = mapped_column(JSONType, default=dict)
     answers_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -29,6 +31,9 @@ class Expert(Base, IdMixin, TimestampMixin):
     rejected_count: Mapped[int] = mapped_column(Integer, default=0)
     disputes_count: Mapped[int] = mapped_column(Integer, default=0)
     total_response_seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    # what they know (fields and paper titles), embedded once; `vector_key` names the model and text it was made from
+    vector: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
+    vector_key: Mapped[str] = mapped_column(String(64), default="", server_default="")
 
 
 class Escalation(Base, IdMixin, TimestampMixin):
@@ -75,7 +80,8 @@ class Candidate(Base, IdMixin, TimestampMixin):
     step: Mapped[str] = mapped_column(String(16))  # team | experts
     score: Mapped[float] = mapped_column(Float, default=0.0)
     why: Mapped[dict] = mapped_column(JSONType, default=dict)
-    status: Mapped[str] = mapped_column(String(16), default="notified")  # notified | declined | claimed | closed
+    # notified | waiting (someone else took it; asked again if that person gives it back) | declined | claimed | released (gave it back) | no_show | closed
+    status: Mapped[str] = mapped_column(String(16), default="notified")
 
 
 class Answer(Base, IdMixin, TimestampMixin):

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/requests.dart' show openJitsi;
@@ -8,8 +6,14 @@ import '../services.dart';
 import '../widgets/loader.dart';
 import 'assists_client.dart' show assistKindLabel;
 import 'assists_screen.dart';
+import 'cold_read.dart';
+import 'data_finder.dart';
 import 'features_client.dart';
+import 'front_desk.dart';
 import 'launch_features.dart';
+import 'missing_piece.dart';
+import 'paper_rooms.dart';
+import 'second_opinion.dart';
 import 'vault_screen.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
@@ -40,11 +44,15 @@ class FeaturesHub extends StatelessWidget {
         if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',
           'Ask a teammate or an expert to check something', () => const SecondOpinionScreen()),
         if (on.isOn(Feature.missingPiece)) tile(Feature.missingPiece, 'lack', 'Missing Piece',
-          'People looking for your skill', () => const MissingPieceInboxScreen()),
+          'Find the skill your project lacks, or be the one who has it', () => const MissingPieceScreen()),
         if (on.isOn(Feature.coldRead)) tile(Feature.coldRead, 'read', 'Cold Read',
-          'Read an abstract for 60 seconds, then say what you understood', () => const ColdReadInvitationsScreen()),
+          'Read an abstract for 60 seconds, then say what you understood', () => const ColdReadScreen()),
         if (on.isOn(Feature.frontDesk)) tile(Feature.frontDesk, 'receive', 'Front Desk',
           'Answer questions about your papers', () => const FrontDeskScreen()),
+        if (on.isOn(Feature.paperRooms)) tile(Feature.paperRooms, 'discourse', 'Paper Rooms',
+          'Talk about one paper, and the journal clubs of your groups', () => const PaperRoomsScreen()),
+        if (on.isOn(Feature.dataFinder)) tile(Feature.dataFinder, 'resources', 'Who Has This Data',
+          'Find a group that holds the data you need', () => const DataFinderScreen()),
         if (on.isOn(Feature.assists)) tile(Feature.assists, 'aid', 'Assists',
           'Thank someone who got you unstuck', () => const AssistsScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
@@ -187,225 +195,6 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
             ]);
           })),
       ]));
-  }
-}
-
-class SecondOpinionScreen extends StatelessWidget {
-  const SecondOpinionScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Second Opinion')),
-      floatingActionButton: Builder(builder: (context) => FloatingActionButton.extended(
-        icon: const Icon(Icons.help_outline), label: const Text('Ask'),
-        onPressed: () => askSecondOpinion(context))),
-      body: AgoraLoader<List<SecondOpinionItem>>(
-        load: c.secondOpinionInbox,
-        builder: (context, items, _) => items.isEmpty
-          ? emptyList('Nobody has asked you for a second opinion.')
-          : ListView(children: [for (final i in items) ListTile(
-              title: Text(i.question ?? i.teaser),
-              subtitle: Text(i.confidential ? 'Confidential · claim on the web to read it' : i.state))])));
-  }
-}
-
-/// The Second Opinion button: one question, sent up the ladder
-/// (teammates first, then experts). Paid steps are approved on the web.
-Future<void> askSecondOpinion(BuildContext context, {String contextKind = 'other',
-    String? contextId, String? groupId}) async {
-  final ctl = TextEditingController();
-  final q = await showDialog<String>(context: context, builder: (c) => AlertDialog(
-    title: const Text('Ask for a second opinion'),
-    content: TextField(controller: ctl, maxLines: 5, maxLength: 8000,
-      decoration: const InputDecoration(hintText: 'What should someone check?')),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-      FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('Ask')),
-    ]));
-  ctl.dispose();
-  if (q == null || q.isEmpty || !context.mounted) return;
-  try {
-    await AgoraScope.of(context).features.askSecondOpinion(q,
-      contextKind: contextKind, contextId: contextId, groupId: groupId);
-    if (context.mounted) showAgoraSnack(context, 'Asked. You will be notified when someone answers.');
-  } catch (e) {
-    if (context.mounted) showAgoraError(context, e);
-  }
-}
-
-class MissingPieceInboxScreen extends StatelessWidget {
-  const MissingPieceInboxScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Missing Piece')),
-      body: AgoraLoader<List<MissingPiecePing>>(
-        load: c.missingPieceInbox,
-        builder: (context, items, reload) => items.isEmpty
-          ? emptyList('No one is looking for your skills right now.')
-          : ListView(children: [for (final p in items) Card(margin: const EdgeInsets.all(8), child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.title, style: Theme.of(context).textTheme.titleMedium),
-                if (p.description.isNotEmpty) Text(p.description),
-                if (p.skills.isNotEmpty) Text('Needs: ${p.skills.join(', ')}'),
-                if (p.why.isNotEmpty) Text('Why you: ${p.why}', style: Theme.of(context).textTheme.bodySmall),
-                if (p.myStatus != 'pinged') Text('You answered: ${p.myStatus}')
-                else Wrap(spacing: 8, children: [
-                  TextButton(child: const Text('Not for me'), onPressed: () async {
-                    await c.respondMissingPiece(p.requestId, 'decline');
-                    await reload();
-                  }),
-                  FilledButton(child: const Text('I can help'), onPressed: () async {
-                    await c.respondMissingPiece(p.requestId, 'help');
-                    await reload();
-                  }),
-                ]),
-              ])))])));
-  }
-}
-
-class ColdReadInvitationsScreen extends StatelessWidget {
-  const ColdReadInvitationsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cold Read')),
-      body: AgoraLoader<List<Map<String, Object?>>>(
-        load: c.coldReadInvitations,
-        builder: (context, items, _) => items.isEmpty
-          ? emptyList('No abstracts waiting for a cold read.')
-          : ListView(children: [for (final i in items) ListTile(
-              title: const Text('Abstract to read'),
-              subtitle: Text('${i['status'] ?? ''} · you get ${i['window_seconds'] ?? 60} seconds'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => ColdReadScreen(assignmentId: '${i['assignment_id']}'))))])));
-  }
-}
-
-/// Reads for [ColdReadOpen.windowSeconds] (60), then the text is hidden and
-/// the four questions are answered from memory.
-class ColdReadScreen extends StatefulWidget {
-  const ColdReadScreen({super.key, required this.assignmentId});
-
-  final String assignmentId;
-
-  @override
-  State<ColdReadScreen> createState() => _ColdReadScreenState();
-}
-
-class _ColdReadScreenState extends State<ColdReadScreen> {
-  ColdReadOpen? _open;
-  int _left = 0;
-  Timer? _timer;
-  final _ans = {for (final k in ['about', 'found', 'matters', 'confused']) k: TextEditingController()};
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    for (final c in _ans.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _start() async {
-    try {
-      final o = await AgoraScope.of(context).features.openColdRead(widget.assignmentId);
-      setState(() { _open = o; _left = o.windowSeconds; });
-      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        setState(() => _left--);
-        if (_left <= 0) t.cancel();
-      });
-    } catch (e) {
-      if (mounted) showAgoraError(context, e);
-    }
-  }
-
-  static const _labels = {
-    'about': 'What is it about?', 'found': 'What did they find?',
-    'matters': 'Why does it matter?', 'confused': 'What confused you?',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final o = _open;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cold Read')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (o == null) ...[
-          const Text('You will see the abstract for 60 seconds. Then it disappears and you say what you '
-            'understood. The text is confidential.'),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _start, child: const Text('Start reading')),
-        ] else if (_left > 0) ...[
-          Text('$_left s', key: const Key('coldread-timer'), style: Theme.of(context).textTheme.headlineMedium),
-          LinearProgressIndicator(value: _left / o.windowSeconds),
-          const SizedBox(height: 12),
-          if (o.title.isNotEmpty) Text(o.title, style: Theme.of(context).textTheme.titleMedium),
-          Text(o.text),
-        ] else ...[
-          for (final e in _labels.entries) TextField(controller: _ans[e.key], maxLines: 3, maxLength: 2500,
-            decoration: InputDecoration(labelText: e.value)),
-          FilledButton(onPressed: () async {
-            try {
-              await AgoraScope.of(context).features.answerColdRead(o.assignmentId,
-                about: _ans['about']!.text, found: _ans['found']!.text,
-                matters: _ans['matters']!.text, confused: _ans['confused']!.text);
-              if (context.mounted) Navigator.pop(context);
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e);
-            }
-          }, child: const Text('Send')),
-        ],
-      ]));
-  }
-}
-
-/// Front Desk: the author answers escalated questions from the phone.
-class FrontDeskScreen extends StatelessWidget {
-  const FrontDeskScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Front Desk')),
-      body: AgoraLoader<List<(Desk, List<DeskQuestion>)>>(
-        load: () async => [for (final d in await c.myDesks())
-          (d, (await c.deskQuestions(d.id)).where((q) => q.waitingForAuthor).toList())],
-        builder: (context, desks, reload) => desks.isEmpty
-          ? emptyList('You have no Front Desk. Create one on the web.')
-          : ListView(children: [for (final (d, qs) in desks) ...[
-              ListTile(title: Text(d.title), subtitle: Text('${qs.length} waiting for you')),
-              for (final q in qs) ListTile(
-                title: Text(q.text),
-                trailing: const Icon(Icons.reply),
-                onTap: () async {
-                  final ctl = TextEditingController();
-                  final text = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-                    title: const Text('Your answer'),
-                    content: TextField(controller: ctl, maxLines: 6, maxLength: 4000),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text.trim()), child: const Text('Send')),
-                    ]));
-                  ctl.dispose();
-                  if (text == null || text.isEmpty) return;
-                  try {
-                    await c.answerDeskQuestion(d.id, q.id, text);
-                  } catch (e) {
-                    if (context.mounted) showAgoraError(context, e);
-                  }
-                  await reload();
-                }),
-            ]])));
   }
 }
 

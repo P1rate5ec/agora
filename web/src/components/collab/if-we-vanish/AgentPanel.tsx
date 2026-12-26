@@ -99,7 +99,7 @@ function Codes({ d, share, todo, identity, onDone }: { d: Deposit; share: MyShar
       <p style={{ margin: 0 }}>Call each recipient, or meet them. Ask for the code on their page of this deposit and type it here. Do not take a code from a chat message.</p>
       {todo.map((r) => (r.public_key ? (
         <Field key={r.user_id} label={`Code from ${name(r.user_id)}`}>
-          {(p) => <input {...p} inputMode="numeric" autoComplete="off" maxLength={12} placeholder="1234 5678" value={typed[r.user_id] ?? ""} onChange={(e) => { setErr(null); setTyped({ ...typed, [r.user_id]: e.target.value }); }} />}
+          {(p) => <input {...p} inputMode="numeric" autoComplete="off" maxLength={40} placeholder="12345 67890 12345 67890 12345" value={typed[r.user_id] ?? ""} onChange={(e) => { setErr(null); setTyped({ ...typed, [r.user_id]: e.target.value }); }} />}
         </Field>
       ) : <p key={r.user_id} role="note" className="alert alert-warning">{name(r.user_id)} has no vault key yet, so you cannot pass your piece to them. Ask them to open this deposit and set one up.</p>))}
       <Problem text={err} />

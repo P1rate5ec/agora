@@ -17,7 +17,7 @@ MEETING_KIND = "journalclub"
 def _meeting_access(db: Session, session_id: str, viewer_id: str) -> meetings.MeetingAccess | None:
     """Current members of the club's group; group admins moderate."""
     sess = db.get(ClubSession, session_id)
-    if sess is None:
+    if sess is None or sess.status == "cancelled":
         return None
     m = groups.membership(db, sess.group_id, viewer_id)
     if m is None:

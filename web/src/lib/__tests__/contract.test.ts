@@ -411,6 +411,29 @@ describe("dedicated screens match the API", () => {
     }));
   });
 
+  it("paper rooms and references: every request the screens send", async () => {
+    setMockMode(true);
+    resetMock();
+    const { paperrooms: pr } = await import("@/lib/api/paperrooms");
+    const { labrefs: lr } = await import("@/lib/api/labrefs");
+    const paper = { title: "A paper", authors: ["R. One"], year: 2024, abstract: "", url: "" };
+    check(await record(async () => {
+      await pr.mine(); await pr.open(); await pr.lookup("10.1234/x"); await pr.room("pr_1"); await pr.door("pr_open"); await pr.join("pr_open"); await pr.network("pr_1");
+      await pr.create({ identifier: "10.1234/x", audience: "network", ai_summary: true }); await pr.create({ audience: "mine", details: paper });
+      await pr.setAudience("pr_1", "mine"); await pr.setDetails("pr_2", paper); await pr.writeSummary("pr_1", "Mine"); await pr.hideSummary("pr_1", true);
+      await pr.regenerate("pr_1").catch(() => undefined); await pr.translate("Hello", "French"); await pr.map("g_bayes"); await pr.leave("pr_2");
+      await pr.clubs("g_bayes"); await pr.createClub({ group_id: "g_bayes", name: "C", cadence: "monthly", duration_min: 90, auto_schedule: true, timezone: "Europe/Paris" });
+      await pr.club("jc_1"); await pr.muteReminders("jc_1", true); await pr.suggestPaper("jc_1", { identifier: "10.1234/y" }); await pr.suggestPaper("jc_1", { details: paper });
+      await pr.vote("cp_1", false); await pr.vote("cp_1", true); await pr.removePaper("cp_2"); await pr.times("jc_1"); await pr.setMeeting("jc_1", "2099-01-01T10:00:00.000Z", "cp_1"); await pr.scheduleFair("jc_1");
+      await pr.changeMeeting("cs_1", { start_at: "2099-01-01T10:00:00.000Z" }); await pr.cancelMeeting("cs_1"); await pr.changeClub("jc_1", { name: "D", wake_start: 9, active: false });
+      await lr.labs("a"); await lr.lab("lab_1"); await lr.addLab({ name: "L", pi_orcid: "0000-0002-1825-0097", institution: "U", institution_domain: "u.example" }); await lr.availability("lab_1");
+      await lr.claim("lab_1", { status: "former", evidence: "coauthorship", open_to_questions: true }); await lr.affiliations(); await lr.setOpen("af_1", false); await lr.removeAffiliation("af_1");
+      await lr.ask("lab_2"); await lr.inquiries(); await lr.closeInquiry("iq_1"); await lr.inbox(); await lr.respond("iv_1", true); await lr.threads(); await lr.thread("th_1");
+      await lr.answer("th_1", { hours: 3, mentoring: null, would_join_again: "unsure" }); await lr.write("th_1", "Hi"); await lr.report("th_1", { reason: "other", details: "", close: false }); await lr.end("th_1", true);
+      await lr.staffReported(); await lr.staffRead("th_9", "checking a report"); await lr.staffClose("th_9", "checking a report", "candidate");
+    }));
+  });
+
   it("surveys: every builder, answer, owner and moderator request", async () => {
     setMockMode(true);
     resetMock();

@@ -15,7 +15,7 @@ describe("FeatureScreen", () => {
   it("shows notices, preview tag, items and runs an action", async () => {
     render(<FeatureScreen feature={featureBySlug("missing-piece")!} />);
     expect(screen.getByText("Preview: not connected")).toBeInTheDocument();
-    expect(await screen.findByText(/mixed-effects model/)).toBeInTheDocument();
+    expect(await screen.findByText(/crossed random effects/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "I can help" }));
   });
   it("creates an item from the form", async () => {
@@ -70,8 +70,9 @@ describe("group-scoped lists", () => {
     await userEvent.click(picker);
     await vi.waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
     await userEvent.click(screen.getAllByRole("option")[1]!);
-    // The two base lists, plus the lists and records the item flows add to this feature.
-    expect((await screen.findAllByText("Nothing here yet.")).length).toBeGreaterThanOrEqual(2);
+    // One row from each of the two base lists.
+    expect(await screen.findByText("Agent dropped a table")).toBeInTheDocument();
+    expect(await screen.findByText("Field ecology circle")).toBeInTheDocument();
   });
   it("probes flagged features with a list that needs no group", async () => {
     const { FEATURES, probePath } = await import("@/lib/features");

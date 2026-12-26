@@ -4,6 +4,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/api/agora_models.dart';
 import 'package:zulip/agora/chat/open_chat.dart';
+import 'package:zulip/agora/features/cold_read.dart';
+import 'package:zulip/agora/features/launch_features.dart';
+import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/links.dart';
 import 'package:zulip/agora/push/push.dart';
 import 'package:zulip/agora/screens/groups.dart';
@@ -44,8 +47,37 @@ void main() {
       ('security.new_login', <String, Object?>{}, 'SecurityScreen'),
       ('moderation.warning', {'action_id': 'a'}, 'SafetyScreen'),
       ('system.test', <String, Object?>{}, null),
+      ('missingpiece.ping', {'request_id': 'm'}, 'PieceRequestScreen'),
+      ('missingpiece.followup', {'request_id': 'm'}, 'PieceRequestScreen'),
+      ('missingpiece.connect', {'request_id': 'm'}, 'FilteredRequestsScreen'),
+      ('missingpiece.invited', {'request_id': 'm', 'group_id': 'g'}, 'GroupDetailScreen'),
+      ('missingpiece.team_invite', {'invite_id': 'i'}, 'MissingPieceScreen'),
+      ('missingpiece.team_ask', {'ask_id': 'a', 'opportunity_id': 'o'}, 'MissingPieceScreen'),
+      ('missingpiece.team_interest', {'ask_id': 'a', 'opportunity_id': 'o'}, 'MissingPieceScreen'),
+      ('secondopinion.answered', {'escalation_id': 'o'}, 'OpinionScreen'),
+      ('frontdesk.question', {'desk_id': 'd', 'question_id': 'q'}, 'DeskQuestionScreen'),
+      ('frontdesk.question', {'desk_id': 'd', 'digest': true}, 'DeskScreen'),
+      ('frontdesk.helper', {'desk_id': 'd'}, 'FrontDeskScreen'),
+      ('frontdesk.answer', {'desk_id': 'd', 'question_id': 'q'}, 'FrontDeskScreen'),
+      ('coldread.invited', <String, Object?>{}, 'ColdReadScreen'),
+      ('coldread.reading', {'submission_id': 's'}, 'SubmissionScreen'),
+      ('club_session_reminder', {'club_id': 'c', 'session_id': 's'}, 'ClubScreen'),
+      ('datafinder.request', {'group_id': 'g'}, 'DataFinderScreen'),
+      ('vault.shared', {'share_id': 's'}, 'VaultScreen'),
+      ('vault.contact_key_changed', {'user_id': 'u'}, 'VaultScreen'),
+      ('vault.recovery_request', {'request_id': 'r'}, 'VaultRecoveryPage'),
+      ('vault.recovery_contact', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_recovery_started', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_recovery_contact_key_changed', <String, Object?>{}, 'VaultRecoveryPage'),
+      ('security.vault_key_changed', <String, Object?>{}, 'SecurityScreen'),
+      ('datafinder.revealed', {'group_id': 'g'}, 'DataFinderScreen'),
     ]) {
       check(because: kind, name(linkFor(note(kind, data)))).equals(want);
+    }
+    final shared = linkFor(note('vault.shared', {}))!;
+    check((shared.screen!() as VaultScreen).initialTab).equals(VaultScreen.sharedTab);
+    for (final kind in ['vault.shared', 'vault.recovery_request', 'security.vault_recovery_started']) {
+      check(because: kind, linkFor(note(kind, {}))!.feature).equals(Feature.vault); // opens nothing while it is off
     }
     check(name(linkFor(note('feed.reply', {}, source: 'feed')))).equals('home');
     check(name(linkFor(note('feed.mention', {'status_id': 's1'}, source: 'feed')))).equals('PostThreadScreen');
@@ -102,6 +134,24 @@ void main() {
       check(tab(tester)).equals(AgoraTab.chats.index);
       expect(find.byType(SettingsScreen), findsNothing);
     });
+  });
+
+  testWidgets('a tool that is off opens nothing; once it is on, its screen opens', (tester) async {
+    final fake = FakeBackend()
+      ..on('GET /v1/features', {'modules': {'profile': 'core'}})
+      ..on('GET /api/v1/notifications', <Object>[])
+      ..on('GET /v1/notifications', {'unread_count': 0, 'items': [{'id': 'n1', 'kind': 'coldread.invited',
+        'title': 'An abstract for you', 'source': 'agora', 'read': true, 'data': <String, Object?>{}}]});
+    await tester.pumpWidget(screen(fake.services(), const Scaffold(body: NotificationsScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('An abstract for you'));
+    await tester.pumpAndSettle();
+    expect(find.text("This isn't available right now."), findsOneWidget);
+    expect(find.byType(ColdReadScreen), findsNothing);
+    fake.on('GET /v1/features', {'modules': {'profile': 'core', 'coldread': 'ga'}});
+    await tester.tap(find.text('An abstract for you'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ColdReadScreen), findsOneWidget);
   });
 
   testWidgets('an alert opens what it is about even when marking it read fails', (tester) async {

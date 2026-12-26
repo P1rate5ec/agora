@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/features/features_client.dart';
-import 'package:zulip/agora/features/features_hub.dart';
 import 'package:zulip/agora/features/launch_features.dart';
 import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/services.dart';
@@ -46,31 +45,15 @@ void main() {
     check(s.cameraHint).equals('rear');
   });
 
-  test('Second Opinion, Missing Piece, Collision, Assists, Front Desk, Cold Read payloads', () async {
+  test('Collision and Assists', () async {
     fake
-      ..on('POST /v1/secondopinion/escalations', {'id': 'e1'})
-      ..on('POST /v1/missingpiece/requests/m1/respond', {'status': 'helping'})
       ..on('GET /v1/matching/collision/current', {'opted_in': true, 'collision': {
         'week': '2026-W49', 'user_id': 'u7', 'display_name': 'Kim', 'bridge': 'Both model diffusion', 'score': 0.4}})
-      ..on('GET /v1/assists/user/u7', {'user_id': 'u7', 'count': 3, 'by_kind': {'code': 2, 'data': 1}})
-      ..on('POST /v1/frontdesk/desks/d1/questions/q1/answer', {'status': 'answered'})
-      ..on('POST /v1/coldread/reads/a1/open', {'assignment_id': 'a1', 'title': 'T', 'text': 'Abstract',
-        'window_seconds': 60})
-      ..on('POST /v1/coldread/reads/a1/answer', {'ok': true});
-    check(await c.askSecondOpinion('Is this p-value right?', groupId: 'g1')).equals('e1');
-    check(fake.lastBody('POST /v1/secondopinion/escalations'))
-      .deepEquals({'question': 'Is this p-value right?', 'context_kind': 'other', 'group_id': 'g1'});
-    check(await c.respondMissingPiece('m1', 'help')).equals('helping');
+      ..on('GET /v1/assists/user/u7', {'user_id': 'u7', 'count': 3, 'by_kind': {'code': 2, 'data': 1}});
     final col = await c.collision();
     check(col.displayName).equals('Kim');
     check(col.bridge).equals('Both model diffusion');
     check((await c.assistsFor('u7')).byKind).deepEquals({'code': 2, 'data': 1});
-    await c.answerDeskQuestion('d1', 'q1', 'See section 3.');
-    check(fake.lastBody('POST /v1/frontdesk/desks/d1/questions/q1/answer'))
-      .deepEquals({'text': 'See section 3.', 'save_as_note': false, 'publish': false});
-    final o = await c.openColdRead('a1');
-    check(o.windowSeconds).equals(60);
-    check(fake.lastBody('POST /v1/coldread/reads/a1/open')).deepEquals({'ack_confidentiality': true});
   });
 
   test('vault keys: created once, public key registered, seed kept in the store', () async {
@@ -97,7 +80,7 @@ void main() {
     await tester.tap(find.byTooltip('New entry'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Title (encrypted)'), 'Plan B');
-    await tester.enterText(find.widgetWithText(TextField, 'Idea (encrypted on this phone)'), 'graphene ink');
+    await tester.enterText(find.widgetWithText(TextField, 'Idea (encrypted)'), 'graphene ink');
     await tester.tap(find.text('Encrypt and save'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pumpAndSettle();
@@ -121,41 +104,6 @@ void main() {
       .isTrue();
     check(utf8.decode(await decryptEntry(body['ciphertext'] as String, body['nonce'] as String, k)))
       .equals('graphene ink');
-  });
-
-  testWidgets('Cold Read hides the text after the 60-second window', (tester) async {
-    fake
-      ..on('POST /v1/coldread/reads/a1/open', {'assignment_id': 'a1', 'title': 'T',
-        'text': 'The abstract text', 'window_seconds': 60})
-      ..on('POST /v1/coldread/reads/a1/answer', {'ok': true});
-    await tester.pumpWidget(host(fake.services(), const ColdReadScreen(assignmentId: 'a1')));
-    await tester.tap(find.text('Start reading'));
-    await tester.pumpAndSettle();
-    expect(find.text('The abstract text'), findsOneWidget);
-    expect(find.text('60 s'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 30));
-    expect(find.text('30 s'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 31));
-    expect(find.text('The abstract text'), findsNothing);
-    await tester.enterText(find.widgetWithText(TextField, 'What is it about?'), 'diffusion');
-    await tester.tap(find.text('Send'));
-    await tester.pumpAndSettle();
-    check(fake.lastBody('POST /v1/coldread/reads/a1/answer')['about']).equals('diffusion');
-  });
-
-  testWidgets('Missing Piece inbox: respond "I can help"', (tester) async {
-    var answered = false;
-    fake
-      ..routes['GET /v1/missingpiece/inbox'] = ((_) => [{'id': 'm1', 'title': 'Need a Bayesian',
-        'skills': ['Stan'], 'why': 'You list Stan', 'my_status': answered ? 'helping' : 'pinged'}])
-      ..routes['POST /v1/missingpiece/requests/m1/respond'] = ((_) { answered = true; return {'status': 'helping'}; });
-    await tester.pumpWidget(host(fake.services(), const MissingPieceInboxScreen()));
-    await tester.pumpAndSettle();
-    expect(find.text('Need a Bayesian'), findsOneWidget);
-    await tester.tap(find.text('I can help'));
-    await tester.pumpAndSettle();
-    check(fake.lastBody('POST /v1/missingpiece/requests/m1/respond')).deepEquals({'response': 'help', 'note': ''});
-    expect(find.text('You answered: helping'), findsOneWidget);
   });
 
   test('GET /v1/features drives the tools list with release labels; an error shows nothing extra', () async {

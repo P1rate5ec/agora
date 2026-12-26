@@ -34,12 +34,17 @@ class CRAssignment(Base, IdMixin, TimestampMixin):
     __tablename__ = "coldread_assignments"
     submission_id: Mapped[str] = mapped_column(String(64), index=True)
     reader_id: Mapped[str | None] = mapped_column(String(64), index=True)
-    status: Mapped[str] = mapped_column(String(10), default="invited", index=True)  # invited|opened|answered|expired|declined
+    author_id: Mapped[str | None] = mapped_column(String(64), index=True)  # kept after the submission is deleted (avoid)
+    # invited | opened | answered | expired | declined | reported (the author reported the reading)
+    # | withheld (counts as invited for the author, who blocked this reader; the reader never hears of it: readers.py)
+    status: Mapped[str] = mapped_column(String(10), default="invited", index=True)
     ack_confidentiality: Mapped[bool] = mapped_column(Boolean, default=False)
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     helpful: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     assist_id: Mapped[str | None] = mapped_column(String(64))
+    thanks_ok: Mapped[bool] = mapped_column(Boolean, default=False)  # the reader lets the author thank them by name
+    avoid: Mapped[bool] = mapped_column(Boolean, default=False)  # never pair this author and reader again
 
 
 class CRReading(Base, IdMixin, TimestampMixin):

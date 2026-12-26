@@ -16,18 +16,16 @@ const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { m
 
 export const WAVE2_FEATURES: Feature[] = [
   {
-    slug: "front-desk", secondOpinion: "front_desk", label: "Front Desk", group: "Publishing", module: "frontdesk",
-    description: "A public desk for each of your papers: readers ask, the desk (AI, labelled) or you answer. Public pages live at /desk/<slug>.",
-    notices: [AI],
+    slug: "front-desk", secondOpinion: "front_desk", label: "Front Desk", group: "Publishing", module: "frontdesk", custom: true,
+    description: "A public page for each of your papers where readers ask and you answer.",
     sections: [{
       title: "My desks", list: "/frontdesk/desks/mine", titleKeys: ["title", "slug"], metaKeys: ["slug", "status", "away"],
       create: { label: "Open a desk for a paper", path: "/frontdesk/desks", fields: [{ name: "identifier", label: "DOI, arXiv id or URL", required: true }] },
     }],
   },
   {
-    slug: "second-opinion", label: "Second Opinion", group: "AI", module: "secondopinion",
-    description: "Escalate a question to a vetted human expert. Use the “Get a second opinion” button on groups, paper rooms, desks and agents.",
-    notices: ["Paid escalations are sandbox only and off until legal review.", SANDBOX],
+    slug: "second-opinion", label: "Second Opinion", group: "AI", module: "secondopinion", custom: true,
+    description: "Ask a teammate or a verified expert when you are stuck. Free.",
     sections: [
       {
         title: "My escalations", list: "/secondopinion/escalations/mine", titleKeys: ["question"], metaKeys: ["state", "context_kind", "deadline_at"],
@@ -95,7 +93,7 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", flagged: true,
+    slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", custom: true, flagged: true,
     description: "Lend redacted past grant applications (funded or not) to people applying to the same scheme.",
     sections: [
       { title: "Search the shelf", list: "/grantshelf/search", titleKeys: ["funder", "scheme"], metaKeys: ["year", "field", "outcome"] },
@@ -181,8 +179,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true,
-    description: "Ask former lab members about a lab, and labs about you; both directions, structured.",
+    slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true, custom: true,
+    description: "Before you join a lab, privately ask people who worked there.",
     sections: [
       { title: "Labs", list: "/labrefs/labs", titleKeys: ["name"], metaKeys: ["institution_domain"] },
       { title: "My inquiries", list: "/labrefs/inquiries", titleKeys: ["lab_name"], metaKeys: ["status"] },
@@ -195,7 +193,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", needsGroup: true,
+    slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", custom: true, needsGroup: true,
     description: "Find out, privately, whether someone is working on the same thing (fingerprints, not text).",
     sections: [
       { title: "Alerts", list: "/raceradar/groups/{group_id}/alerts", titleKeys: ["label"], metaKeys: ["created_at"] },
@@ -211,7 +209,7 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder",
+    slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder", custom: true,
     description: "Search dataset cards (not data) and ask the holder; identities are revealed only on agreement.",
     sections: [
       { title: "Search", create: { label: "Search", path: "/datafinder/search", fields: [
@@ -274,8 +272,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "pilot-match", label: "Pilot Match", group: "Research tools", module: "pilotmatch",
-    description: "Tool builders find labs to pilot their tools, with data terms agreed first.",
+    slug: "pilot-match", label: "Pilot Match", group: "Research tools", module: "pilotmatch", custom: true,
+    description: "Makers of research tools meet labs that want to try them, terms agreed first.",
     sections: [
       { title: "My pilots", list: "/pilotmatch/pilots/mine", titleKeys: ["title"], metaKeys: ["status", "field"],
         create: { label: "Post a pilot", path: "/pilotmatch/pilots", fields: [
@@ -293,7 +291,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "My co-ops", list: "/coopmodel/coops/mine", titleKeys: ["name"], metaKeys: ["status", "base_model"] }],
   },
   {
-    slug: "near-miss", label: "Near-Miss Exchange", group: "AI", module: "nearmiss",
+    slug: "near-miss", label: "Near-Miss Exchange", group: "AI", module: "nearmiss", custom: true,
     description: "Share AI near-misses within trusted circles and turn them into tests.",
     needsGroup: true,
     sections: [

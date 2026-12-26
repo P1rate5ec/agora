@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from agora.core.groups import create_group
 from agora.core.ids import utcnow
 from agora.core.models import EventLog
-from agora.modules.secondopinion import api, service
+from agora.modules.secondopinion import api, asking, service
 from agora.modules.secondopinion.models import Escalation, Expert
 
 Q = "Why does my CRISPR knockout in HEK293 cells show no phenotype after puromycin selection?"
@@ -61,13 +61,13 @@ def test_team_timeout_moves_to_experts_with_evidence_and_conflicts(db, make_user
     create_group(db, "Lab", alice.id, [bob.id])
     _expert(db, ex1)
     _expert(db, ex2, institution="Rival U")
-    _expert(db, ex3, price=5000)  # priced above max -> not asked
-    esc = service.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
+    _expert(db, ex3, price=5000)  # paid answers are off: a stored price is ignored, they answer free
+    esc = asking.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
     assert esc.state == "team"
     service.advance(db, esc, utcnow() + timedelta(minutes=31))
     assert esc.state == "experts"
     st = api.status(db, esc.id)
-    assert st["candidates_asked"] == 2  # bob + ex1
+    assert st["candidates_asked"] == 3  # bob + ex1 + ex3 (ex2 is at an excluded institution)
     api.claim(db, esc.id, ex1.id, agree_confidentiality=True)
     st = api.answer(db, esc.id, ex1.id, "Use a second guide.")
     creds = st["answer"]["responder"]
@@ -81,20 +81,26 @@ def test_no_teammates_no_experts_expires(db, make_user):
     assert st["state"] == "expired"
 
 
-def test_blocked_users_are_skipped(db, make_user, monkeypatch):
+def test_blocked_users_are_skipped(db, make_user):
+    from agora.modules.moderation.models import Block
+
     alice, ex1 = make_user("Alice"), make_user("Ex1")
     _expert(db, ex1)
-    from agora.modules.moderation import api as mod
-
-    monkeypatch.setattr(mod, "blocked_ids", lambda db, uid: {ex1.id})
+    db.add(Block(blocker_id=ex1.id, blocked_id=alice.id))
+    db.flush()
     assert api.escalate(db, alice.id, Q, "other", None)["state"] == "expired"
 
 
-def test_paid_flag_off_forces_free(db, make_user):
+def test_paid_flag_off_rejects_a_price(db, make_user):
     alice, ex1 = make_user("Alice"), make_user("Ex1")
     _expert(db, ex1, price=2000)
-    st = api.escalate(db, alice.id, Q, "other", None, max_price_minor=5000)
-    assert st["max_price_minor"] == 0 and st["state"] == "expired"
+    with pytest.raises(HTTPException) as e:
+        api.escalate(db, alice.id, Q, "other", None, max_price_minor=5000)
+    assert e.value.status_code == 400
+    st = api.escalate(db, alice.id, Q, "other", None)
+    api.claim(db, st["id"], ex1.id, agree_confidentiality=True)
+    st = api.status(db, st["id"])
+    assert st["price_minor"] == 0 and st["payment_state"] == "none" and st["payment"] is None
 
 
 def test_paid_human_creates_escrow_deal_and_withholds_until_funded(db, make_user, monkeypatch):
@@ -168,7 +174,7 @@ def test_helpful_gives_assist_when_available(db, make_user, monkeypatch):
     st = api.escalate(db, alice.id, Q, "other", None)
     api.claim(db, st["id"], ex1.id, agree_confidentiality=True)
     api.answer(db, st["id"], ex1.id, "answer")
-    res = api.mark_helpful(db, st["id"], alice.id, True)  # real assists module
+    res = api.mark_helpful(db, st["id"], alice.id, True, show_name=True)  # real assists module
     assert res["helpful"] is True and res["assist_id"]
     from agora.modules.assists import api as assists
 

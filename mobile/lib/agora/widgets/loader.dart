@@ -4,10 +4,13 @@ import 'errors.dart';
 
 /// FutureBuilder with a spinner, an error-and-retry state and pull-to-refresh.
 class AgoraLoader<T> extends StatefulWidget {
-  const AgoraLoader({super.key, required this.load, required this.builder});
+  const AgoraLoader({super.key, required this.load, required this.builder, this.missing});
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
+
+  /// Said instead of an error when the server answers that this is not there (404): closed, deleted or never shared.
+  final String? missing;
 
   @override
   State<AgoraLoader<T>> createState() => _AgoraLoaderState<T>();
@@ -36,6 +39,9 @@ class _AgoraLoaderState<T> extends State<AgoraLoader<T>> {
           return const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading'));
         }
         if (snap.hasError) {
+          if (widget.missing case final String text when isMissing(snap.error!)) {
+            return RefreshIndicator(onRefresh: _reload, child: emptyList(text));
+          }
           return AgoraErrorState(error: snap.error!, onRetry: _reload);
         }
         return RefreshIndicator(
@@ -46,7 +52,8 @@ class _AgoraLoaderState<T> extends State<AgoraLoader<T>> {
 }
 
 void showAgoraSnack(BuildContext context, String text) {
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+  // The newest message is the one that matters: it does not wait for older ones.
+  ScaffoldMessenger.maybeOf(context)?..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(text)));
 }
 
 /// Empty-state list that still supports pull-to-refresh.

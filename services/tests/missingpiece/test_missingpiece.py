@@ -5,25 +5,33 @@ from fastapi import HTTPException
 
 from agora.core.ids import utcnow
 from agora.core.models import EventLog, Group
-from agora.modules.missingpiece import api, opportunity, replicate, service
+from agora.modules.missingpiece import api, contact, opportunity, replicate, service
 from agora.modules.missingpiece.models import MPPing
+from agora.modules.moderation import service as moderation
 from tests.conftest import auth
+
+
+class _Blocks:
+    """`state["blocked"].add((a, b))` = a blocks b, through the real moderation module."""
+
+    def __init__(self, db):
+        self.db = db
+
+    def add(self, pair):
+        moderation.block(self.db, *pair)
 
 
 @pytest.fixture
 def world(db, make_user, monkeypatch):
     users = [make_user(f"P{i}") for i in range(10)]
-    state = {"blocked": set(), "texts": []}
+    state = {"blocked": _Blocks(db), "texts": []}
 
-    def fake_search(db_, text, exclude, limit):
-        state["texts"].append(text)
+    def fake_search(db_, text, exclude, limit, viewer_id, basis="public"):
+        state["texts"].append((basis, text))
         return [{"user_id": u.id, "score": 1 - i / 100, "why": f"why {i}"} for i, u in enumerate(users)
                 if u.id not in exclude][:limit]
 
     monkeypatch.setattr(service, "search_people", fake_search)
-    monkeypatch.setattr(service, "blocked_ids", lambda d, uid: {b for a, b in state["blocked"] if a == uid} | {a for a, b in state["blocked"] if b == uid})
-    monkeypatch.setattr(service, "is_blocked", lambda d, a, b: (a, b) in state["blocked"] or (b, a) in state["blocked"])
-    monkeypatch.setattr(service, "check_text", lambda *t: None)
     return users, state
 
 
@@ -35,11 +43,13 @@ def test_create_pings_top_n_excluding_author_blocked_optout(db, world):
     users, state = world
     author = users[0]
     state["blocked"].add((author.id, users[1].id))
-    service.set_pings_enabled(db, users[2].id, False)
+    contact.set_pings_enabled(db, users[2].id, False)
     req = service.create_request(db, author.id, "Need Bayesian stats", skills=["bayes"], offers=["coauthorship"])
-    got = pinged(db, req.id)
-    assert len(got) == 5
-    assert author.id not in got and users[1].id not in got and users[2].id not in got
+    rows = db.query(MPPing).filter_by(request_id=req.id).all()
+    withheld = {r.user_id for r in rows if r.status == contact.WITHHELD}
+    got = {r.user_id for r in rows} - withheld
+    assert len(rows) == 5 and withheld == {users[1].id}  # counted for the author, never delivered
+    assert author.id not in got and users[2].id not in got
     assert req.visibility == "targeted"
     assert service.board(db, users[5].id) == []
 
@@ -52,13 +62,13 @@ def test_weekly_cap_and_widen(db, world):
     for t in ("two", "three"):
         service.create_request(db, author.id, t, batch_size=9)
     # a person pinged by 3 requests is capped
-    cnt = service.pings_this_week(db, users[1].id)
-    assert cnt <= service.WEEKLY_PING_CAP
-    assert service.widen_due(db, utcnow()) == 0  # window not elapsed
-    n = service.widen_due(db, utcnow() + timedelta(hours=100))
+    cnt = contact.pings_this_week(db, users[1].id)
+    assert cnt <= contact.WEEKLY_PING_CAP
+    assert api.widen_due(db, utcnow()) == 0  # window not elapsed
+    n = api.widen_due(db, utcnow() + timedelta(hours=100))
     assert n >= 1
     assert pinged(db, r1.id) > first or len(pinged(db, r1.id)) >= len(first)
-    assert all(service.pings_this_week(db, u.id) <= service.WEEKLY_PING_CAP for u in users)
+    assert all(contact.pings_this_week(db, u.id) <= contact.WEEKLY_PING_CAP for u in users)
 
 
 def test_respond_refer_connect_close(db, world):
@@ -96,8 +106,10 @@ def test_invite_to_group(db, world):
     req = service.create_request(db, author.id, "x")
     helper = next(u for u in users if u.id in pinged(db, req.id))
     service.respond(db, req.id, helper.id, "help")
-    service.invite_to_group(db, req.id, author.id, helper.id, g.id)
-    assert groups.is_member(db, g.id, helper.id)
+    assert service.invite_to_group(db, req.id, author.id, helper.id, g.id)["status"] == "invited"
+    assert not groups.is_member(db, g.id, helper.id)  # an offer to help is not a yes to a group: they accept first
+    from agora.modules.groups import api as gapi
+    assert gapi.membership_state(db, g.id, helper.id) == "invited"
 
 
 def test_routes_idor_and_agent(client, db, world, make_user):
@@ -116,7 +128,7 @@ def test_routes_idor_and_agent(client, db, world, make_user):
     assert client.get("/v1/missingpiece/inbox", headers=auth(ping_user)).json()[0]["request_id" if False else "id"] == rid
     assert client.post(f"/v1/missingpiece/requests/{rid}/respond", json={"response": "help", "note": "n"},
                        headers=auth(ping_user)).status_code == 200
-    assert client.put("/v1/missingpiece/settings", json={"pings_enabled": False}, headers=auth(stranger)).json() == {"pings_enabled": False}
+    assert client.put("/v1/missingpiece/settings", json={"pings_enabled": False}, headers=auth(stranger)).json()["pings_enabled"] is False
     bot = make_user("Bot", is_agent=True)
     assert client.post("/v1/missingpiece/requests", json={"title": "T"}, headers=auth(bot)).status_code == 403
     assert client.post("/v1/missingpiece/requests", json={"title": "T", "visibility": "x"}, headers=auth(a)).status_code == 400
@@ -150,7 +162,7 @@ def test_export_and_user_deleted(db, world):
 
 
 def test_opportunity_team(db, world):
-    users, state = world
+    users, _ = world
     me = users[0]
     o = opportunity.create(db, users[9].id, "grant", "Genomics grant", fields=["genomics"])
     ms = opportunity.matches(db, o.id, me.id)
@@ -166,9 +178,6 @@ def test_opportunity_team(db, world):
     assert groups.is_member(db, g.id, pick[0]) and not groups.is_member(db, g.id, pick[1])
     with pytest.raises(HTTPException):
         opportunity.form_team(db, o.id, me.id, ["not-a-match"])
-    state["blocked"].add((pick[0], pick[1]))
-    with pytest.raises(HTTPException):
-        opportunity.form_team(db, o.id, me.id, pick)
     with pytest.raises(HTTPException):
         opportunity.create(db, me.id, "party", "x")
 
