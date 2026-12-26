@@ -175,3 +175,18 @@ def test_ended_workspace_storage_is_wiped(db, make_user, mem):
     publish(db, "workspaces.state_changed", {"workspace_id": ws.id, "group_id": g.id, "from": "active", "to": "ended"})
     sideeffects.drain(db)
     assert mem.list(ws.id) == []
+
+
+def test_download_links_save_the_file_and_never_show_it(mem):
+    """The uploader picks the content type of a presigned upload, so an HTML or SVG file with a script would run on the
+    file server's address when a groupmate opens the link. The link itself says: attachment, plain bytes."""
+    from urllib.parse import parse_qs, urlsplit
+
+    client = S3Client("https://files.example.org", "ak", "sk")
+    mem.put("ws1", "files/page.html", b"<script>1</script>", content_type="text/html")
+    mem.public_backend = client
+    q = parse_qs(urlsplit(mem.presign_get("ws1", "files/page.html", 60)).query)
+    assert q["response-content-disposition"] == ["attachment"]
+    assert q["response-content-type"] == ["application/octet-stream"]
+    plain = parse_qs(urlsplit(client.presign("GET", "agora-ws-ws1", "files/page.html", 60)).query)
+    assert plain["X-Amz-Signature"] != q["X-Amz-Signature"]  # part of the signature: it cannot be cut off the link
