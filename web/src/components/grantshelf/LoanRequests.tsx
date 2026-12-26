@@ -9,6 +9,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { ApproveLoan } from "./ApproveLoan";
 import { grantName, message, PART_LABELS, PenName, STAGES, STATES } from "./shared";
+import { ReportContent } from "@/components/ReportContent";
 
 const EVENTS: Record<string, string> = { view: "Opened", denied_terms: "Tried to open it before accepting the terms", denied_expired: "Tried to open it after the time limit",
   denied_revoked: "Tried to open it after you ended the loan" };
@@ -48,6 +49,7 @@ export function LoanRequests({ identity }: { identity: Identity | null }) {
                   </div>
                   <Borrower l={l} />
                   {l.message && <blockquote className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>{l.message}</blockquote>}
+                  <div><ReportContent surface="grantshelf:loan" id={l.id} what="this message" /></div>
                   {l.state === "active" && (
                     <p className="small muted">Until {formatAbsolute(l.expires_at!)} · {l.terms_accepted ? "accepted the terms" : "has not accepted the terms yet"} · {l.views === 0 ? "not opened" : l.views === 1 ? "opened once" : `opened ${l.views} times`}{l.watermark_id && ` · code ${markCode(l.watermark_id)}`}
                       {l.key_changed && " · their key changed since, so they cannot open it any more"}</p>

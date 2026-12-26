@@ -41,7 +41,9 @@ def check_text(*texts: str) -> None:
         if t:
             allowed, reasons = mod().check_text(t)
             if not allowed:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def limit(db: Session, user_id: str, action: str, times: int, what: str, per_seconds: int = DAY) -> None:

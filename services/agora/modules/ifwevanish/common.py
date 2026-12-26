@@ -67,7 +67,9 @@ def check_text(*texts: str | None) -> None:
         if t:
             allowed, reasons = moderation.check_text(t)
             if not allowed:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def day_words(dt: datetime) -> str:

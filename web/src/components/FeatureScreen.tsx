@@ -1,4 +1,5 @@
 "use client";
+import { ReportContent } from "@/components/ReportContent";
 import { Select } from "@/components/kit/Select";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -150,12 +151,13 @@ function ListSection({ section, vars, nested = false }: { section: Section; vars
                         {(item.label === "AI" || item.is_ai === true) && <span className="tag tag-ai">AI</span>}
                       </div>
                     </div>
-                    {(section.actions || section.detail) && (
+                    {(section.actions || section.detail || section.report) && (
                       <div className="row">
                         {section.detail && id && (
                           <button type="button" className="btn btn-sm" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : id)}>{isOpen ? "Close" : "Open"}</button>
                         )}
                         {(section.actions ?? []).map((a) => <ActionButton key={a.label} a={a} id={id} item={item} vars={vars} onDone={state.reload} />)}
+                        {section.report && <ReportContent surface={section.report} id={id} what={pick(item, section.titleKeys)} />}
                       </div>
                     )}
                   </div>

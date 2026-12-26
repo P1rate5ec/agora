@@ -357,7 +357,9 @@ def _check_post_text(text: str) -> None:
         return
     ok, reasons = check_text(text)
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def share_summary(db: Session, viewer: User, group_id: str, text: str, visibility: str = "public") -> dict[str, Any]:
@@ -373,7 +375,9 @@ def share_summary(db: Session, viewer: User, group_id: str, text: str, visibilit
 
         ok, reasons = check_text(text)
         if not ok:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
+            from agora.modules.moderation.api import plain_reasons
+
+            raise BadRequest("text not allowed: " + plain_reasons(reasons))
     except ImportError:
         pass
     text = _safe_mentions(db, viewer, text)

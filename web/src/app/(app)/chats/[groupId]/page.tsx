@@ -21,6 +21,7 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
 import "@/styles/chats.css";
+import { ReportContent } from "@/components/ReportContent";
 
 /** A group (B4): header, one "Open chat" button with an overflow menu, About, Members (five, then a sheet), the AI assistant and Bots.
  * Everything administrative lives behind "Manage group" (/chats/<id>/manage). "Open chat" opens the group's channel
@@ -100,6 +101,7 @@ export default function GroupPage() {
           <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></div></WhenEnabled>
         </section>
       )}
+      <div><ReportContent surface="groups:group" id={group.id} what="this group's name or description" mine={admin} /></div>
       <GroupMembers state={members} groupId={group.id} canManage={admin} onChange={() => g.reload()} />
       <WhenEnabled module="agents"><GroupAiPanel group={group} consentShown /></WhenEnabled>
       <WhenEnabled module="bots"><GroupBots groupId={group.id} admin={admin} /></WhenEnabled>

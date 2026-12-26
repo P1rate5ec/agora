@@ -12,6 +12,7 @@ import { VotesTab } from "./VotesTab";
 import { coops, type Coop } from "./client";
 import { LIST, Part, RulesView } from "./parts";
 import { TODO, mySeat, records, type Tab } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const TABS: [Tab, string][] = [["overview", "Overview"], ["votes", "Votes"], ["data", "Data"], ["rounds", "Training"], ["models", "Models"], ["members", "Groups"]];
 const BASE = "coop";
@@ -86,6 +87,7 @@ function Overview({ coop, go }: TabProps) {
           {coop.base_model && <div><dt>Starts from</dt><dd>{coop.base_model}</dd></div>}
         </dl>
       </Part>
+      <div className="row"><ReportContent surface="coopmodel:coop" id={coop.id} what="this co-op" /></div>
       <Part title={`The rules (version ${coop.rulebook_version})`}>
         <RulesView rules={coop.rulebook} />
         <p className="notice" role="note">{coop.statement}</p>

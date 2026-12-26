@@ -8,6 +8,7 @@ import { useApi } from "@/lib/useApi";
 import { ChatLink } from "./MemberSide";
 import { ActionNote, useAction } from "./useAction";
 import s from "./business.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 /** Write an intro request to one person, named by a raised hand or by their profile. */
 export function IntroForm({ slug, target, onSent, label = "Intro request" }: {
@@ -59,6 +60,7 @@ export function OrgHands({ slug, paid, onSent }: { slug: string; paid: boolean; 
                   </>
                 )}
                 <ChatLink id={h.conversation_id} />
+                <ReportContent surface="business:interest" id={h.id} what="this note" />
                 {paid && h.status !== "pending" && writing !== h.id && (
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => setWriting(h.id)}>Send an intro request</button>
                 )}

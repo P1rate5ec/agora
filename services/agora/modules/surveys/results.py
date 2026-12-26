@@ -139,7 +139,7 @@ def export(db: Session, survey_id: str, owner_id: str, fmt: str = "json") -> tup
         random.SystemRandom().shuffle(rows)
     if fmt == "csv":
         if not s.raw_export:
-            raise Conflict("respondents were not told about row-level export; use the JSON summary")
+            raise Conflict("the people who answered were not told that single answers can be downloaded: use the summary")
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow([safe_cell(i) for i in ids])

@@ -10,6 +10,7 @@ import { CADENCES, LENGTHS, myZone } from "./ClubList";
 import { Meetings } from "./Meetings";
 import { DetailsFields, PaperTitle, PlainList, Said, byline, readDetails } from "./parts";
 import { useAct } from "./useAct";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/paper-rooms?tab=clubs", label: "Journal clubs" };
 
@@ -32,6 +33,7 @@ function Inside({ club, reload }: { club: Club; reload: () => void }) {
           {club.is_organiser && !club.archived && <button type="button" className="btn" onClick={() => setSettings(true)}>Settings</button>}</>} />
       <div className="stack pr-gap pr-narrow">
         <p className="small muted">In the group {club.group_name}. <Link href={`/paper-rooms/map/${encodeURIComponent(club.group_id)}`}>See its reading map</Link></p>
+        <div><ReportContent surface="paperrooms:club" id={club.id} what="this club's name" mine={club.is_organiser} /></div>
         {!running && <p className="notice" role="note">{club.archived ? "This group is archived. You can read, but nothing can change." : "This club has ended."}</p>}
         <Meetings club={club} running={running} reload={reload} />
         <ReadingList club={club} running={running} reload={reload} />
@@ -63,6 +65,7 @@ function ReadingList({ club, running, reload }: { club: Club; running: boolean; 
                 <p className="small muted">Suggested by {p.by === "You" ? "you" : p.by}</p></div>
               <div className="row">
                 <button type="button" className={`btn btn-sm${p.voted ? " btn-primary" : ""}`} aria-pressed={p.voted} disabled={!running || act.busy} aria-label={`Vote for ${p.title}, ${p.votes} ${p.votes === 1 ? "vote" : "votes"}`} onClick={() => vote(p)}>{p.voted ? "Voted" : "Vote"} · {p.votes}</button>
+                <ReportContent surface="paperrooms:paper" id={p.id} what="this paper" mine={p.by === "You"} />
                 {p.can_remove && running && <ConfirmButton label="Remove" className="btn-sm btn-ghost" question="Remove this paper?" yesLabel="Remove" onConfirm={() => act.run(() => paperrooms.removePaper(p.id)).then(done).then(() => undefined)} />}
               </div>
             </li>

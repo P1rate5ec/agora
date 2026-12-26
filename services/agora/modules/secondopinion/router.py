@@ -261,7 +261,9 @@ def put_expert(body: ExpertIn, p: Principal = Depends(require_member_human), db:
         raise BadRequest("name at least one field")
     ok, reasons = moderation.check_text(" ".join([*fields, body.availability_note, body.institution]))
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
     ex = _my_expert(db, p.user_id)
     if ex is None:
         try:

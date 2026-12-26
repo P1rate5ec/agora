@@ -1,5 +1,5 @@
 /** Mock of the staff "Launch" page: services/agora/modules/staffaudit/launch_routes.py. */
-import type { HealthItem, LaunchFigures, LaunchStep, People, StepKey } from "../launch";
+import type { TodayView, HealthItem, LaunchFigures, LaunchStep, People, StepKey } from "../launch";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
@@ -28,6 +28,14 @@ const HEALTH: HealthItem[] = [
   { key: "page_errors", count: 4, oldest_at: null }, { key: "reports", count: 1, oldest_at: ago(9) }, { key: "appeals", count: 0, oldest_at: null },
   { key: "tickets", count: 1, oldest_at: ago(20) }, { key: "privacy", count: 1, oldest_at: ago(5) }, { key: "feedback", count: 0, oldest_at: null },
 ];
+const TODAY = (): TodayView => ({ checked_at: new Date().toISOString(), urgent: 0, staff: 1, report_hours: 24,
+  queues: [
+    { key: "reports", label: "Reports", count: 1, oldest_at: ago(30), late: true, href: "/moderation" },
+    { key: "appeals", label: "Appeals", count: 1, oldest_at: ago(20), late: false, href: "/moderation?tab=appeals" },
+    { key: "tickets", label: "Support messages", count: 0, oldest_at: null, late: false, href: "/support-queue" },
+  ],
+  features: [], second_person: [{ kind: "suspend", report_id: "r_two", appeal_id: null, user_id: "u_x", since: ago(5), mine: true, expires_at: null }],
+  safeguards: { freeze: false, evidence: false, pictures: false } });
 
 function serviceHealth() {
   const few = { low: 0, text: "fewer than 5" };
@@ -43,6 +51,7 @@ function serviceHealth() {
 }
 
 export function launchMock(method: string, path: string): Res {
+  if (method === "GET" && path === "/staffaudit/today") return ok(TODAY());
   if (method === "GET" && path === "/staffaudit/launch") return ok(figures());
   if (method === "GET" && path === "/staffaudit/health") return ok(serviceHealth());
   if (method === "GET" && path === "/staffaudit/launch/health") return ok({ checked_at: new Date().toISOString(), mail_relay: "smtp", crash_days: 7, items: HEALTH });

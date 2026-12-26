@@ -10,6 +10,7 @@ import { Problem, useAct } from "./parts";
 import { RecipientPanel } from "./RecipientPanel";
 import { Report } from "./Report";
 import { day, healthWords, historyWords, inDays, plural, STATE, triggerWords } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 export type Changed = (d: Deposit) => void;
 
@@ -41,6 +42,7 @@ function View({ d, onChange }: { d: Deposit; onChange: Changed }) {
       <People d={d} />
       {d.can.includes("manage") && <Manage d={d} onChange={onChange} />}
       <History d={d} />
+      {!ours && <div><ReportContent surface="ifwevanish:deposit" id={d.id} what="this deposit" /></div>}
     </div>
   );
 }

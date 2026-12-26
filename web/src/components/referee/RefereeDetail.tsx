@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { ActionError, Deadline, Fingerprint, History, Steps, Turn, useAction } from "@/components/trustchecks/parts";
 import { QuestionRows, useQuestions } from "./QuestionRows";
 import { ANSWERS, HISTORY, myName, otherName } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 type Props = { s: RefereeSession; onChange: (s: RefereeSession) => void };
 const LIMITS = { max_questions: 5, max_question_chars: 300, max_secret_chars: 20_000 };
@@ -26,6 +27,7 @@ export function RefereeDetail({ s, onChange }: Props) {
       {s.status === "expired" && <Turn yours={false} title="This check ran out of time"><p>No answers were given. Any text that had been added was erased. You can propose it again.</p></Turn>}
       {open && <Questions s={s} onChange={onChange} info={info} />}
       {s.purpose && <section className="card stack"><h2 className="kit-card-title">What it is for</h2><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{s.purpose}</p></section>}
+      <div><ReportContent surface="referee:session" id={s.id} what="this session" /></div>
       {open && (
         <div className="stack">
           <Deadline at={s.expires_at} />

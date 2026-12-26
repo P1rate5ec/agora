@@ -258,6 +258,7 @@ export const ROUTE_GLYPHS: Record<string, GlyphName> = {
   "/help": "help",
   "/support-queue": "respond",
   "/operations": "operate",
+  "/staff-today": "tasks",
   "/waitlist-staff": "wait",
   "/escrow-staff": "money",
   "/feature-queues": "tasks",

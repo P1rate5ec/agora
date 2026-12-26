@@ -6,9 +6,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from . import names, newcomers, service
 from . import safety as _safety
-from . import service
+from .content import Surface  # noqa: F401 - what a module's reportable.py is made of
+from .desk import Waiting  # noqa: F401 - staff work of a feature, also in reportable.py
 from .filter import check_text as _check_text
+from .filter import plain_reasons as _plain_reasons
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:
@@ -74,13 +77,31 @@ def check_text(text: str) -> tuple[bool, list[str]]:
     return _check_text(text)
 
 
+def plain_reasons(reasons: list[str]) -> str:
+    """The reasons of `check_text` as words for the author ("it has too many links, or the same link twice")."""
+    return _plain_reasons(reasons)
+
+
+def check_name(name: str) -> str:
+    """A name somebody chose for themselves, a group, a community or an agent, without invisible characters; 400 when it
+    looks like it comes from Agora or its staff (names.py)."""
+    return names.check_name(name)
+
+
 def allow_action(db: Session, user_id: str, action: str, limit: int, per_seconds: int) -> bool:
     """DB-backed sliding-window rate limit. Records the attempt when allowed."""
     return service.allow_action(db, user_id, action, limit, per_seconds)
 
 
+def new_account_cap(db: Session, user_id: str, action: str) -> int | None:
+    """How many of `action` a day while this account is new (newcomers.py); None: no extra limit. For a module that
+    counts its own rows; `allow_action` applies it by itself."""
+    return newcomers.daily_cap(db, user_id, action)
+
+
 def report(db: Session, reporter_id: str, kind: str, target_id: str, reason: str, details: str = "") -> str:
-    """File a report into the moderation queue. Returns the report id. kind: user|chat_message|feed_status|profile|group|agent|question|question_post|other."""
+    """File a report into the moderation queue. Returns the report id. kind: user|chat_message|feed_status|profile|group|agent|question|question_post|content|other;
+    for `content` the target id is "<module>:<key>:<row id>" (content.py)."""
     return service.create_report(db, reporter_id, kind, target_id, reason, details).id
 
 
@@ -101,6 +122,27 @@ def open_work(db: Session, since: Any, now: Any, overdue_hours: int = 48) -> dic
 def waiting(db: Session) -> dict[str, dict[str, Any]]:
     """{"reports" | "appeals": {"count", "oldest_at"}} of what waits on staff. Counts and times only."""
     return service.waiting(db)
+
+
+def second_person(db: Session, viewer_id: str) -> list[dict[str, Any]]:
+    """Decisions that wait for a second staff member (desk.py). For staff screens."""
+    from . import desk
+
+    return desk.second_person(db, viewer_id)
+
+
+def feature_work(db: Session, admin: bool) -> list[dict[str, Any]]:
+    """What each running feature leaves for staff: counts and ages (desk.py)."""
+    from . import desk
+
+    return desk.feature_work(db, admin)
+
+
+def safeguards(db: Session) -> dict[str, bool]:
+    """Staff tools that the operator switches on by a setting: {freeze, evidence, pictures}."""
+    from . import settings
+
+    return {"freeze": settings.freeze().who != "off", "evidence": settings.evidence_on(), "pictures": settings.image_scan() != "off"}
 
 
 def upheld_report_count(db: Session, target_kind: str, target_ids: Any) -> int:
@@ -233,7 +275,15 @@ def purge_evidence(db: Session, now: Any = None) -> dict[str, int]:
     return evidence.purge(db, now=now)
 
 
-PERIODIC_JOBS = [("moderation.expire_freezes", expire_freezes, 300), ("moderation.purge_evidence", purge_evidence, 3600)]
+def purge_removed(db: Session, now: Any = None) -> dict[str, int]:
+    """Job: delete the copies of removed text that nobody can appeal for any more (content.py)."""
+    from . import content
+
+    return content.purge(db, now=now)
+
+
+PERIODIC_JOBS = [("moderation.expire_freezes", expire_freezes, 300), ("moderation.purge_evidence", purge_evidence, 3600),
+                 ("moderation.purge_removed", purge_removed, 3600)]
 
 
 # Report kinds that belong to one module, for the staff figures of a newly switched-on feature.

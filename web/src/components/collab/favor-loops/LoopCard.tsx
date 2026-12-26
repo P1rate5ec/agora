@@ -9,6 +9,7 @@ import { favorApi, MIN_NOTE, categoryLabel, type Leg, type Listing, type Loop } 
 import { LoopNotes } from "./LoopNotes";
 import { circleSentence, errorText, hoursText, legSentence, loopState } from "./words";
 import s from "./favor.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 type Run = (act: () => Promise<Loop>) => Promise<void>;
 
@@ -55,6 +56,7 @@ function Step({ leg, loop, run, busy }: { leg: Leg; loop: Loop; run: Run; busy: 
         <p className="small flush"><span className="tag">{leg.status === "done" ? "Confirmed" : "Will not happen"}</span></p>
       )}
       {leg.note && <p className="small muted flush">Note: {leg.note}</p>}
+      {leg.note && <div><ReportContent surface="favorloops:leg" id={leg.id} what="this note" /></div>}
       {otherId && <p className="small flush"><Link href={`/profile/${encodeURIComponent(otherId)}`}>View {otherName}’s profile</Link></p>}
       {leg.can_confirm && <Confirming leg={leg} run={run} busy={busy} />}
       {leg.can_fail && (

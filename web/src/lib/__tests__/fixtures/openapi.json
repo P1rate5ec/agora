@@ -1193,6 +1193,17 @@
     "title": "Body_put_file_v1_ftlabs_engagements__eid__sources__sid__file_post",
     "type": "object"
    },
+   "Body_unsubscribe_post_v1_notifications_unsubscribe_post": {
+    "properties": {
+     "page": {
+      "default": "",
+      "title": "Page",
+      "type": "string"
+     }
+    },
+    "title": "Body_unsubscribe_post_v1_notifications_unsubscribe_post",
+    "type": "object"
+   },
    "Body_upload_figure_v1_publishing_manuscripts__ms_id__figures_post": {
     "properties": {
      "file": {
@@ -16081,6 +16092,9 @@
        "profile",
        "group",
        "agent",
+       "question",
+       "question_post",
+       "content",
        "other"
       ],
       "title": "Kind",
@@ -16790,6 +16804,21 @@
       "default": false,
       "title": "Clear Quiet",
       "type": "boolean"
+     },
+     "digest_every": {
+      "anyOf": [
+       {
+        "enum": [
+         "daily",
+         "weekly"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Digest Every"
      },
      "email_include_body": {
       "anyOf": [
@@ -82268,6 +82297,7 @@
   },
   "/v1/moderation/queue": {
    "get": {
+    "description": "Urgent first, then the longest waiting. `target_user_id` is empty and `author_hidden` true for something written\nwithout a name: decisions still reach its author.",
     "operationId": "get_queue_v1_moderation_queue_get",
     "parameters": [
      {
@@ -82412,6 +82442,67 @@
      }
     },
     "summary": "Assign",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/queue/{report_id}/content": {
+   "get": {
+    "description": "The reported words, opened on request. Every opening is in the staff log and in the author's \"who looked at my data\".",
+    "operationId": "reported_content_v1_moderation_queue__report_id__content_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reported Content V1 Moderation Queue  Report Id  Content Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reported Content",
     "tags": [
      "moderation"
     ]
@@ -86127,6 +86218,96 @@
     ]
    }
   },
+  "/v1/notifications/mail-events": {
+   "post": {
+    "description": "The mail provider tells us what happened to messages. One event, a list, or {\"events\": [...]}; an event is\n{\"type\": \"bounce\" | \"complaint\", \"email\": \"...\"} (the usual provider names for both are understood; \"permanent\":\nfalse marks a bounce that will pass and is ignored). Secret: AGORA_MAIL_EVENTS_SECRET, as the header\nX-Agora-Mail-Secret or the password of HTTP basic auth, never in the address. The answer says nothing about who is\na member.",
+    "operationId": "mail_events_v1_notifications_mail_events_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agora-mail-secret",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agora-Mail-Secret"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         {
+          "items": {},
+          "type": "array"
+         }
+        ],
+        "title": "Payload"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "title": "Response Mail Events V1 Notifications Mail Events Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mail Events",
+    "tags": [
+     "notifications"
+    ]
+   }
+  },
   "/v1/notifications/mail-health": {
    "get": {
     "description": "Is member e-mail leaving Agora: relay state, how many messages wait after a failure, how many were given up.",
@@ -86170,6 +86351,54 @@
      }
     },
     "summary": "Mail Health",
+    "tags": [
+     "notifications"
+    ]
+   }
+  },
+  "/v1/notifications/mail-retry": {
+   "post": {
+    "description": "Agora stopped writing to the member's address (it bounced, or a mail was reported as spam); they say it is fine\nagain. 429 after a few times a day.",
+    "operationId": "mail_retry_v1_notifications_mail_retry_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mail Retry",
     "tags": [
      "notifications"
     ]
@@ -86599,6 +86828,7 @@
   },
   "/v1/notifications/unsubscribe": {
    "get": {
+    "description": "The link in the footer: asks once. It changes nothing by itself: mail scanners open every link in a message.",
     "operationId": "unsubscribe_get_v1_notifications_unsubscribe_get",
     "parameters": [
      {
@@ -86616,7 +86846,7 @@
     "responses": {
      "200": {
       "content": {
-       "text/plain": {
+       "text/html": {
         "schema": {
          "type": "string"
         }
@@ -86641,7 +86871,7 @@
     ]
    },
    "post": {
-    "description": "RFC 8058 one-click (mail clients POST \"List-Unsubscribe=One-Click\").",
+    "description": "RFC 8058 one-click (mail programs POST \"List-Unsubscribe=One-Click\"), and the button on the page above.",
     "operationId": "unsubscribe_post_v1_notifications_unsubscribe_post",
     "parameters": [
      {
@@ -86656,6 +86886,15 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_unsubscribe_post_v1_notifications_unsubscribe_post"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -120140,6 +120379,58 @@
      }
     },
     "summary": "Safety Checks",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/today": {
+   "get": {
+    "description": "The staff start screen: what waits, since when, what is late, and what needs a second person. No content.",
+    "operationId": "today_v1_staffaudit_today_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Today V1 Staffaudit Today Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Today",
     "tags": [
      "staffaudit"
     ]

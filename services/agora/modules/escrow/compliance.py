@@ -78,7 +78,7 @@ def check_limits(db: Session, deal: EscrowDeal) -> None:
 
     cfg = _config
     if deal.total_minor > cfg.max_deal_minor:
-        raise BadRequest(f"deal exceeds the per-deal cap of {cfg.max_deal_minor} minor units")
+        raise BadRequest("this is more than one deal on Agora may be worth: make it smaller or split the work")
     for uid in {deal.buyer_id, deal.seller_id} - {None}:
         if not sanctions_clear(uid):
             raise Forbidden("this deal cannot proceed (compliance screening)")

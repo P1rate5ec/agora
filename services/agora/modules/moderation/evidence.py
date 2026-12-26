@@ -101,6 +101,17 @@ def _profile(db: Session, user_id: str) -> dict[str, Any] | None:
     return row and {"text": str(row.get("bio") or "")}
 
 
+def _written(db: Session, kind: str, target_id: str) -> dict[str, Any] | None:
+    """Anything a module lists in its reportable.py."""
+    from . import content
+
+    hit = content.find(db, kind, target_id)
+    if hit is None or hit[1] is None:
+        return None
+    return {"text": "\n".join(f"{w['name']}: {w['text']}" for w in content.words(db, *hit)),
+            "written_at": _iso(getattr(hit[1], "created_at", None))}
+
+
 def read_item(db: Session, kind: str, target_id: str) -> dict[str, Any]:
     """{"state", ...}. Raises Unreachable when the service holding it does not answer."""
     found: dict[str, Any] | None
@@ -117,7 +128,9 @@ def read_item(db: Session, kind: str, target_id: str) -> dict[str, Any]:
             g = db.get(Group, target_id)
             found = {"title": g.name, "text": g.description} if g is not None else None
         else:
-            return {"state": NOT_KEPT}
+            found = _written(db, kind, target_id)
+            if found is None and kind != "content":
+                return {"state": NOT_KEPT}
     except Exception as exc:
         log.warning("evidence: reading a %s failed (%s)", kind, type(exc).__name__)
         raise Unreachable(kind) from exc

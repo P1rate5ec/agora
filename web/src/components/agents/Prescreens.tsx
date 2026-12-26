@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { formatAbsolute } from "@/lib/format";
 import { Card, Outcome, PeopleSearch, useRun } from "./shared";
+import { ReportContent } from "@/components/ReportContent";
 
 const POLL_MS = 2500;
 
@@ -72,6 +73,7 @@ function Report({ id, onSettled }: { id: string; onSettled: () => void }) {
                       {(p.turns ?? []).map((t, i) => <li key={i}><strong>{t.speaker === "mine" ? "Your assistant" : `${p.with_name}'s assistant`} (AI):</strong> {t.text}</li>)}
                     </ul>
                   </details>
+                  <div className="row"><ReportContent surface="agents:prescreen" id={p.id} what="what the assistants said" /></div>
                 </>
               )}
         </div>

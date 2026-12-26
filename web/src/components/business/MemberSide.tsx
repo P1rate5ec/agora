@@ -8,6 +8,7 @@ import { business, CATEGORY_LABEL, type Category, type MyBusiness } from "@/lib/
 import { useApi } from "@/lib/useApi";
 import { ActionNote, useAction } from "./useAction";
 import s from "./business.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 export function ChatLink({ id }: { id: string | null }) {
   return id ? <a className="btn btn-sm" href={dmUrl(id)} target="_blank" rel="noreferrer">Open the chat</a> : null;
@@ -74,6 +75,7 @@ export function Intros({ me, onChange }: { me: MyBusiness; onChange: () => void 
             )}
             {i.status === "pending" && !i.open && <span className="small muted">This request is no longer open.</span>}
             <ChatLink id={i.conversation_id} />
+            <ReportContent surface="business:intro" id={i.id} what="this intro request" />
             {i.slug && !me.optin.muted?.some((o) => o.slug === i.slug) && (
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => act.run(async () => { await business.mute(i.slug!, true); onChange(); })}>Mute {i.org}</button>
             )}

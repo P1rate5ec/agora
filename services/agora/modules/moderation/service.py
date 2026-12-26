@@ -5,17 +5,18 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy import case, delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from agora.core import events, sideeffects
 from agora.core.bridge import get_chat_bridge, get_social_bridge
-from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from . import evidence, freeze, reports, safety
+from . import content, evidence, freeze, newcomers, reports, safety, telling
+from .appeals import actions_for, decide_appeal, file_appeal, open_appeals  # noqa: F401 - one door for callers
 
 # The engine side of blocks (outbox handler bodies, nightly reconcile) lives in engine_blocks.py; these names stay
 # importable from here (handlers.py, api.py, block/unblock below).
@@ -32,7 +33,7 @@ from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
 
-TARGET_KINDS = ("user", "chat_message", "feed_status", "profile", "group", "agent", "question", "question_post", "other")
+TARGET_KINDS = ("user", "chat_message", "feed_status", "profile", "group", "agent", "question", "question_post", "content", "other")
 REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
 # A person may be in danger: staff are told at once, not with the next batch (staffaudit/alerts.py).
 URGENT_REASONS = ("minor", "self_harm", "violence")
@@ -112,6 +113,8 @@ def create_report(
         target_user_id = reports.bind_target(db, kind, target_id)
     elif kind in _USER_KINDS:
         target_user_id = target_user_id or target_id
+    elif target_user_id is None:
+        target_user_id = reports.bind_target(db, kind, target_id) if kind == "content" else None
     if reporter_id and target_user_id == reporter_id:
         raise BadRequest("you cannot report yourself")
     rep = Report(
@@ -136,7 +139,9 @@ def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reaso
 
 
 def queue(db: Session, status: str | None = "open", limit: int = 50, offset: int = 0) -> list[Report]:
-    stmt = select(Report).order_by(Report.created_at).limit(min(limit, 200)).offset(offset)
+    # Someone may be in danger: those first. Then the longest waiting.
+    stmt = (select(Report).order_by(case((Report.reason.in_(URGENT_REASONS), 0), else_=1), Report.created_at)
+            .limit(min(limit, 200)).offset(offset))
     if status == "pending":  # open, assigned and awaiting a second moderator
         stmt = stmt.where(Report.status != "resolved")
     elif status == "open":  # needs action: new reports and bans waiting for a second moderator (audit N11)
@@ -204,24 +209,41 @@ def apply_resolution(db: Session, rep: Report, moderator_id: str, action: str, n
                      without_copy: bool = False) -> Report:
     if action == "remove_content":
         evidence.on_removal(db, rep, moderator_id, without_copy)  # before anything is deleted
-    rep.status, rep.resolution, rep.resolution_note = "resolved", action, note[:2000]
-    rep.resolved_by, rep.resolved_at = moderator_id, utcnow()
-    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id,
-          {"target_user_id": rep.target_user_id, "proposed_by": rep.proposed_by})
+        content.take_down(db, rep, note)  # raises when there is nothing to take down: nobody is told a falsehood
+    elif action == "dismiss":
+        content.settle(db, rep)
+    _close(db, rep, moderator_id, action, note)
+    for twin in _twins(db, rep) if action in ("dismiss", "remove_content") else ():  # one decision about one thing
+        _close(db, twin, moderator_id, action, note)
     if action != "dismiss" and rep.target_user_id:
         act = ModAction(user_id=rep.target_user_id, kind=action, report_id=rep.id, reason=note[:2000], actor_id=moderator_id)
         db.add(act)
         db.flush()
-        if action == "warn":
-            notify(db, act.user_id, "moderation.warning", "A moderator sent you a warning",
-                   "Please review the community rules. You may appeal this action.", {"action_id": act.id})
-        elif action == "remove_content":
+        if action == "remove_content":
             events.publish(db, "moderation.content_removed", {"kind": rep.target_kind, "target_id": rep.target_id, "user_id": act.user_id})
-            notify(db, act.user_id, "moderation.removed", "Your content was removed",
-                   "It broke the community rules. You may appeal this action.", {"action_id": act.id})
+        if action in ("warn", "remove_content"):
+            telling.tell_author(db, rep, act)
         else:
             _enforce(db, act.user_id, action, act, moderator_id)
+    elif action == "remove_content":  # nobody to tell (the author is not known), but it still comes down
+        events.publish(db, "moderation.content_removed", {"kind": rep.target_kind, "target_id": rep.target_id, "user_id": None})
     return rep
+
+
+def _close(db: Session, rep: Report, moderator_id: str, action: str, note: str) -> None:
+    rep.status, rep.resolution, rep.resolution_note = "resolved", action, note[:2000]
+    rep.resolved_by, rep.resolved_at = moderator_id, utcnow()
+    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id,
+          {"target_user_id": rep.target_user_id, "proposed_by": rep.proposed_by})
+
+
+def _twins(db: Session, rep: Report) -> list[Report]:
+    """Other undecided reports about the same thing. A proposed suspension or ban keeps waiting for its second person."""
+    if rep.source == "staff":
+        return []
+    return list(db.scalars(select(Report).where(
+        Report.target_kind == rep.target_kind, Report.target_id == rep.target_id, Report.id != rep.id,
+        Report.source != "staff", Report.status.in_(("open", "assigned")))))
 
 
 def lock_account(db: Session, user_id: str) -> None:
@@ -241,7 +263,7 @@ def _enforce(db: Session, user_id: str, kind: str, act: ModAction, actor_id: str
     sideeffects.enqueue(db, CHAT_DEACTIVATE, {"user_id": user_id}, key=f"{CHAT_DEACTIVATE}:{user_id}")
     sideeffects.enqueue(db, FEED_SUSPEND, {"user_id": user_id}, key=f"{FEED_SUSPEND}:{user_id}")
     events.publish(db, "user.banned", {"user_id": user_id, "kind": kind, "action_id": act.id, "by": actor_id})
-    notify(db, user_id, "moderation.suspended", "Your account was restricted", "You may appeal this decision.", {"action_id": act.id})
+    telling.tell_closed(db, act)
 
 
 CHAT_DEACTIVATE, FEED_SUSPEND = "moderation.chat_deactivate", "moderation.feed_suspend"
@@ -293,65 +315,6 @@ def unban_user(db: Session, user_id: str, actor_id: str, actor_is_admin: bool = 
     notify(db, user_id, "moderation.restored", "Your account was restored")
 
 
-# ---------------------------------------------------------------- appeals
-def actions_for(db: Session, user_id: str) -> list[ModAction]:
-    return list(db.execute(select(ModAction).where(ModAction.user_id == user_id).order_by(ModAction.created_at.desc())).scalars())
-
-
-def file_appeal(db: Session, user_id: str, action_id: str, text: str) -> Appeal:
-    act = db.get(ModAction, action_id)
-    if act is None or act.user_id != user_id:
-        raise NotFound("action not found")
-    lock_account(db, user_id)
-    db.refresh(act)
-    if act.kind == freeze.KIND and not act.active and (now := freeze.closing_action(db, user_id)) is not None:
-        action_id = now.id  # the freeze was replaced: what the member asks for is the account back
-    if db.execute(select(Appeal.id).where(Appeal.action_id == action_id)).first():
-        raise Conflict("this action was already appealed")
-    ap = Appeal(action_id=action_id, user_id=user_id, text=text[:4000])
-    db.add(ap)
-    db.flush()
-    audit(db, user_id, "appeal.file", "action", action_id)
-    return ap
-
-
-def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool, note: str = "",
-                  actor_is_admin: bool = False) -> Appeal:
-    ap = db.get(Appeal, appeal_id)
-    if ap is None:
-        raise NotFound("appeal not found")
-    lock_account(db, ap.user_id)
-    db.refresh(ap)  # it may have been answered, or moved to another action, meanwhile
-    if ap.status != "open":
-        raise Conflict("appeal already decided")
-    act = db.get(ModAction, ap.action_id, populate_existing=True)
-    if act and act.user_id == moderator_id:
-        raise Forbidden("you cannot decide your own appeal")
-    proposer = db.get(Report, act.report_id).proposed_by if act and act.report_id and db.get(Report, act.report_id) else None
-    frozen = act if act and act.kind == freeze.KIND and act.active else None
-    if act and act.kind == freeze.KIND and overturn:  # in the member's favour: whoever may lift it may grant the appeal
-        freeze.may_lift(act, actor_is_admin)
-    elif act and moderator_id in (act.actor_id, proposer):
-        raise Forbidden("another moderator must decide an appeal against your own action")
-    ap.status, ap.decided_by, ap.decision_note = ("overturned" if overturn else "upheld"), moderator_id, note[:2000]
-    audit(db, moderator_id, f"appeal.{ap.status}", "appeal", ap.id)
-    if overturn and act:
-        user = db.get(User, act.user_id)
-        if frozen:
-            freeze.lift_after_appeal(db, frozen, moderator_id, note)
-        elif act.kind in ("suspend", "ban") and act.active and user and user.status == "banned":
-            unban_user(db, act.user_id, moderator_id, actor_is_admin)
-        act.active = False
-    notify(db, ap.user_id, "moderation.appeal",
-           "Your appeal was accepted" if overturn else "Your appeal was not accepted",
-           note[:500] or ("The decision was taken back." if overturn else "The decision stays as it was."), {"appeal_id": ap.id})
-    return ap
-
-
-def open_appeals(db: Session) -> list[Appeal]:
-    return list(db.execute(select(Appeal).where(Appeal.status == "open").order_by(Appeal.created_at)).scalars())
-
-
 def audit_log(db: Session, limit: int = 100, offset: int = 0) -> list[AuditLog]:
     return list(db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(min(limit, 500)).offset(offset)).scalars())
 
@@ -366,15 +329,21 @@ def serialize(db: Session, key: str) -> None:
 
 def allow_action(db: Session, user_id: str, action: str, limit: int, per_seconds: int) -> bool:
     """Sliding window: allow (and record) if fewer than `limit` of `action` happened in the last `per_seconds`.
-    The count and the insert run under a per-(user, action) lock, so parallel requests cannot exceed `limit`."""
+    A new account also has the
+    daily limits of newcomers.py. The count and the insert run under a per-(user, action) lock, so parallel requests cannot exceed `limit`."""
     serialize(db, f"moderation.rate:{user_id}:{action}")
     now = utcnow()
     cutoff = now - timedelta(seconds=per_seconds)
     db.execute(delete(RateEvent).where(RateEvent.created_at < now - timedelta(days=1), RateEvent.action == action))
-    used = db.execute(
-        select(func.count()).select_from(RateEvent).where(RateEvent.user_id == user_id, RateEvent.action == action, RateEvent.created_at >= cutoff)
-    ).scalar_one()
-    if used >= limit:
+
+    def used(since: datetime) -> int:
+        return db.execute(select(func.count()).select_from(RateEvent).where(
+            RateEvent.user_id == user_id, RateEvent.action == action, RateEvent.created_at >= since)).scalar_one()
+
+    if used(cutoff) >= limit:
+        return False
+    cap = newcomers.daily_cap(db, user_id, action)
+    if cap is not None and used(now - timedelta(days=1)) >= cap:
         return False
     db.add(RateEvent(user_id=user_id, action=action, created_at=now))
     db.flush()
@@ -407,4 +376,5 @@ def erase_user(db: Session, user_id: str) -> None:
         r.reporter_id, r.details = None, ""
     for a in db.execute(select(Appeal).where(Appeal.user_id == user_id)).scalars():
         a.text = ""
+    content.erase_user(db, user_id)
     safety.erase_user(db, user_id)

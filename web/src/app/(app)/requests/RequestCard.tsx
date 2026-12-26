@@ -6,6 +6,7 @@ import { chatsHref } from "@/lib/chatLinks";
 import { StatusTag, timeAgo } from "@/components/ui";
 import { Avatar, pop } from "@/components/kit";
 import { InterviewBox } from "./InterviewBox";
+import { ReportContent } from "@/components/ReportContent";
 
 const LONG_NOTE = 180;
 
@@ -53,6 +54,7 @@ export function RequestCard({ r, box, onAccept, onDecline, onWithdraw }: {
       {r.note && (
         <>
           <p className={`rq-note${long && !open ? " is-clamped" : ""}`}>{r.note}</p>
+          <ReportContent surface="requests:request" id={r.id} what="this note" />
           {long && (
             <button type="button" className="dc-quiet" style={{ alignSelf: "flex-start" }} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               {open ? "Show less" : "Read the whole note"}

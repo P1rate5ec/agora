@@ -15,6 +15,7 @@ import { NameArbiter, SystemUpload, Testers } from "./OwnerParts";
 import { PublicPart, Terms } from "./Overview";
 import { PracticeNote, Room } from "./Room";
 import { nowText, statusLine } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const HOME = "/outside-testers";
 const BACK = { href: HOME, label: "Outside Testers" };
@@ -47,6 +48,7 @@ function View({ p, onChange, reload }: Props) {
         {tab === "room" && <Room programme={p} reload={reload} onWrite={() => setWriting(true)} />}
         {tab === "findings" && <Findings key={round} programme={p} reload={reload} />}
         {tab === "testers" && <Testers programme={p} />}
+        <div className="row"><ReportContent surface="outsidetesters:programme" id={p.id} what="this programme" /></div>
       </TabPanel>
       <BottomSheet open={writing} onClose={() => setWriting(false)} title="Report a finding" size="full" width={640}>
         <WriteFinding programme={p} onSent={() => { setWriting(false); setRound((n) => n + 1); setPicked("findings"); }} />

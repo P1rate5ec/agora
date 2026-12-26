@@ -28,6 +28,7 @@ from .validation import MAX_QUESTIONS, check_text, validate_questions
 __all__ = ["MAX_QUESTIONS", "ad_price_minor", "price_currency", "price_minor"]
 
 MAX_LIVE_PER_OWNER = 3
+POLL_NOTICES_PER_DAY = 3
 MAX_DRAFTS_PER_OWNER = 50
 MIN_K_AGORA, MIN_K_GROUP = 5, 5  # below 5, the only total a small poll could show is "everyone agreed"
 DEFAULT_K_AGORA = 10
@@ -210,12 +211,24 @@ def publish(db: Session, survey_id: str, owner_id: str, pay: str = "wallet", cli
         return {"status": "in_review", "survey_id": s.id}
     go_live(s)
     if s.audience == "group":
-        for uid in cg.member_ids(db, s.group_id, humans_only=True):
+        for uid in _to_tell(db, s.group_id, owner_id):
             if uid != owner_id:
                 notify(db, uid, "surveys.group_poll", "New anonymous poll in your group", s.title,
                        {"survey_id": s.id, "group_id": s.group_id})
     db.flush()
     return {"status": "live", "survey_id": s.id, "closes_at": s.closes_at.isoformat()}
+
+
+def _to_tell(db: Session, group_id: str, owner_id: str) -> list[str]:
+    """Who hears about a new group poll: nobody who blocked, muted or restricted its maker (or is blocked by them), and
+    nobody once its maker announced POLL_NOTICES_PER_DAY polls today (opening and closing polls is not a way to ring)."""
+    from agora.modules.moderation import api as mod
+
+    if not mod.allow_action(db, owner_id, "surveys.group_notice", POLL_NOTICES_PER_DAY, 86400):
+        return []
+    blocked = mod.blocked_ids(db, owner_id)
+    return [uid for uid in cg.member_ids(db, group_id, humans_only=True) if uid not in blocked
+            and owner_id not in mod.muted_ids(db, uid) and owner_id not in mod.restricted_ids(db, uid)]
 
 
 def go_live(s: Survey) -> None:

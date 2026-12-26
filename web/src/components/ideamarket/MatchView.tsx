@@ -13,6 +13,8 @@ import { Facts, money, NextStep, Person, Problem, Steps, useAction, usePersonNam
 import { LegalNotice } from "./IdeaForm";
 import { TermsFields, TermsList, useTerms } from "./TermsFields";
 import { dealOver, iSigned, isOpen, matchSteps, matchStatus, myTurn, nextWords, overlapWords } from "./words";
+import { MoneySafety } from "@/components/MoneySafety";
+import { ReportContent } from "@/components/ReportContent";
 
 type Change = (m: IdeaMatch) => void;
 const POLL_MS = 8000;
@@ -160,6 +162,8 @@ function Body({ m, onChange }: { m: IdeaMatch; onChange: Change }) {
         <Payment m={m} onChange={onChange} />
         {m.status !== "signed" && m.idea?.teaser && <section className="card stack" aria-label="Teaser"><CardTitle as="h2">The teaser</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.idea.teaser}</p></section>}
         {m.pitch && <section className="card stack" aria-label="The offer"><CardTitle as="h2">{m.role === "owner" ? "What the builder would bring" : "What you offered"}</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.pitch}</p></section>}
+        <MoneySafety />
+        {m.pitch && <div><ReportContent surface="ideamarket:pitch" id={m.id} what="this offer" mine={m.role !== "owner"} /></div>}
         {(isOpen(m) || m.status === "signed") && <TermsBox m={m} onChange={onChange} />}
         {(m.status === "accepted" || m.status === "signed") && <Agreement m={m} onChange={onChange} />}
         <Overlap m={m} onChange={onChange} />

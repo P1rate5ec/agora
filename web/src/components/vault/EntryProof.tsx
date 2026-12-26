@@ -60,7 +60,7 @@ function verdict({ content, stamp, ref, record }: Checked): { ok: boolean; text:
     ? "The record also has a confirmation from a time service that Agora does not run." : "No outside time service has confirmed it yet, so the time rests on Agora's own record."}` };
 }
 
-/** Anyone can check content against a proof file. The files stay here; the stamp's number and hash are looked up. */
+/** Anyone can check content against a proof file. The files stay here; the stamp's number and fingerprint are looked up. */
 export function ProofCheck() {
   const [res, setRes] = useState<Checked | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,7 @@ export function ProofCheck() {
     <details className="card">
       <summary>Check a proof file</summary>
       <form className="stack" aria-label="Check a proof file" onSubmit={check} style={{ marginTop: 12 }}>
-        <p className="small muted">For a proof file you made, or one that someone gave you with the original content. Both files stay on your device; only the stamp&apos;s number and hash are looked up in Agora&apos;s record.</p>
+        <p className="small muted">For a proof file you made, or one that someone gave you with the original content. Both files stay on your device; only the stamp&apos;s number and fingerprint are looked up in Agora&apos;s record.</p>
         <div className="field"><label htmlFor="pc-proof">Proof file</label><input id="pc-proof" name="proof" type="file" accept="application/json,.json" /></div>
         <div className="field"><label htmlFor="pc-content">Original content</label><input id="pc-content" name="content" type="file" /></div>
         {err && <p role="alert" className="alert alert-error">{err}</p>}

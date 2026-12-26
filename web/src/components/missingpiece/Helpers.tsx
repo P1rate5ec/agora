@@ -10,6 +10,7 @@ import { useApi, type ApiState } from "@/lib/useApi";
 import { ownGroups } from "@/components/datafinder/ownGroups";
 import { errText, PersonLine, PlainText, useAct } from "./common";
 import { OUTCOME_LABELS } from "./RequestCard";
+import { ReportContent } from "@/components/ReportContent";
 
 const NOTE_MAX = 600;
 
@@ -28,6 +29,7 @@ export function Helpers({ r, state }: { r: PieceRequest; state: ApiState<Helper[
                   {h.source === "board" ? "Found it on the open board" : h.source === "referral" ? `Suggested by ${h.referred_by_name ?? "someone we asked"}` : h.why}
                 </PersonLine>
                 <PlainText text={h.note} />
+                <div><ReportContent surface="missingpiece:reply" id={h.reply_id} what="this note" /></div>
                 <div className="mp-acts">
                   {h.connection === "none" && <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen({ kind: "connect", h })}>Connect</button>}
                   {h.connection === "pending" && <span className="small muted">Connect request sent. <Link href="/requests">See it</Link></span>}

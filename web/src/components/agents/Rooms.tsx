@@ -9,6 +9,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, AiLabel } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Card, Outcome, PeopleSearch, useRun } from "./shared";
+import { ReportContent } from "@/components/ReportContent";
 
 const POLL_MS = 2500;
 const SEAT_WORDS = { invited: "Asked, waiting", joined: "Joined", declined: "Declined", left: "Left" } as const;
@@ -89,6 +90,7 @@ function NewRoom() {
         <div className="row"><button type="submit" className="btn btn-primary" disabled={busy || !enough || !name.trim() || !text.trim()}>{busy ? "Creating…" : "Create room"}</button></div>
         {!enough && <p className="small muted flush">A room needs at least two assistants.</p>}
         <Outcome error={error} done={done} />
+        <div className="row"><ReportContent surface="agents:room" id={r.group_id} what="this room and what the assistants said" mine={r.created_by_me} /></div>
       </form>
     </Card>
   );

@@ -80,7 +80,9 @@ def request(db: Session, hit_id: str, user_id: str, message: str) -> dict:
     message = (message or "").strip()[:2000]
     allowed, reasons = moderation.check_text(message)
     if not allowed:
-        raise BadRequest("message not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("message not allowed: " + plain_reasons(reasons))
     if not moderation.allow_action(db, user_id, "datafinder.request", REQUESTS_PER_DAY, 86400):
         raise HTTPException(status_code=429, detail=f"at most {REQUESTS_PER_DAY} requests per day")
     c = db.get(DataCard, hit.card_id)
@@ -254,7 +256,9 @@ def propose_deal(db: Session, request_id: str, user_id: str, title: str, amount_
         raise Forbidden("a deal can no longer be proposed to this person")
     ok, reasons = moderation.check_text(title)
     if not ok:
-        raise BadRequest("title not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("title not allowed: " + plain_reasons(reasons))
     from agora.modules.escrow import api as escrow
 
     deal = escrow.create_deal(db, user_id, user_id, title, [{"amount_minor": amount_minor, "description": "Data access",

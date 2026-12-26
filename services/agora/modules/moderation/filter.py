@@ -103,6 +103,16 @@ def _flooded(plain: str) -> bool:
     return any(len(set(m.group(1))) > 2 and any(textfold.unspaced(c) for c in m.group(1)) for m in _FLOOD.finditer(plain))
 
 
+_WHY = {"wordlist": "it has a word or phrase that is not allowed here", "spam:repeated_links": "it has too many links, or the same link twice",
+        "spam:repeated_text": "it repeats the same text", "contact_harvesting": "it asks people to write to an e-mail address, phone number or account outside Agora",
+        "classifier": "it looks harmful"}
+
+
+def plain_reasons(reasons: list[str]) -> str:
+    """The filter's reasons as words for the person who wrote the text."""
+    return "; ".join(dict.fromkeys(_WHY.get(r) or _WHY.get(r.split(":")[0]) or r.replace("_", " ") for r in reasons))
+
+
 def check_text(text: str) -> tuple[bool, list[str]]:
     reasons: list[str] = []
     if not text or not text.strip():

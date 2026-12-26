@@ -5,6 +5,7 @@ import { REPORT_REASONS, errText } from "@/lib/outsideear/words";
 import { useFeatureOff } from "@/lib/useFeatures";
 import { ConfirmButton } from "@/components/Confirm";
 import { Select } from "@/components/kit";
+import { ReportContent } from "@/components/ReportContent";
 
 const PROFILE_MIN = 40;
 
@@ -42,6 +43,7 @@ export function ThanksBox({ c, onChange }: { c: EarConversation; onChange: () =>
       <section className="card stack" aria-label="Thank-you">
         <h2>{adviser ? "They said thank you" : "Your thank-you"}</h2>
         <p className="oe-text">{c.thanks.text}</p>
+        <div><ReportContent surface="outsideear:thanks" id={c.thanks.id} what="this thank-you" mine={!adviser} /></div>
         {a.alert}
         {adviser && p === "asked" && (
           <div className="alert stack">

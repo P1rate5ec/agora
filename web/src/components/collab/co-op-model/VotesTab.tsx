@@ -7,6 +7,7 @@ import type { TabProps } from "./CoopView";
 import { coops, type Choice, type Decision, type PlaceKind, type Rulebook } from "./client";
 import { LIST, Part, Problem, RulesView, useAction } from "./parts";
 import { DECISION_WORD, PLACES, groupName, money, mySeat, ruleLines, sentence } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const CHOICE: Record<Choice, string> = { yes: "yes", no: "no", abstain: "no opinion" };
 
@@ -39,6 +40,7 @@ function Vote({ d, coop, after }: { d: Decision; coop: TabProps["coop"]; after: 
   return (
     <li className="card stack">
       <div className="spread"><h3 style={{ overflowWrap: "anywhere" }}>{d.title}</h3><StatusTag status={d.status} label={DECISION_WORD[d.status]} /></div>
+      <div><ReportContent surface="coopmodel:decision" id={d.id} what="this proposal" /></div>
       <p className="small muted">
         Asked by {groupName(coop, d.group_id)} on {formatDay(d.created_at)}.
         {d.status === "open" && d.closes_at ? ` Ends ${formatDate(d.closes_at)}.` : ""}

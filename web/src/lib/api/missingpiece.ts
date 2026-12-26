@@ -26,7 +26,7 @@ export interface PieceIn {
   title: string; description: string; skills: string[]; field: string; offers: OfferCode[]; visibility: Visibility; group_id: string | null;
 }
 export interface Helper {
-  user_id: string; display_name: string; note: string; why: string; source: "match" | "referral" | "board";
+  reply_id: string; user_id: string; display_name: string; note: string; why: string; source: "match" | "referral" | "board";
   referred_by_name?: string | null; responded_at: string | null; connection: "connected" | "pending" | "none";
 }
 export interface PieceSettings { pings_enabled: boolean; weekly_limit: number; asked_this_week: number; paid_available: boolean }
