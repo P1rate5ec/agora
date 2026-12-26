@@ -140,6 +140,15 @@ function startsWith(full: unknown[], prefix: QueryKey): boolean {
   return prefix.length <= full.length && prefix.every((p, i) => keyString([p]) === keyString([full[i]]));
 }
 
+/** Drop what is kept for a key prefix without asking a screen still showing it to fetch again: for something the
+ * member can no longer open (a group they just left), whose page is about to go away. */
+export function forget(...prefixes: QueryKey[]): void {
+  for (const [k, e] of entries) {
+    const full = JSON.parse(k.slice(k.indexOf("\u0000") + 1)) as unknown[];
+    if (prefixes.some((p) => startsWith(full, p))) Object.assign(e, { at: 0, has: false, data: undefined });
+  }
+}
+
 /** Mark every key that starts with `prefix` stale; screens showing one refetch it quietly (data stays on screen). */
 export function invalidate(...prefixes: QueryKey[]): void {
   for (const [k, e] of entries) {

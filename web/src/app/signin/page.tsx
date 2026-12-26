@@ -35,7 +35,7 @@ function Loading() {
 
 function SignIn() {
   const t = useT();
-  const { session, signInDev } = useAuth();
+  const { session, ready, signInDev } = useAuth();
   const params = useSearchParams();
   const router = useRouter();
   const [devUser, setDevUser] = useState("u_ada:moderator");
@@ -44,7 +44,9 @@ function SignIn() {
   const [groupLink, setGroupLink] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is only readable after mount
   useEffect(() => { setGroupLink(Boolean(peekReturnTo()?.startsWith("/join/"))); }, []);
-  const ageStep = params.get("step") === "age" || !!session;
+  // The step belongs to someone signed in. Until the browser says who that is, a placeholder: a form drawn before that
+  // is thrown away with what was typed. An old ?step=age address without a session shows the sign-in button.
+  const ageStep = !!session || (!ready && params.get("step") === "age");
   // Signed in: the account says whether the one-time check is still needed. Until it answers, the form is not shown
   // (a returning member must not see, or start filling in, a check they already did).
   const [needsCheck, setNeedsCheck] = useState<boolean | null>(null);
@@ -93,7 +95,7 @@ function SignIn() {
         <p className="entry-lead">{t("signin.lead")}</p>
         <div className="entry-panel">
           <SignoutResult />
-          {session && needsCheck !== true ? (
+          {ageStep && (!session || needsCheck !== true) ? (
             <div className="entry-loading"><Skeleton variant="field" count={1} label={t("signin.loading")} /></div>
           ) : !ageStep ? (
             <>

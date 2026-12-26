@@ -21,6 +21,8 @@ from .models import Connection, ConnectRequest, FitRating, Interview, InterviewP
 from .video import calls_available, shown_link
 from .waiting import check_may_ask_again
 
+ANSWERED = "this request was already answered or withdrawn"
+PENDING = "a request between the two of you is already waiting for an answer"
 INTRO_DM = "requests.intro_dm"  # side-effect kind: open the pair interview's intro DM after commit
 
 
@@ -153,7 +155,7 @@ def _blocked(db: Session, a: str, b: str) -> bool:
 def _check_note(note: str) -> None:
     allowed, _reasons = _moderation().check_text(note)
     if not allowed:
-        raise BadRequest("note not allowed")
+        raise BadRequest("this note breaks the community rules: change it and try again")
 
 
 def _lock_sender(db: Session, from_id: str) -> None:
@@ -187,16 +189,16 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
         raise Forbidden("you cannot send a request to this user")
     _lock_sender(db, from_id)
     if are_connected(db, from_id, to_id):
-        raise Conflict("already connected")
+        raise Conflict("you are already connected")
     if has_pending(db, from_id, to_id):
-        raise Conflict("a request is already pending between you")
+        raise Conflict(PENDING)
     folder = gate.folder_for(db, from_id, to_id)  # contact prefs, restricts, younger-member rule (moderation.api)
     check_may_ask_again(db, from_id, to_id)
     since = utcnow() - timedelta(hours=24)
     sent = db.execute(select(func.count()).select_from(ConnectRequest).where(
         ConnectRequest.from_user_id == from_id, ConnectRequest.created_at >= since)).scalar_one()
     if sent >= daily_cap():
-        raise HTTPException(status_code=429, detail="daily connect request limit reached")
+        raise HTTPException(status_code=429, detail="daily connect request limit reached: try again tomorrow")
     if note:
         _check_note(note)
     req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time, folder=folder,
@@ -206,7 +208,7 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
             db.add(req)
             db.flush()
     except IntegrityError as exc:
-        raise Conflict("a request is already pending between you") from exc
+        raise Conflict(PENDING) from exc
     if folder == gate.INBOX:  # filtered requests wait quietly; the sender is not told which folder it went to
         notify(db, to_id, "connect_request", "New connect request", f"{_name(db, from_id)} would like to connect.",
                {"request_id": req.id, "from_user_id": from_id})
@@ -235,13 +237,23 @@ def list_requests(db: Session, user_id: str, incoming: bool, folder: str | None 
     return [r for r in rows if r.from_user_id in live]
 
 
+def _answer(db: Session, req: ConnectRequest, status: str) -> None:
+    """Close a pending request, once: of two answers at the same moment (accept here, decline or withdraw there) the
+    first one counts and the other is told."""
+    won = db.execute(update(ConnectRequest).where(ConnectRequest.id == req.id, ConnectRequest.status == "pending")
+                     .values(status=status, responded_at=utcnow()).execution_options(synchronize_session=False)).rowcount
+    db.refresh(req)
+    if not won:
+        raise Conflict(ANSWERED)
+
+
 def withdraw(db: Session, request_id: str, user_id: str) -> ConnectRequest:
     req = get_request(db, request_id)
     if req.from_user_id != user_id:
         raise NotFound("request not found")
     if req.status != "pending":
-        raise Conflict("request is not pending")
-    req.status, req.responded_at = "withdrawn", utcnow()
+        raise Conflict(ANSWERED)
+    _answer(db, req, "withdrawn")
     return req
 
 
@@ -250,11 +262,12 @@ def decline(db: Session, request_id: str, user_id: str, note: str = "", share_no
     if req.to_user_id != user_id:
         raise NotFound("request not found")
     if req.status != "pending":
-        raise Conflict("request is not pending")
+        raise Conflict(ANSWERED)
     if note:
         _check_note(note)
+    _answer(db, req, "declined")
+    if note:
         req.decline_note, req.decline_note_shared = note, bool(share_note)
-    req.status, req.responded_at = "declined", utcnow()
     return req
 
 
@@ -300,7 +313,7 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
     if req.status == "accepted":
         return _already_accepted(db, req)
     if req.status != "pending":
-        raise Conflict("request is not pending")
+        raise Conflict(ANSWERED)
     reachable = getattr(_moderation(), "is_reachable", lambda _db, _uid: True)
     if _blocked(db, req.from_user_id, req.to_user_id) or not reachable(db, req.from_user_id):
         raise Forbidden("you cannot accept this request")  # blocked, or the sender was banned, closed or paused since
@@ -311,7 +324,7 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
     if not won:  # a parallel accept committed first (Postgres re-checks the WHERE after its row lock is released)
         if req.status == "accepted":
             return _already_accepted(db, req)
-        raise Conflict("request is not pending")
+        raise Conflict(ANSWERED)
     x, y = _pair(req.from_user_id, req.to_user_id)
     if not are_connected(db, x, y):
         db.add(Connection(user_a=x, user_b=y, request_id=req.id))
@@ -334,7 +347,7 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
 def _already_accepted(db: Session, req: ConnectRequest) -> tuple[ConnectRequest, Interview]:
     iv = _pair_interview(db, req.id)
     if iv is None:
-        raise Conflict("request is not pending")
+        raise Conflict(ANSWERED)
     return req, iv
 
 

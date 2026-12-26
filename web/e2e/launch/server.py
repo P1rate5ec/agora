@@ -89,6 +89,15 @@ class SignIn:
         return next((e for e, p in self.people.items() if p["sub"] == sub), "")
 
 
+class Chat(bridge.FakeChatBridge):
+    """Messages carry the real time, as the chat server's do."""
+
+    def _append(self, cid, topic, content, sender):  # noqa: ANN001, ANN202 -- the fake's own signature
+        mid = super()._append(cid, topic, content, sender)
+        self.messages[cid][-1]["timestamp"] = time.time()
+        return mid
+
+
 class SignInAdmin:
     """What the API may ask the sign-in server (security/keycloak.py KeycloakAdminLike), on the same people."""
 
@@ -346,7 +355,7 @@ def main() -> None:
     from agora.main import create_app
     from agora.modules.security import keycloak
 
-    idp, chat = SignIn(), bridge.FakeChatBridge()
+    idp, chat = SignIn(), Chat()
     feed, admin = Feed(f"http://localhost:{args.engine_port}"), SignInAdmin(idp)
     bridge.set_bridges(chat, feed)
     keycloak.set_admin(admin)

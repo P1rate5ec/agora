@@ -186,10 +186,18 @@ export function reportApiError(e: ApiError, method: string): void {
 
 const LOC_WHERE = new Set(["body", "query", "path", "header", "cookie"]);
 
-/** A sentence a member can act on: FastAPI's string detail as is, its 422 list as "Field: problem", else by status. */
+/** The API's short reasons ("group is archived") as a sentence, the same as the phone app shows them. */
+function sentence(text: string): string {
+  const s = text.trim();
+  if (!s.includes(" ")) return s;  // a code for the caller, not words for a person
+  const first = /^[a-z]+(?=[\s,'’])/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  return /[.!?…:)]$/.test(first) ? first : `${first}.`;
+}
+
+/** A sentence a member can act on: FastAPI's string detail, its 422 list as "Field: problem", else by status. */
 export function errorMessage(status: number, detail: unknown): string {
   // The general per-member limit answers in two bare words; the sentence below says what to do.
-  if (typeof detail === "string" && detail && !(status === 429 && detail === "too many requests")) return detail;
+  if (typeof detail === "string" && detail && !(status === 429 && detail === "too many requests")) return sentence(detail);
   if (Array.isArray(detail) && detail.length) {
     const parts = detail.slice(0, 3).map((d) => {
       const o = (d ?? {}) as { loc?: unknown[]; msg?: string };

@@ -1,7 +1,7 @@
 // Shared parts of web/e2e/launch.live.mjs: people who sign up at the (stand-in) sign-in server like anyone would, calls
 // as one of them, and the stand-ins' control routes. The steps, and the checks every step gets for free (page errors,
 // console errors, unexpected 4xx/5xx answers, failed requests), come from ./../hidden/lib.mjs.
-import { API, WEB, check, member, settle, shot } from "../hidden/lib.mjs";
+import { API, WEB, check, member, open as openPage, settle, shot } from "../hidden/lib.mjs";
 
 export * from "../hidden/lib.mjs";
 export const ENGINE = process.env.AGORA_LIVE_ENGINE_URL;
@@ -33,6 +33,27 @@ export async function person(browser, key, name, options = {}) {
   return m;
 }
 
+/** On a machine short of memory the browser can lose a page. That says nothing about Agora: the member opens a new one
+ * and is signed in again by the sign-in server, and the step goes on. */
+async function newPage(m) {
+  await m.page.close().catch(() => {});
+  m.page = await m.context.newPage();
+  m.page.setDefaultTimeout(15000);
+  await m.page.goto(`${WEB}/signin`);
+  await m.page.getByRole("button", { name: /^Sign in/ }).first().click();
+  await m.page.waitForURL((u) => u.href.startsWith(WEB) && !/^\/(signin|auth)/.test(u.pathname));
+  await settle(m);
+}
+export async function open(m, path) {
+  try {
+    await openPage(m, path);
+  } catch (e) {
+    if (!/crash/i.test(e.message)) throw e;
+    console.log(`NOTE  ${m.key}'s page was lost by the browser; opened again`);
+    await newPage(m);
+    await openPage(m, path);
+  }
+}
 const session = (m, page = m.page) => page.evaluate(() => JSON.parse(window.sessionStorage.getItem("agora.session") ?? "null"));
 /** A call as this member, with the token their browser holds now. */
 export async function as(m, method, path, body) {

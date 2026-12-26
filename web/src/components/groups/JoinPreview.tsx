@@ -70,7 +70,7 @@ export function JoinByLink({ token }: { token: string }) {
     );
   }
   const { group, status, my_state } = pv.data;
-  if (!group || status !== "active") {
+  if (!group || (status !== "active" && my_state !== "member")) {
     return (
       <section className="card stack" aria-labelledby="join-h" style={{ marginTop: 24 }}>
         <h2 id="join-h">This invite link does not work</h2>

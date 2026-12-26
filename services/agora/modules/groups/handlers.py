@@ -12,7 +12,10 @@ from agora.core.events import subscribe
 @subscribe("user.deleted")
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
-        from . import states
+        from . import service, states
 
+        left = core_groups.groups_of(db, payload["user_id"])
         core_groups.erase_user(db, payload["user_id"])
         states.erase_user(db, payload["user_id"])
+        for group in left:
+            service.settle_after_exit(db, group)

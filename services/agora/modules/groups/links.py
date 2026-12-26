@@ -146,7 +146,9 @@ def preview(db: Session, token: str, viewer_id: str) -> dict[str, Any]:
         status = "revoked"
     out: dict[str, Any] = {"status": status, "expires_at": _aware(link.expires_at).isoformat(), "group": None,
                            "my_state": None}
-    if status != "active" or group is None:
+    # Someone who is in already (the one who used up a single-use link, on a reload) gets their group, not a dead end.
+    inside = group is not None and group.status != "archived" and _shown(group) and core.is_member(db, group.id, viewer_id)
+    if group is None or (status != "active" and not inside):
         return out
     my_state = states.state_of(db, group.id, viewer_id)
     out["my_state"] = my_state

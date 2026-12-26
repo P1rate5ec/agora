@@ -5,7 +5,7 @@ import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { dmUrl } from "@/lib/chatLinks";
 import { askAgainMessage } from "@/lib/askAgain";
-import { ConnectSheet } from "../ConnectSheet";
+import { ConnectSheet, forgetNote } from "../ConnectSheet";
 import { BottomSheet, IconButton, MoreIcon, toast } from "../kit";
 import { BlockReport } from "../BlockReport";
 import { Glyph } from "../Glyph";
@@ -36,6 +36,7 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
     setBusy(true);
     try {
       await requests.send(userId, note, proposedTime);
+      forgetNote(userId);
       invalidate(["requests"]);
       toast({ message: `Request sent to ${name}.`, tone: "success" });
     } catch (e) {

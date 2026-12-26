@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { groups, type Group } from "@/lib/api/groups";
 import { groupJoinLink } from "@/lib/groupLink";
-import { invalidate } from "@/lib/queryCache";
+import { forget, invalidate } from "@/lib/queryCache";
 import { BottomSheet, toast } from "@/components/kit";
 import "@/styles/chats.css";
 
@@ -35,7 +35,8 @@ export function LeaveGroupSheet({ group, open, onClose }: { group: Group; open: 
     setErr(null);
     try {
       await groups.leave(group.id);
-      invalidate(["groups"]);
+      forget(["groups", group.id]);  // its page is on its way out: asking for it again would only answer "no access"
+      invalidate(["groups", "mine"]);
       onClose();
       toast({ message: `You left ${group.name}`, tone: "success" });
       router.push("/chats");
@@ -68,7 +69,8 @@ export function ArchiveGroupSheet({ group, open, onClose }: { group: Group; open
     setErr(null);
     try {
       await groups.archive(group.id);
-      invalidate(["groups"]);
+      forget(["groups", group.id]);  // its page is on its way out: asking for it again would only answer "no access"
+      invalidate(["groups", "mine"]);
       onClose();
       toast({ message: `${group.name} is archived`, tone: "success" });
       router.push("/chats");

@@ -7,6 +7,7 @@ import type { Suggestion } from "@/lib/api/matching";
 import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { Async, PageHeader } from "@/components/ui";
+import { forgetNote } from "@/components/ConnectSheet";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { PullToRefresh, SectionHeading, prefersReducedMotion, toast } from "@/components/kit";
 import type { LeaveDir } from "@/components/SuggestionCard";
@@ -154,6 +155,7 @@ export default function DiscoverPage() {
       setSending((n) => n + 1);
       (proposedTime ? requests.send(s.user_id, note, proposedTime) : requests.send(s.user_id, note))
         .then(() => {
+          forgetNote(s.user_id);
           invalidate(["requests"]);
           toast({ message: `Request sent to ${s.display_name}.`, tone: "success" });
         })

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { feed } from "@/lib/api/feed";
 import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
@@ -24,6 +24,7 @@ const MAX_DEPTH = 3;
 export default function PostPage() {
   const t = useT();
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = decodeURIComponent(String(params?.id ?? ""));
   const th = useApi(() => feed.thread(id), [id]);
   const refresh = useReloadPromise(th);
@@ -31,6 +32,9 @@ export default function PostPage() {
   const me = useMyUserId();
   const d = th.data;
   const paused = useFeedPaused();
+  // The post itself deleted, or its author blocked: there is nothing left to show here. Anything else on the page: read
+  // the conversation again.
+  const away = () => router.replace("/home");
   const name = d?.status.author?.display_name ?? t("post.someone");
   // The count comes from the feed engine; the list leaves out replies from people you blocked or muted and replies not
   // shared with you. Say how many are not shown instead of contradicting the count (review M4).
@@ -47,10 +51,10 @@ export default function PostPage() {
           <div className="thr" key={d.status.id}>
             {d.ancestors.length > 0 && (
               <section aria-label={t("post.earlier")} className="thr-up">
-                {d.ancestors.map((s) => <PostCard key={s.id} s={s} rail />)}
+                {d.ancestors.map((s) => <PostCard key={s.id} s={s} rail onRemoved={th.reload} onBlocked={th.reload} />)}
               </section>
             )}
-            <PostCard s={d.status} detail onReplied={th.reload} />
+            <PostCard s={d.status} detail onReplied={th.reload} onRemoved={away} onBlocked={(_, blocked) => { if (blocked) away(); }} />
             <section aria-labelledby="thr-replies-h" className="thr-down">
               <SectionHeading glyph="answer" id="thr-replies-h">{t("post.replies")}</SectionHeading>
               {shown === 0
@@ -74,7 +78,7 @@ export default function PostPage() {
   );
 }
 
-function Replies({ parent, all, depth, onReplied }: { parent: string; all: FeedStatus[]; depth: number; onReplied: () => void }) {
+function Replies({ parent, all, depth, onReplied }: { parent: string; all: FeedStatus[]; depth: number; /** Something here changed: read the conversation again. */ onReplied: () => void }) {
   const known = new Set(all.map((s) => s.id));
   // Children of this post; at the top level also any reply whose parent is not in the list (so nothing is lost).
   const kids = all.filter((s) => s.in_reply_to_id === parent || (depth === 0 && (!s.in_reply_to_id || !known.has(s.in_reply_to_id))));
@@ -83,7 +87,7 @@ function Replies({ parent, all, depth, onReplied }: { parent: string; all: FeedS
     <ul className={`thr-list${depth > 0 ? " thr-nested" : ""}`}>
       {kids.map((s) => (
         <li key={s.id}>
-          <PostCard s={s} onReplied={onReplied} />
+          <PostCard s={s} onReplied={onReplied} onRemoved={onReplied} onBlocked={onReplied} />
           {depth + 1 < MAX_DEPTH
             ? <Replies parent={s.id} all={all} depth={depth + 1} onReplied={onReplied} />
             : <Flat parent={s.id} all={all} onReplied={onReplied} />}
@@ -99,5 +103,5 @@ function Flat({ parent, all, onReplied }: { parent: string; all: FeedStatus[]; o
   const walk = (p: string) => all.filter((s) => s.in_reply_to_id === p).forEach((s) => { out.push(s); walk(s.id); });
   walk(parent);
   if (out.length === 0) return null;
-  return <ul className="thr-list thr-nested">{out.map((s) => <li key={s.id}><PostCard s={s} onReplied={onReplied} /></li>)}</ul>;
+  return <ul className="thr-list thr-nested">{out.map((s) => <li key={s.id}><PostCard s={s} onReplied={onReplied} onRemoved={onReplied} onBlocked={onReplied} /></li>)}</ul>;
 }

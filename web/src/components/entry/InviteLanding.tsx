@@ -38,11 +38,19 @@ export function InviteLanding() {
 
   const started = useRef(false);
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    code.current = codeFromLocation(window.location);
-    if (window.location.hash || window.location.search.includes("code=")) window.history.replaceState(null, "", window.location.pathname);
-    void check();
+    const read = () => {
+      code.current = codeFromLocation(window.location);
+      if (window.location.hash || window.location.search.includes("code=")) window.history.replaceState(null, "", window.location.pathname);
+      void check();
+    };
+    // Another invite link opened in this same tab changes only the fragment: the browser does not load the page again.
+    const again = () => { if (codeFromLocation(window.location)) read(); };
+    window.addEventListener("hashchange", again);
+    if (!started.current) {
+      started.current = true;
+      read();
+    }
+    return () => window.removeEventListener("hashchange", again);
   }, [check]);
 
   useEffect(() => { // someone who is already a member needs no invite: say so instead of sending them round

@@ -69,7 +69,7 @@ function IWorkedThere({ lab }: { lab: Lab }) {
           e.preventDefault();
           void act.run(async () => {
             try { await labrefs.claim(lab.id, { status, evidence: kind, open_to_questions: open }); } catch (x) {
-              if (x instanceof Error && x.message === "could not verify this affiliation") throw new Error("We could not check this. Look at whether your ORCID sign-in is connected and your publications are up to date, or try the other way.");
+              if (x instanceof Error && /^could not verify this affiliation/i.test(x.message)) throw new Error("We could not check this. Look at whether your ORCID sign-in is connected and your publications are up to date, or try the other way.");
               throw x;
             }
             mine.reload();

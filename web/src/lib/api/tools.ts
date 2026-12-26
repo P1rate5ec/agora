@@ -55,7 +55,7 @@ export function buildBody(fields: Field[], values: Record<string, unknown>, vars
 }
 
 export function isFeatureDisabled(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 404 && e.message === "feature not enabled";
+  return e instanceof ApiError && e.status === 404 && e.detail === "feature not enabled";
 }
 
 export const tools = {

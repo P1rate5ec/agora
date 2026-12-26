@@ -64,6 +64,8 @@ def test_single_use_link_is_used_up(client, make_user):
     assert r.status_code == 409 and "used up" in r.json()["detail"]
     pv = client.get(f"/v1/groups/links/{tok}", headers=auth(b)).json()
     assert pv["status"] == "used_up" and pv["group"] is None and pv["my_state"] is None
+    mine = client.get(f"/v1/groups/links/{tok}", headers=auth(a)).json()  # the one who used it, on a reload
+    assert mine["my_state"] == "member" and mine["group"]["id"] == gid
 
 
 def test_multi_use_link_counts_uses(client, make_user):

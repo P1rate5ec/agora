@@ -23,11 +23,18 @@ export function TokenAction({ kind }: { kind: Kind }) {
   const resultRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    token.current = tokenFromLocation(window.location) || token.current;  // kept when React runs this twice (dev)
-    if (window.location.hash || window.location.search) {
-      window.history.replaceState(null, "", window.location.pathname);  // drop the token from the address bar
-    }
-    setState(token.current ? { kind: "ready" } : { kind: "missing" });
+    const read = () => {
+      token.current = tokenFromLocation(window.location) || token.current;  // kept when React runs this twice (dev)
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState(null, "", window.location.pathname);  // drop the token from the address bar
+      }
+      setState(token.current ? { kind: "ready" } : { kind: "missing" });
+    };
+    // Another e-mail link opened in this same tab changes only the fragment: the browser does not load the page again.
+    const again = () => { if (tokenFromLocation(window.location)) read(); };
+    window.addEventListener("hashchange", again);
+    read();
+    return () => window.removeEventListener("hashchange", again);
   }, []);
   useEffect(() => { if (state.kind === "done" || state.kind === "error") resultRef.current?.focus(); }, [state.kind]);
 

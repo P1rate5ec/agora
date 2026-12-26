@@ -75,6 +75,15 @@ def test_discuss_creates_then_returns(client, db, social, chat, make_user):
     assert client.post("/v1/feed/posts/missing/discuss", headers=auth(me)).status_code == 404
 
 
+def test_discuss_starts_again_when_the_old_group_is_closed(client, db, social, chat, make_user):
+    me, a = make_user(), make_user()
+    sid = social.post_status(a.mastodon_account_id, "interesting claim")
+    first = client.post(f"/v1/feed/posts/{sid}/discuss", headers=auth(a)).json()["group_id"]
+    assert client.post(f"/v1/groups/{first}/leave", headers=auth(a)).status_code == 200  # the last one out closes it
+    again = client.post(f"/v1/feed/posts/{sid}/discuss", headers=auth(me))
+    assert again.status_code == 200 and again.json()["created"] and again.json()["group_id"] != first
+
+
 def test_share_summary_member_only(client, db, social, make_user):
     me, other = make_user(), make_user()
     sid = social.post_status(me.mastodon_account_id, "p")

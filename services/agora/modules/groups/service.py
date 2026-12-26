@@ -368,6 +368,23 @@ def leave(db: Session, group: Group, user_id: str) -> None:
         raise Conflict("you are the only admin: promote another member or archive the group first")
     core.remove_member(db, group.id, user_id)
     states.record_exit(db, group.id, user_id, "left")
+    settle_after_exit(db, group)
+
+
+def settle_after_exit(db: Session, group: Group) -> None:
+    """Somebody left or their account is gone. A group without people is closed (it would stay in the directory, and
+    its links would let strangers into a group nobody runs); one without an admin gets its longest-standing person."""
+    if group.status == "archived":
+        return
+    people = db.execute(select(GroupMember).join(User, User.id == GroupMember.user_id).where(
+        GroupMember.group_id == group.id, GroupMember.left_at.is_(None), User.is_agent.is_(False))
+        .order_by(GroupMember.role != "admin", GroupMember.joined_at)).scalars().all()
+    if not people:
+        archive(db, group)
+    elif people[0].role != "admin":
+        people[0].role = "admin"
+        events.publish(db, "group.role_changed", {"group_id": group.id, "user_id": people[0].user_id, "role": "admin"})
+    db.flush()
 
 
 def remove(db: Session, group: Group, admin_id: str, user_id: str) -> None:

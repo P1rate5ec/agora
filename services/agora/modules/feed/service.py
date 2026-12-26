@@ -194,8 +194,9 @@ def _member_groups(db: Session, viewer_id: str, group_ids: set[str]) -> set[str]
         return set()
     from agora.core.models import GroupMember
 
-    return set(db.scalars(select(GroupMember.group_id).where(
-        GroupMember.user_id == viewer_id, GroupMember.group_id.in_(group_ids), GroupMember.left_at.is_(None))))
+    return set(db.scalars(select(GroupMember.group_id).join(Group, Group.id == GroupMember.group_id).where(
+        GroupMember.user_id == viewer_id, GroupMember.group_id.in_(group_ids), GroupMember.left_at.is_(None),
+        Group.status != "archived")))
 
 
 def home(db: Session, viewer: User, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
@@ -309,13 +310,17 @@ def discuss(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
         raise NotFound("post not found")
     d = db.execute(select(FeedDiscussion).where(FeedDiscussion.status_id == status_id)).scalar_one_or_none()
     created = False
-    if d is None:
+    old = db.get(Group, d.group_id) if d is not None else None
+    if d is None or old is None or old.status == "archived":  # everyone left, or an admin closed it: start a new one
         snippet = " ".join((status.get("text") or "").split())[:60]
         group = create_group(db, f"Discuss: {snippet}" if snippet else "Discuss a post", viewer.id,
                              description="Group discussion of a feed post", kind="discuss",
                              meta={"status_id": status_id, "author_account_id": str(status.get("account_id") or "")})
-        d = FeedDiscussion(status_id=status_id, group_id=group.id, created_by=viewer.id)
-        db.add(d)
+        if d is None:
+            d = FeedDiscussion(status_id=status_id, group_id=group.id, created_by=viewer.id)
+            db.add(d)
+        else:
+            d.group_id, d.created_by = group.id, viewer.id
         db.flush()
         post_to_group(db, group.id, f"Discussing this post: {status.get('url') or status_id}", topic="post")
         created = True

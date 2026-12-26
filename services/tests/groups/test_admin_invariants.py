@@ -4,7 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from agora.core import groups as core
-from agora.modules.groups import service
+from agora.modules.groups import handlers, service
 
 
 def _group(db, make_user, admins: int, members: int = 0):
@@ -44,3 +44,25 @@ def test_role_change_works_on_a_stale_loaded_row(db, make_user):
     row = core.membership(db, g.id, b.id)  # loaded before the change, as the route's admin check does
     service.change_role(db, g, b.id, "member", actor_id=a.id)
     assert row.role == "member" and service._admin_ids(db, g.id) == [a.id]
+
+
+def test_a_group_closes_when_its_last_person_leaves(db, make_user):
+    g, (a,) = _group(db, make_user, admins=1)
+    g.ai_policy = "read"
+    bot = make_user("bot", is_agent=True)
+    core.add_member(db, g.id, bot.id)
+    with pytest.raises(HTTPException):  # an AI agent is still in: archive it on purpose
+        service.leave(db, g, a.id)
+    core.remove_member(db, g.id, bot.id)
+    service.leave(db, g, a.id)
+    assert g.status == "archived"
+
+
+def test_a_deleted_account_never_leaves_a_group_without_an_admin(db, make_user):
+    g, (a, b, c) = _group(db, make_user, admins=1, members=2)
+    service.change_role(db, g, b.id, "admin", actor_id=a.id)
+    service.leave(db, g, a.id)  # the one who made it is gone: core hands on only groups the deleted person created
+    handlers.on_user_deleted(db, {"user_id": b.id})
+    assert service._admin_ids(db, g.id) == [c.id] and g.status == "open"
+    handlers.on_user_deleted(db, {"user_id": c.id})
+    assert g.status == "archived"

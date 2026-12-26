@@ -1,5 +1,8 @@
 from datetime import timedelta
 
+import pytest
+from fastapi import HTTPException
+
 from agora.core import groups
 from agora.core.ids import utcnow
 from agora.core.models import EventLog as Ev
@@ -225,3 +228,19 @@ def test_connections_detail_headline_respects_visibility(client, db, make_user):
     db.commit()
     d = client.get("/v1/requests/connections?detail=true", headers=auth(b)).json()
     assert d[0]["headline"] is None
+
+
+def test_an_answer_that_lost_the_race_changes_nothing(client, make_user, db):
+    """Decline in one tab while the other tab's accept is already stored: the stale row must not overwrite it."""
+    from sqlalchemy import update
+
+    from agora.modules.requests.models import ConnectRequest
+
+    a, b = make_user(), make_user()
+    r = service.create_request(db, a.id, b.id)
+    db.execute(update(ConnectRequest).where(ConnectRequest.id == r.id).values(status="accepted")
+               .execution_options(synchronize_session=False))
+    assert r.status == "pending"  # what this request handler loaded before the other one finished
+    with pytest.raises(HTTPException) as exc:
+        service.decline(db, r.id, b.id)
+    assert exc.value.status_code == 409 and r.status == "accepted"
