@@ -1,10 +1,10 @@
 "use client";
 import { Select } from "@/components/kit/Select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { probePath, type Feature, type Section } from "@/lib/features";
 import { fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
 import { groups } from "@/lib/api";
-import { ApiError, isMock } from "@/lib/api/http";
+import { ApiError } from "@/lib/api/http";
 import { ActionButton, DataView, fmt, itemVars, RequestForm } from "./FeatureParts";
 
 export { actionVisible } from "./FeatureParts";
@@ -13,10 +13,10 @@ import { PageHeader, EmptyState, StatusTag } from "./ui";
 import { Skeleton } from "./kit/Skeleton";
 import { SecondOpinionButton } from "./SecondOpinion";
 
-/** Shown in mock mode so nothing looks connected when it is not. */
+/** Nothing any more: the shell says "Mock data" once for the whole app (top bar and drawer), and a second tag on every
+ * screen pushed the page down on phones. Kept so screens that place it need no change. */
 export function PreviewTag() {
-  if (!isMock()) return null;
-  return <span className="tag" title="Sample data: this screen is not talking to a backend">Preview: not connected</span>;
+  return null;
 }
 
 export function Notices({ items }: { items?: string[] }) {
@@ -30,6 +30,9 @@ export function Notices({ items }: { items?: string[] }) {
 
 export function GroupPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const state = useApi(() => groups.mine(), []);
+  const only = !value && state.data?.length === 1 ? String(state.data[0]!.id) : "";
+  // One group: there is nothing to choose.
+  useEffect(() => { if (only) onChange(only); }, [only]);  // eslint-disable-line react-hooks/exhaustive-deps -- runs once per answer
   if (state.error) return <p role="alert" className="alert alert-error">Could not load your groups: {state.error}</p>;
   const list = state.data ?? [];
   return (

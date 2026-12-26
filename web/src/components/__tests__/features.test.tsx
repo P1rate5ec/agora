@@ -12,9 +12,8 @@ beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => setMockMode(null));
 
 describe("FeatureScreen", () => {
-  it("shows notices, preview tag, items and runs an action", async () => {
+  it("shows items and runs an action", async () => {
     render(<FeatureScreen feature={featureBySlug("missing-piece")!} />);
-    expect(screen.getByText("Preview: not connected")).toBeInTheDocument();
     expect(await screen.findByText(/crossed random effects/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "I can help" }));
   });
@@ -35,7 +34,7 @@ describe("FeatureScreen", () => {
 
 describe("All tools", () => {
   it("filters by search", async () => {
-    setMockFeatures({ vault: "labs", seal: "labs", payments: "beta" });
+    setMockFeatures({ vault: "labs", seal: "labs", payments: "beta", rosetta: "labs", settleit: "labs" }); // enough tools for a search box
     render(<AllTools />);
     expect(await screen.findByText("Idea Vault")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Search tools"), "wallet");

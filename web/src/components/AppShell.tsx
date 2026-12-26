@@ -21,6 +21,9 @@ import { SearchBox, FOCUS_SEARCH_EVENT } from "./search/SearchBox";
 import { BottomNav, MobileBar } from "./MobileNav";
 import { ShellSidebar, isCurrent, navLabel } from "./ShellSidebar";
 import { PageFade } from "./kit/PageFade";
+import { ToolIntroProvider } from "./tools/ToolIntro";
+import { useRememberTools } from "@/lib/newTools";
+import { HiddenTools } from "@/lib/hiddenTools";
 import { RouteSkeleton } from "./kit/RouteSkeleton";
 import { Toaster } from "./kit/Toast";
 import { TopBarTitleProvider, useTopBarBackValue } from "./kit/topBar";
@@ -70,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Flagged features answer 404 "feature not enabled" when their AGORA_FLAG_* is off: hide their nav items too.
   const hidden = useApi(async () => {
-    if (!session || !features.data) return [] as string[];
+    if (!session || !features.data) return null;
     const flagged = toolNav.flatMap((g) => g.items).filter((n) => n.flagged);
     const res = await Promise.all(flagged.map(async (n) => {
       const f = featureBySlug(n.href.slice(1));
@@ -99,6 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const booting = !ready || !session;
   const isStaff = me.data?.roles.some((r) => r === "moderator" || r === "admin") ?? false;
   const section = sectionFor(pathname);
+  useRememberTools(features.data);
   // Route guard: a non-core screen opened directly (bookmark, typed URL) shows "not available yet" unless the
   // member may use its module. While the feature list loads, nothing of that screen is rendered (fail closed).
   const pageModule = moduleForPath(pathname);
@@ -145,7 +149,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div id="content" className="content" tabIndex={-1} data-width={widthFor(pathname)}>
           {me.data && <TermsNotice terms={me.data.terms} onAccepted={me.reload} />}
           <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} pathname={pathname} />
-          <PageFade routeKey={pathname}>{content}</PageFade>
+          <HiddenTools.Provider value={hidden.data ?? (hidden.error ? [] : null)}>
+            <ToolIntroProvider pathname={pathname} ready={content === children}>
+              <PageFade routeKey={pathname}>{content}</PageFade>
+            </ToolIntroProvider>
+          </HiddenTools.Provider>
         </div>
       </main>
       <BottomNav pathname={pathname} unread={unread.data ?? 0} chatUnread={chatUnread} />

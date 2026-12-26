@@ -1,0 +1,21 @@
+/* The Tools page (app/(app)/tools). Rows on phones, two columns of cards from 700px; one lone card never stretches. */
+.tools-find { position: relative; margin-bottom: var(--space-4); max-width: 560px; }
+.tools-find .glyph { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.tools-find input { width: 100%; padding-left: 40px; }
+.tools-section + .tools-section { margin-top: var(--space-6); }
+.tools-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.tools-list > li { min-width: 0; }
+.tool-row { display: flex; gap: var(--space-4); align-items: flex-start; height: 100%; padding: var(--space-4); border: 1px solid var(--line-1); border-radius: var(--radius-card);
+  color: var(--text); text-decoration: none; }
+.tool-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius); color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.tool-icon .glyph { font-size: 22px; }
+.tool-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tool-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.tool-line { font-size: 13px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+@media (hover: hover) { .tool-row:hover { border-color: var(--line-3); } }
+@media (max-width: 700px) {
+  .tools-list { gap: 0; }
+  .tool-row { padding: var(--space-3) 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line-1); min-height: 64px; }
+  .tools-list > li:last-child .tool-row { border-bottom: 0; }
+}

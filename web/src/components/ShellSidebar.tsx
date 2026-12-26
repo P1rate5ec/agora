@@ -11,6 +11,7 @@ import type { RefObject } from "react";
 import { visibleMainNav, visibleToolNav, type NavItem } from "@/lib/nav";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { isMessageKey, useT, type T } from "@/lib/i18n";
+import { useNewTools } from "@/lib/newTools";
 import { channelOf, releaseLabel, type FeatureSet } from "@/lib/release";
 import { isMock } from "@/lib/api/http";
 import { AgoraMark } from "./AgoraMark";
@@ -39,6 +40,7 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
   const t = useT();
   const main = visibleMainNav(features, isStaff);
   const toolNav = visibleToolNav(features);
+  const fresh = new Set(useNewTools(features).fresh.map((x) => `/${x.slug}`).filter((h) => !hidden.includes(h)));
   return (
     <nav id="app-drawer" ref={navRef} className="sidebar" aria-label={t("shell.mainNav")} {...handlers} style={style}>
       <div className="side-head">
@@ -64,6 +66,7 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
             {items.map((n) => (
               <NavLink key={n.href} n={n} pathname={pathname} features={features} label={navLabel(t, n.href, n.label)}
                 desktopHidden={(tier === "account" && !DESKTOP_ACCOUNT.has(n.href)) || tier === "staff"}
+                isNew={fresh.has(n.href)}
                 unread={n.href === "/notifications" ? unread : n.href === "/chats" ? chatUnread : 0} />
             ))}
           </ul>
@@ -77,10 +80,10 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
         return (
           <details key={`${g.group}-${here}`} className="nav-group" open={here}>
             <summary className="nav-heading">
-              <span>{g.group}</span><span className="nav-count" aria-hidden="true">{items.length}</span>
+              <span>{g.group}{!here && items.some((n) => fresh.has(n.href)) && <><span className="new-dot" aria-hidden="true" /><span className="sr-only"> (new)</span></>}</span><span className="nav-count" aria-hidden="true">{items.length}</span>
             </summary>
             <ul className="nav nav-later">
-              {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features} label={n.label} unread={0} />)}
+              {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features} label={n.label} unread={0} isNew={fresh.has(n.href)} />)}
             </ul>
           </details>
         );
@@ -111,8 +114,8 @@ export function NavGlyph({ href }: { href: string }) {
 }
 
 /** One nav link with its icon, unread badge and release-state label (Labs, Alpha, Beta). */
-function NavLink({ n, pathname, features, label, unread, desktopHidden = false }: {
-  n: NavItem; pathname: string; features: FeatureSet | undefined; label: string; unread: number; desktopHidden?: boolean;
+function NavLink({ n, pathname, features, label, unread, desktopHidden = false, isNew = false }: {
+  n: NavItem; pathname: string; features: FeatureSet | undefined; label: string; unread: number; desktopHidden?: boolean; isNew?: boolean;
 }) {
   const t = useT();
   const stage = releaseLabel(channelOf(features, n.module));
@@ -121,6 +124,7 @@ function NavLink({ n, pathname, features, label, unread, desktopHidden = false }
       <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
         <NavGlyph href={n.href} />
         <span className="nav-label">{label}</span>
+        {isNew && <span className="tag tag-new-tool">New</span>}
         {stage && <span className="tag tag-stage" data-stage={stage.toLowerCase()}>{stage}</span>}
         {unread > 0 && <><span className="badge" aria-hidden="true">{unread}</span><span className="sr-only">, {t("shell.unread", { n: unread })}</span></>}
       </Link>

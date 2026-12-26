@@ -16,6 +16,7 @@ import { FeedLinkEmpty } from "@/components/FeedLink";
 import { useT } from "@/lib/i18n";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { readSeen } from "@/lib/feed/seen";
+import { WhatsNew } from "@/components/tools/WhatsNew";
 import "@/styles/home.css";
 
 type Tab = "following" | "foryou" | "saved";
@@ -90,6 +91,7 @@ export default function HomePage() {
       <OfflineNote />
       <div className="home-layout">
         <div className="home-main">
+          <WhatsNew />
           {!unlinked && (
             <HomeComposer open={composing} onOpenChange={setComposing} onPosted={(_id, st) => {
               if (st) setFresh((f) => [st, ...f.filter((x) => x.id !== st.id)]);
