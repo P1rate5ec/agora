@@ -7,7 +7,6 @@
  * `{id}` in item actions (the item's `id`, or `itemKey`). Matched to each module's router.py on 2026-12-05.
  */
 import { WAVE2_FEATURES } from "./features-wave2";
-import { extendFeatures } from "./features-more";
 
 export type NavGroup = "Discover" | "Groups" | "Research tools" | "Trust and deals" | "AI" | "Publishing" | "Settings";
 export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "Trust and deals", "AI", "Publishing", "Settings"];
@@ -109,7 +108,8 @@ export interface Feature {
   flagged?: boolean;
   /** Show the "Get a second opinion" button with this context kind. */
   secondOpinion?: string;
-  /** Dedicated page instead of the generic screen. */
+  /** Has its own folder under src/app/(app). Its `sections` are never drawn: they are the sample requests that
+   * services/tests/webcontract replays against the real API, and the first list is the feature-flag probe. */
   custom?: boolean;
   sections: Section[];
 }
@@ -286,7 +286,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agents", secondOpinion: "agent", label: "My AI", group: "AI", module: "agents",
+    slug: "agents", secondOpinion: "agent", label: "My AI", group: "AI", module: "agents", custom: true,
     description: "Your own assistant, its drafts and AI study rooms. AI is always labelled and off until you turn it on.",
     notices: ["Everything here is AI-generated and labelled. Nothing is sent until you approve it."],
     sections: [
@@ -308,7 +308,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true,
+    slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true, custom: true,
     description: "Ask a group's AI assistant. Answers are always labelled AI.",
     notices: ["AI answers are labelled and may be wrong."],
     sections: [
@@ -317,7 +317,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true,
+    slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true, custom: true,
     description: "Bots in your groups, and the ones you build. Bots are always labelled.",
     sections: [
       { title: "Installed in this group", list: "/bots/groups/{group_id}", titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "commands"], actions: [{ label: "Remove", method: "DELETE", path: "/bots/groups/{group_id}/{id}", danger: true }] },
@@ -409,11 +409,8 @@ const WAVE1_FEATURES: Feature[] = [
   },
 ];
 
-/** The registry: the entries above plus the per-item detail flows in src/lib/features-more (publishing, workspaces,
- * exams, validation and the other item pages). */
-/** The registry before the per-item flows are added (the backend replay fixtures are built from these). */
-export const BASE_FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
-export const FEATURES: Feature[] = extendFeatures(BASE_FEATURES);
+/** The registry: every member-facing tool. */
+export const FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
 
 /** A list path that needs no placeholder, to probe whether a flagged feature is enabled (404 "feature not enabled"). */
 export function probePath(f: Feature): string | undefined {

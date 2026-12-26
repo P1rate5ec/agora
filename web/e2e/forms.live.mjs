@@ -147,22 +147,6 @@ async function submit(m, { slug, path = slug, form, group, values = {}, files = 
   return JSON.parse(body || "null");
 }
 
-/** Open a group-scoped screen and require every list it loads to answer 2xx. */
-async function lists(m, slug, group) {
-  const { page } = m;
-  const seen = [];
-  const on = (r) => { if (r.url().startsWith(API) && r.request().method() === "GET" && !/\/groups$|\/account\/|\/profile\//.test(r.url())) seen.push(r); };
-  page.on("response", on);
-  await page.goto(`${WEB}/${slug}`);
-  await pickGroup(page, group);
-  await page.waitForLoadState("networkidle");
-  page.off("response", on);
-  const withGroup = seen.filter((r) => r.url().includes("group_id=") || r.url().includes("target_id="));
-  check(withGroup.length > 0, "no group-scoped list was requested");
-  const bad = seen.filter((r) => r.status() >= 300);
-  check(bad.length === 0, bad.map((r) => `${r.status()} ${r.url().slice(API.length)}`).join(", "));
-}
-
 const browser = await chromium.launch();
 const ada = await member(browser, ADA_U);
 const bea = await member(browser, BEA_U);

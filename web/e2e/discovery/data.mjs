@@ -4,7 +4,7 @@ const DRAFT = "Drought halves carbon transfer through mycorrhizal fungal network
   + "droughted plots. Transfer fell because hyphal growth stopped, not because plants exported less carbon, which changes "
   + "how soil models should represent fungal carbon transport under repeated summer drought in grassland ecosystems.";
 
-export default {
+const flows = {
   async "Who Has This Data"(h) {
     const [ada, cy] = [await h.member("ada"), await h.member("cy")];
     await h.step("lab admin lists a dataset", async () => {
@@ -147,3 +147,5 @@ export default {
     });
   },
 };
+
+export default flows;

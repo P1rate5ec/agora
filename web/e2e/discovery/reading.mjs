@@ -3,7 +3,7 @@ const ABSTRACT = "We ask how drought changes the way soil fungi move carbon betw
   + "made-up meadow we follow carbon from leaves into fungal threads and neighbouring roots over six weeks. Transfer fell by "
   + "half under drought, mostly because the threads stopped growing.";
 
-export default {
+const flows = {
   async "Cold Read"(h) {
     const [ada, dee, fay] = [await h.member("ada"), await h.member("dee"), await h.member("fay")];
     const title = `Fungal carbon under drought ${h.seed.tag}`;
@@ -115,3 +115,5 @@ export default {
     });
   },
 };
+
+export default flows;

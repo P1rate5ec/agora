@@ -10,7 +10,7 @@ it("makes no unconfirmed promise about AI providers or storage", () => {
   expect(text).not.toMatch(/at rest/i);
 });
 
-it("says AI is opt-in and that a provider may keep what it is sent for a limited time", () => {
-  expect(text).toMatch(/off until you switch them on/);
-  expect(text).toMatch(/may keep it for a limited time/);
+it("says AI is opt-in, and how long the provider may keep what it is sent", () => {
+  expect(text).toMatch(/AI features are off by default/);
+  expect(text).toMatch(/deletes requests and answers within 30 days, unless/);
 });

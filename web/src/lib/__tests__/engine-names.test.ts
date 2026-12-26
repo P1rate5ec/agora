@@ -17,12 +17,14 @@ function files(dir: string): string[] {
 }
 
 function shownText(path: string): string[] {
+  const source = readFileSync(path, "utf8");
+  if (!NAMES.test(source)) return []; // nothing to find, so nothing to parse (parsing every file took over 5 seconds)
   const out: string[] = [];
   const visit = (n: ts.Node) => {
     if (ts.isStringLiteralLike(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) out.push(n.text);
     ts.forEachChild(n, visit);
   };
-  visit(ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true));
+  visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true));
   return out;
 }
 

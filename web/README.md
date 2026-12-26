@@ -55,7 +55,7 @@ One file per backend module: `account`, `profile`, `integrations`, `matching`, `
 Mastodon REST) and `tools` (generic client for registry-driven screens). `http.ts` is the transport
 (JSON, bearer token, `ApiError(status, message, detail)`), and routes to the mock router when mock mode is on.
 
-Client files match the backend `router.py` files as of 2026-12-05 11:05 UTC. Client functions adapt wire shapes
+Every call is checked against the API's schema (`src/lib/__tests__/client-routes.test.ts`). Client functions adapt wire shapes
 to what screens need (e.g. `account.me()` merges `/account/me` + `/profile/me` onboarding state + token roles;
 `requests.*` resolves user ids to names via `/profile/{id}`; list endpoints that return `{items}` are unwrapped).
 Routes used:
@@ -96,8 +96,8 @@ route group (`AppShell`: auth guard, nav).
   append, actions record a status).
 - **Feature flags**: entries with `flagged: true` are probed at sign-in; a `/v1/...` 404 `{"detail": "feature not
   enabled"}` hides the nav item and the screen says "not enabled".
-- **Dedicated screens**: `/vault` (Idea Vault), `/grant-shelf`, `/escrow` + `/escrow/[dealId]` (Deal Card), `/desk/[slug]` (public,
-  outside the auth shell, server-rendered with `generateMetadata` + JSON-LD).
+- **Own screens**: almost every feature has its own folder under `src/app/(app)` and `custom: true` in the registry. Their registry
+  `sections`, where present, are never drawn: they are sample requests for the contract tests and the flag probe.
 - Field types beyond text/select/list: `file-sha256` (SHA-256 of a chosen file, computed in the browser; with
   `encryptKeyField` the file is AES-GCM encrypted first and the key goes in that field), `json`, `group` (one of my
   groups), `admin-key` (X25519 public key, generated in the browser or pasted), `optionsFrom` (select options from a
@@ -115,77 +115,83 @@ route group (`AppShell`: auth guard, nav).
 
 ### Feature table
 
-| Feature | Group | Route | Backend module | Status |
+| Feature | Group | Pages | Backend module | Screens |
 | --- | --- | --- | --- | --- |
-| Idea Vault | Trust and deals | `/vault` | `vault` | wired (dedicated screen) |
-| Seals | Trust and deals | `/seals` | `seal` | wired (generic screen) |
-| IP registry | Trust and deals | `/ip-registry` | `ipregistry` | wired (generic screen) |
-| Missing Piece | Research tools | `/missing-piece` | `missingpiece` | dedicated screens |
-| Opportunities | Discover | `/opportunities` | `missingpiece` | dedicated screens |
-| Replicate This | Research tools | `/replicate` | `missingpiece` | dedicated screens |
-| Contribution ledger | Groups | `/ledger` | `ledger` | wired (generic screen) |
-| Governance | Groups | `/governance` | `governance` | wired (generic screen) |
-| Dead ends | Research tools | `/dead-ends` | `feed` | wired (generic screen) |
-| Paper Rooms | Research tools | `/paper-rooms` | `paperrooms` | wired (dedicated: rooms, connections' open rooms, journal clubs with meetings and votes, reading map) |
-| AI agents | AI | `/agents` | `agents` | wired (generic screen) |
-| Group AI assistant | AI | `/group-assistant` | `agents` | wired (generic screen) |
-| Bots | Groups | `/bots` | `bots` | wired (generic screen) |
-| Wallet and split plans | Trust and deals | `/payments` | `payments` | wired (generic screen) |
-| Workspaces | Groups | `/workspaces` | `workspaces` | wired (generic screen) |
-| Deals | Trust and deals | `/escrow` | `escrow` | wired (dedicated screen) |
-| Assists | Discover | `/assists` | `assists` | wired (generic screen) |
-| Blind Spot Report | Discover | `/rosetta` | `rosetta` | wired (generic screen) |
-| Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (dedicated screen), behind feature flag |
-| Signed Skills | AI | `/signed-skills` | `signedskills` | wired (generic screen), behind feature flag |
-| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | wired (own screen), behind feature flag |
-| Front Desk | Publishing | `/front-desk` | `frontdesk` | wired (generic screen) |
-| Second Opinion | AI | `/second-opinion` | `secondopinion` | wired (generic screen) |
-| Cold Read | Publishing | `/cold-read` | `coldread` | wired (dedicated: submit, volunteer, open once with 60-second timer, answer from memory) |
-| Favor Loops | Discover | `/favor-loops` | `favorloops` | wired (generic screen) |
-| Anomaly Drawer | Research tools | `/anomaly-drawer` | `anomaly` | wired (generic screen) |
-| Grant Shelf | Research tools | `/grant-shelf` | `grantshelf` | wired (dedicated screen), behind feature flag |
-| Many Hands | Research tools | `/many-hands` | `manyhands` | wired (generic screen) |
-| Settle It | Trust and deals | `/settle-it` | `settleit` | wired (generic screen) |
-| Pro-Am Bridge | Discover | `/pro-am` | `proam` | wired (generic screen) |
-| Over My Shoulder | Research tools | `/over-my-shoulder` | `overmyshoulder` | wired (generic screen: request help, on-call toggle, accept pings, join Jitsi video) |
-| Outside Ear | Discover | `/outside-ear`, `/outside-ear/[id]` | `outsideear` | wired (dedicated pages, components/outsideear) |
-| Two-Way References | Trust and deals | `/references` | `labrefs` | wired (dedicated: ask about a lab, answer, my labs, staff reports), behind feature flag |
-| Folklore File | Research tools | `/folklore` | `folklore` | wired (generic screen), behind feature flag |
-| Race Radar | Research tools | `/race-radar` | `raceradar` | wired (generic screen) |
-| Unfinished Business | Research tools | `/unfinished-business` | `handover` | wired (generic screen) |
-| Who Has This Data | Research tools | `/who-has-this-data` | `datafinder` | wired (generic screen) |
-| Forgetful Referee | Trust and deals | `/forgetful-referee` | `referee` | wired (generic screen) |
-| Traveling Analysis | Research tools | `/traveling-analysis` | `travelinganalysis` | wired (generic screen) |
-| House Exam | AI | `/house-exam` | `houseexam` | wired (generic screen) |
-| Score | AI | `/score` | `score` | wired (generic screen) |
-| Field Verdict | AI | `/field-verdict` | `fieldverdict` | wired (generic screen) |
-| Fine-tuning labs | AI | `/fine-tuning-labs`, `/fine-tuning-labs/[id]` | `ftlabs` | wired (own screens: `src/components/ftlabs`) |
-| Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
-| Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
-| Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | dedicated screens |
-| Co-op Model | AI | `/co-op-model` | `coopmodel` | wired (dedicated screen), behind feature flag |
-| Near-Miss Exchange | AI | `/near-miss` | `nearmiss` | wired (generic screen) |
-| Outside Testers | AI | `/outside-testers` | `outsidetesters` | wired (generic screen), behind feature flag |
-| Publishing | Publishing | `/publishing` | `publishing` | wired (generic screen), behind feature flag |
-| The Making Of | Publishing | `/making-of` | `makingof` | wired (generic screen) |
-| Look Then Pay | Trust and deals | `/look-then-pay` | `lookthenpay` | wired (generic screen), behind feature flag |
-| Blind Validation | Trust and deals | `/blind-validation` | `blindvalidation` | wired (generic screen), behind feature flag |
-| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (own screen), behind feature flag |
-| Clean Title | Trust and deals | `/clean-title` | `cleantitle` | wired (generic screen), behind feature flag |
-| Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | dedicated pages (records, record, check a record), behind feature flag |
-| Rulebooks | Groups | `/rulebooks` | `rulebooks` | wired (generic screen), behind feature flag |
-| Front Desk public page | Publishing | `/desk/[slug]` | `frontdesk` | wired (server-rendered, indexable; mock fixture slug `soil-fungi-2026`) |
-| Second Opinion button | AI | `group, paper room, front desk, agents screens` | `secondopinion` | wired (`SecondOpinionButton`) |
-| Assists on profiles | Discover | `/profile/[userId]` | `assists` | wired |
-| Blind Spot Report on Home and onboarding | Discover | `/home`, `/onboarding` (last step) | `rosetta` | wired (hidden on error) |
-| All tools | - | `/tools` | `-` | searchable list of everything above |
+| Idea Vault | Trust and deals | `/vault` | `vault` | own: `components/vault` |
+| Seals | Trust and deals | `/seals`, `/seals/[id]` | `seal` | own: `components/seals` |
+| IP registry | Trust and deals | `/ip-registry`, `/ip-registry/records/[id]`, `/ip-registry/records/[id]/certificate`, `/ip-registry/titles/[id]`, `/ip-registry/titles/[id]/certificate` | `ipregistry` | own: `components/ipregistry` |
+| Missing Piece | Research tools | `/missing-piece`, `/missing-piece/[id]`, `/missing-piece/new` | `missingpiece` | own: `components/missingpiece` |
+| Opportunities | Discover | `/opportunities` | `missingpiece` | own: `components/missingpiece` |
+| Replicate This | Research tools | `/replicate`, `/replicate/[id]` | `missingpiece` | own: `components/missingpiece` |
+| Contribution ledger | Groups | `/ledger`, `/ledger/agreements/[id]` | `ledger` | own: `components/ledger` |
+| Governance | Groups | `/governance` | `governance` | generic screen |
+| Dead ends | Research tools | `/dead-ends` | `feed` | generic screen |
+| Paper Rooms | Research tools | `/paper-rooms`, `/paper-rooms/[id]`, `/paper-rooms/clubs/[id]`, `/paper-rooms/map/[groupId]` | `paperrooms` | own: `components/paperrooms` |
+| My AI | AI | `/agents`, `/agents/rooms`, `/agents/rooms/[roomId]` | `agents` | own: `components/agents` |
+| Group AI assistant | AI | `/group-assistant` | `agents` | own: `components/agents` |
+| Bots | Groups | `/bots`, `/bots/[botId]` | `bots` | own: `components/bots` |
+| Wallet and split plans | Trust and deals | `/payments`, `/payments/practice/[ref]`, `/payments/return` | `payments` | own: `components/payments` |
+| Workspaces | Groups | `/workspaces` | `workspaces` | own: `components/collab/workspaces` |
+| Deals | Trust and deals | `/escrow`, `/escrow/[dealId]` | `escrow` | own: `components/escrow` |
+| Assists | Discover | `/assists`, `/assists/[id]` | `assists` | own: `components/collab/assists` |
+| Blind Spot Report | Discover | `/rosetta` | `rosetta` | own: `components/rosetta` |
+| Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | own: `components/collab/neutral-ground`, feature flag |
+| Signed Skills | AI | `/signed-skills`, `/signed-skills/[id]`, `/signed-skills/new` | `signedskills` | own: `components/skills`, feature flag |
+| Has Anyone Tried This | Research tools | `/has-anyone-tried` | `tally` | own: `components/collab/has-anyone-tried`, feature flag |
+| Front Desk | Publishing | `/front-desk` | `frontdesk` | own: `components/frontdesk` |
+| Second Opinion | AI | `/second-opinion`, `/second-opinion/[id]` | `secondopinion` | own: `components/secondopinion` |
+| Cold Read | Publishing | `/cold-read` | `coldread` | own: `components/coldread` |
+| Favor Loops | Discover | `/favor-loops` | `favorloops` | own: `components/collab/favor-loops` |
+| Anomaly Drawer | Research tools | `/anomaly-drawer`, `/anomaly-drawer/[id]`, `/anomaly-drawer/[id]/edit`, `/anomaly-drawer/matches/[id]`, `/anomaly-drawer/new` | `anomaly` | own: `components/anomaly` |
+| Grant Shelf | Research tools | `/grant-shelf` | `grantshelf` | own: `components/vault`, `components/grantshelf`, feature flag |
+| Many Hands | Research tools | `/many-hands`, `/many-hands/[id]` | `manyhands` | own: `components/collab/many-hands` |
+| Settle It | Trust and deals | `/settle-it`, `/settle-it/[id]`, `/settle-it/records/[id]` | `settleit` | own: `components/settleit` |
+| Pro-Am Bridge | Discover | `/pro-am` | `proam` | own: `components/collab/pro-am` |
+| Over My Shoulder | Research tools | `/over-my-shoulder` | `overmyshoulder` | own: `components/oms` |
+| Outside Ear | Discover | `/outside-ear`, `/outside-ear/[id]` | `outsideear` | own: `components/outsideear` |
+| Two-Way References | Trust and deals | `/references`, `/references/conversations/[id]`, `/references/labs/[id]`, `/references/reports` | `labrefs` | own: `components/labrefs`, feature flag |
+| Folklore File | Research tools | `/folklore` | `folklore` | own: `components/folklore`, feature flag |
+| Race Radar | Research tools | `/race-radar` | `raceradar` | own: `components/raceradar` |
+| Unfinished Business | Research tools | `/unfinished-business`, `/unfinished-business/interviews/[id]` | `handover` | own: `components/handover` |
+| Who Has This Data | Research tools | `/who-has-this-data` | `datafinder` | own: `components/datafinder` |
+| Forgetful Referee | Trust and deals | `/forgetful-referee`, `/forgetful-referee/[id]` | `referee` | own: `components/trustchecks`, `components/referee` |
+| Traveling Analysis | Research tools | `/traveling-analysis`, `/traveling-analysis/[id]` | `travelinganalysis` | own: `components/trustchecks`, `components/traveling` |
+| House Exam | AI | `/house-exam`, `/house-exam/[id]` | `houseexam` | own: `components/houseexam` |
+| Score | AI | `/score`, `/score/[id]` | `score` | own: `components/trustchecks`, `components/score` |
+| Field Verdict | AI | `/field-verdict` | `fieldverdict` | own: `components/fieldverdict` |
+| Fine-tuning labs | AI | `/fine-tuning-labs`, `/fine-tuning-labs/[id]` | `ftlabs` | own: `components/ftlabs` |
+| Agent Passport | AI | `/agent-passport` | `passport` | own: `components/collab/agent-passport` |
+| AI access keys | AI | `/own-agent` | `byoagent` | own: `components/connectai` |
+| Pilot Match | Research tools | `/pilot-match`, `/pilot-match/[id]`, `/pilot-match/invites/[id]`, `/pilot-match/new` | `pilotmatch` | own: `components/missingpiece`, `components/pilotmatch` |
+| Co-op Model | AI | `/co-op-model` | `coopmodel` | own: `components/collab/co-op-model`, feature flag |
+| Near-Miss Exchange | AI | `/near-miss` | `nearmiss` | own: `components/nearmiss` |
+| Outside Testers | AI | `/outside-testers`, `/outside-testers/[id]`, `/outside-testers/new` | `outsidetesters` | own: `components/outsidetesters`, feature flag |
+| Publishing | Publishing | `/publishing`, `/publishing/[id]`, `/publishing/journals/[id]`, `/publishing/journals/[id]/papers/[sid]`, `/publishing/reviews/[id]` | `publishing` | own: `components/publishing`, feature flag |
+| The Making Of | Publishing | `/making-of`, `/making-of/[id]` | `makingof` | own: `components/makingof` |
+| Look Then Pay | Trust and deals | `/look-then-pay`, `/look-then-pay/[id]`, `/look-then-pay/[id]/edit`, `/look-then-pay/new`, `/look-then-pay/purchases/[id]` | `lookthenpay` | own: `components/lookthenpay`, feature flag |
+| Blind Validation | Trust and deals | `/blind-validation`, `/blind-validation/[id]` | `blindvalidation` | own: `components/blindvalidation`, feature flag |
+| If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | own: `components/collab/if-we-vanish`, feature flag |
+| Clean Title | Trust and deals | `/clean-title`, `/clean-title/[id]` | `cleantitle` | own: `components/cleantitle`, feature flag |
+| Human Hand Record | Trust and deals | `/human-hand`, `/human-hand/[id]`, `/human-hand/verify` | `humanhand` | own: `components/humanhand`, feature flag |
+| Rulebooks | Groups | `/rulebooks` | `rulebooks` | own: `components/collab/rulebooks`, feature flag |
+| Tickles | Groups | `/tickles`, `/tickles/[id]` | `tickles` | own: `components/tickles` |
+| Idea Market | Trust and deals | `/idea-market`, `/idea-market/[id]`, `/idea-market/[id]/edit`, `/idea-market/matches/[id]`, `/idea-market/new` | `ideamarket` | own: `components/ideamarket`, feature flag |
 
-57 registry features.
+59 registry features: 57 with their own screens, 2 on the generic screen (Governance, Dead ends). `src/lib/__tests__/readme-table.test.ts` fails when this table and the registry or the page folders disagree. Which of them members see is the server's decision (`GET /v1/features`, docs/RELEASE.md).
 
-"Wired" means the client was matched to the module's `router.py` by reading code (2026-12-05 ~11:45 UTC) and the screen
-was exercised against the mock; no screen was run against a live API in this wave. Generic screens cover list/create/
-item actions only; per-item detail flows (e.g. house
-exam items/runs, manuscript editor, Neutral Ground manifests/exports, governance dispute notes) are follow-ups.
+The same modules also appear outside their own pages:
+
+| Where | What | Module |
+| --- | --- | --- |
+| `/desk/[slug]` | a paper's public Front Desk (outside the auth shell, server-rendered, indexable; mock slug `soil-fungi-2026`) | `frontdesk` |
+| groups, paper rooms, My AI, Front Desk | the "Get a second opinion" button (`SecondOpinionButton`) | `secondopinion` |
+| `/profile/[userId]` | accepted assists | `assists` |
+| `/home`, last onboarding step | Blind Spot Report card (hidden when it cannot load) | `rosetta` |
+| `/tools` | searchable list of everything the member may use | - |
+
+How it is checked: `src/lib/__tests__/client-routes.test.ts` reads every API call out of the source and requires a matching route in the
+API's schema, and an answer from exactly one feature's mock; `contract.test.ts` and its neighbours check request bodies against the schema;
+`services/tests/webcontract` replays the registry's sample requests against the real API.
 
 ### Idea Vault (`/vault`)
 
@@ -233,16 +239,12 @@ In mock mode `?mockDoor=invite_only|paused|full` (`off` clears) makes the fixtur
 `e2e/invite.mock.mjs`. When the "updated" date of `src/content/legal/terms.ts` or `privacy.ts` changes, change `CURRENT` in
 `services/agora/modules/account/terms.py` too (`src/lib/__tests__/legal-version.test.ts` fails otherwise).
 
-## Mock-only / not verified
+## Limits
 
-- Screens were exercised against the mock router only; the client was matched to the routers by reading code, not by
-  running the API. No OIDC round trip against a real Keycloak was run.
-- Mock mode signs in as `u_ada:moderator`; the mock does not enforce permissions beyond a few checks.
-- Chat: Zulip is reached only by deep links (`#narrow/channel/<stream>`, `#narrow/dm/<id>`, or `#inbox`).
-- "Write a post" links to Mastodon's own composer.
-
-
-Phase 1D: anomaly matches use `POST /anomaly/matches/{id}/connect-data` (opaque handle, id used once to send the connect request); Idea Market builders get a "Run overlap check" form (`POST /ideamarket/matches/{id}/overlap`, enabled once both sides signed). Member-facing text says chat, feed, post; never an engine name.
+- Mock mode signs in as `u_ada:moderator`; the mock does not enforce permissions beyond a few checks, so a screen that works in the
+  preview still needs a live walk (`web/e2e/*.live.mjs`, docs/TESTING.md).
+- Chat is reached by links and the embedded view; "Write a post" uses Agora's own composer.
+- Member-facing text says chat, feed, post; never an engine name (`src/lib/__tests__/engine-names.test.ts`).
 
 ### Discovery live walk (hidden features against a real API)
 

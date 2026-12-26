@@ -6,12 +6,7 @@ import { business } from "@/lib/api/business";
 import { mockInvite } from "@/lib/api/mock/business";
 import { describe, expect, it, vi } from "vitest";
 import api from "./fixtures/openapi.json";
-import { BASE_FEATURES, FEATURES as ALL_FEATURES, type Field, type Section } from "@/lib/features";
-import { ITEM_PAGES, unmatchedExtensions } from "@/lib/features-more";
-
-// The replay fixtures below (sent to the real app by services/tests/webcontract) cover the base registry. The
-// per-item flows of src/lib/features-more are checked against the API schema in "item flows match the API".
-const FEATURES = BASE_FEATURES;
+import { FEATURES, type Field, type Section } from "@/lib/features";
 import { buildBody } from "@/lib/api/tools";
 import { findOperation, queryNames, validate, type OpenApi, type Operation, type Schema } from "./openapiCheck";
 import { http, setMockMode } from "@/lib/api/http";
@@ -74,7 +69,7 @@ for (const f of FEATURES) {
   }
 }
 
-// Every section of every feature, at any depth, with the per-item flows: lists exist and are sent their required
+// Every section of every feature, at any depth: lists exist and are sent their required
 // query values, forms (create forms and item-action forms) build bodies the API accepts, with every select option.
 type Deep = { name: string; section: Section; top: boolean };
 const deep: Deep[] = [];
@@ -84,8 +79,7 @@ function walk(prefix: string, sections: Section[], top: boolean) {
     if (s.detail) walk(`${prefix} / ${s.title}`, s.detail, false);
   }
 }
-for (const f of ALL_FEATURES) walk(f.slug, f.sections, true);
-for (const [name, sections] of Object.entries(ITEM_PAGES)) walk(name, sections, false);
+for (const f of FEATURES) walk(f.slug, f.sections, true);
 const bodyFields = (fields: Field[]) => fields.filter((x) => !x.inPath && x.type !== "upload" && x.type !== "upload-raw");
 const PLACEHOLDER = /\{(\w+)\}/g;
 
@@ -150,22 +144,26 @@ function checkForm(name: string, method: string, path: string, fields: Field[], 
 }
 
 describe("item flows match the API", () => {
-  it("a file of the largest size a form accepts fits the API's field and request limits", async () => {
+  it("a file of the largest size a screen accepts fits the API's field and request limits", async () => {
     const { MAX_INLINE_FILE } = await import("@/components/FormFields");
-    const encoded = "A".repeat(4 * Math.ceil(MAX_INLINE_FILE / 3));
-    const forms = deep.flatMap((d) => [...(d.section.create ? [{ method: d.section.create.method ?? "POST", path: d.section.create.path, fields: d.section.create.fields }] : []),
-      ...(d.section.actions ?? []).filter((a) => a.fields).map((a) => ({ method: a.method ?? "POST", path: a.path, fields: a.fields! }))]);
-    const withFile = forms.filter((x) => x.fields.some((f) => f.type === "file-b64"));
-    expect(withFile.length).toBeGreaterThan(0);
-    for (const form of withFile) {
-      const op = (findOperation(spec, form.method, form.path) ?? findLiteral(form.method, form.path))!.op;
-      const body = { ...payload(bodyFields(form.fields), true), ...Object.fromEntries(form.fields.filter((f) => f.type === "file-b64").map((f) => [f.name, encoded])) };
-      expect(validate(spec, bodySchema(op)!, body), form.path).toEqual([]);
-      expect(JSON.stringify(body).length, `${form.path}: request size`).toBeLessThan(1_048_576);
+    const { MAX_STORED_BYTES } = await import("@/lib/api/seals");
+    const { KEEP_MAX } = await import("@/components/collab/if-we-vanish/sealing");
+    const { SIZES } = await import("@/lib/blindvalidation/seal");
+    const biggest = SIZES.at(-1)!;
+    const sends: [string, string, string, number][] = [
+      ["seals", "/seal/payload", "payload_b64", MAX_STORED_BYTES],
+      ["if we vanish", "/ifwevanish/deposits", "ciphertext_b64", KEEP_MAX], ["if we vanish, new version", "/ifwevanish/deposits/{id}/versions", "ciphertext_b64", KEEP_MAX],
+      ["blind validation protocol", "/blindvalidation/studies/{id}/protocol", "payload_b64", biggest], ["blind validation prediction", "/blindvalidation/studies/{id}/prediction", "payload_b64", biggest],
+      ["blind validation result", "/blindvalidation/studies/{id}/result", "payload_b64", biggest]];
+    expect(4 * Math.ceil(MAX_INLINE_FILE / 3), "registry forms: request size").toBeLessThan(1_048_576 - 20_000);
+    for (const [name, path, key, bytes] of sends) {
+      const schema = bodySchema(findOperation(spec, "POST", path)!.op)!;
+      const encoded = "A".repeat(4 * Math.ceil(bytes / 3));
+      // Other fields are not this test's business: only complaints about the file count.
+      expect(validate(spec, schema, { [key]: encoded }).filter((m) => m.includes(key)), name).toEqual([]);
+      expect(validate(spec, schema, { [key]: 7 }).some((m) => m.includes(key)), `${name}: the API has no ${key}`).toBe(true);
+      expect(encoded.length, `${name}: request size`).toBeLessThan(1_048_576 - 20_000);
     }
-  });
-  it("every extension names a feature and section that exist", () => {
-    expect(unmatchedExtensions(BASE_FEATURES)).toEqual([]);
   });
   it("section titles are unique among their siblings (they are React keys and patch targets)", () => {
     const seen = new Set<string>();

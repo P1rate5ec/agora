@@ -140,6 +140,7 @@ describe("Owner view", () => {
     vi.spyOn(surveys, "publish").mockRejectedValue(new ApiError(402, "Request failed (402)", { status: "payment_required", survey_id: "sv_x", message: "top up",
       price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: { checkout_id: "co_1", url: "http://api.test/payments/practice/fake_1" } }));
     render(<SurveyManage survey={draft} onChange={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("radio", { name: "My wallet" }));
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
     await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
     await userEvent.click(await screen.findByRole("button", { name: "Top up the wallet" }));

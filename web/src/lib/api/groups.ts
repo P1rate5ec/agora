@@ -3,11 +3,6 @@ import { http } from "./http";
 import type { UserRef } from "./types";
 
 export type AiPolicy = "humans_only" | "read" | "post";
-export const AI_POLICIES: { value: AiPolicy; label: string }[] = [
-  { value: "humans_only", label: "Humans only: no AI agents" },
-  { value: "read", label: "Agents may read, not post" },
-  { value: "post", label: "Agents may read and post (always labelled)" },
-];
 export interface Group {
   id: string;
   name: string;
