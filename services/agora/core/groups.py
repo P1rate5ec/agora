@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import events, sideeffects
+from . import events, release_resume, sideeffects
 from .bridge import get_chat_bridge
 from .errors import Forbidden, NotFound
 from .ids import utcnow
@@ -308,8 +308,11 @@ def _group_sync(db: Session, payload: dict) -> None:
 
 def post_to_group(db: Session, group_id: str, content: str, topic: str = "general", as_bot: str | None = None) -> str | None:
     """Post now when the group has a channel. While its channel is pending (a group created in this transaction, or
-    one whose create is still retrying) the message is queued after the channel and None is returned."""
+    one whose create is still retrying) the message is queued after the channel and None is returned. Nothing is said by
+    a job of a feature that was just switched on after a pause (release_resume): its news is in the in-app list."""
     group = get_group(db, group_id)
+    if release_resume.is_quiet(db):
+        return None
     if not group.zulip_channel_id:
         db.refresh(group, ["zulip_channel_id"])  # the after-commit create may have set it from another session
     if not group.zulip_channel_id:

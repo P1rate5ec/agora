@@ -23,7 +23,7 @@ Members who are people, with accounts at least 7 days old and no connection to t
 
 ## What starts running
 
-- Worker jobs: `labrefs.tick` (every hour)
+- Worker jobs: `labrefs.tick` (every hour), `labrefs.erase` (every hour, also while the feature is off)
 - An hourly job passes on answers in delayed batches, rechecks evidence monthly and forgets old conversations.
 
 ## What to watch

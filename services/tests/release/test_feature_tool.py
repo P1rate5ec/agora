@@ -67,13 +67,13 @@ def test_what_waits_is_counted(launch, capsys, db, make_user):
 
     old = utcnow() - timedelta(days=90)
     db.add(JobRun(name=release_resume.PREFIX + "bots", last_status="off", last_finished_at=old))
-    for i, kind in enumerate(("bots.post", "bots.post", "bots.retire")):
+    for i, kind in enumerate(("bots.post", "bots.post", "bots.provision", "bots.retire")):
         sideeffects.enqueue(db, kind, {}, key=f"k{i}")
     db.query(sideeffects.SideEffect).update({"created_at": old})
     db.add(NotificationItem(user_id=make_user().id, kind="bots.failing", title="x", body="", data={}))
     db.commit()
     out = run(capsys, "preflight", "bots")[1]
-    assert "dropped: 2 x bots.post" in out and "goes out at once: 1 x bots.retire" in out
+    assert "dropped: 2 x bots.post" in out and "goes out at once: 1 x bots.provision\n" in out  # retire: runs while it is off
     assert f"off since {old:%Y-%m-%d}" in out and "1 old unread notifications" in out
     db.expire_all()
     assert {r.status for r in db.query(sideeffects.SideEffect)} == {"pending"}  # read-only
@@ -167,6 +167,7 @@ def test_a_key_the_module_refuses_to_work_without_is_in_the_manifest():
         "AGORA_NEUTRALGROUND_JOB_SIGNING_KEY", "AGORA_NEUTRALGROUND_JOB_VERIFY_KEY",  # Settings.problems()
         "AGORA_SKILL_PUBLIC_KEYS", "AGORA_PASSPORT_PREVIOUS_KEYS",  # after a key change
         "AGORA_INTEGRATIONS_OPENALEX_API_KEY",  # a higher quota
+        "AGORA_HEADSCALE_API_KEY",  # one of three network providers; servers are refused without it when it is chosen
     }
     for m in OFF:
         read = {s for s in feature_facts._strings(m) if s.startswith("AGORA_") and s.isupper()
