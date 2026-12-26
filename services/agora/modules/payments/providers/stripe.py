@@ -14,6 +14,8 @@ import time
 
 import httpx
 
+from agora.core.crypto import same_secret
+
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
 TOLERANCE_SECONDS = 300
@@ -49,7 +51,7 @@ def verify_signature(secret: str, body: bytes, header: str, now: float | None = 
     if ts is None or not sigs:
         raise WebhookError("malformed Stripe-Signature")
     expected = compute_signature(secret, ts, body)
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    if not any(same_secret(s, expected) for s in sigs):
         raise WebhookError("bad signature")
     if abs((now if now is not None else time.time()) - ts) > tolerance:
         raise WebhookError("stale webhook")

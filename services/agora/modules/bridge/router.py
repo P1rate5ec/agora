@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.auth import Principal
+from agora.core.crypto import same_secret
 from agora.core.db import get_db
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -51,7 +52,7 @@ def verify_mastodon_signature(secret: str, body: bytes, header: str | None) -> b
     if not header:
         return False
     expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header.strip())
+    return same_secret(header.strip(), expected)
 
 
 MASTODON_MAX_AGE = timedelta(hours=1)  # the engine retries a failed delivery for minutes, not hours

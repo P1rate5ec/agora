@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from agora.core.crypto import same_secret
 from agora.core.ids import new_id
 
 from .stripe_connect import StripeConnectEscrow  # noqa: F401 - re-exported: the real card adapter
@@ -136,7 +137,7 @@ class FakeCardEscrow:
         return hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()
 
     def parse_webhook(self, body, signature):
-        if not hmac.compare_digest(self.sign(body), signature or ""):
+        if not same_secret(signature, self.sign(body)):
             raise ValueError("bad webhook signature")
         data = json.loads(body)
         hold = (self._lookup(data.get("hold_ref")) or {}) if data.get("type") == "funded" else {}

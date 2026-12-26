@@ -13,7 +13,6 @@ Engine ids never leave this module except sender_zulip_id/channel_id. Text is un
 """
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 import re
@@ -26,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.config import get_settings
+from agora.core.crypto import same_secret
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
@@ -60,7 +60,7 @@ def mastodon_webhook_secret() -> str:
 
 
 def token_ok(given: str) -> bool:
-    return any(hmac.compare_digest(str(given), t) for t in zulip_webhook_tokens())
+    return any(same_secret(str(given), t) for t in zulip_webhook_tokens())
 
 
 # ---- normalizing

@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 
+from agora.core.crypto import same_secret
+
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
 
@@ -41,7 +43,7 @@ class FakeProvider:
 
     def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
         sig = {k.lower(): v for k, v in headers.items()}.get("x-fake-signature", "")
-        if not sig or not hmac.compare_digest(sig, self.sign(body)):
+        if not sig or not same_secret(sig, self.sign(body)):
             raise WebhookError("bad signature")
         try:
             data = json.loads(body)

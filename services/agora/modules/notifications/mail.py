@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
+from agora.core.crypto import same_secret
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.smtp import MailNotConfigured, NotSent, describe_failure
@@ -66,7 +67,7 @@ def user_from_token(token: str) -> str | None:
         user_id = base64.urlsafe_b64decode(uid_part + "=" * (-len(uid_part) % 4)).decode()
     except (ValueError, UnicodeDecodeError):
         return None
-    return user_id if user_id and hmac.compare_digest(sig, _sig(user_id)) else None
+    return user_id if user_id and same_secret(sig, _sig(user_id)) else None
 
 
 def unsubscribe_url(user_id: str) -> str:
