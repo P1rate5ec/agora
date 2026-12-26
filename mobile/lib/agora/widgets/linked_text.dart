@@ -116,6 +116,7 @@ class _LinkedTextState extends State<LinkedText> {
             recognizer: (_taps..add(TapGestureRecognizer()..onTap = () => openWebLink(context, uri))).last)
         else TextSpan(text: p.text),
     ]);
-    return widget.selectable ? SelectableText.rich(span) : Text.rich(span);
+    // Not SelectableText: around text that is one link it leaves a control without a name for a screen reader.
+    return widget.selectable ? SelectionArea(child: Text.rich(span)) : Text.rich(span);
   }
 }

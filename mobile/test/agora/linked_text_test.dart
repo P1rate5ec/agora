@@ -36,7 +36,7 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('https://post.example/a'));
     await tester.pumpAndSettle();
     testBinding.launchUrlResult = false;
-    await tester.tapAt(tester.getTopLeft(find.byType(SelectableText)) + const Offset(20, 10));
+    await tester.tapOnText(find.textRange.ofSubstring('https://question.example/b'));
     await tester.pumpAndSettle();
     check([for (final c in testBinding.takeLaunchUrlCalls()) '${c.url}'])
       .deepEquals(['https://post.example/a', 'https://question.example/b']);

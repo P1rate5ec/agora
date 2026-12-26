@@ -185,7 +185,11 @@ void main() {
     await show(tester, v, const VaultScreen());
     expect(find.text('Entry 51'), findsOneWidget);
     expect(find.text('Entry 0'), findsNothing);
+    // Fifty rows of readable text are taller than the screen.
+    Future<void> to(Finder f) => tester.scrollUntilVisible(f, 400, scrollable: find.byType(Scrollable).last);
+    await to(button('Show older entries'));
     await tap(tester, button('Show older entries'));
+    await to(find.text('Entry 0'));
     expect(find.text('Entry 0'), findsOneWidget);
     expect(button('Show older entries'), findsNothing);
   });

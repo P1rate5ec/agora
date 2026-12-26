@@ -299,7 +299,7 @@ Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
 ## Added 2026-12-25 (the web's core actions the phone still lacked)
 
 - `screens/papers.dart` (`api/papers.dart`): bring in one's papers, from a verified researcher id or an unverified
-  author page. Settings > Your papers, and a page of onboarding.
+  author page. Settings > Your papers, and linked from the last page of onboarding.
 - `screens/reputation.dart` (`api/reputation.dart`), `widgets/cosmic_badge.dart`: rank card on profiles, the own page with
   the ladder, who sees it (also Settings > Privacy).
 - `screens/group_rules.dart`, `screens/group_disputes.dart` (`api/governance.dart`): a group's rules, votes and disputes,

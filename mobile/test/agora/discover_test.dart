@@ -81,7 +81,20 @@ void main() {
     fake.on('GET /v1/matching/suggestions', {'items': <Object>[]});
     await tester.pumpWidget(host(fake.services(), const DiscoverScreen()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('No more suggestions'), findsOneWidget);
+    expect(find.text('Nobody new right now'), findsOneWidget); // The server's reasons could not be read.
+    expect(find.byKey(const Key('discover-again')), findsOneWidget);
+    fake.on('GET /v1/matching/empty-state', {'title': 'You have seen everyone', 'text': 'New people join.',
+      'facts': [{'text': 'You skipped 3 people.'}], 'steps': [
+        {'kind': 'undo_skips', 'label': 'Bring them back', 'hint': ''}, {'kind': 'from_the_future', 'label': 'Hm'}]});
+    fake.on('DELETE /v1/matching/skips', {'restored': 3});
+    await tester.tap(find.byKey(const Key('discover-again')));
+    await tester.pumpAndSettle();
+    expect(find.text('You have seen everyone'), findsOneWidget);
+    expect(find.text('You skipped 3 people.'), findsOneWidget);
+    expect(find.text('Hm'), findsNothing); // A step this version cannot do.
+    await tester.tap(find.byKey(const Key('empty-undo_skips')));
+    await tester.pumpAndSettle();
+    expect(find.text('They are back in your list.'), findsOneWidget);
   });
 
   testWidgets('shell hosts chats placeholder in Chats tab', (tester) async {

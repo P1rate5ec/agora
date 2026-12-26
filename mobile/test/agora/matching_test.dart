@@ -153,6 +153,7 @@ void main() {
   group('recognised by co-authors', () {
     Future<void> privacy(WidgetTester tester) async {
       fake.on('GET /v1/account/privacy', {'appear_in_search': true});
+      fake.on('GET /v1/reputation/settings', {'rank_visibility': 'public'}); // The rank's part of the page.
       await tester.pumpWidget(screen(fake.services(), const PrivacyScreen()));
       await tester.pumpAndSettle();
     }
