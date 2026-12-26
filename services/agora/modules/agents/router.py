@@ -13,7 +13,6 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
-from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 
@@ -23,7 +22,7 @@ from . import runtime as rt
 from .approval_view import iso
 from .models import Approval, Brief, RoomSeat
 
-router = APIRouter(prefix="/agents", tags=["agents"], route_class=SavedRoute)  # saves before it answers
+router = APIRouter(prefix="/agents", tags=["agents"])
 
 
 # What a member can choose a stronger or cheaper AI for (settings `tiers`), with the default.
