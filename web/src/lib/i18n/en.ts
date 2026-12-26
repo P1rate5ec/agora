@@ -631,6 +631,8 @@ export const en = {
   "settings.notif.kind.staffaudit": "Staff: work that waits",
   "settings.notif.kind.agents.spend_limit": "Staff: AI spending limit",
   "settings.notif.kind.payments.ledger_check_failed": "Staff: payment books check",
+  "settings.notif.kind.payments.staff_refund_failed": "Staff: a refund did not arrive",
+  "settings.notif.kind.escrow_staff_refund_failed": "Staff: a deal payment could not be sent back",
   "settings.notif.kind.business": "Business introductions and seats",
   "settings.notif.kind.assists": "Assists",
   "settings.notif.kind.seal": "Seals",

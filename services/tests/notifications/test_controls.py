@@ -71,7 +71,8 @@ def test_controls_card_and_test_notification(client, db, make_user, fake):
     u = make_user()
     client.put("/v1/notifications/preferences", headers=auth(u), json={"kinds": {"feed": {"email_digest": True}}})
     c = client.get("/v1/notifications/controls", headers=auth(u)).json()
-    assert c["email"] == {"address": u.email, "digest_kinds": ["feed"], "digest_on": True, "opted_out": False, "notice_kinds": []}
+    assert c["email"] == {"address": u.email, "digest_kinds": ["feed"], "digest_on": True, "opted_out": False, "notice_kinds": [],
+                          "problem": None}
     assert c["webpush"]["subscriptions"] == 0
     client.post("/v1/notifications/pause", json={"duration": "forever"}, headers=auth(u))
     client.post("/v1/notifications/devices", headers=auth(u), json={"platform": "ios", "token": "t1"})
