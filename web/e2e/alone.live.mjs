@@ -130,10 +130,8 @@ async function walkModule(module) {
     for (const p of [...visited].slice(0, 14)) {
       await s.open(m, p);
       let { h1 } = await s.read(m.page);
-      if (/^\/(desk|paper)\//.test(p) && !NOT_HERE.test(h1)) {  // public pages may be up to a minute old, then one visit renews them
+      if (/^\/(desk|paper)\//.test(p) && !NOT_HERE.test(h1)) {  // public pages may be up to a minute old
         await m.page.waitForTimeout(62_000);
-        await s.open(m, p);
-        await m.page.waitForTimeout(3000);
         await s.open(m, p);
         ({ h1 } = await s.read(m.page));
       }
