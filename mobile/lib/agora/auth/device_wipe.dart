@@ -11,6 +11,7 @@ import '../api/agora_models.dart' show ChatSession;
 import '../../model/store.dart' show GlobalStore;
 import '../../model/settings.dart' show IntGlobalSetting;
 import '../chat/open_chat.dart' show openEngineConversation;
+import '../crash_report.dart' show errorReportsKey;
 import '../securemsg/vault.dart' show Vault;
 import '../services.dart';
 import '../vault/vault_files.dart';
@@ -213,7 +214,8 @@ Future<void> migrateLegacyVaultSeed(AgoraServices s, String owner) async {
 
 Future<void> wipeStore(AgoraServices s, {Set<String> keep = const {}}) async {
   for (final k in await s.store.keys()) {
-    if (!keep.contains(k)) await s.store.delete(k);
+    // The error-report switch is a setting of this phone, not the member's data.
+    if (!keep.contains(k) && k != errorReportsKey) await s.store.delete(k);
   }
 }
 

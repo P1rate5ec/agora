@@ -49,3 +49,6 @@ Release channels (`release.py`, `release_gate.py`, `release_routes.py`; docs/REL
 `agora/release_manifest.json` (core | off | labs | alpha | beta | ga). Off modules answer 404, run no handlers, jobs (except `release.ALWAYS_JOBS`) or
 side effects, and their `api.py` raises `FeatureUnavailable`. `GET /v1/features` lists what the caller may use;
 `GET /v1/admin/release` is the staff release manifest. Money modules stay off until AGORA_PAYMENTS_ACTIVATED=1.
+
+`metrics.py`: request counts and latency histograms per route template, hourly in `core_request_stats`; used by the
+staff Health screen. No ids, addresses or content.

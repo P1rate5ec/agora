@@ -152,7 +152,8 @@ Before each step (`off` -> `labs` -> `alpha` -> `beta` -> `ga`), Kimi's promotio
 4. Automated correctness tests plus real staging/provider evidence where applicable (provider mode `real` in the
    manifest for anything beyond labs; a fake provider is labs-only).
 5. Privacy, minor-safety, abuse, accessibility and threat-model review appropriate to the feature.
-6. Dashboards for activation, successful outcome, errors, latency, cost, complaints and opt-outs.
+6. Dashboards for activation, successful outcome, errors, latency, cost, complaints and opt-outs. All but cost: the
+   staff "Health" tab (Operations) shows them for the first week after each channel change, small numbers as ranges.
 7. Support documentation, data-export/deletion behaviour, backup/restore impact and rollback procedure.
 8. A timeboxed review with an explicit continue, revise, hold or retire decision.
 

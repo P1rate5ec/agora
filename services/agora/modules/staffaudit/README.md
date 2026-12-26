@@ -79,3 +79,12 @@ None published or consumed.
 - `POST /outbox/dead/{id}/replay` (admin): dead -> pending, writes a `staffaudit.outbox_replay` access row. Only kinds on `outbox_admin.REPLAYABLE` (idempotent state changes: memberships, blocks, deactivation, mirrors, hides, sign-outs) replay; money kinds answer 409 "quarantined" (reconcile by hand with `agora.ops.money_inventory`), every other kind (DMs, event re-runs, paid resources) 409 too, and so does a row whose `key` was queued again and ran (review L9). Uses only public core APIs.
 - `GET /safety-checks` (admin): `{since, scope, total, checks: [{check, count, first_at, last_at}]}`: how often a safety rule failed closed (log lines `safety_check_failed check=<name>`), per process since start. Names and counts only (`safety_metrics.py`).
 - Job `staffaudit.dead_letter_watch` (15 min) logs kinds and counts while any dead row exists; alert on that line. Dead rows of the event outbox (`core_event_outbox`) are not covered: needs a core accessor to list by id.
+
+## Health screen
+
+`GET /v1/staffaudit/health` (staff, humans only; web: Operations, Health) returns status lines in plain words, the
+slowest route templates, the 24 h error rate, queue depth, and for each module switched on or widened in the last 90
+days its first week: members who used it and who did something (any successful write), errors, 95th percentile,
+reports about it, members who turned its notices off. People, reports and opt-outs are ranges of five. Request counts
+come from `agora.core.metrics`. Job `staffaudit.feature_weeks` (daily) stores a finished week's ranges, deletes the
+keyed member hashes and drops request rows older than 35 days.

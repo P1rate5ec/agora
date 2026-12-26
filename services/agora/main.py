@@ -73,7 +73,12 @@ async def lifespan(app: FastAPI):
     if not init_db():
         log.info("schema is managed by Alembic (create_all off; AGORA_DB_CREATE_ALL=1 enables it for local dev)")
     chat_safety_gate("api")
+    from agora.core.metrics import Flusher
+
+    flusher = Flusher()
+    flusher.start()
     yield
+    flusher.stop()
 
 
 def chat_safety_gate(role: str) -> None:

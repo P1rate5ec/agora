@@ -141,3 +141,18 @@ def delete_items(db: Session, user_id: str, kind: str, data_match: dict | None =
         db.delete(r)
     db.flush()
     return len(gone)
+
+
+def opted_out_of(db: Session, module: str, since: datetime) -> int:
+    """How many members have turned off this module's notices (in the app or on the phone) and saved their settings in
+    or after `since`. A number only."""
+    from sqlalchemy import select
+
+    from .models import NotificationPreference as P
+
+    n = 0
+    for kinds in db.scalars(select(P.kinds).where(P.updated_at >= since)):
+        n += any((key == module or key.startswith(f"{module}."))
+                 and (flags.get("in_app") is False or flags.get("push") is False)
+                 for key, flags in (kinds or {}).items())
+    return n

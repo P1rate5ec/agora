@@ -64,8 +64,11 @@ export function supportMock(method: string, path: string, body: unknown, me: str
   const find = (id: string | undefined, staff: boolean) => tickets.find((t) => t.id === id && (staff || t.user_id === me));
   if (method === "POST" && path === "/support/crash") return ok({ counted: true });
   if (method === "GET" && path === "/support/crashes") {
-    const items = [{ route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: now.slice(0, 10) }, { route: "/home", digest: "", count: 1, last_day: now.slice(0, 10) }];
-    return ok({ since: now.slice(0, 10), days: Number(query.days ?? 7), total: 4, different: 2, items });
+    const day = now.slice(0, 10);
+    const items = [{ platform: "web", release: "a1b2c3d", route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: day },
+      { platform: "ios", release: "1.0.0+1", route: "/home", digest: "d-1f9c", count: 1, last_day: day }];
+    const releases = items.map((i) => ({ platform: i.platform, release: i.release, count: i.count, kinds: 1, last_day: day }));
+    return ok({ since: day, days: Number(query.days ?? 7), total: 4, different: 2, releases, items });
   }
   if (method === "GET" && path === "/support/categories") {
     return ok({ categories: ["account", "security", "safety", "billing", "bug", "feature", "privacy", "other"],
