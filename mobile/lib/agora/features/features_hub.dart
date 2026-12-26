@@ -2,9 +2,15 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../money/deals_screen.dart';
+import '../money/ideamarket_screen.dart';
+import '../money/lookthenpay_screen.dart';
+import '../money/wallet_screen.dart';
 import '../screens/requests.dart' show openJitsi;
+import '../ip/ip.dart' show ipTiles;
 import '../screens/profile.dart';
 import '../services.dart';
+import '../social/hub.dart';
 import '../widgets/loader.dart';
 import 'assists_client.dart' show assistKindLabel;
 import 'assists_screen.dart';
@@ -49,9 +55,19 @@ class FeaturesHub extends StatelessWidget {
           'Thank someone who got you unstuck', () => const AssistsScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
-        if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
-          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
-            subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
+        if (on.isOn(Feature.payments)) tile(Feature.payments, 'pay', 'Wallet',
+          'Your balance, movements and what you owe', () => const WalletScreen()),
+        if (on.isOn(Feature.escrow)) tile(Feature.escrow, 'deposit', 'Deals',
+          'Terms, deliveries and decisions', () => const DealsScreen()),
+        if (on.isOn(Feature.lookThenPay)) tile(Feature.lookThenPay, 'view', 'Look Then Pay',
+          'Files that are checked before the seller is paid', () => const LookThenPayScreen()),
+        if (on.isOn(Feature.ideaMarket)) tile(Feature.ideaMarket, 'market', 'Idea Market',
+          'Sealed ideas looking for someone to build them', () => const IdeaMarketScreen()),
+        if (on.isOn(Feature.workspaces))
+          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces'),
+            subtitle: Text('Opened and managed on the Agora website.')),
+        ...ipTiles(context, on),
+        ...socialTiles(on, tile),
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('Tools')),

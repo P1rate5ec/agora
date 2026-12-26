@@ -1,53 +1,14 @@
-// Trust features between groups and around deals: Blind Validation, If We Vanish, Look Then Pay, Clean Title, Human
-// Hand, Rulebooks, Neutral Ground, Forgetful Referee, Traveling Analysis, IP registry, Seals, Settle It, references.
+// Trust features that still use the shared screens: Human Hand, references. The others have their own.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 import type { Section } from "../features";
 
-
 export const TRUST: Record<string, Extension> = {
 };
 
-const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
-const S = "/settleit/disputes/{pid}";
 
 Object.assign(TRUST, {
-  "look-then-pay": {
-    patch: { "List a dataset": { showCreate: true, hint: "Keep the listing id from the answer and share it with buyers." } },
-    sections: [{
-      title: "Open a listing", lookup: { label: "Listing id" },
-      detail: [
-        view("Listing", `${L}/listings/{pid}`),
-        act("Buy after checking", "Start a purchase", `${L}/listings/{pid}/purchase`, [], { show: true, hint: "You get a purchase id. Nothing is paid until the checks you see have passed." }),
-        act("Seller: withdraw the listing", "Withdraw", `${L}/listings/{pid}/withdraw`),
-      ],
-    }, {
-      title: "Open a purchase", lookup: { label: "Purchase id" },
-      detail: [
-        view("Purchase", `${L}/purchases/{pid}`),
-        act("Seller: deposit the key", "Deposit key", `${L}/purchases/{pid}/deposit`, [
-          { name: "key_b64", label: "Decryption key file", type: "file-b64", required: true, hint: "Held sealed; released to the buyer only when the payment is released." },
-          text("ciphertext_location", "Where the encrypted data is"), person("arbiter_id", "Arbiter (optional)"),
-        ]),
-        act("Seller: place the data in the sealed room", "Upload data", `${L}/purchases/{pid}/artifact`, [{ name: "file", label: "Data file", type: "upload-raw", required: true }], { show: true }),
-        act("Run the agreed checks", "Run checks", `${L}/purchases/{pid}/check`, [], { show: true, hint: "The checks run on the real data in a sealed room; the buyer sees only pass or fail." }),
-        act("Buyer: pay", "Fund through escrow", `${L}/purchases/{pid}/fund`, [], { show: true, hint: "No money moves until payments are switched on for this server." }),
-        view("Key", `${L}/purchases/{pid}/key`, "For the buyer, after the payment is released."),
-        act("Walk away", "Abandon purchase", `${L}/purchases/{pid}/abandon`),
-      ],
-    }],
-  },
-  "clean-title": {
-    patch: { "Run a check": { showCreate: true } },
-    sections: [
-      act("Reports for an item", "Show reports", "/cleantitle/items/{item_id}/reports", [idInPath("item_id", "IP registry title id")], { method: "GET", show: true }),
-      { title: "Open a report", lookup: { label: "Report id" }, detail: [
-        view("Report", "/cleantitle/reports/{pid}"),
-        act("Attach to an escrow deal", "Attach", "/cleantitle/reports/{pid}/attach", [req(text("deal_id", "Deal id"))]),
-      ] },
-    ],
-  },
   "human-hand": {
     patch: {
       "My records": {
@@ -67,48 +28,6 @@ Object.assign(TRUST, {
         ],
       },
     },
-  },
-  seals: {
-    patch: {
-      "My seals": {
-        detail: [
-          view("Seal", "/seal/{pid}"), view("Proof", "/seal/{pid}/proof", "The chain entry and any outside timestamps."),
-          act("Check a file against this seal", "Verify", "/seal/{pid}/verify", [{ name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." }], { show: true }),
-          act("Approve release", "Approve", "/seal/{pid}/approve", [], { show: true }),
-          view("Released content", "/seal/{pid}/payload", "Only once the seal's release rule is met."),
-        ],
-      },
-    },
-    sections: [
-      act("Seal a file", "Create seal", "/seal/hash", [{ name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." }, text("kind", "Kind", { initial: "generic" })], { show: true }),
-    ],
-  },
-  "settle-it": {
-    patch: {
-      "My disagreements": {
-        hint: "Open a disagreement to write each side's claim, agree on a decisive test and record its result.",
-        detail: [
-          view("Disagreement", S),
-          act("Answer the invitation", "Accept", `${S}/respond`, [check("accept", "I accept settling this by a test")]),
-          act("My claim", "Save my claim", `${S}/claim`, [area("claim", "What I claim"), area("prediction", "What I predict the test will show"), area("would_change_mind", "What would change my mind")], { method: "PUT" }),
-          act("Propose the test", "Propose test", `${S}/tests`, [
-            req(area("protocol", "Protocol")), req(json("success_criteria", "What each outcome means", { initial: "{\"a\": \"\", \"b\": \"\"}", example: { a: "effect above 5%", b: "effect below 1%" } })),
-            req(area("inconclusive_criteria", "What counts as inconclusive")),
-          ], { show: true }),
-          act("Sign the test", "Sign", `${S}/sign`, [req(num("version", "Version you read", { initial: "1" }))]),
-          view("Labs that could run it", `${S}/lab-candidates`),
-          act("Propose a lab", "Propose lab", `${S}/lab`, [req(person("lab_user_id", "Lab contact")), num("amount_minor", "Fee (cents, optional)", { example: 5000 }), choice("currency", "Currency", ["USD", "CAD", "EUR"])]),
-          act("Approve the proposed lab", "Approve lab", `${S}/lab/approve`), act("Reject the proposed lab", "Reject lab", `${S}/lab/reject`),
-          act("Lab: answer", "Answer", `${S}/lab/answer`, [check("accept", "We will run this test")]),
-          act("Lab: record the result", "Save result", `${S}/result`, [
-            req(text("outcome", "Outcome", { hint: "One of the outcomes named in the signed test, or inconclusive.", example: "a" })), area("observations", "Observations"), text("data_sha256", "SHA-256 of the data (optional)", { example: "a".repeat(64) }),
-          ]),
-          act("Add a short response", "Post response", `${S}/responses`, [req(area("text", "Response"))]),
-          act("Publish", "Save", `${S}/publish`, [check("publish", "I agree to publish this record")], { method: "PUT", hint: "Published only when both sides agree." }),
-        ],
-      },
-    },
-    sections: [{ title: "Read a published record", lookup: { label: "Record id" }, detail: [view("Published record", "/settleit/public/{pid}")] }],
   },
   references: {
     patch: {
@@ -145,33 +64,6 @@ Object.assign(TRUST, {
           choice("would_join_again", "Would you join again?", ["yes", "no", "unsure"], { required: true }),
         ]),
         act("Report this conversation", "Report", "/labrefs/threads/{pid}/report", [text("reason", "Reason", { initial: "abuse" }), check("close", "Also close the conversation", { initial: "off" })]),
-      ] },
-    ],
-  },
-  "ip-registry": {
-    patch: {
-      "My records": {
-        detail: [
-          view("Record", "/ipregistry/records/{pid}"), view("Export", "/ipregistry/records/{pid}/export"),
-          act("Who can see it", "Save visibility", "/ipregistry/records/{pid}/visibility", [choice("visibility", "Visibility", ["private", "group", "public"], { required: true }), myGroup("group_id", "Group (for group visibility)")], { method: "PATCH" }),
-        ],
-      },
-    },
-    sections: [
-      list("Licences", "/ipregistry/licences", { titleKeys: ["name", "key"], metaKeys: ["key", "summary"] }),
-      act("A group's records", "Show records", "/ipregistry/groups/{group_id}", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Register a title", "Create title", "/ipregistry/titles", [
-        req(text("title", "Title")), choice("item_kind", "Kind", ["dataset", "model", "code", "analysis"], { required: true }),
-        { name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." },
-        area("ownership_basis", "Why you own it"), choice("visibility", "Who can see it", ["private", "group", "public"]), myGroup("group_id", "Group (optional)"),
-      ], { show: true, hint: "Titles are switched on by the server after legal review. Keep the title id from the answer." }),
-      { title: "Open a title", lookup: { label: "Title id" }, detail: [
-        view("Title", "/ipregistry/titles/{pid}"), view("History", "/ipregistry/titles/{pid}/history"),
-        view("Trail", "/ipregistry/items/{pid}/trail", "Where the item came from and what was built on it."), view("Trail export", "/ipregistry/items/{pid}/trail/export"),
-        act("Co-owner: sign", "Co-sign", "/ipregistry/titles/{pid}/cosign"),
-        act("Attach licence terms", "Attach terms", "/ipregistry/titles/{pid}/terms", [req(text("licence_key", "Licence key", { hint: "A key from the licences above.", example: "CC-BY-4.0" })), text("field_of_use", "Field of use"), area("custom_text", "Custom terms")], { show: true }),
-        act("Built on another title", "Add link", "/ipregistry/titles/{pid}/derived-from", [text("parent_title_id", "Parent title id"), text("licence", "Licence you rely on"), text("consent_ref", "Consent reference")], { show: true }),
-        act("Dispute this title", "Open dispute", "/ipregistry/titles/{pid}/dispute", [req(area("statement", "What is wrong"))], { show: true }),
       ] },
     ],
   },

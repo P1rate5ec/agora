@@ -4,8 +4,8 @@ import { escrow } from "@/lib/api/escrow";
 import type { EscrowDisputeDetail } from "@/lib/api/staffEscrow";
 import { useApi } from "@/lib/useApi";
 import { SplitAction } from "@/components/staff/EscrowStaff";
-import { words } from "@/components/staff/staffKit";
-import { money } from "./DealCard";
+import { CaseText } from "./CaseText";
+import { money } from "./words";
 
 export function MediatorCases() {
   const q = useApi<EscrowDisputeDetail[]>(() => escrow.mediatorCases());
@@ -19,8 +19,7 @@ export function MediatorCases() {
           <li key={d.dispute_id} className="staff-row">
             <div className="staff-row-main">
               <p className="staff-row-title"><strong>{d.title}</strong>, {money(d.undecided_minor, d.currency)} to decide</p>
-              {d.statement && <blockquote className="small staff-row-text">{d.statement}</blockquote>}
-              <ul className="small" aria-label="Steps of the deal">{d.milestones.map((m) => <li key={m.position}>{money(m.amount_minor, d.currency)} · {words(m.state)}{m.description && ` · ${m.description}`}</li>)}</ul>
+              <CaseText d={d} />
             </div>
             <div className="row staff-row-acts"><SplitAction x={d} onDone={q.reload} /></div>
           </li>

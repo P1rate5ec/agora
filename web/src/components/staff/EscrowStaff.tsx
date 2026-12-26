@@ -3,9 +3,15 @@
 // or divide the money), and payouts that stopped. Agora never holds the money: a decision tells the partner what to do.
 // Staff who are part of a deal see it marked and get no buttons; the server refuses them as well.
 import { useState } from "react";
+import type { DealPerson } from "@/lib/api/escrow";
 import { staffEscrow, type EscrowDisputeRow, type HeldFunding, type StoppedPayout } from "@/lib/api/staffEscrow";
-import { money } from "@/components/escrow/DealCard";
+import { ApiError } from "@/lib/api/http";
+import { PersonPicker, type Picked } from "@/components/escrow/PersonPicker";
+import { CaseText } from "@/components/escrow/CaseText";
+import { bpsOf, money, percent } from "@/components/escrow/words";
+import { formatAbsolute } from "@/lib/format";
 import { timeAgo } from "@/components/ui";
+import { FailedRefunds } from "./EscrowRefunds";
 import { Id, StaffAction, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "./staffKit";
 
 export function EscrowStaff() {
@@ -23,11 +29,15 @@ export function EscrowStaff() {
         note="The partner refused or returned these, or they failed too often. Fix the cause with the partner first.">
         {(d) => <StaffRows label="Payouts that stopped">{d.payouts.map((x) => <Payout key={x.milestone_id} x={x} onDone={q.reload} />)}</StaffRows>}
       </StaffPanel>
+      <FailedRefunds q={q} />
     </div>
   );
 }
 
-const People = ({ x }: { x: { buyer_id: string | null; seller_id: string } }) => <>buyer <Id>{x.buyer_id ?? "a group"}</Id> · seller <Id>{x.seller_id}</Id></>;
+type Named = { buyer_id: string | null; seller_id: string; people?: Record<string, DealPerson> };
+/** A name with the id beside it; a deal of a buying group names the group as well. */
+const Who = ({ x, id }: { x: Named; id: string | null }) => <>{id && x.people?.[id]?.name ? <>{x.people[id].name} </> : null}<Id>{id}</Id></>;
+const People = ({ x }: { x: Named }) => <>buyer {x.buyer_id ? <Who x={x} id={x.buyer_id} /> : "a group"} · seller <Who x={x} id={x.seller_id} /></>;
 const PART = <span className="tag tag-accent">you are part of this deal</span>;
 
 function Held({ x, onDone }: { x: HeldFunding; onDone: () => void }) {
@@ -62,29 +72,18 @@ function Dispute({ x, onDone }: { x: EscrowDisputeRow; onDone: () => void }) {
       meta={<>deal <Id>{x.deal_id}</Id> · <People x={x} />{x.opened_at && <> · opened {timeAgo(x.opened_at)}</>}</>}
       actions={!x.you_are_part && <>
         <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} aria-label={`${open ? "Hide case" : "Show case"} of deal ${x.deal_id}`} onClick={() => setOpen(!open)}>{open ? "Hide case" : "Show case"}</button>
-        {x.local && x.via !== "arbiter" && (
-          <StaffAction label={x.mediator_id ? "Change mediator" : "Name mediator"} name={`${x.mediator_id ? "Change mediator" : "Name mediator"} of deal ${x.deal_id}`}
-            title={x.mediator_id ? "Change the mediator?" : "Name a mediator?"} confirm="Name them" reason
-            effect={<p>This member is told, reads the case, and decides how the money is divided, once and finally.{x.mediator_id && <> They replace <Id>{x.mediator_id}</Id>.</>} Pick someone with no tie to either side.</p>}
-            fields={[{ name: "mediator", label: "Member id of the mediator", required: true, maxLength: 64 }]}
-            run={async (v) => { await staffEscrow.assignMediator(x.dispute_id, v.mediator!, v.reason!); return "The mediator is named."; }} onDone={onDone} />
-        )}
-        <SplitAction x={x} onDone={onDone} />
+        {x.local && x.via !== "arbiter" && <NameMediator x={x} onDone={onDone} />}
+        {!x.arbiter_waits && <SplitAction x={x} onDone={onDone} />}
       </>}>
       <p className="small flush">{VIA[x.via] ?? VIA.governance}{x.mediator_id && x.via !== "arbiter" && <> Mediator: <Id>{x.mediator_id}</Id>.</>}
+        {x.arbiter_waits && ` Staff can step in only if the arbiter has not decided by ${x.decide_by ? formatAbsolute(x.decide_by) : "their deadline"}.`}
         {waits && " They have not finished: divide the money yourself only when they cannot."}</p>
       {open && <Case id={x.dispute_id} />}
     </StaffRow>
   );
 }
 
-/** Buyer's percentage (up to two decimals) as basis points, or null when it is not a percentage. */
-export function bpsOf(percent: string): number | null {
-  const p = percent.trim().replace(",", ".");
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(p)) return null;
-  const bps = Math.round(Number(p) * 100);
-  return bps <= 10_000 ? bps : null;
-}
+export { bpsOf };
 
 export function SplitAction({ x, onDone }: { x: EscrowDisputeRow; onDone: () => void }) {
   return (
@@ -96,7 +95,7 @@ export function SplitAction({ x, onDone }: { x: EscrowDisputeRow; onDone: () => 
         return (
           <>
             {back === null ? <p>Enter the buyer&apos;s share to see the amounts.</p>
-              : <p aria-live="polite">About <strong>{money(back, x.currency)}</strong> goes back to the buyer and <strong>{money(x.undecided_minor - back, x.currency)}</strong> to the seller, less Agora&apos;s {x.fee_bps / 100}% fee on the seller&apos;s part.</p>}
+              : <p aria-live="polite">About <strong>{money(back, x.currency)}</strong> goes back to the buyer and <strong>{money(x.undecided_minor - back, x.currency)}</strong> to the seller, less Agora&apos;s {percent(x.fee_bps)} fee on the seller&apos;s part.</p>}
             {x.via === "arbiter" && <p><strong>This overrules the arbiter both sides chose.</strong> Do it only when the arbiter cannot decide.</p>}
             {x.via === "governance" && !x.needs_split && <p><strong>The governance mediators have not finished.</strong></p>}
             <p>{x.rail === "card" ? "The partner is told to pay at once." : "The signers must still sign the payment."} This is final: the decision cannot be changed here.</p>
@@ -113,6 +112,22 @@ export function SplitAction({ x, onDone }: { x: EscrowDisputeRow; onDone: () => 
   );
 }
 
+function NameMediator({ x, onDone }: { x: EscrowDisputeRow; onDone: () => void }) {
+  const [who, setWho] = useState<Picked | null>(null);
+  const word = x.mediator_id ? "Change mediator" : "Name mediator";
+  return (
+    <StaffAction label={word} name={`${word} of deal ${x.deal_id}`} title={x.mediator_id ? "Change the mediator?" : "Name a mediator?"} confirm="Name them" reason
+      effect={<><p>This member is told, reads the case, and decides how the money is divided, once and finally.{x.mediator_id && <> They replace <Id>{x.mediator_id}</Id>.</>} Pick someone with no tie to either side; the server refuses a tie it can see.</p>
+        <PersonPicker label="Mediator" value={who} onChange={setWho} exclude={[x.buyer_id, x.seller_id, x.mediator_id]} required /></>}
+      run={async (v) => {
+        if (!who) throw new ApiError(400, "Choose the mediator first.");
+        await staffEscrow.assignMediator(x.dispute_id, who.id, v.reason!);
+        setWho(null);
+        return "The mediator is named.";
+      }} onDone={onDone} />
+  );
+}
+
 function Case({ id }: { id: string }) {
   const q = useStaffList(() => staffEscrow.dispute(id), [id]);
   if (q.error || q.refusal || q.off) return <p role="alert" className="small flush">Could not open the case. <button type="button" className="btn btn-sm btn-ghost" onClick={q.reload}>Try again</button></p>;
@@ -121,9 +136,7 @@ function Case({ id }: { id: string }) {
   return (
     <div className="stack" role="group" aria-label={`Case ${d.title}`}>
       <p className="small flush"><strong>{d.title}</strong></p>
-      {d.statement ? <blockquote className="small staff-row-text">{d.statement}</blockquote>
-        : <p className="small muted flush">The statement is kept with the governance case, not here.</p>}
-      <ul className="small" aria-label="Steps of the deal">{d.milestones.map((m) => <li key={m.position}>{money(m.amount_minor, d.currency)} · {words(m.state)}{m.description && ` · ${m.description}`}</li>)}</ul>
+      <CaseText d={d} />
       <p className="small muted flush">Opening a case is written to the staff log.</p>
     </div>
   );

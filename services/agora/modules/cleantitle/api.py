@@ -26,7 +26,8 @@ def get_report(db: Session, report_id: str) -> dict | None:
 
 
 def reports_for_deal(db: Session, deal_id: str) -> list[dict]:
-    return [service.to_dict(r) for r in db.execute(select(CleanReport).where(CleanReport.deal_id == deal_id)).scalars()]
+    """Newest first; each says with `out_of_date` whether the item changed since."""
+    return [{**service.to_dict(r), "out_of_date": bool(service.stale_reasons(db, r))} for r in service.for_deal(db, deal_id)]
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -35,7 +36,10 @@ def export_user_data(db: Session, user_id: str) -> dict:
 
 
 def delete_user_data(db: Session, user_id: str) -> None:
-    """Reports may be attached to deals other people rely on: keep them, drop the requester link."""
-    for r in db.execute(select(CleanReport).where(CleanReport.requested_by == user_id)).scalars():
-        r.requested_by = None
+    """Reports attached to a deal stay for the other side, without the requester; all others go."""
+    for r in db.execute(select(CleanReport).where(CleanReport.requested_by == user_id)).scalars().all():
+        if r.deal_id:
+            r.requested_by = None
+        else:
+            db.delete(r)
     db.flush()

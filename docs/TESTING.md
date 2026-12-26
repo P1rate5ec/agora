@@ -30,6 +30,7 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `docker-build` | the API image builds from the hashed locks (with the `infra` build context), with and without `EXTRAS=embeddings` | push (compose job), local on request |
 | `container-smoke` | `scripts/container_smoke.sh`: builds the API and web images, starts the `core` profile in production mode on throwaway secrets and named fakes, and requires healthy containers, a finished migration, `/healthz`, `/readyz`, API docs off, staff routes closed, the sign-in page, non-root images without baked-in secrets | push, local on request |
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
+| - | `scripts/live_hidden.sh`: the switched-off features (payments, deals, Look Then Pay, idea market, IP registry, Clean Title, seals, ledger, Settle It, tickles, business, surveys) walked in Chromium by six members on the real API with a throwaway Postgres; stand-in payment, chat and feed services only (~10 min; `LIVE_HIDDEN_ONLY=seal,ledger` for some, `LIVE_HIDDEN_PG_URL` for your own Postgres) | local on request |
 
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 

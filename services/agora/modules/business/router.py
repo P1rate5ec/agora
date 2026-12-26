@@ -1,20 +1,23 @@
-"""Routes for business and startup accounts (/v1/business). No route lists or searches members."""
+"""Routes for business and startup accounts (/v1/business). No route lists or searches members.
+Seat holders' routes are in router_org.py."""
 from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human
+from agora.core.auth import Principal, get_principal, require_adult_human, require_human
 from agora.core.db import get_db
-from agora.fieldlimits import CODE, ID, TEXT
+from agora.fieldlimits import CODE, TEXT
 from agora.modules.staffaudit import api as staffaudit
 
+from . import billing, intros, router_org, team
 from . import outreach as O
 from . import plans as P
 from . import service as S
+from .safety import allow
 
 router = APIRouter(prefix="/business", tags=["business"])
 
@@ -46,20 +49,6 @@ class OrgPatch(BaseModel):
     looking_for: list[str] | None = Field(default=None, max_length=6)
 
 
-class SeatIn(BaseModel):
-    user_id: str = Field(max_length=ID)
-    role: str = Field("member", max_length=CODE)
-
-
-class BriefIn(BaseModel):
-    category: str = Field(max_length=CODE)
-    title: str = Field(min_length=4, max_length=160)
-    body: str = Field(min_length=20, max_length=6000)
-    fields: list[str] = Field(default_factory=list, max_length=12)
-    compensation: str = Field(default="", max_length=200)
-    remote: bool = True
-
-
 class NoteIn(BaseModel):
     note: str = Field(default="", max_length=2000)
 
@@ -73,15 +62,18 @@ class OptInIn(BaseModel):
     paused: bool = False
 
 
-class IntroIn(BaseModel):
-    user_id: str = Field(max_length=ID)
-    category: str = Field(max_length=CODE)
-    message: str = Field(min_length=20, max_length=2000)
+class MuteIn(BaseModel):
+    slug: str = Field(max_length=80)
+    muted: bool = True
 
 
-class PlanReqIn(BaseModel):
-    plan: str = Field(max_length=CODE)
-    cycle: str = Field("monthly", max_length=TEXT)
+class CodeIn(BaseModel):
+    code: str = Field(min_length=10, max_length=100)
+
+
+class ReportIn(BaseModel):
+    reason: Literal["impersonation", "scam", "spam", "harassment", "other"] = "other"
+    details: str = Field(default="", max_length=500)
 
 
 class StaffIn(BaseModel):
@@ -92,32 +84,52 @@ class StaffIn(BaseModel):
 
 class PlanSetIn(BaseModel):
     plan: str = Field(max_length=CODE)
+    cycle: str | None = Field(default=None, max_length=CODE)
     reason: str = Field(default="", max_length=500)
 
 
-# ----- public to signed-in members -----
+class RejectIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+# ----- any signed-in member -----
 
 @router.get("/plans")
-def plans() -> dict:
+def plans(p: Principal = Depends(get_principal)) -> dict:
     return {"plans": P.public_plans(), "categories": list(P.CATEGORIES), "stages": list(P.STAGES),
             "never_for_sale": list(P.NEVER_FOR_SALE), "annual_months_charged": P.ANNUAL_MONTHS_CHARGED,
             "members_pay": 0}
 
 
 @router.get("/directory")
-def directory(kind: str | None = None, field: str | None = None, looking_for: str | None = None, q: str | None = None,
+def directory(kind: str | None = Query(None, max_length=16), field: str | None = Query(None, max_length=60),
+              looking_for: str | None = Query(None, max_length=32), q: str | None = Query(None, max_length=100),
+              limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100_000),
               p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    return S.directory(db, kind, field, looking_for, q)
+    return S.directory(db, kind, field, looking_for, q, limit, offset)
 
 
 @router.get("/orgs/{slug}")
 def org(slug: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    return S.org_view(db, S.get_org(db, slug), p.user_id)
+    return S.view_for(db, slug, p.user_id)
+
+
+@router.post("/orgs/{slug}/report", status_code=201)
+def report_org(slug: str, body: ReportIn, p: Principal = Depends(require_human),
+               db: Session = Depends(get_db)) -> dict:
+    from agora.modules.moderation import api as mod
+
+    org = S.get_org(db, slug)
+    allow(db, p.user_id, "business.report", 10, 86400)
+    mod.report(db, p.user_id, "other", f"business_org:{org.id}", body.reason, f"/business/{org.slug}\n{body.details}")
+    return {"status": "reported"}
 
 
 @router.get("/briefs")
-def briefs(category: str | None = None, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    return O.briefs_for_me(db, p.user_id, category)
+def briefs(category: str | None = Query(None, max_length=32), limit: int = Query(50, ge=1, le=100),
+           offset: int = Query(0, ge=0, le=100_000), p: Principal = Depends(get_principal),
+           db: Session = Depends(get_db)) -> list[dict]:
+    return O.briefs_for_me(db, p.user_id, category, limit, offset)
 
 
 # ----- member side -----
@@ -137,6 +149,11 @@ def stop_all(p: Principal = Depends(get_principal), db: Session = Depends(get_db
     return O.stop_all(db, p.user_id)  # agents may stop contact on their owner's behalf; never start it
 
 
+@router.post("/me/muted")
+def mute(body: MuteIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+    return O.mute(db, p.user_id, body.slug, body.muted)
+
+
 @router.post("/briefs/{brief_id}/hands", status_code=201)
 def raise_hand(brief_id: str, body: NoteIn, p: Principal = Depends(require_adult_human),
                db: Session = Depends(get_db)) -> dict:
@@ -144,24 +161,34 @@ def raise_hand(brief_id: str, body: NoteIn, p: Principal = Depends(require_adult
 
 
 @router.delete("/hands/{interest_id}", status_code=204)
-def withdraw(interest_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> None:
+def withdraw(interest_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> None:
     O.withdraw_hand(db, interest_id, p.user_id)
 
 
 @router.post("/intros/{intro_id}/answer")
 def answer_intro(intro_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human),
                  db: Session = Depends(get_db)) -> dict:
-    row = O.answer_intro(db, intro_id, p.user_id, body.accept)
+    row = intros.answer(db, intro_id, p.user_id, body.accept)
     return {"id": row.id, "status": row.status, "conversation_id": row.conversation_id}
 
 
 @router.post("/seats/{seat_id}/answer")
 def answer_seat(seat_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human),
                 db: Session = Depends(get_db)) -> dict:
-    return S.answer_seat(db, seat_id, p.user_id, body.accept)
+    return team.answer(db, seat_id, p.user_id, body.accept)
 
 
-# ----- org side (seat holders) -----
+@router.post("/invites/peek")
+def peek(body: CodeIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+    return team.peek(db, body.code)  # POST so the code stays out of addresses and logs
+
+
+@router.post("/invites/redeem")
+def redeem(body: CodeIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+    return team.redeem(db, body.code, p.user_id)
+
+
+# ----- create / edit / close -----
 
 @router.post("/orgs", status_code=201)
 def create_org(body: OrgIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
@@ -174,58 +201,12 @@ def update_org(slug: str, body: OrgPatch, p: Principal = Depends(require_adult_h
     return S.org_view(db, S.update_org(db, slug, p.user_id, body.model_dump()), p.user_id)
 
 
-@router.post("/orgs/{slug}/seats", status_code=201)
-def invite(slug: str, body: SeatIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
-    s = S.invite_seat(db, slug, p.user_id, body.user_id, body.role)
-    return {"seat_id": s.id, "role": s.role, "accepted": s.accepted}
+@router.delete("/orgs/{slug}", status_code=204)
+def delete_org(slug: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> None:
+    S.delete_org(db, slug, p.user_id)
 
 
-@router.post("/orgs/{slug}/briefs", status_code=201)
-def create_brief(slug: str, body: BriefIn, p: Principal = Depends(require_adult_human),
-                 db: Session = Depends(get_db)) -> dict:
-    return S.brief_view(S.create_brief(db, slug, p.user_id, body.model_dump()))
-
-
-@router.post("/briefs/{brief_id}/close")
-def close_brief(brief_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
-    return S.brief_view(S.close_brief(db, brief_id, p.user_id))
-
-
-@router.get("/orgs/{slug}/hands")
-def hands(slug: str, brief_id: str | None = None, p: Principal = Depends(get_principal),
-          db: Session = Depends(get_db)) -> list[dict]:
-    return O.interests_for_org(db, slug, p.user_id, brief_id)
-
-
-@router.post("/hands/{interest_id}/answer")
-def answer_hand(interest_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human),
-                db: Session = Depends(get_db)) -> dict:
-    row = O.answer_interest(db, interest_id, p.user_id, body.accept)
-    return {"id": row.id, "status": row.status, "conversation_id": row.conversation_id}
-
-
-@router.post("/orgs/{slug}/intros", status_code=201)
-def send_intro(slug: str, body: IntroIn, p: Principal = Depends(require_adult_human),
-               db: Session = Depends(get_db)) -> dict:
-    row = O.send_intro(db, slug, p.user_id, body.user_id, body.category, body.message)
-    return {"id": row.id, "status": row.status}
-
-
-@router.get("/orgs/{slug}/usage")
-def usage(slug: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    org = S.get_org(db, slug)
-    S.require_seat(db, org.id, p.user_id)
-    plan = P.plan(org.plan)
-    return {"plan": org.plan, "label": plan["label"], "intros_used": O.intros_used(db, org.id),
-            "intros_quota": plan["contacts_per_month"], "open_briefs": len(S.open_briefs(db, org.id)),
-            "open_briefs_quota": plan["open_briefs"], "seats_quota": plan["seats"]}
-
-
-@router.post("/orgs/{slug}/plan-requests", status_code=201)
-def request_plan(slug: str, body: PlanReqIn, p: Principal = Depends(require_adult_human),
-                 db: Session = Depends(get_db)) -> dict:
-    r = S.request_plan(db, slug, p.user_id, body.plan, body.cycle)
-    return {"id": r.id, "status": r.status, "note": "Staff confirm plan changes after billing is set up."}
+router.include_router(router_org.router)
 
 
 # ----- staff -----
@@ -240,7 +221,16 @@ def staff_orgs(show: Literal["unverified", "suspended", "all"] = "unverified", p
 @router.get("/admin/plan-requests")
 def staff_plan_requests(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> list[dict]:
     """Plan changes waiting for an admin (setting the plan answers them)."""
-    return staffaudit.audited(db, p, "business.plan_requests_view", S.staff_plan_requests(db), ("business_plan_requests", None))
+    return staffaudit.audited(db, p, "business.plan_requests_view", billing.staff_plan_requests(db),
+                              ("business_plan_requests", None))
+
+
+@router.post("/admin/plan-requests/{request_id}/reject")
+def staff_reject(request_id: str, body: RejectIn, p: Principal = Depends(staffaudit.admin_human),
+                 db: Session = Depends(get_db)) -> dict:
+    r = billing.reject_request(db, request_id, body.reason)
+    staffaudit.record(db, p, "business.plan_rejected", [r.requested_by], ("business_plan_request", r.id), body.reason)
+    return {"id": r.id, "status": r.status}
 
 
 @router.post("/admin/orgs/{slug}/status")
@@ -252,6 +242,7 @@ def staff_status(slug: str, body: StaffIn, p: Principal = Depends(staffaudit.sta
 
 @router.post("/admin/orgs/{slug}/plan")
 def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> dict:
-    org = S.set_plan(db, slug, body.plan)
+    org = billing.set_plan(db, S.get_org(db, slug, active_only=False), body.plan, body.cycle)
     staffaudit.record(db, p, "business.set_plan", [org.created_by], ("business_org", org.slug), body.reason or body.plan)
-    return {"slug": org.slug, "plan": org.plan}
+    return {"slug": org.slug, "plan": org.plan, "cycle": org.plan_cycle,
+            "renews_at": billing.aware(org.plan_until).isoformat() if org.plan_until else None}

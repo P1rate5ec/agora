@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:zulip/agora/api/feed_models.dart';
 
 import 'fake_http.dart';
+import 'money/money_fixtures.dart' show moneyModules, moneyRoutes;
 
 const _when = '2026-12-20T10:00:00Z';
 
@@ -49,7 +50,8 @@ FakeBackend everything() {
   final fake = FakeBackend();
   void on(String path, Object? body) => fake.on('GET $path', body);
   on('/v1/features', {'features': <String, Object?>{for (final f in const ['agents', 'assists', 'collision', 'coldread',
-    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'vault']) f: {'enabled': true}}});
+    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'vault', ...moneyModules]) f: {'enabled': true}}});
+  moneyRoutes(fake);
   // Account
   on('/v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': true, 'status': 'active',
     'admission': {'admitted': true, 'state': 'open'},

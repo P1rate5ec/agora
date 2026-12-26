@@ -173,7 +173,6 @@ const parts = (b: Obj) => ({ summary: String(b.summary ?? ""), strengths: String
 const invRow = (i: Inv) => ({ id: i.id, manuscript_id: i.manuscript_id, round: i.round, status: i.status, anonymous: i.anonymous, due_at: i.due_at, manuscript_title: i.manuscript_title, has_draft: !!i.draft, created_at: i.created_at });
 
 export function publishingMock(method: string, path: string, body: unknown, me: string, query: Obj = {}): Result {
-  if (/^\/ledger\/groups\/[^/]+\/contributions$/.test(path) && method === "GET") return { hit: true, out: [{ id: "c1", subject_id: "bloom-timing", kind: "code", status: "confirmed", description: "Bloom model", group_id: "g_bayes" }] };
   if (!path.startsWith("/publishing/") || path === "/publishing/admin/journals") return { hit: false };
   const b = (body ?? {}) as Obj;
   const ok = (out?: unknown): Result => ({ hit: true, out: out ?? null });

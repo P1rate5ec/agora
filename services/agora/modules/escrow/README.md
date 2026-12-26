@@ -25,7 +25,19 @@ Every deal is one object: parties (with `profile.api.persona_for`), deliverable,
 and fee, milestones, licence (terms + `ipregistry` record ids, resolved via `ipregistry.api.get_record`), the
 **named arbiter**, release rules (review window, delivery deadline, grace), payment rail label.
 `GET /v1/escrow/deals/{id}/card` returns it to the buyer, the seller or the named arbiter (everyone else gets 404).
-Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sign exactly what they saw.
+Card terms can be edited in `draft` (`PATCH .../card`); every term can be changed until money can arrive
+(`PATCH .../terms`, `terms.py`): both signatures fall away and the exact differences are kept (`last_change`). A signature
+carries the digest of the version on the signer's screen and is refused for any other.
+
+## Files
+
+`service.py` sign, propose, start; `creation.py` new deals; `terms.py` digest, changes, reopening; `keys.py` Bitcoin keys and
+payout addresses; `funding.py`, `holds.py`, `fundingvote.py`, `walletrail.py` paying; `returns.py` money that goes back; `practice.py` the
+practice payment page; `delivery.py` deliver, ask for changes;
+`rules.py` time limits and automatic checks; `payout.py`, `payoutsend.py`, `divide.py`, `finish.py` moving and dividing money;
+`spends.py`, `psbt.py`, `bitcoin.py`, `chain.py` Bitcoin; `arbiter.py`, `arbiterdraw.py`, `disputes.py`, `agreement.py`
+disagreement; `webhooks.py`, `chargebacks.py`, `stripe_connect.py`, `providers.py` the partner; `departure.py` leaving
+Agora; `views.py` what a screen gets; `settlement.py`, `service.py`, `dealcard.py` re-export for older callers.
 
 ## Named arbiter
 
@@ -48,6 +60,9 @@ Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sig
   (`matching.api.search_people` filtered by the conflict check); each side `POST .../arbiter/strike {candidate_id}`
   once; the remaining one is nominated and must still accept.
 - Evidence pack for card chargebacks: `GET /deals/{id}/evidence-pack` (card + audit trail + delivery evidence).
+- An arbiter answers within `EscrowConfig.arbiter_days`. Until then nobody else can decide; afterwards, or when they
+  step down (card deals), leave Agora or connect with a side, staff or a mediator they name decide.
+- The draw picks three at random (`secrets`) from everyone who fits; one draw per version of the terms.
 - Not built yet: the 72-hour no-show reserve arbiter, the final backstop date, the appeal panel of three.
 
 ## Release rules (`rules.py`): nothing gets stuck
@@ -65,7 +80,9 @@ Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sig
 
 AI-initiated deals (`create_deal(agent_id=)`, or an agent calling `POST /deals`) must pass
 `passport.api.authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id)`. If that module is missing, a human
-must create the deal.
+must create the deal. The deal's currency is passed when that function takes one, and the `spend_id` it answers with is kept in the
+deal's `meta`: a deal that is cancelled, rejected, expired or refunded gives the allowance back once through
+`passport.api.release_spend(db, spend_id)`. An older passport without either still works.
 
 ## State machine
 
@@ -78,7 +95,16 @@ all milestones released -> released -> closed   (a milestone waits in releasing 
 accepted -> funding_held (partner amount/currency/account/deal mismatch) -> funded | accepted (staff review)
 funded|in_progress -> disputed (either party) -> resolution split per milestone (refunded | split) -> closed
 draft|proposed|accepted -> cancelled (either party; never after funding)
+delivered -> pending (buyer asks for changes, at most `max_change_rounds`; the seller gets a new review time to answer)
+proposed|accepted -> proposed (terms or arbiter changed: both sign again)
+disputed -> the state before (the side that opened it takes it back; time limits start again)
+funded|in_progress|disputed -> divided and closed (both sides agree on an offer, `agreement.py`)
 ```
+
+Ways out, so that no deal is stuck: before payment, cancel; after payment, delivery plus silence, a missed date, an agreed
+division, or a dispute. A payment that arrives for a cancelled or changed deal is sent back (`holds.py`); coins left at a
+finished deal's address go back to the buyer (`recover-deposit`). While a card payment is contested at the buyer's bank
+(`chargebacks.py`) nothing moves; a lost one is settled as returned, so the buyer is never paid twice.
 
 Every transition checks the actor (only the buyer funds/approves, only the seller delivers/starts, outsiders get
 404) and is idempotent (repeat calls are no-ops; `Idempotency-Key` header on fund/approve). Every transition writes
@@ -150,31 +176,60 @@ Money: integer minor units (cents / satoshis). Fee in basis points (default 300,
 fee always equals the gross; dispute splits floor the buyer's share, fee only on the seller's share, parts always
 sum exactly.
 
+## Agora's fee on card deals (`fees.py`)
+Each accepted step owes the fee once (`escrow_fees`, one line per step). `AGORA_ESCROW_CARD_FEE_MODE` says how it is collected
+and is fixed per deal when its payment page opens:
+- `invoice` (default): the seller is paid the gross; the line is `due`, and an admin marks it `invoiced` (with the invoice's
+  reference), `paid` or `waived`. A payout that comes back voids the line until the step is paid again.
+- `application`: the partner splits the fee off the payment (`application_fee_amount` on the direct charge), the seller is paid
+  the net, and the line is `collected`. Whatever is refunded, split or taken back by the bank first gets its share of the fee
+  back (`POST /v1/application_fees/{id}/refunds`). **UNVERIFIED**: request shapes only, no partner account; the fee reaches
+  Agora before the buyer accepts, which needs the lawyer's and the partner's answer (COMPLIANCE.md) before it is switched on.
+
+## Ownership of a registered work (`titlemove.py`)
+A finished deal moves nothing by itself. Only when the signed terms say so (`licence.transfer_share_bps`, 1..10000, with the
+work's record id) does the seller's share move, after the last step was paid. `/options` has `title_transfer`.
+
 ## Routes (`/v1/escrow`)
 
 | Method | Path | Who |
 |---|---|---|
 | POST | `/deals` | human; buyer or seller (group admin for `buyer_group_id`) |
 | GET | `/deals`, `/deals/{id}`, `/deals/{id}/audit` | parties |
-| POST | `/deals/{id}/propose` | creator |
-| POST | `/deals/{id}/sign` | buyer, seller (human) |
+| GET | `/options` | what a new deal can use on this server |
+| GET | `/fees` | seller: Agora's fees on their own card deals |
+| GET | `/staff/fees?status=`, POST `/staff/fees/{id}` `{status, invoice_ref?, note?}` | human admin outside the deal |
+| GET | `/deals/{id}/receipts` | parties, arbiter: every movement of the money |
+| PATCH | `/deals/{id}/terms` | parties, before money can arrive |
+| POST | `/deals/{id}/propose` | either party |
+| POST | `/deals/{id}/sign` `{terms_digest?}` | buyer, seller (human) |
 | POST | `/deals/{id}/pubkey` `{pubkey, payout_address?}` | buyer, seller (crypto, before funding; the address their share/refund is paid to, checked against the deal's network) |
 | POST | `/deals/{id}/seller-account` `{country, return_url, refresh_url}` | seller (card, before funding): connected account with manual payouts + hosted onboarding link |
-| POST | `/deals/{id}/cancel` | parties, before funding |
+| POST | `/deals/{id}/payout-address` `{payout_address}` | buyer, seller (Bitcoin), while no payment waits for signatures |
+| POST | `/deals/{id}/cancel` `{reason?}` | parties, before funding |
 | POST | `/deals/{id}/fund` `{vote_id?, client?}` | buyer (human). Web-only: refused for `X-Agora-Client: ios/android` |
 | POST | `/deals/{id}/check-funding` | parties (crypto: asks the `ChainWatcher`) |
 | POST | `/deals/{id}/start` | seller |
 | POST | `/deals/{id}/milestones/{mid}/deliver` `{file_hashes, seal_id, note}` | seller |
 | POST | `/deals/{id}/milestones/{mid}/approve` | buyer |
+| POST | `/deals/{id}/milestones/{mid}/request-changes` `{note}` | buyer |
+| POST | `/deals/{id}/settlement` `{buyer_bps, note}`, `/settlement/accept` `{offer_id}`, `/settlement/withdraw` | parties, paid deals |
+| GET | `/deals/{id}/spends/{sid}` | parties, arbiter: one Bitcoin payment as a PSBT |
+| POST | `/deals/{id}/spends/{sid}/sign` `{psbt?}`, `/spends/{sid}/rebuild` | the roles whose signature counts |
+| POST | `/deals/{id}/recover-deposit` | parties: return coins left at a finished deal's address |
 | GET | `/deals/{id}/milestones/{mid}/psbt` | parties, arbiter: the pending spend as a base64 PSBT, who must sign, outputs and miner fee |
 | POST | `/deals/{id}/milestones/{mid}/cosign` `{psbt?}` | party whose signature the pending crypto spend needs; with the real coordinator `psbt` (signed in the caller's own wallet) is required and verified |
-| POST | `/deals/{id}/dispute` `{statement}` | parties, funded deals |
+| POST | `/deals/{id}/dispute` `{statement, file_hashes}` | parties, funded deals |
+| POST | `/deals/{id}/dispute/notes` `{statement, file_hashes}`, `/dispute/withdraw` | parties (withdraw: who opened it) |
 | POST | `/disputes/{id}/mediator` `{mediator_id, reason}` | moderator (open local disputes; the mediator is an active adult outside the deal and is notified) |
 | POST | `/disputes/{id}/resolve` `{buyer_bps, seller_bps}` | assigned mediator or moderator (local disputes) |
 | POST | `/disputes/{id}/apply-split` `{buyer_bps, seller_bps}` | moderator: applies the split decided via governance |
-| GET | `/staff/queue` | moderator: held fundings, disputes, stopped payouts (ids and amounts only, `you_are_part` marked) |
+| GET | `/staff/queue` | moderator: held fundings, disputes, stopped payouts, failed refunds (`refunds`) (ids and amounts only, `you_are_part` marked) |
 | GET | `/staff/disputes/{id}` | moderator: one case with its statement; each opening is audited; refused to staff in the deal |
 | GET | `/disputes/mine` | the member named as mediator: their open cases |
+| GET | `/deals/{id}/practice-payment` | dev and test with the stand-in partner only (404 elsewhere): what the practice page shows |
+| POST | `/deals/{id}/practice-payment` `{outcome: paid|failed}` | the same: plays the partner's message |
+| POST | `/staff/refunds/{refund_id}` `{action: again|by_hand, note}` | admin outside the deal: a refund that failed |
 | POST | `/webhooks/card` | partner webhook (signature checked: `X-Signature` fake / `Stripe-Signature`) |
 | POST | `/deals/{id}/funding-vote` | buyer-group admin (adult human): opens the `escrow_fund` vote on the exact terms |
 | POST | `/deals/{id}/milestones/{mid}/retry-payout` | parties or moderator: re-send a failed/returned payout |
@@ -184,6 +239,11 @@ sum exactly.
 
 - `create_deal(db, created_by, seller_id, title, milestones, buyer_id=None, buyer_group_id=None, description="", purpose="other", currency="USD", rail="card", fee_bps=None, network=None) -> dict`
   (milestones: `[{amount_minor, description, condition, params, deadline}]`)
+- `fund(db, deal_id, user_id, idem_key=None, client=None) -> dict` (asked again while the page is open: the same page)
+- `cancel(db, deal_id, user_id | None, reason="")` (None: the calling module ends it), `card_limits()`,
+  `client_of(header, user_agent)`
+- `cancel_draft(db, deal_id, actor_id) -> dict`: ends a deal that is still a draft; `actor_id` is one of its sides (`NotFound`
+  otherwise), `Conflict` once it was proposed; asked again on a cancelled deal it does nothing
 - `deal_status(db, deal_id) -> dict` (no permission check: callers must check membership)
 - `export_user_data(db, user_id) -> dict` (`{"escrow_deals": [... with audit]}`)
 
@@ -238,13 +298,22 @@ the split with `/disputes/{id}/apply-split`.
   with embit, broadcast, spend detected and confirmed; wrong-key, unsigned and tampered PSBTs refused; full
   deal flow through the escrow service and HTTP routes (two milestones: release with change back to escrow,
   then dispute -> named arbiter refunds buyer, arbiter + buyer sign).
+- Pending payments are rows of `escrow_spends` (`spends.py`): the unsigned PSBT, the agreed outputs and the signatures so
+  far, public data only. They survive a restart, reserve their coins, and can be rebuilt with the same amounts.
+- Keys, payout addresses, terms and arbiter are fixed once the deposit address was given out.
 - Release = buyer + seller sign; dispute = the arbiter co-signs with the side the resolution favours.
 - **Still needed before mainnet**: external review of `psbt.py`/`chain.py` by a Bitcoin security reviewer;
-  the payments lawyer's answer on non-custodial multisig coordination (COMPLIANCE.md Q2); persisting pending
-  PSBTs (in memory today: after a restart the spend is rebuilt and re-signed, no funds are at risk); fee-rate
+  the payments lawyer's answer on non-custodial multisig coordination (COMPLIANCE.md Q2); fee-rate
   estimation (`estimatesmartfee`) instead of a fixed sat/vB; RBF/CPFP for stuck spends; wallet-address
   sanctions screening; a hosted node (and its credentials, in a KMS). LEGACY Agora-key mode cannot use the real
   coordinator (no KMS signer exists, by design).
+
+## Money that goes back (`returns.py`)
+
+A payment for a cancelled or changed deal, or too much, is sent back as one `escrow_returns` row:
+`requested -> pending -> paid | failed`. A refund the partner accepted can still fail days later. Then the row becomes
+`failed`, the buyer is told, and it stays in the staff queue until staff send it again (a new order with its own key) or record
+that they returned the money by hand. The partner must send `refund.updated` and `refund.failed`.
 
 ## Card rail (`stripe_connect.py`): payment on acceptance
 
@@ -252,8 +321,9 @@ the split with `/disputes/{id}/apply-split`.
 (COMPLIANCE.md design rule): onboarding creates the connected account (`settings[payouts][schedule][interval]=
 manual`) and a hosted onboarding link; funding is a PaymentIntent created with `Stripe-Account: acct_...`, so the
 money lands in the seller's own Stripe balance; release is a Payout on that account; refund is a Refund on that
-account. No transfers, no `application_fee_amount`, nothing in Agora's balance; Agora's fee is returned as
-`fee_to_invoice` and invoiced separately. Webhooks: `Stripe-Signature` with 5-minute replay tolerance;
+account. The buyer pays on the partner's hosted page (a Checkout Session on the seller's account); the page's id is replaced
+by the payment's id when it is paid, and both find the deal. A page whose message never came is asked about every hour. No
+transfers; the fee is billed separately unless `application` mode is on (above). Webhooks: `Stripe-Signature` with 5-minute replay tolerance;
 `account.updated` with charges and payouts enabled marks the seller's deals `kyc_cleared`.
 **Proven** against stripe-mock (Stripe's OpenAPI-driven mock; validates parameter names/types, not business
 rules) and with a test webhook secret. **Not** run against Stripe: needs Stripe's written approval of this exact
@@ -278,5 +348,4 @@ milestone_refunded|refund_reason|settled`.
 
 ## Stubbed / not done
 
-Real Stripe account and approval (adapter proven on stripe-mock only); the crypto items listed under Crypto; arbitration; refunds of a crypto deal by mutual agreement before delivery (use a
-dispute); a governance `register_action("escrow_fund")` hook so a passed vote funds automatically.
+Real Stripe account and approval (adapter proven on stripe-mock only); the crypto items listed under Crypto; arbitration; a governance `register_action("escrow_fund")` hook so a passed vote funds automatically.

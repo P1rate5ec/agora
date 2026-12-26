@@ -119,7 +119,6 @@ export interface Feature {
 const T = ["title", "name", "text", "identifier", "kind"];
 // Buttons only where the API accepts them (review 736d350 #20: buttons showed regardless of status and 409'd).
 const OPEN = { key: "status", values: ["open"] };
-const LIVE_ENTRY = { key: "status", values: ["unconfirmed", "confirmed", "disputed"] };
 
 const WAVE1_FEATURES: Feature[] = [
   {
@@ -128,29 +127,16 @@ const WAVE1_FEATURES: Feature[] = [
     notices: ["A timestamp proves existence, it is not a patent and not legal advice."], sections: [],
   },
   {
-    slug: "seals", label: "Seals", group: "Trust and deals", module: "seal",
-    description: "Hash-only timestamps that prove a file existed no later than a given time.",
+    slug: "seals", label: "Seals", group: "Trust and deals", module: "seal", custom: true,
+    description: "Show later that you had exactly this file at a certain time, without showing it now. Opening rules and proof files included.",
     notices: ["A seal is evidence of existence, not a patent and not legal advice."],
-    sections: [{ title: "My seals", list: "/seal/mine", titleKeys: ["kind"], metaKeys: ["released", "sha256", "created_at"] }],
+    sections: [],
   },
   {
-    slug: "ip-registry", label: "IP registry", group: "Trust and deals", module: "ipregistry",
-    description: "Timestamped records of who contributed what, with a licence.",
+    slug: "ip-registry", label: "IP registry", group: "Trust and deals", module: "ipregistry", custom: true,
+    description: "A page for what you made: when it existed, who worked on it, shares, and what others may do with it.",
     notices: ["Not legal advice and not a patent. A record documents contributions; it does not grant rights."],
-    sections: [
-      {
-        title: "My records", list: "/ipregistry/records", titleKeys: T, metaKeys: ["kind", "license", "visibility"],
-        create: { label: "New record", path: "/ipregistry/records", fields: [
-          { name: "kind", label: "Kind", type: "select", options: ["idea", "dataset", "code", "result"], required: true },
-          { name: "title", label: "Title", required: true },
-          { name: "description", label: "Description", type: "textarea" },
-          { name: "sha256", label: "The work (a file)", type: "file-sha256", required: true, hint: "Only its SHA-256 fingerprint is sent; the file stays on your device." },
-          { name: "license", label: "Licence", type: "select", options: ["CC-BY-4.0", "CC0-1.0", "MIT", "Apache-2.0"], required: true },
-          { name: "visibility", label: "Visibility", type: "select", options: ["private", "public"] },
-        ] },
-      },
-      { title: "Public registry", list: "/ipregistry/public", titleKeys: T, metaKeys: ["kind", "license"] },
-    ],
+    sections: [],
   },
   {
     slug: "missing-piece", label: "Missing Piece", group: "Research tools", module: "missingpiece",
@@ -217,42 +203,10 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "ledger", label: "Contribution ledger", group: "Groups", module: "ledger", needsGroup: true,
+    slug: "ledger", label: "Contribution ledger", group: "Groups", module: "ledger", custom: true,
     description: "Who did what in a group, reviewed by peers, with CRediT role export and collaboration agreements.",
     notices: ["Collaboration agreements are templates, not legal advice."],
-    sections: [
-      {
-        title: "Contributions", list: "/ledger/groups/{group_id}/contributions", titleKeys: ["description", "kind"], metaKeys: ["kind", "status", "credit_roles", "date"],
-        actions: [
-          { label: "Confirm", path: "/ledger/contributions/{id}/review", body: { verdict: "confirm" }, showIf: LIVE_ENTRY },
-          { label: "Dispute", path: "/ledger/contributions/{id}/review", body: { verdict: "dispute" }, prompt: { key: "note", label: "Why?" }, showIf: LIVE_ENTRY },
-        ],
-        create: { label: "Log a contribution", path: "/ledger/contributions", fields: [
-          { name: "group_id", label: "Group", fixed: "{group_id}" },
-          { name: "subject_id", label: "Project or paper", required: true },
-          { name: "kind", label: "Kind", type: "select", options: ["code", "data", "writing", "analysis", "review", "idea", "other"], required: true },
-          { name: "description", label: "Description", type: "textarea" },
-          { name: "credit_roles", label: "CRediT roles", type: "multi", example: ["Software", "Formal analysis"],
-            options: ["Conceptualization", "Data curation", "Formal analysis", "Funding acquisition", "Investigation", "Methodology",
-              "Project administration", "Resources", "Software", "Supervision", "Validation", "Visualization",
-              "Writing - original draft", "Writing - review & editing"],
-            hint: "Leave all unticked to use the usual roles for the kind you picked." },
-          { name: "links", label: "Links (comma separated)", type: "list", example: ["https://example.org/commit/1"] },
-        ] },
-      },
-      { title: "CRediT summary (export)", list: "/ledger/groups/{group_id}/summary", single: true },
-      {
-        title: "Collaboration agreements", list: "/ledger/groups/{group_id}/agreements", titleKeys: T, metaKeys: ["status", "current_version"],
-        actions: [
-          { label: "Propose", path: "/ledger/agreements/{id}/propose", body: {}, showIf: { key: "status", values: ["draft"] } },
-          { label: "Sign", path: "/ledger/agreements/{id}/sign", body: {}, showIf: { key: "status", values: ["proposed"] } },
-        ],
-        create: { label: "Draft from template", path: "/ledger/agreements", fields: [
-          { name: "group_id", label: "Group", fixed: "{group_id}" },
-          { name: "title", label: "Title" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "governance", label: "Governance", group: "Groups", module: "governance", needsGroup: true,
@@ -373,27 +327,9 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", needsGroup: true,
-    description: "Group wallet ledger and monthly split plans. Checkout happens on the web only.",
-    notices: ["Sandbox payments: no real money moves. Agora never holds funds; the payment processor does."],
-    sections: [
-      { title: "My wallet", list: "/payments/me/wallet", single: true },
-      { title: "Group wallet", list: "/payments/groups/{group_id}/wallet", single: true },
-      {
-        title: "Split plans", list: "/payments/groups/{group_id}/plans", titleKeys: ["name"], metaKeys: ["mode", "monthly_amount_minor", "active"],
-        itemKey: "plan_id",
-        actions: [{ label: "Delete", method: "DELETE", path: "/payments/plans/{id}", danger: true }],
-        create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
-          { name: "name", label: "Name" },
-          { name: "mode", label: "Mode", type: "select", options: ["equal", "single", "custom"], required: true, hint: "equal: every member pays the same share; single: one member pays; custom: shares you set below" },
-          { name: "shares_bps", label: "Shares (custom mode only)", type: "json", hint: "Member id to share in hundredths of a percent; the shares must add up to 10000. Example: {\"<member id>\": 6000, \"<member id>\": 4000}" },
-          { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
-          { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
-          { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
-        ] },
-      },
-      { title: "Contributions due", list: "/payments/groups/{group_id}/contributions", titleKeys: ["period", "user_id"], metaKeys: ["status", "amount_minor"], itemKey: "contribution_id", actions: [{ label: "Pay (sandbox checkout)", path: "/payments/contributions/{id}/checkout", body: { method: "card" }, openUrl: "url", showIf: { key: "status", values: ["open"] } }] },
-    ],
+    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", custom: true,
+    description: "Your wallet, your groups' wallets, and monthly costs shared fairly. Every movement is on a statement.",
+    sections: [],
   },
   {
     slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true, custom: true,
@@ -427,7 +363,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "escrow", label: "Escrow deals", group: "Trust and deals", module: "escrow", custom: true,
+    slug: "escrow", label: "Deals", group: "Trust and deals", module: "escrow", custom: true,
     description: "Deal Cards: parties, deliverable, check, price, milestones, licence, arbiter, state and actions.",
     notices: ["Sandbox payments. Agora never holds deal money: the card processor holds funds until acceptance. Not legal advice."],
     sections: [],

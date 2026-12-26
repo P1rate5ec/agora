@@ -1,6 +1,6 @@
 """Terms layer: a small licence catalogue with machine-readable properties, and a compatibility check.
 
-The plain summaries are not legal advice; commercial templates need a lawyer's drafting (docs/NEEDS_HUMAN.md).
+The plain summaries are not legal advice; commercial templates need a lawyer's drafting .
 """
 from __future__ import annotations
 
@@ -31,6 +31,38 @@ LICENCE_CATALOGUE: dict[str, dict[str, Any]] = {
     "custom": {"name": "Custom text", "commercial": None, "derivatives": None, "share_alike": None,
                "attribution": None, "research_only": None, "summary": "See the custom text; properties unknown."},
 }
+_URLS = {
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC-BY-NC-4.0": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "MIT": "https://opensource.org/license/mit",
+    "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0",
+}
+for _key, _entry in LICENCE_CATALOGUE.items():
+    _entry["official_url"] = _URLS.get(_key)
+_TEMPLATE_NOTE = "Agora template in plain words. It has not been drafted or checked by a lawyer and is not legal advice."
+_TEXTS = {
+    "research-only": ("You may use, copy and adapt this item for non-commercial research and teaching. You must credit the "
+                      "people listed on its page. You may not sell it, sell work made from it, or use it in a product or paid "
+                      "service without separate permission. It is provided as it is, without any promise that it is correct "
+                      "or fit for a purpose."),
+    "commercial-field": ("You may use, copy and adapt this item, also commercially, only within this field of use: {field}. You "
+                         "must credit the people listed on its page. Any other commercial use needs separate permission. It "
+                         "is provided as it is, without any promise that it is correct or fit for a purpose."),
+}
+
+
+def text_of(key: str, properties: dict | None, custom_text: str | None) -> str:
+    """The words that apply: the member's own text, Agora's template, or where to read the official licence."""
+    if key == "custom":
+        return custom_text or ""
+    if key in _TEXTS:
+        until = (properties or {}).get("expires_on")
+        text = _TEXTS[key].format(field=(properties or {}).get("field_of_use") or "(not stated)")
+        return "\n\n".join([text, *([f"This permission ends on {until}."] if until else []), _TEMPLATE_NOTE])
+    return f"{LICENCE_CATALOGUE[key]['name']}. The official text applies: {_URLS[key]}"
+
+
 ALIASES = {"CC-BY": "CC-BY-4.0", "CC-BY-NC": "CC-BY-NC-4.0", "CC0": "CC0-1.0", "APACHE": "Apache-2.0",
            "RESEARCH": "research-only", "COMMERCIAL": "commercial-field"}
 PURPOSES = ("research", "commercial", "redistribution")
@@ -47,14 +79,19 @@ def normalize_key(key: str) -> str:
 def properties_for(key: str, field_of_use: str | None = None, expires_on: str | None = None,
                    overrides: dict | None = None) -> dict[str, Any]:
     k = normalize_key(key)
-    base = {p: v for p, v in LICENCE_CATALOGUE[k].items() if p not in ("name", "summary")}
+    base = {p: v for p, v in LICENCE_CATALOGUE[k].items() if p not in ("name", "summary", "official_url")}
     if k == "commercial-field" and not (field_of_use or "").strip():
         raise ValueError("commercial-field licence needs field_of_use")
     if expires_on:
-        date.fromisoformat(expires_on)  # raises ValueError on bad dates
+        expires_on = _day(expires_on)
     if k == "custom" and overrides:  # custom text may declare its properties; unknown stays None
         base.update({p: overrides[p] for p in base if p in overrides and isinstance(overrides[p], bool)})
     return {"licence_key": k, **base, "field_of_use": (field_of_use or None), "expires_on": expires_on or None}
+
+
+def _day(value: Any) -> str:
+    """YYYY-MM-DD; ValueError on anything else (a date is compared as text, so its form matters)."""
+    return date.fromisoformat(str(value)).isoformat() if value else date.today().isoformat()
 
 
 def normalize_use(intended_use: dict | str) -> dict[str, Any]:
@@ -62,7 +99,7 @@ def normalize_use(intended_use: dict | str) -> dict[str, Any]:
     purpose = str(use.get("purpose") or "research")
     if purpose not in PURPOSES:
         raise ValueError(f"purpose must be one of {', '.join(PURPOSES)}")
-    return {"purpose": purpose, "field": (use.get("field") or None), "on": use.get("on") or date.today().isoformat(),
+    return {"purpose": purpose, "field": (use.get("field") or None), "on": _day(use.get("on")),
             "derivative": bool(use.get("derivative", True))}
 
 

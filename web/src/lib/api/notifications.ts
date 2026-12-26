@@ -1,4 +1,5 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
+import { evidenceLink } from "@/lib/evidence/links";
 import { http } from "./http";
 import { FEATURES } from "../features";
 import { chatsHref } from "../chatLinks";
@@ -76,6 +77,9 @@ export function notificationLink(n: Notification): string | null {
   const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
   if (explicit) return explicit;
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
+  const evidence = evidenceLink(n.kind, d);
+  if (evidence) return evidence;
+  if (n.kind === "escrow_mediator") return "/escrow";  // a mediator reads the case in the list; the deal itself is not theirs to open
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).
@@ -85,12 +89,16 @@ export function notificationLink(n: Notification): string | null {
   if (group && (n.source === "chat" || prefix === "groups" || n.kind.startsWith("group_") || n.kind.startsWith("club_"))) {
     return `/chats/${e(group)}`;
   }
+  if (prefix === "payments" && group) return `/payments?group=${e(group)}`;
+  if (prefix === "lookthenpay" && str(d.purchase_id)) return `/look-then-pay/purchases/${e(str(d.purchase_id)!)}`;
+  if (prefix === "ideamarket" && str(d.match_id)) return `/idea-market/matches/${e(str(d.match_id)!)}`;
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
   if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
   if (n.kind === "blindvalidation" && str(d.study_id)) return `/blind-validation/${e(str(d.study_id)!)}`;
   if (n.kind === "outsidetesters" && str(d.programme_id)) return `/outside-testers/${e(str(d.programme_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "settleit" && str(d.dispute_id)) return `/settle-it/${e(str(d.dispute_id)!)}`;
   if (prefix === "publishing") return publishingLink(n.kind, d);
   const item = ITEM[prefix];
   if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;

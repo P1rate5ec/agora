@@ -141,11 +141,20 @@ class CoreChainWatcher:
         """True once the output is spent by a confirmed or mempool transaction."""
         return self.rpc.call("gettxout", txid, vout, True) is None
 
+    def _known(self, txid: str) -> bool:
+        try:
+            return bool(txid) and self.confirmations(txid) >= 0
+        except RpcError:
+            return False
+
     def broadcast(self, raw_hex: str) -> str:
         """Check with testmempoolaccept (all consensus and policy rules), then send. Returns the txid."""
         res = self.rpc.call("testmempoolaccept", [raw_hex])[0]
         if not res.get("allowed"):
-            if res.get("reject-reason") == "txn-already-known":
+            # sent before (our own earlier attempt whose record was lost, or a signer broadcast it): the same money
+            if res.get("reject-reason") in ("txn-already-known", "txn-already-in-mempool"):
+                return str(res["txid"])
+            if "missing" in str(res.get("reject-reason")) and self._known(str(res.get("txid") or "")):
                 return str(res["txid"])
             raise BroadcastRejected(str(res.get("reject-reason") or res))
         return str(self.rpc.call("sendrawtransaction", raw_hex))

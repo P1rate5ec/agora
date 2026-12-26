@@ -93,19 +93,87 @@ class EscrowDispute(IdMixin, TimestampMixin, Base):
     resolution: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
+class EscrowDisputeNote(IdMixin, TimestampMixin, Base):
+    """What each side says in a dispute (the first note is the opening statement) and the fingerprints of files they
+    rely on. Read by both sides and whoever decides; never by staff lists, never in logs."""
+
+    __tablename__ = "escrow_dispute_notes"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    dispute_id: Mapped[str] = mapped_column(String(64), index=True)
+    author_id: Mapped[str] = mapped_column(String(64), index=True)
+    role: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text, default="")
+    file_hashes: Mapped[list] = mapped_column(JSONType, default=list)
+
+
+class EscrowSpend(IdMixin, TimestampMixin, Base):
+    """A Bitcoin payment out of a deal's 2-of-3 address: the PSBT and the signatures collected so far (spends.py).
+    Public data only. status: pending -> broadcast -> confirmed, or superseded (a later decision replaced it)."""
+
+    __tablename__ = "escrow_spends"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    milestone_ids: Mapped[list] = mapped_column(JSONType, default=list)  # empty: a leftover sent back to the buyer
+    outcome: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    txid: Mapped[str | None] = mapped_column(String(80))
+    data: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
+class EscrowFee(IdMixin, TimestampMixin, Base):
+    """Agora's fee on one accepted step of a card deal (fees.py). One line per step, whatever happens to the payout.
+    status: due -> invoiced -> paid | waived; collected (split off by the partner); void (the payout came back);
+    credit (paid by the seller, then the buyer's bank took the money back) -> settled."""
+
+    __tablename__ = "escrow_fees"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    milestone_id: Mapped[str] = mapped_column(String(64), unique=True)
+    seller_id: Mapped[str] = mapped_column(String(64), index=True)
+    currency: Mapped[str] = mapped_column(String(8))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(16), default="invoice")  # invoice | application
+    status: Mapped[str] = mapped_column(String(16), default="due", index=True)
+    invoice_ref: Mapped[str] = mapped_column(String(64), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    changed_by: Mapped[str | None] = mapped_column(String(64))
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EscrowReturn(IdMixin, TimestampMixin, Base):
+    """A card payment (or a part of it) that goes back to the buyer without being a step of the deal (returns.py).
+    status: ordered -> sent (the partner took it) -> paid; failed (staff decide) -> again (a new row) | settled."""
+
+    __tablename__ = "escrow_returns"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(200), unique=True)  # server-only idempotency key sent to the partner
+    hold_ref: Mapped[str] = mapped_column(String(128))
+    account: Mapped[str] = mapped_column(String(128), default="")
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(8))
+    provider_ref: Mapped[str | None] = mapped_column(String(128), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="ordered", index=True)
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class EscrowPayout(IdMixin, TimestampMixin, Base):
     """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.
 
     status: requested (claimed, not sent) -> sending (committed just before the partner call) -> pending (partner accepted, unconfirmed) -> paid | failed;
-            paid -> reversed (a confirmed payout that the bank later returned). Ledger transfers are paid at once."""
+            paid -> reversed (a confirmed payout that the bank later returned);
+            cancelled (never sent: the buyer's bank gave the money back first). Ledger transfers are paid at once."""
 
     __tablename__ = "escrow_payouts"
 
     deal_id: Mapped[str] = mapped_column(String(64), index=True)
     milestone_id: Mapped[str] = mapped_column(String(64), index=True)
     rail: Mapped[str] = mapped_column(String(16))  # card | group_wallet
-    op: Mapped[str] = mapped_column(String(16))  # release | refund
+    op: Mapped[str] = mapped_column(String(16))  # release | refund | fee_refund (fees.py)
     key: Mapped[str] = mapped_column(String(160), unique=True)  # server-only idempotency key sent to the partner
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     amount_minor: Mapped[int] = mapped_column(BigInteger)

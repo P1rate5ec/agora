@@ -7,7 +7,6 @@ import { act, area, button, check, choice, idInPath, json, list, myGroup, num, p
 const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
-const LA = "/ledger/agreements/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
@@ -125,24 +124,6 @@ export const RESEARCH: Record<string, Extension> = {
       ], { show: true }),
       act("Find people for a stalled project", "Find matches", "/handover/stalled/{project_id}/match", [idInPath("project_id", "Project id")], { show: true }),
       act("Offer terms to a match", "Send terms", "/handover/stalled/{project_id}/matches/{match_id}/terms", [idInPath("project_id", "Project id"), idInPath("match_id", "Match id"), req(area("terms", "Terms"))]),
-    ],
-  },
-  ledger: {
-    patch: {
-      "Collaboration agreements": {
-        detail: [
-          view("Agreement", LA),
-          act("Start an amendment", "Amend", `${LA}/amend`, [text("change_note", "What changes")], { show: true }),
-          act("Edit the draft", "Save", LA, [text("change_note", "What changed"), tags("authorship_order", "Authorship order (member ids)", { example: ["$me"] }), json("sections", "Sections", { initial: "{}" })], { method: "PATCH" }),
-          act("Withdraw my signature", "Withdraw", `${LA}/withdraw`), act("End the agreement", "End", `${LA}/end`),
-        ],
-      },
-    },
-    sections: [
-      view("Agreement template", "/ledger/agreements/template"),
-      view("How contribution kinds map to credit roles", "/ledger/groups/{group_id}/credit-mapping"),
-      act("Change a mapping", "Save mapping", "/ledger/groups/{group_id}/credit-mapping/{kind}", [idInPath("kind", "Contribution kind"), req(tags("roles", "Credit roles", { example: ["Investigation"] }))], { method: "PUT" }),
-      act("Credit for one piece of work", "Show credit", "/ledger/groups/{group_id}/credit/{subject_id}", [idInPath("subject_id", "Subject id")], { method: "GET", show: true }),
     ],
   },
   "missing-piece": {

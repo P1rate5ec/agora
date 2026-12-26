@@ -30,6 +30,8 @@ paths = [
   # Reviewed 2026-12-25: the public example recipient from the age documentation (a public key) in a web test
   '''web/src/components/collab/workspaces/workspaces\.test\.tsx''',
   '''web/src/components/__tests__/chats-screens\.test\.tsx''',
+  # Reviewed 2026-12-25: Look Then Pay file check, a counting key (bytes 00 to 1f) with the file it seals
+  '''web/src/components/lookthenpay/__tests__/package\.test\.ts''',
 ]
 regexTarget = "match"
 regexes = [

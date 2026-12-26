@@ -1,4 +1,6 @@
-// Browser-side crypto for registry forms (SubtleCrypto only; nothing here sends data anywhere).
+// Browser-side crypto for registry forms (nothing here sends data anywhere).
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 function toB64(buf: ArrayBuffer | Uint8Array): string {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -28,17 +30,15 @@ export function randomKeyB64(n = 32): string {
 
 /**
  * Encrypt a file with a fresh AES-256-GCM key. Returns the ciphertext (12-byte IV followed by the GCM output), its
- * SHA-256 (hex) and the raw key (base64). The caller stores the ciphertext; only the hash and the key go to the API.
+ * SHA-256 (hex) and the raw key (base64). Key and IV are new for every call, so no pair is ever used twice. The parts are not
+ * copied together: a file of 200 MB would need another 200 MB for that. The caller stores the ciphertext; only the hash and the key go to the API.
  */
 export async function encryptFile(file: Blob): Promise<{ ciphertext: Blob; sha256: string; keyB64: string }> {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, await readBytes(file)));
-  const out = new Uint8Array(iv.length + ct.length);
-  out.set(iv);
-  out.set(ct, iv.length);
-  return { ciphertext: new Blob([out]), sha256: toHex(await crypto.subtle.digest("SHA-256", out)), keyB64: toB64(raw) };
+  return { ciphertext: new Blob([iv, ct]), sha256: bytesToHex(sha256.create().update(iv).update(ct).digest()), keyB64: toB64(raw) };
 }
 
 /** Save a blob as a file download. */

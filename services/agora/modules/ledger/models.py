@@ -20,6 +20,9 @@ class LedgerAgreement(Base, IdMixin, TimestampMixin):
     current_version: Mapped[int] = mapped_column(Integer, default=1)  # newest version number
     active_version: Mapped[int | None] = mapped_column(Integer, nullable=True)  # newest fully signed version
     created_by: Mapped[str] = mapped_column(String(64))
+    ended_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    end_reason: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
 
 class LedgerAgreementVersion(Base, IdMixin):
@@ -38,6 +41,10 @@ class LedgerAgreementVersion(Base, IdMixin):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The exact text that was sealed when everyone had signed: its SHA-256 is `sha256`, so anyone can check it later.
+    sealed_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Why a proposed version went back to draft: {"by": user id | None, "at": iso, "reason": text}
+    returned: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
 
 class LedgerSignature(Base, IdMixin):
@@ -47,10 +54,12 @@ class LedgerSignature(Base, IdMixin):
     version_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)  # of the text this person signed
 
 
 class LedgerContribution(Base, IdMixin):
-    """Append-only: rows are never updated or deleted; a correction is a new row with `corrects_id`."""
+    """Append-only: rows are never changed or removed; a correction is a new row with `corrects_id`. The one exception
+    is account deletion, which empties the member's free text and links (the row, kind and date stay)."""
 
     __tablename__ = "ledger_contributions"
 
@@ -68,14 +77,14 @@ class LedgerContribution(Base, IdMixin):
 
 
 class LedgerReview(Base, IdMixin):
-    """A member's confirm / dispute of someone else's entry (one per member per entry)."""
+    """A member's confirm / dispute of someone else's entry, or its author's "retract" (one per member per entry)."""
 
     __tablename__ = "ledger_reviews"
     __table_args__ = (UniqueConstraint("contribution_id", "user_id"),)
 
     contribution_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64))
-    verdict: Mapped[str] = mapped_column(String(10))  # confirm | dispute
+    verdict: Mapped[str] = mapped_column(String(10))  # confirm | dispute | retract
     note: Mapped[str] = mapped_column(String(1000), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

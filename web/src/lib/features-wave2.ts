@@ -12,7 +12,6 @@ const LEGAL = "Not legal advice.";
 const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a drought in three grassland sites. "
   + "Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. "
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
-const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { min: 1000 } }, { kind: "columns_include", params: { columns: ["id", "value"] } }], null, 1);
 
 export const WAVE2_FEATURES: Feature[] = [
   {
@@ -108,20 +107,7 @@ export const WAVE2_FEATURES: Feature[] = [
     description: "Multi-lab studies: one protocol, many labs, shared authorship rules.",
     sections: [],
   },
-  {
-    slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit",
-    description: "Turn a disagreement into a test both sides agree on before seeing the result.",
-    notices: ["Publishing results is off until legal review."],
-    sections: [{
-      title: "My disagreements", list: "/settleit/disputes", titleKeys: ["topic"], metaKeys: ["status"],
-      create: { label: "Start one", path: "/settleit/disputes", fields: [
-        { name: "other_user_id", label: "The other person", type: "person", required: true, example: "$user" },
-        { name: "topic", label: "What you disagree about", type: "textarea", required: true },
-        { name: "source_kind", label: "Where it started", type: "select", options: ["none", "feed_thread", "group"] },
-        { name: "source_ref", label: "Feed thread or group id (if any)" },
-      ] },
-    }],
-  },
+  { slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit", custom: true, description: "Turn a disagreement into a test both sides agree on before seeing the result.", notices: ["Publishing results is off until legal review."], sections: [] },
   {
     slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam", custom: true,
     description: "Skilled amateurs with equipment take on data requests from researchers.",
@@ -312,19 +298,7 @@ export const WAVE2_FEATURES: Feature[] = [
     description: "The story behind a paper, from the group's own record, published only with everyone's opt-in.",
     sections: [],
   },
-  {
-    slug: "look-then-pay", label: "Look Then Pay", group: "Trust and deals", module: "lookthenpay", flagged: true,
-    description: "Buyers verify claims about a dataset before paying; data released on acceptance.",
-    notices: [SANDBOX, LEGAL],
-    sections: [{ title: "List a dataset", create: { label: "Create listing", path: "/lookthenpay/listings", fields: [
-      { name: "title", label: "Title", required: true },
-      { name: "artifact_sha256", label: "The dataset file", type: "file-sha256", required: true, hint: "Only its SHA-256 is sent; the data stays with you until a buyer accepts." },
-      { name: "assertions", label: "Claims a buyer can check (JSON)", type: "json", required: true, initial: LTP_ASSERTIONS,
-        hint: "kinds: row_count_at_least, columns_include, sha256_equals, metric_at_least, format_is" },
-      { name: "price_minor", label: "Price (cents)", type: "number", required: true },
-      { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD"] },
-    ] } }],
-  },
+  { slug: "look-then-pay", label: "Look Then Pay", group: "Trust and deals", module: "lookthenpay", custom: true, flagged: true, description: "Buy data and models whose claims are checked before the seller is paid.", sections: [] },
   {
     slug: "blind-validation", label: "Blind Validation", group: "Trust and deals", module: "blindvalidation", flagged: true, custom: true,
     description: "Have an independent lab check a result without knowing what you predicted.",
@@ -337,10 +311,10 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", flagged: true,
+    slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", custom: true, flagged: true,
     description: "Check the rights chain of an item before you use or sell it.",
     notices: [LEGAL, "A check reports what Agora records show; it is not a title guarantee."],
-    sections: [{ title: "Run a check", create: { label: "Check", path: "/cleantitle/check", fields: [{ name: "item_id", label: "Item (IP registry title id)", required: true }, { name: "purpose", label: "Purpose", type: "select", options: ["research", "commercial", "redistribution"], required: true }, { name: "derivative", label: "Derivative work", type: "checkbox" }] } }],
+    sections: [],
   },
   {
     slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true,

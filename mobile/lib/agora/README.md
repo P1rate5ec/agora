@@ -29,6 +29,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
+| `social/` | Tickles, Settle It, Surveys & polls, Startups & business, each shown only when the server lists the module: see `social/README.md` |
 
 ## Tabs (spec: "How the apps deliver it as one experience")
 
@@ -159,7 +160,18 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
 - Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
-- Workspaces and payments: view-only notice only (purchases on the web by design).
+- Workspaces: a notice only (opened on the web).
+- `money/`: Wallet (`/v1/payments`), Deals (`/v1/escrow`), Look Then Pay (`/v1/lookthenpay`) and Idea Market
+  (`/v1/ideamarket`). Each screen sits in a `FeatureGate` and shows only while `GET /v1/features` lists its module.
+  Store rules: nothing here starts, funds or completes a payment, and no text about paying is a link; that is said in
+  plain words (`OnTheWebsite`) and guarded by `test/agora/money/every_screen_test.dart`. Also on the web only: writing or
+  changing deal terms, listing or handing over a file, payout accounts, Bitcoin keys and signing. Signatures carry the
+  fingerprint of the text on the screen. Files of a deal stay on the phone (only SHA-256 is sent); a bought file is
+  decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
+- Shared by `money/`, `ip/` and `social/`: empty and switched-off states come from `widgets/empty_note.dart`. The API
+  client sends `X-Agora-Client` on every request. Copies the file picker makes are deleted after use (`ip/files.dart`).
+  `test/agora/walk_openapi_test.dart` checks every call of the three folders against the API description; a new client
+  method must be listed there.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
 - Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).
@@ -187,3 +199,16 @@ It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledMo
 server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
 (Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
 is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.
+
+## Seals, IP registry, Clean Title, contribution ledger (`ip/`)
+
+Off until `GET /v1/features` lists `seal`, `ipregistry`, `cleantitle` or `ledger`; every screen is behind `IpGate`.
+Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
+
+- Files and text are hashed (and blinded) on the phone as on the web (`ip/proof.dart`); test vectors are in
+  `test/agora/fixtures/seal_*.json`. Content is only sent when the member turns on "Keep the content with Agora".
+- Members choose people and items by name; no screen asks for an id or a fingerprint.
+- Anything that would become public shows the patent warning with a box to tick.
+- Attaching a Clean Title report to a deal and the printable seal certificate are web only.
+- Tests: `ip_screens_test.dart` (states, guidelines, 320 px at 200%), `ip_flows_test.dart`, `ip_api_test.dart`
+  (requests against the web's OpenAPI fixture), `ip_proof_test.dart`.

@@ -144,18 +144,6 @@ export const MORE: Record<string, Extension> = {
       act("Read one test", "Open test", "/nearmiss/tests/{test_id}", [idInPath("test_id", "Test id"), req(myGroup("group_id", "Group"))], { method: "GET", show: true }),
     ],
   },
-  payments: {
-    patch: {
-      "Contributions due": { actions: [button("Cover from the shared pool", "/payments/contributions/{id}/cover-from-pool", { showIf: { key: "status", values: ["due", "overdue"] } })] },
-    },
-    sections: [
-      act("Open this period's contributions", "Open contributions", "/payments/groups/{group_id}/contributions/open", [], { show: true }),
-      act("Add money to a wallet", "Start checkout", "/payments/wallets/{wallet_id}/checkout", [idInPath("wallet_id", "Wallet id", "Shown on the wallet above."), req(num("amount_minor", "Amount (cents)", { initial: "1000" })), choice("method", "Pay by", ["card", "crypto"])],
-        { show: true, hint: "No money moves until payments are switched on for this server." }),
-      act("Wallet history", "Show history", "/payments/wallets/{wallet_id}/ledger", [idInPath("wallet_id", "Wallet id")], { method: "GET", show: true }),
-      view("Shared pool", "/payments/pool"),
-    ],
-  },
 };
 
 const CR = "/coldread/submissions/{pid}";
