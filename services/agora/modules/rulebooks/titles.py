@@ -145,7 +145,7 @@ def listing(db: Session, group_id: str, viewer_id: str, offset: int = 0) -> dict
             "contributors": [who.get(u, "") for u in t["contributor_ids"]],
             "awaiting_cosign": [who.get(u, "") for u in t["awaiting_cosign"]],
             "my_objection": any(o.user_id == viewer_id and o.withdrawn_at is None for o in mine),
-            "objections": [{"name": who.get(o.user_id, ""), "mine": o.user_id == viewer_id, "reason": o.reason,
+            "objections": [{"id": o.id, "name": who.get(o.user_id, ""), "mine": o.user_id == viewer_id, "reason": o.reason,
                             "at": o.created_at.isoformat(), "withdrawn": o.withdrawn_at is not None} for o in mine],
         })
     return {"available": True, "items": items, "total": total, "page_size": PAGE}

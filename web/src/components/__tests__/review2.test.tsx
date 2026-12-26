@@ -27,7 +27,8 @@ describe("notification links (review 736d350 #14)", () => {
     expect(notificationLink(n("chat.message", {}, "chat"))).toBe("/chats");
     expect(notificationLink(n("feed.mention", { status_id: "1" }, "feed"))).toBe("/home/post/1");
     expect(notificationLink(n("feed.mention", {}, "feed"))).toBe("/home");
-    expect(notificationLink(n("group_invite", { group_id: "g9" }))).toBe("/chats/g9");
+    // Not the group itself: somebody who is only invited is not in it yet. They answer on the chats page.
+    expect(notificationLink(n("group_invite", { group_id: "g9" }))).toBe("/chats");
     expect(notificationLink(n("secondopinion.answered"))).toMatch(/^\/[a-z-]+$/);
     expect(notificationLink(n("publishing.review_invitation"))).toBe("/publishing");
     expect(notificationLink(n("publishing.review_invitation", { invitation_id: "i1", manuscript_id: "m1" }))).toBe("/publishing/reviews/i1");

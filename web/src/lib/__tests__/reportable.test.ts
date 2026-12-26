@@ -38,9 +38,11 @@ const OWN: Record<string, [string, string]> = {
  * whole and can point the report at it. The pen name is only seen in a conversation, which can be reported. */
 const WITH: Record<string, string> = { "profile:pen_name": "labrefs:thread",
   ...Object.fromEntries(Object.entries(surfaces as Record<string, { within?: string }>).flatMap(([ref, s]) => (s.within ? [[ref, s.within]] : []))) };
-/** No screen of the web app shows it to anybody but its author. */
+/** No screen of the web app shows it to anybody but its author. Two exceptions, on purpose: `surveys:answer` (written answers
+ * are listed word for word without an id, because an id would tie one person's answers together) and `questions:ban`
+ * (told to the banned person in a notice). */
 const NOT_ON_SCREEN = ["bots:skill", "bots:swap", "byoagent:exchange", "feed:dead_end",
-  "passport:terms", "passport:test", "payments:plan", "questions:ban", "raceradar:watch", "reputation:award", "requests:rating", "rulebooks:objection",
+  "passport:terms", "passport:test", "questions:ban", "raceradar:watch", "reputation:award", "requests:rating",
   "surveys:answer", "workspaces:export"];
 
 function files(dir: string): string[] {

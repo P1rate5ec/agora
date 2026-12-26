@@ -38,7 +38,7 @@ export type PlanStatus = "active" | "paused" | "cancelled";
 export interface Plan {
   plan_id: string; group_id: string; wallet_id: string; name: string; mode: SplitMode; monthly_amount_minor: number; currency: string;
   payer_user_id: string | null; shares_bps: Record<string, number>; active: boolean; status: PlanStatus; amounts: Record<string, number>;
-  left_member_ids: string[]; uncovered_minor: number; next_charge_date: string | null; created_at: string;
+  left_member_ids: string[]; uncovered_minor: number; next_charge_date: string | null; created_at: string; created_by?: string;
 }
 export interface PlanTerms {
   name: string; mode: SplitMode; monthly_amount_minor: number; payer_user_id?: string | null; shares_bps?: Record<string, number> | null;

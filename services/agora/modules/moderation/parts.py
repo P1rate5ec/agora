@@ -20,6 +20,11 @@ from .models import Report
 MOST = 40  # parts of one kind shown under a report, the newest
 
 
+def _written(model: Any) -> str | None:
+    """The column that says when a row was written; not every table has the usual one."""
+    return next((c for c in ("created_at", "submitted_at", "updated_at") if hasattr(model, c)), None)
+
+
 def _rows(db: Session, parent: content.Surface, row: Any) -> list[tuple[content.Surface, Any]]:
     out: list[tuple[content.Surface, Any]] = []
     for s in content.surfaces().values():
@@ -33,7 +38,9 @@ def _rows(db: Session, parent: content.Surface, row: Any) -> list[tuple[content.
             if value is None:
                 continue
             where = getattr(s.model, column) == value
-        out += [(s, r) for r in db.scalars(select(s.model).where(where).order_by(s.model.created_at.desc()).limit(MOST))]
+        when = _written(s.model)
+        q = select(s.model).where(where).order_by(getattr(s.model, when).desc() if when else s.model.id)
+        out += [(s, r) for r in db.scalars(q.limit(MOST))]
     return out
 
 
@@ -55,7 +62,7 @@ def of(db: Session, rep: Report) -> list[dict[str, Any]]:
         out.append({"target_id": _target(s, row), "label": s.label, "text": text, "author_hidden": hidden,
                     "removed": content.is_removed(db, content.KIND, _target(s, row)), "author_id": None if hidden else author,
                     "author_name": user.display_name or "Member" if user is not None else None,
-                    "written_at": getattr(row, "created_at", None)})
+                    "written_at": getattr(row, _written(s.model) or "", None)})
     return out
 
 

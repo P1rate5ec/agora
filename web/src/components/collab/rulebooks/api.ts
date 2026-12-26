@@ -30,7 +30,7 @@ export interface RuledTitle {
   id: string; title: string; item_kind: string; status: "asserted" | "confirmed" | "disputed"; created_by_name: string;
   version: number | null; objection_until: string | null; window_open: boolean; dispute_id: string | null;
   owners: Share[]; awaiting_cosign: string[]; contributors: string[]; my_objection: boolean;
-  objections: { name: string; mine: boolean; reason: string; at: string; withdrawn: boolean }[];
+  objections: { id: string; name: string; mine: boolean; reason: string; at: string; withdrawn: boolean }[];
 }
 export interface TitlePage { available: boolean; items: RuledTitle[]; total: number; page_size: number }
 export interface Vote { status: string; closes_at: string; my_vote: "yes" | "no" | "abstain" | null }

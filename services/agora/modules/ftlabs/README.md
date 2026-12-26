@@ -10,6 +10,8 @@ practice everywhere; a real backend (`training_torch.py`) trains on a computer o
 `declined` (lab, before agreement), `failed` (lab, after agreement), `cancelled` (group).
 
 - **Request**: a group member says what the model should get better at. At most 5 open requests per group.
+  Blocks count here too: if everybody in the lab's team blocked the member, or the member blocked all of them, the lab cannot
+  take a request from that member (403); team members on either side of a block are not told about the request.
 - **Plan** (lab staff): starting model, where training runs, note, milestones, proposed settings (compute estimate), how the
   result is accepted, price. Every change is a new version. A lab has a number of places; a plan needs a free one.
 - **Agree** (human group admin, 18+): the request names the SHA-256 of the plan (`terms.sha256`), so an older version

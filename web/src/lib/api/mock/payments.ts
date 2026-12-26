@@ -82,8 +82,8 @@ export function resetPayments(): void {
   checkout(g, "u_lin", 2000, { ...done, status: "refunded", refunded_minor: 2000, created_at: ago(9) });
   checkout(g, "u_ada", 1500, { status: "expired", url: "", created_at: ago(12) });
   plans = [
-    { plan_id: "pl_1", group_id: "g_bayes", wallet_id: g.wallet_id, name: "Shared workspace", mode: "equal", monthly_amount_minor: 4500, payer_user_id: null, shares_bps: {}, status: "active", created_at: ago(70) },
-    { plan_id: "pl_2", group_id: "g_plankton", wallet_id: wallet("group", "g_plankton").wallet_id, name: "Sensor data storage", mode: "custom", monthly_amount_minor: 2000, payer_user_id: null, shares_bps: { u_ada: 4000, u_kwame: 4000, u_gone: 2000 }, status: "active", created_at: ago(50) },
+    { plan_id: "pl_1", group_id: "g_bayes", wallet_id: g.wallet_id, name: "Shared workspace", mode: "equal", monthly_amount_minor: 4500, payer_user_id: null, shares_bps: {}, status: "active", created_at: ago(70), created_by: "u_ada" },
+    { plan_id: "pl_2", group_id: "g_plankton", wallet_id: wallet("group", "g_plankton").wallet_id, name: "Sensor data storage", mode: "custom", monthly_amount_minor: 2000, payer_user_id: null, shares_bps: { u_ada: 4000, u_kwame: 4000, u_gone: 2000 }, status: "active", created_at: ago(50), created_by: "u_ada" },
   ];
   shares = [];
   openPlan(plans[0]!, lastMonth()); openPlan(plans[0]!, month()); openPlan(plans[1]!, month());

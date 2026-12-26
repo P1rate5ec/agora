@@ -6,6 +6,7 @@ import { moneyText } from "@/lib/money";
 import { useApi } from "@/lib/useApi";
 import { Async, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
+import { ReportContent } from "@/components/ReportContent";
 import { EmptyState, toast } from "@/components/kit";
 import { dayText, Problem, useAction, type People } from "./bits";
 import { PlanForm } from "./PlanForm";
@@ -72,6 +73,7 @@ function PlanCard({ p, people, admin, canStop, needsVote, onEdit, onDone }: {
         </div>
       )}
       <Problem text={err} />
+      <div><ReportContent surface="payments:plan" id={p.plan_id} what="the name of this plan" mine={p.created_by === people.me} /></div>
     </article>
   );
 }

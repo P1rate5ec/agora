@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
 import { ConfirmButton } from "@/components/Confirm";
+import { ReportContent } from "@/components/ReportContent";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
 import { rulebooks, type RuledTitle } from "./api";
 import { percent } from "./words";
@@ -60,7 +61,7 @@ function Title({ t, onChange }: { t: RuledTitle; onChange: () => void }) {
       {t.objection_until && <p className="small">{t.window_open ? `Objections open until ${formatAbsolute(t.objection_until)}.` : "The time to object has passed. You can still open a dispute in Governance."}</p>}
       {t.objections.length > 0 && (
         <ul aria-label={`Objections to ${t.title}`}>
-          {t.objections.map((o) => <li key={o.at + o.name}>{o.mine ? "You" : o.name}: {o.reason}{o.withdrawn ? " (withdrawn)" : ""}</li>)}
+          {t.objections.map((o) => <li key={o.id}>{o.mine ? "You" : o.name}: {o.reason}{o.withdrawn ? " (withdrawn)" : ""} <ReportContent surface="rulebooks:objection" id={o.id} what="this objection" mine={o.mine} /></li>)}
         </ul>
       )}
       {t.my_objection ? (

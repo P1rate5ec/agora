@@ -67,7 +67,7 @@ export function rulebooksMock(method: string, path: string, body: unknown): Resu
       return ok({ ok: true });
     }
     const opened = t.status !== "disputed";
-    list.push({ name: "Ada Okafor", mine: true, reason: b.reason, at: day(0) + list.length, withdrawn: false });
+    list.push({ id: `ob_${list.length + 1}`, name: "Ada Okafor", mine: true, reason: b.reason, at: day(0) + list.length, withdrawn: false });
     Object.assign(t, { my_objection: true, status: "disputed" });
     return ok({ dispute_opened: opened });
   }

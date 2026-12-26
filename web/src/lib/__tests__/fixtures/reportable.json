@@ -397,8 +397,16 @@
  "proam:request": {
   "label": "Pro-Am request"
  },
+ "proam:review": {
+  "label": "Answer to data sent for a request",
+  "within": "proam:submission"
+ },
  "proam:submission": {
   "label": "Data sent for a request"
+ },
+ "profile:name": {
+  "label": "Member's name",
+  "within": "profile:profile"
  },
  "profile:pen_name": {
   "label": "Pen name"

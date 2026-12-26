@@ -122,7 +122,7 @@ def plan_dict(db: Session, p: SplitPlan) -> dict:
     return {"plan_id": p.id, "group_id": p.group_id, "wallet_id": p.wallet_id, "name": p.name, "mode": p.mode,
             "monthly_amount_minor": p.monthly_amount_minor, "currency": w.currency if w else "USD",
             "payer_user_id": p.payer_user_id, "shares_bps": dict(p.shares_bps or {}), "active": status == "active",
-            "status": status, "amounts": amounts, "left_member_ids": left,
+            "status": status, "amounts": amounts, "left_member_ids": left, "created_by": p.created_by,
             "uncovered_minor": p.monthly_amount_minor - sum(amounts.values()) if status != "cancelled" else 0,
             "next_charge_date": next_charge(db, p), "created_at": p.created_at.isoformat()}
 
