@@ -20,7 +20,7 @@ Built-in commands: `/match [need]` (matcher), `/paper` (paper of the day), `/arx
 `/readinggroup` or `/rg propose|vote|status|confirm|cancel`, `/swap offer|want|list|remove|match|schedule|done|rep` (Skill Swap and Teach-Back).
 
 ## Direct messages with bots (`dm.py`)
-The chat engine realm lets only administrators start DMs and every DM must include one (`bridge/realm_policy.py`), so
+The chat engine realm lets only administrators start DMs (`bridge/realm_policy.py`), so
 members open a bot DM through Agora: `POST /v1/bots/{id}/dm` checks the member may use the bot (public bot, own bot,
 or installed in one of the member's groups; never when the bot owner and member block each other; not for agents)
 and opens, via the bridge bot, a DM of exactly member + bot + bridge bot. Idempotent per (member, bot). Inbound

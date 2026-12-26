@@ -12,7 +12,7 @@ import { HomeComposer } from "@/components/feed/HomeComposer";
 import { Suggestions } from "@/components/feed/Suggestions";
 import { useReloadPromise } from "@/components/feed/hooks";
 import { usePagedFeed } from "@/lib/feed/paging";
-import { FeedLinkCard } from "@/components/FeedLink";
+import { FeedLinkEmpty } from "@/components/FeedLink";
 import { useT } from "@/lib/i18n";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { readSeen } from "@/lib/feed/seen";
@@ -60,11 +60,11 @@ export default function HomePage() {
   const firstVisit = useFirstVisit();
   const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
   const refresh = useReloadPromise(current);
-  // Posting needs a linked feed: show the one-click connect where the composer would be, instead of letting the
-  // member write a post that can only fail.
+  // Posting needs a linked feed: no composer until it is connected (a post could only fail); the feed column's one
+  // empty state is the connect step.
   const unlinked = timeline.data?.feed_linked === false;
 
-  const note = tab === "saved" ? t("post.savedPrivate")
+  const note = current.data?.feed_linked === false ? null : tab === "saved" ? t("post.savedPrivate")
     : tab === "following" ? (firstVisit ? t("home.followingNote") : null)
     : forYou.data?.ranker === "personal" && forYou.data.feed_linked !== false ? (
       forYou.data.cold_start ? <>{t("fy.cold")} <Link href="/profile">{t("fy.coldLink")}</Link>{" "}<Link href="/settings/feed">{t("fy.settingsLink")}</Link></>
@@ -90,7 +90,7 @@ export default function HomePage() {
       <OfflineNote />
       <div className="home-layout">
         <div className="home-main">
-          {unlinked ? <FeedLinkCard unavailable /> : (
+          {!unlinked && (
             <HomeComposer open={composing} onOpenChange={setComposing} onPosted={(_id, st) => {
               if (st) setFresh((f) => [st, ...f.filter((x) => x.id !== st.id)]);
               timeline.reload();
@@ -107,7 +107,7 @@ export default function HomePage() {
             <p className={`feed-note${note ? "" : " is-empty"}`} aria-hidden={note ? undefined : true}>{note}</p>
             <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
               {current.data?.feed_linked === false
-                ? <EmptyState glyph="voice" title={t("feed.notLinked.title")} text={t("home.notLinked")} />
+                ? <FeedLinkEmpty />
                 : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} emptyState={empty}
                     trackSeen={tab === "foryou" && forYou.data?.ranker === "personal"}
                     onReplied={tab === "following" ? timeline.reload : undefined} onRefresh={() => void refresh()} />}

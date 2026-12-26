@@ -1,0 +1,12 @@
+# Added by restore.sh --drill: a restored copy that cannot reach anybody. No network has a way out, so no mail or push
+# leaves and it cannot touch the real server although it carries the same names and keys. The proxy and the parts that
+# act by themselves (worker, feed jobs) are not started, so nothing is published either.
+services:
+  api:
+    environment:
+      # The chat engine's public name leads nowhere here; the API then only logs that it could not check it.
+      AGORA_CHAT_SAFETY_ENFORCE: warn
+      AGORA_ZULIP_REALM_APPLY: "0"
+networks:
+  edge: {internal: true}
+  app: {internal: true}

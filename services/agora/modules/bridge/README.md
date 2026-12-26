@@ -67,10 +67,11 @@ the teen rule (`chatfilter` module), agents, bots and notifications (LIVE-044 is
 
 ## Realm safety settings (`realm_policy.py`, audit C3)
 Applied by Agora, checked at start and every 5 minutes. Target values (group settings set to `role:administrators`):
-`direct_message_initiator_group`, `direct_message_permission_group`, `can_invite_users_group`,
+`direct_message_initiator_group`, `can_invite_users_group`,
 `create_multiuse_invite_group`, `can_create_web_public_channel_group`, `can_create_public_channel_group`,
 `can_create_private_channel_group`, `can_add_subscribers_group`; `invite_required=true`, `enable_spectator_access=false`.
-A value is safe when it is the administrators, owners or nobody system group, or an anonymous group made only of those
+`direct_message_permission_group` is exactly `role:members`: the engine's web app leaves bots out of that check, so
+"administrators" would switch the reply box off in every DM. Starting a DM stays with Agora. For the rest, a value is safe when it is the administrators, owners or nobody system group, or an anonymous group made only of those
 groups and of administrators/the bridge bot. Read: `ZulipBridge.realm_state(keys)` (`POST /register` with
 `fetch_event_types=["realm","realm_user_groups"]`, queue deleted at once). Write: `ZulipBridge.update_realm(changes)`
 (`PATCH /realm` with the `AGORA_ZULIP_ADMIN_*` key; `invite_required` needs an organization OWNER; group values sent as
@@ -85,6 +86,5 @@ groups and of administrators/the bridge bot. Read: `ZulipBridge.realm_state(keys
   row `chat_realm_policy`.
 - Staff routes (admin only): `GET /bridge/chat-safety` (live check + last worker state; `ok: false` = unhealthy),
   `POST /bridge/chat-safety/apply`. CLI: `python -m agora.modules.bridge.realm_policy [--apply]` (exit 1 unless ok).
-- UNVERIFIED against a real engine: the exact register keys (`realm_<setting>`, `realm_user_groups` with system
-  groups and `members`), `PATCH /realm` accepting `{"new": id}` for every setting listed (12.x), and that a member may
-  reply in a DM the bridge bot started while `direct_message_initiator_group` is administrators-only.
+- Checked on the real engine (12.7): the settings apply, a member can reply in a DM the bridge bot opened, and cannot
+  start one, also not by adding the bot (`tests/live/test_chat_realm_live.py`, `scripts/live_embed.sh`).

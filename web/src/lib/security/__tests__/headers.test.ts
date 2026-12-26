@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, connectOriginsFromEnv, makeNonce, mediaOriginsFromEnv, originOf, staticSecurityHeaders } from "../headers";
+import { buildCsp, connectOriginsFromEnv, frameOriginsFromEnv, makeNonce, mediaOriginsFromEnv, originOf, staticSecurityHeaders } from "../headers";
 
 function directives(csp: string): Record<string, string[]> {
   return Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k!, v]));
@@ -62,5 +62,19 @@ describe("post media origins", () => {
     expect(csp).toContain("img-src 'self' data: blob: https://feed.agora.example https://files.agora.example");
     expect(csp).toMatch(/script-src [^;]*;/);
     expect(csp.match(/script-src [^;]*/)?.[0]).not.toContain("feed.agora.example");
+  });
+});
+
+describe("frames", () => {
+  const env = { NEXT_PUBLIC_CHAT_URL: "https://chat.agora.example/", NEXT_PUBLIC_OIDC_ISSUER: "https://id.agora.example/realms/agora" };
+  it("shows nothing in a frame unless chats open inside Agora, then only the chat and its sign-in redirect", () => {
+    expect(frameOriginsFromEnv(env)).toEqual([]);
+    expect(frameOriginsFromEnv({ ...env, NEXT_PUBLIC_CHAT_EMBED: "0" })).toEqual([]);
+    const on = frameOriginsFromEnv({ ...env, NEXT_PUBLIC_CHAT_EMBED: "1" });
+    expect(on).toEqual(["https://chat.agora.example", "https://id.agora.example"]);
+    const base = { nonce: "n", dev: false, connectOrigins: [] };
+    expect(directives(buildCsp(base))["frame-src"]).toEqual(["'none'"]);
+    expect(directives(buildCsp({ ...base, frameOrigins: on }))["frame-src"]).toEqual(on);
+    expect(directives(buildCsp({ ...base, frameOrigins: on }))["frame-ancestors"]).toEqual(["'none'"]);
   });
 });

@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from . import service
@@ -29,14 +29,30 @@ def _merge(kept: dict[str, Any], d: dict[str, Any]) -> None:
     kept["unverified"] = not (k_ok or d_ok)
 
 
-def works_for(db: Session, user_id: str) -> list[dict[str, Any]]:
-    """My imported works, de-duplicated by DOI across sources (the richer record wins). Every dict carries
+def is_public_source(source: str | None) -> bool:
+    """May works from `source` be shown to anyone but the member who imported them? Unknown kinds: no."""
+    return source in service.PUBLIC_SOURCES
+
+
+def works_visible_to(viewer_id: str) -> ColumnElement[bool]:
+    """WHERE clause on `IntegrationWork` for a query made on `viewer_id`'s behalf: public-source rows, plus every row
+    of the viewer's own."""
+    return or_(IntegrationWork.source.in_(service.PUBLIC_SOURCES), IntegrationWork.user_id == viewer_id)
+
+
+def works_for(db: Session, user_id: str, include_private: bool = False) -> list[dict[str, Any]]:
+    """A member's imported works from public sources, de-duplicated by DOI (the richer record wins).
+
+    `include_private=True` adds their private library and other non-public imports: pass it only when the result is
+    used for the member alone and nothing from it reaches anyone else. Every dict carries
     `unverified` (True unless a verified source matched the signed-in ORCID iD). Works of a claim whose identity
     another member verified are left out (verified ownership wins; the claimant still sees them on their own list)."""
     seen: dict[str, dict[str, Any]] = {}
     out: list[dict[str, Any]] = []
     superseded = service.superseded_sources(db, user_id)
     for w in service.list_works(db, user_id):
+        if not include_private and not is_public_source(w.source):
+            continue
         if w.unverified is not False and w.source in superseded:
             continue
         d = service.work_dict(w)
@@ -149,7 +165,8 @@ def cited_by_users(db: Session, doi: str) -> list[str]:
     d = clean_doi(doi)
     if not d:
         return []
-    rows = db.execute(select(IntegrationWork).where(IntegrationWork.doi == d)).scalars().all()
+    public = IntegrationWork.source.in_(service.PUBLIC_SOURCES)  # who holds a private copy is never told
+    rows = db.execute(select(IntegrationWork).where(IntegrationWork.doi == d, public)).scalars().all()
     users = {r.user_id for r in rows}
     ids = {r.external_id for r in rows} | {d}
     for w in db.execute(select(IntegrationWork).where(IntegrationWork.source.in_(('openalex', 'semanticscholar')))).scalars():

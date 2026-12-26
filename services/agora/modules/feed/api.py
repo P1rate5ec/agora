@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from . import service
+from . import classic, service
 from .models import FeedDeadEnd, FeedLinkState, FeedPost
 from .ranking import Weights
+from .vectors import reembed_stale
 
-__all__ = ["Weights", "delete_user_data", "export_user_data", "index_status", "rank_for_you"]
+__all__ = ["PERIODIC_JOBS", "Weights", "delete_user_data", "export_user_data", "index_status", "rank_for_you",
+           "reembed_stale"]
 
 
 def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
@@ -23,7 +25,7 @@ def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
 
 def rank_for_you(db: Session, user_id: str, limit: int = 40, weights: Weights | None = None) -> list[dict[str, Any]]:
     user = db.get(User, user_id)
-    return service.rank_for_you(db, user, limit, weights) if user else []
+    return classic.rank_for_you(db, user, limit, weights) if user else []
 
 
 def needs_reconnect(db: Session, user_id: str) -> bool:
@@ -70,3 +72,6 @@ def posting_times(db: Session) -> list[tuple[str, datetime]]:
     """(member id, when) for each post that is not a direct message, for the anonymous launch totals (staffaudit/launch.py). No text."""
     return [(u, at) for u, at in db.execute(select(FeedPost.user_id, FeedPost.posted_at).where(
         FeedPost.user_id.is_not(None), FeedPost.posted_at.is_not(None), FeedPost.visibility != "direct"))]
+
+
+PERIODIC_JOBS = [("feed.reembed_stale", reembed_stale, 60)]

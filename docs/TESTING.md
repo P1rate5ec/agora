@@ -31,7 +31,44 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `container-smoke` | `scripts/container_smoke.sh`: builds the API and web images, starts the `core` profile in production mode on throwaway secrets and named fakes, and requires healthy containers, a finished migration, `/healthz`, `/readyz`, API docs off, staff routes closed, the sign-in page, non-root images without baked-in secrets | push, local on request |
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 
+Chats inside Agora: `web/e2e/chat-embed.mock.mjs` is run by hand (its header has the two commands). It opens conversations
+in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine run
+`scripts/live_embed.sh`: the chat engine and Keycloak behind the production edge files, the API and a production build of the
+web app on `https://{app,api,chat,id}.agora.test` (app, chat and sign-in must be on one https site for the session cookies to
+reach the frame), then `web/e2e/chat-embed.live.mjs` on a desktop and two emulated phones. Run it after every chat engine
+upgrade. In the plain harness, `LIVE_LOCAL_CHAT_EMBED=1 LIVE_LOCAL_APP_ORIGIN=<web origin>` only switches the edge.
+
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
+
+## Sign-in rules
+
+`services/tests/live/test_signin_live.py` and `test_signin_detours_live.py` start one throwaway Keycloak and go through the real
+sign-in pages with an authenticator app, a passkey, a security key, recovery codes, a mail inbox and an outside provider: which
+second step each way in asks for, and that going back, a second tab, another browser or a page asked for by address ends
+nowhere without it. Every test runs on two realms: today's file as imported, and the earlier file brought up to date by
+`infra/keycloak/apply_signin.py`. By hand, about 7 minutes, needs Docker:
+
+```sh
+cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p no:warnings
+```
+
+Run it after changing the realm file, the script, the sign-in theme or the Keycloak version (`AGORA_KEYCLOAK_IMAGE=...` for
+another one). `tests/account/test_signin_rules_config.py` checks the same rules in the file itself, in every run.
+
+## Looking at the screens
+
+`web/e2e/visual.mock.mjs` is a tool for design work, not a check any job runs. Against a mock-mode web app it opens the
+main screens at 360, 768, 1280 and 1680 px in the three themes, saves a picture of each and reports sideways scroll,
+controls past the edge, broken or cut-off labels, text contrast under WCAG AA, more than one big empty state, text that
+is too small or too tight, and touch targets under 44 px:
+
+```bash
+cd web && NEXT_PUBLIC_API_MOCK=1 npx next dev -p 3100
+AGORA_SMOKE_WEB_URL=http://localhost:3100 AGORA_VISUAL_SHOTS=/tmp/shots node e2e/visual.mock.mjs
+```
+
+`AGORA_VISUAL_ROUTES=home,chat`, `AGORA_VISUAL_WIDTHS=360` and `AGORA_VISUAL_THEMES=dark` narrow a run. Add
+`?mock=firstday` to any address of the mock app to see it as a member on their first day.
 
 ## On a Mac
 

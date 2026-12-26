@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 KC="http://localhost:${LIVE_LOCAL_KC_PORT:-58080}"
 ZEDGE="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}"
 MEDGE="http://localhost:${LIVE_LOCAL_MASTODON_PORT:-58090}"
-ZC="${ZULIP_CONTAINER:-agora-live-local-zulip-1}"; MC="${MASTODON_CONTAINER:-agora-live-local-mastodon-web-1}"
+ZC="${ZULIP_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"; MC="${MASTODON_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-mastodon-web-1}"
 USERNAME="${CHECK_USER:-brandcheck}"; EMAIL="$USERNAME@agora-test.example"; PASSWORD=brandcheck-test-only-1
 
 # 1. Keycloak member (409 when it exists already is fine)
@@ -20,6 +20,13 @@ curl -s -o /dev/null -X POST -H "Authorization: Bearer $tok" -H "Content-Type: a
   "$KC/admin/realms/agora/users" --data "{\"username\":\"$USERNAME\",\"email\":\"$EMAIL\",\"emailVerified\":true,
   \"enabled\":true,\"firstName\":\"Brand\",\"lastName\":\"Check\",
   \"credentials\":[{\"type\":\"password\",\"value\":\"$PASSWORD\",\"temporary\":false}]}"
+# The realm asks new accounts for a second step (this throwaway one skips that screen; the realm's rule stays on), and
+# the engines let in only people with the member role, which Agora grants on admission.
+api() { curl -sf -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$@"; }
+kid="$(api "$KC/admin/realms/agora/users?username=$USERNAME&exact=true" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')"
+api -o /dev/null -X PUT "$KC/admin/realms/agora/users/$kid" --data '{"requiredActions":[]}'
+api -o /dev/null -X POST "$KC/admin/realms/agora/users/$kid/role-mappings/realm" \
+  --data "[$(api "$KC/admin/realms/agora/roles/agora-member")]"
 
 # 2. Chat user (Agora pre-creates chat users; SSO has auto_signup off), a channel with a message, a DM
 boot="$("$ROOT/infra/live-local/zulip/bootstrap.sh" "$ZC" 2>/dev/null)"

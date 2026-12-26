@@ -8,7 +8,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 need docker; need restic; need age
 require_var RESTIC_REPOSITORY; require_var AGORA_DB_NAME; require_var AGORA_DB_BACKUP_USER
 
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+stamp="$(backup_stamp)"
 pgpass="${PGPASSFILE:-/etc/agora/pgpass}"
 [ -r "$pgpass" ] || { echo "cannot read $pgpass (one line host:port:db:$AGORA_DB_BACKUP_USER:password, root 0600)" >&2; exit 2; }
 # Exported, never on a command line: `docker compose exec -e PGPASSWORD` (no value) copies it from this environment.
@@ -58,6 +58,10 @@ dump_agora "${AGORA_KC_DB_NAME:-keycloak}" | stream_to_restic "pg-keycloak" "key
 # The list is read into a variable first: with pipefail, `dc ps | grep -q` can report "not running" when grep exits
 # early and the left side dies of SIGPIPE, which would skip an engine's backup without a word.
 running="$(dc ps --services --status running)"
+# A server that runs the engines says so: a stopped engine database is then a failed backup, not a silently smaller one.
+for svc in ${BACKUP_REQUIRED_SERVICES:-}; do
+  grep -qx "$svc" <<<"$running" || { echo "$svc is not running: nothing to dump" >&2; exit 1; }
+done
 if grep -qx zulip-db <<<"$running"; then
   log "chat engine db"
   dc exec -T zulip-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --no-owner "$POSTGRES_DB"' \

@@ -26,6 +26,13 @@ const _typeGlyphs = {'people': 'person', 'groups': 'group', 'questions': 'questi
 /// The server ignores shorter queries (search/service.py MIN_QUERY).
 const searchMinLength = 3;
 
+/// Two Chinese, Japanese or Korean characters are a whole word (search/text.py cjk_word).
+final _cjkWord = RegExp(r'^[々\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7a3\u{20000}-\u{323af}]{2,}$',
+  unicode: true);
+
+/// Whether the server would search this (trimmed) text.
+bool searchable(String q) => q.runes.length >= searchMinLength || _cjkWord.hasMatch(q);
+
 class _SearchScreenState extends State<SearchScreen> {
   final _q = TextEditingController();
   Timer? _debounce;
@@ -50,7 +57,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _search() async {
     final q = _q.text.trim();
     final run = ++_run;
-    if (q.length < searchMinLength) {
+    if (!searchable(q)) {
       setState(() { _hits = null; _error = null; _loading = false; });
       return;
     }
@@ -80,7 +87,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_loading && _hits == null) return const Center(child: CircularProgressIndicator());
     final hits = _hits;
     if (hits == null) {
-      return const _Hint('Type at least 3 letters. Search finds what people chose to show.');
+      return const _Hint('Type at least 3 letters, or 2 in Chinese, Japanese or Korean. Search finds what people chose to show.');
     }
     if (hits.isEmpty) return const _Hint('Nothing found. Try other words.');
     return ListView(children: [

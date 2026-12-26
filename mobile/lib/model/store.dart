@@ -48,6 +48,9 @@ import 'user_group.dart';
 export 'package:drift/drift.dart' show Value;
 export 'database.dart' show Account, AccountsCompanion, AccountAlreadyExistsException, PushKey;
 
+/// AGORA: false in an app that hosts the chat: its members are not sent to the engine's documentation.
+bool agoraOfferServerSupportLink = true;
+
 /// An underlying data store that can support a [GlobalStore],
 /// possibly storing the data to persist between runs of the app.
 ///
@@ -269,7 +272,7 @@ abstract class GlobalStore extends ChangeNotifier {
               account!.realmUrl.toString(),
               e.data.zulipVersion,
               kMinAllowedZulipVersion),
-            learnMoreButtonUrl: kServerSupportDocUrl);
+            learnMoreButtonUrl: agoraOfferServerSupportLink ? kServerSupportDocUrl : null); // AGORA
           // The important thing is to tear down per-account UI,
           // and logOutAccount conveniently handles that already.
           // It's not ideal to force the user to reauthenticate when they retry,

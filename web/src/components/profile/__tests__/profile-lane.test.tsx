@@ -28,6 +28,7 @@ describe("ProfileActions (someone else's profile)", () => {
     const user = userEvent.setup();
     render(<><Toaster /><ProfileActions userId="u_sofia" name="Sofía" /></>);
     await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(screen.getByRole("button", { name: "Request sent" })).toBeDisabled();
     expect(await screen.findByText("Request sent to Sofía.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More for Sofía" }));
@@ -44,6 +45,7 @@ describe("ProfileActions (someone else's profile)", () => {
     const user = userEvent.setup();
     render(<><Toaster /><ProfileActions userId="u_sofia" name="Sofía" /></>);
     await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByText("This member is not taking requests.")).toHaveAttribute("role", "alert");
     expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
   });

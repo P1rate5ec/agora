@@ -31,17 +31,6 @@ def get_profile(db: Session, user_id: str) -> dict | None:
         return None
 
 
-def profile_text(db: Session, user_id: str) -> str:
-    api = _api("profile")
-    if api is None or not hasattr(api, "profile_text"):
-        return ""
-    try:
-        return api.profile_text(db, user_id) or ""
-    except Exception:
-        log.exception("profile.profile_text failed")
-        return ""
-
-
 def matchable_profile(db: Session, user_id: str) -> dict | None:
     """Fields the member lets matching use (not private). Fails closed: missing module or error -> None (no labels)."""
     api = _api("profile")
@@ -152,6 +141,20 @@ def works_for(db: Session, user_id: str) -> list[dict]:
         log.exception("integrations.works_for failed")
         return []
     return [{**w, "unverified": w.get("unverified") is not False} for w in works if isinstance(w, dict)]
+
+
+def private_works(db: Session, user_id: str) -> list[dict]:
+    """The member's private imports (their library, typed DOIs). For the member's own matching only: nothing from them
+    may go into a label, a shown line or anything another member is ranked against. Fails closed: none."""
+    api = _api("integrations")
+    if api is None or not hasattr(api, "is_public_source"):
+        return []
+    try:
+        works = api.works_for(db, user_id, include_private=True) or []
+        return [w for w in works if not api.is_public_source(w.get("source"))]
+    except Exception:
+        log.exception("integrations.works_for failed")
+        return []
 
 
 def own_author_keys(db: Session, user_id: str) -> set[str] | None:

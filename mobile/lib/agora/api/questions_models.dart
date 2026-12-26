@@ -175,14 +175,15 @@ class QuestionPost {
 class QuestionFull {
   const QuestionFull({required this.brief, this.body = '', this.acceptedPostId,
     this.commentSort = 'best', this.answers = const [], this.replies = const [],
-    this.can = const QuestionCan(), this.postId});
+    this.can = const QuestionCan(), this.postId, this.replyAnonymous});
 
   factory QuestionFull.fromJson(Json j) => QuestionFull(
     brief: QuestionBrief.fromJson(j), body: str(j['body']),
     acceptedPostId: strOrNull(j['accepted_post_id']), commentSort: str(j['comment_sort'], 'best'),
     answers: [for (final p in objList(j['answers'])) QuestionPost.fromJson(p)],
     replies: [for (final p in objList(j['replies'])) QuestionPost.fromJson(p)],
-    can: QuestionCan.fromJson(obj(j['can'])), postId: strOrNull(j['post_id']));
+    can: QuestionCan.fromJson(obj(j['can'])), postId: strOrNull(j['post_id']),
+    replyAnonymous: strOrNull(j['reply_anonymous']));
 
   final QuestionBrief brief;
   final String body;
@@ -196,6 +197,10 @@ class QuestionFull {
 
   /// Set on `POST /{id}/posts`: the new post's id.
   final String? postId;
+
+  /// How the viewer is already unnamed on this thread (`asker`, `replied` or null): a new post of theirs goes out
+  /// anonymously unless they choose their name.
+  final String? replyAnonymous;
 
   String get id => brief.id;
 }

@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/screens/about.dart';
@@ -141,9 +142,15 @@ void main() {
     }
   });
 
-  testWidgets('About shows the Apache 2.0 Zulip attribution', (tester) async {
+  testWidgets('About names only Agora; the upstream Apache 2.0 notice is in the licence list', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AboutAgoraScreen()));
-    expect(find.textContaining('Apache License, Version 2.0'), findsOneWidget);
-    expect(find.textContaining('zulip-flutter'), findsOneWidget);
+    expect(find.textContaining('ulip'), findsNothing);
+    await tester.tap(find.text('Notices and licenses'));
+    await tester.pump();
+    final notices = await tester.runAsync(() => LicenseRegistry.licenses
+      .firstWhere((l) => l.packages.contains('About this app')));
+    final text = notices!.paragraphs.map((p) => p.text).join(' ');
+    expect(text, contains('Apache License, Version 2.0'));
+    expect(text, contains('zulip-flutter'));
   });
 }

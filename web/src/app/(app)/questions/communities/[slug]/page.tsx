@@ -13,13 +13,22 @@ const EDITABLE = [["name", "Name"], ["description", "Description"], ["rules", "R
 
 /** /questions/communities/{slug}: the admins' page (description, rules, admins, bans). Others are sent to the list. */
 export default function ManageCommunityPage() {
-  const { slug } = useParams<{ slug: string }>();
+  // The router gives the address as it stands in the URL (other alphabets arrive percent-encoded).
+  const slug = decodeSegment(useParams<{ slug: string }>().slug);
   const c = useApi(() => questions.community(slug), [slug]);
   if (c.error) return <ErrorState message="This community is not available." onRetry={c.reload} />;
   if (!c.data) return <Skeleton variant="field" count={4} label="Loading community" />;
   // M50: a member who is not an admin is simply taken to the community itself.
   if (!c.data.role) return <ToCommunity slug={slug} />;
   return <Manage key={c.data.slug} initial={c.data} />;
+}
+
+function decodeSegment(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
 
 function ToCommunity({ slug }: { slug: string }) {

@@ -5,7 +5,7 @@ None of these remove anyone's speech: they only change what the member who set t
 from __future__ import annotations
 
 import logging
-import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, or_, select
@@ -17,7 +17,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import teen
+from . import teen, textfold
 from .models import Block, ContactPrefs, Mute, MutedWord, Restrict
 
 log = logging.getLogger("agora.moderation.safety")
@@ -214,13 +214,16 @@ def muted_words(db: Session, user_id: str) -> list[str]:
 
 
 def text_is_muted(words: list[str], text: str) -> bool:
-    """Case-insensitive whole-word (or whole-phrase) match."""
-    low = (text or "").lower()
-    return any(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", low) for w in words if w)
+    """Whole-word (or whole-phrase) match in any script, whatever the case or the way accents are encoded. Accents
+    count: muting "resume" does not hide "r\u00e9sum\u00e9"."""
+    if not words or not text:
+        return False
+    folded = textfold.plain(text)
+    return any(textfold.contains(folded, textfold.plain(w)) for w in words if w)
 
 
 def add_muted_word(db: Session, user_id: str, phrase: str, duration: str = "forever") -> MutedWord:
-    phrase = " ".join((phrase or "").split()).lower()[:100]
+    phrase = " ".join(textfold.visible(unicodedata.normalize("NFC", phrase or "")).split()).lower()[:100]
     if not phrase:
         raise BadRequest("enter a word or phrase")
     if duration not in DURATIONS:

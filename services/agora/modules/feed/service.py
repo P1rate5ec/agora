@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core import events
 from agora.core.bridge import get_social_bridge
 from agora.core.config import get_settings
-from agora.core.embeddings import embed_one
+from agora.core.embeddings import signature
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.groups import create_group, is_member, post_to_group
 from agora.core.ids import utcnow
@@ -20,6 +20,7 @@ from agora.core.models import Group, User
 
 from . import ranking
 from .models import FeedDiscussion, FeedPost
+from .vectors import CONTENT_AUDIENCES, vector_of
 
 log = logging.getLogger(__name__)
 
@@ -218,47 +219,10 @@ def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
     row.visibility = status.get("visibility") or "public"
     row.posted_at = ranking.parse_time(status.get("created_at")) or utcnow()
     # Only public and quiet-public text is ever turned into a vector; followers-only and direct posts are not.
-    row.embedding = embed_one(text) if text.strip() and row.visibility in ("public", "unlisted") else None
+    row.embedding = vector_of(text) if row.visibility in CONTENT_AUDIENCES else None
+    row.embed_sig = signature()
     db.flush()
     return row
-
-
-def rank_for_you(db: Session, viewer: User, limit: int = 40, weights: ranking.Weights | None = None,
-                 now=None) -> list[dict[str, Any]]:
-    acct = require_account(viewer)
-    social = get_social_bridge()
-    home_tl = social.home_timeline(acct, limit=100)
-    in_ids = {str(s["id"]) for s in home_tl}
-    cands = [(s, True) for s in home_tl] + [(s, False) for s in social.public_timeline(limit=100, as_account=acct) if str(s["id"]) not in in_ids]
-    ids = [str(s["id"]) for s, _ in cands]
-    stored = {p.status_id: p.embedding for p in db.execute(select(FeedPost).where(FeedPost.status_id.in_(ids))).scalars().all()} if ids else {}
-    vec = None
-    try:
-        from agora.modules.matching.api import fingerprint_vector
-
-        vec = fingerprint_vector(db, viewer.id)
-    except Exception:  # noqa: BLE001
-        vec = None
-    candidates = []
-    for s, inn in cands:
-        emb = stored.get(str(s["id"]))
-        if emb is None and vec and (s.get("text") or "").strip():
-            emb = embed_one(s["text"])
-        candidates.append(ranking.Candidate(status=s, in_network=inn, embedding=emb))
-    blocked_users = _blocked(db, viewer.id)
-    blocked_accts = set()
-    if blocked_users:
-        blocked_accts = {a for a in db.execute(select(User.mastodon_account_id).where(User.id.in_(blocked_users))).scalars().all() if a}
-    top = ranking.rank(candidates, vec, now or utcnow(), acct, blocked_accts, weights, limit)
-    enriched = {str(s["id"]): s for s in enrich(db, [c.status for c in top], viewer.id)}
-    out = []
-    for c in top:
-        item = enriched.get(str(c.status["id"]))
-        if item is not None:
-            item["score"] = round(c.score, 4)
-            item["in_network"] = c.in_network
-            out.append(item)
-    return out
 
 
 def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
@@ -282,16 +246,39 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
             people.append({**_display(db, u, viewer.id), "score": r.get("score"), "why": r.get("why")})
     except Exception:  # noqa: BLE001
         people = []
+    return {"people": people, "groups": _discussions(db, viewer, limit)}
+
+
+def _discussions(db: Session, viewer: User, limit: int) -> list[dict[str, Any]]:
+    """Open post discussions to join. A discussion's name quotes its post, so it follows the author's "suggest my
+    public posts" choice (suggest.unsuggestable); a post that cannot be read any more is not listed."""
+    from .suggest import unsuggestable
+
     blocked = _blocked(db, viewer.id)
-    groups = []
-    for g in db.execute(select(Group).where(Group.kind == "discuss", Group.status == "open")
-                        .order_by(Group.created_at.desc()).limit(50)).scalars().all():
-        if g.created_by in blocked or is_member(db, g.id, viewer.id):
-            continue
-        groups.append({"group_id": g.id, "name": g.name, "status_id": (g.meta or {}).get("status_id")})
-        if len(groups) >= limit:
+    rows = [g for g in db.execute(select(Group).where(Group.kind == "discuss", Group.status == "open")
+                                  .order_by(Group.created_at.desc()).limit(50)).scalars().all()
+            if g.created_by not in blocked and not is_member(db, g.id, viewer.id)]
+    sids = {(g.meta or {}).get("status_id") for g in rows} - {None}
+    known = {p.status_id: p.account_id for p in db.execute(
+        select(FeedPost).where(FeedPost.status_id.in_(sids))).scalars().all()} if sids else {}
+    out: list[dict[str, Any]] = []
+    for g in rows:
+        if len(out) >= limit:
             break
-    return {"people": people, "groups": groups}
+        sid = (g.meta or {}).get("status_id")
+        if sid:
+            account = (g.meta or {}).get("author_account_id") or known.get(sid)
+            if not account:
+                try:
+                    status = get_social_bridge().get_status(sid, as_account=viewer.mastodon_account_id)
+                except Exception as exc:  # noqa: BLE001 - one unreadable post must not cost the other suggestions
+                    log.warning("discussion skipped, post unreadable: %s", type(exc).__name__)
+                    continue
+                account = str(status.get("account_id") or "") if status else ""
+            if not account or unsuggestable(db, viewer, {account}):
+                continue
+        out.append({"group_id": g.id, "name": g.name, "status_id": sid})
+    return out
 
 
 def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
@@ -326,7 +313,7 @@ def discuss(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
         snippet = " ".join((status.get("text") or "").split())[:60]
         group = create_group(db, f"Discuss: {snippet}" if snippet else "Discuss a post", viewer.id,
                              description="Group discussion of a feed post", kind="discuss",
-                             meta={"status_id": status_id})
+                             meta={"status_id": status_id, "author_account_id": str(status.get("account_id") or "")})
         d = FeedDiscussion(status_id=status_id, group_id=group.id, created_by=viewer.id)
         db.add(d)
         db.flush()

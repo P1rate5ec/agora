@@ -10,7 +10,7 @@ interface RequestWire {
   proposed_time: string | null; status: RequestStatus; created_at: string;
 }
 export interface ConnectRequest {
-  /** Present right after accept: the intro chat + Jitsi link opened by the bridge. */
+  /** Present right after accept: the intro chat + call link opened by the bridge. */
   interview?: Interview;
   id: string;
   from_user: UserRef;
@@ -18,6 +18,8 @@ export interface ConnectRequest {
   note: string;
   status: RequestStatus;
   created_at: string;
+  /** A time the sender suggested for a first talk. */
+  proposed_time?: string | null;
 }
 export interface Interview {
   id: string; kind: string; conversation_id: string | null; jitsi_url: string | null; status: string;
@@ -50,7 +52,7 @@ async function names(ids: string[]): Promise<Record<string, string>> {
 async function hydrate(rows: RequestWire[]): Promise<ConnectRequest[]> {
   const n = await names(rows.flatMap((r) => [r.from_user_id, r.to_user_id]));
   return rows.map((r) => ({
-    id: r.id, note: r.note, status: r.status, created_at: r.created_at,
+    id: r.id, note: r.note, status: r.status, created_at: r.created_at, proposed_time: r.proposed_time,
     from_user: { user_id: r.from_user_id, display_name: n[r.from_user_id] ?? r.from_user_id },
     to_user: { user_id: r.to_user_id, display_name: n[r.to_user_id] ?? r.to_user_id },
   }));
@@ -59,7 +61,8 @@ const one = async (r: RequestWire) => (await hydrate([r]))[0]!;
 
 export const requests = {
   list: async (box: "incoming" | "outgoing") => hydrate(await http.get<RequestWire[]>(`/requests/${box}`)),
-  send: async (toUserId: string, note: string) => one(await http.post<RequestWire>("/requests", { to_user_id: toUserId, note })),
+  send: async (toUserId: string, note: string, proposedTime?: string) =>
+    one(await http.post<RequestWire>("/requests", { to_user_id: toUserId, note, proposed_time: proposedTime })),
   accept: async (id: string): Promise<ConnectRequest> => {
     const res = await http.post<{ request: RequestWire; interview: Interview }>(`/requests/${encodeURIComponent(id)}/accept`);
     return { ...(await one(res.request)), interview: res.interview };

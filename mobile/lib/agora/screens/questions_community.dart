@@ -6,6 +6,7 @@ import '../widgets/loader.dart';
 import '../widgets/parts.dart';
 import 'questions_community_manage.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 /// Community pieces of the Questions tab: the header above a community's list, its rules,
 /// the admin menu on questions and posts, and the admins' ban list.
@@ -71,7 +72,7 @@ class _CommunityHeaderState extends State<CommunityHeader> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     final c = _c;
     return Padding(
       key: Key('community-header-${c.slug}'),

@@ -101,9 +101,16 @@ def record(db: Session, p: Principal, action: str, subject_ids: Iterable[str | N
 
 def for_member(db: Session, user_id: str, limit: int = 200) -> list[dict]:
     """Accesses to this member's data. Shows the staff ROLE, never the staff member's identity, and not the free-text
-    reason (it may name a reporter); see docs/security/STAFF_ACCESS.md."""
+    reason (it may name a reporter); see docs/security/STAFF_ACCESS.md. Entries about a copy kept for a serious report
+    appear once that copy has expired (moderation/README.md "Kept evidence")."""
     q = (select(StaffAccess).join(StaffAccessSubject, StaffAccessSubject.access_id == StaffAccess.id)
          .where(StaffAccessSubject.subject_user_id == user_id).order_by(StaffAccess.at.desc()).limit(min(limit, 500)))
+    from agora.modules.moderation import api as moderation
+
+    if held := moderation.evidence_held_back(db, user_id):  # and the second person's approval of opening it
+        grants = select(BreakGlass.id).where(BreakGlass.resource_type == "evidence", BreakGlass.resource_id.in_(held))
+        q = q.where(~((StaffAccess.resource_type == "evidence") & StaffAccess.resource_id.in_(held)),
+                    ~((StaffAccess.resource_type == "break_glass") & StaffAccess.resource_id.in_(grants)))
     return [{"id": a.id, "at": _aware(a.at).isoformat(), "role": a.role, "action": a.action,
              "resource_type": a.resource_type, "reason_given": bool(a.reason), "break_glass": a.break_glass_id is not None}
             for a in db.execute(q).scalars()]

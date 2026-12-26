@@ -52,6 +52,10 @@ subreddits): members request them, Agora staff approve them, and each has its ow
 - Edit or delete your own question or post. **No edit history is kept** (OPSEC: an edited-out secret is gone). A
   deleted post leaves "[deleted]" if replies hang under it; a deleted question with other people's answers stays as
   a "[deleted]" page only those answerers can open; without such answers it is removed with its votes and follows.
+  `moderation.api.before_delete` runs first (a sealed copy while a serious report is open, if the operator keeps them).
+
+## Every script (`scripts.py`)
+Tags, community addresses and field slugs fold accents on Latin and Greek letters ("génétique" = "genetique") and keep other alphabets; ASCII ones are unchanged, and old field links with accents still filter. A community address is 3 to 40 letters or digits (2 in Chinese, Japanese and Korean), one alphabet per word, and may not read the same as an existing or reserved one. Links encode it. "Similar questions" compares the shared word rules of `agora.core.embeddings`.
 
 ## Privacy and safety rules (rules.py, the one place they live)
 - Every route needs a human who passed the age check (`require_member_human`); AI agents get 403.
@@ -124,7 +128,7 @@ bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` 
 {approve, note}`, `POST /staff/communities/{slug}/review-edit {approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
 `GET /topics` (older shape) · `GET /similar?title=` -> `{items: [{id, title, answer_count, answered}]}` ·
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
-`POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
+`POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous?} -> full + `post_id` (`anonymous` left out: anonymous when the member asked the question anonymously or already posted in the thread that way; the full question carries `reply_anonymous`: `asker`|`replied`|null for the viewer) · `PATCH /posts/{id}` {body} ·
 `DELETE /posts/{id}` · `PUT /{id}/vote` and `PUT /posts/{id}/vote` {value: -1|0|1} -> {target_id, score, my_vote} ·
 `PUT /{id}/accept` {post_id|null} · `PUT /{id}/follow` {on} · `PUT /{id}/save` {on} -> `{question_id, saved}` · `POST /{id}/report`, `POST /posts/{id}/report`
 {reason, details} · staff: `GET|POST /staff/{question|post}/{id}`.

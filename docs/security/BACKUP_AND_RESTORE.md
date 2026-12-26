@@ -1,9 +1,19 @@
 # Backup and restore
 
-Status: 2026-12-06, scripts and design. **Not run against any real server.** `bash -n` passes on every script;
-`shellcheck`, `restic` and `docker` runs were not available, so the scripts are unexecuted. `age` was available and its
-recipient-handling helper was exercised on its own. The first real drill is the first real test. Files:
-`infra/backup/` (scripts, `systemd/`, `backup-host/`), `infra/postgres/roles.sql` (role `agora_backup`).
+Status: 2026-12-25. Sections 1 to 7 are the design for a set-up with a separate backup host. The scripts have run against
+throw-away databases (`infra/backup/selftest.sh`) and, for the small server, against real engines on a test machine;
+none has run on a production server or against the remote store it will use. Files: `infra/backup/` (scripts,
+`systemd/`, `backup-host/`), `infra/postgres/roles.sql` (role `agora_backup`).
+
+**The small server** (one host, `infra/deploy/small-server/`) uses the same scripts with its own set-up, schedule and
+restore: [its README](../../infra/deploy/small-server/README.md) ("Backups", "Restore") is the guide there. Where it
+differs from the design below:
+- The store is an S3-compatible bucket (or, until one is set, the server's own disk). The server can delete from it;
+  the bucket's lock rules in the README limit that.
+- The settings, `infra/.env` and `infra/env/*.env` included, are backed up, age-encrypted like the data, because a
+  restore needs their secrets (`AGORA_SEAL_SERVER_KEY` among them).
+- Kept: every night for 15 days, then 8 weekly and 3 monthly copies.
+- `update.sh` also keeps one unencrypted copy on the server for going back, removed after a week.
 
 ## 1. Threat being designed against
 A compromised production host (or a malicious admin there) must not be able to (a) delete or corrupt the backups,
@@ -17,7 +27,7 @@ the backups is the standard failure; so is a stolen backup that decrypts with a 
 | Can't delete | The production host holds the *writer* credential: it can add data and snapshots, not remove or overwrite them. `restic forget --prune` runs on the backup host through a second rest-server instance (`127.0.0.1:8001`, same user name, different password) reachable only over the management network, by a human admin (`backup-host/prune.sh`). |
 | Can't read | Every stream is **age-encrypted to offline recipients before restic sees it** (`stream_to_restic` in `lib.sh`; the script refuses to run without `AGE_RECIPIENTS`). restic's own repository key necessarily sits on the production host; the age private identities do not. Two recipients (two custodians, two removable media, different locations), plus the secret manager entry for the restic passphrase. |
 | Keys off-host | age identities: offline only. restic passphrase: on the production host (needed to write) and in the secret store. rest-server credentials: writer on the production host, admin on the admin's workstation. No key needed to *restore* lives on any internet-connected production machine. |
-| What is backed up | Postgres: Agora app DB, Keycloak DB (same server), chat engine DB, feed engine DB (`pg_dump -Fc`, custom format, piped, never written to disk on the host). Volumes: chat engine data, MinIO objects, Caddy state (`tar` stream). Not backed up on purpose: Redis (rebuildable), the key service store (`AGORA_KEY_DIR`/Vault; see section 6), `.env` (belongs in the secret manager, RUNBOOK). |
+| What is backed up | Postgres: Agora app DB, Keycloak DB (same server), chat engine DB, feed engine DB (`pg_dump -Fc`, custom format, piped, never written to disk on the host). Volumes: chat engine data, MinIO objects, Caddy state (`tar` stream). Not backed up on purpose: Redis (rebuildable), the key service store (`AGORA_KEY_DIR`/Vault; see section 6), `.env` (belongs in the secret manager, RUNBOOK; the small server backs it up encrypted, above). |
 | DB identity | `agora_backup` (roles.sql): `pg_read_all_data`, 2 connections, no write. Password from a 0600 file on the host. |
 | Schedule | systemd timers: Postgres 02:10 daily, volumes 03:10 daily, `restic check --read-data-subset=5%` Sunday 05:00; `OnFailure` writes a failure metric. Success writes `agora_backup_last_success_timestamp_seconds{job=...}` for the node_exporter textfile collector. Alerts: `BackupTooOld` (>26 h), `BackupMetricMissing`, `BackupJobFailed`, `RestoreDrillOverdue` (`infra/monitoring/prometheus/alerts/agora.rules.yml`). |
 | Restore drill | `infra/backup/restore-drill.sh`: fetch newest Agora dump, decrypt with the offline identity, `pg_restore` into a scratch pgvector container on an internal Docker network with RAM-backed storage, run checks (at least 100 tables, `alembic_version` present, `users` and `event_outbox` readable, payments ledger sums to zero per transaction and currency, no legacy referee key material after erasure, pgvector works), delete everything, print the elapsed time. |
@@ -69,7 +79,8 @@ to review: drop the monthly tier to 1 if the lawyer wants 60 days.
   deleted users back. Procedure after any restore: replay the deletion log (security event store records `user.deleted`
   ids; keep that list separate from the backup) before reopening to users. Needs a small replay tool (not built).
 - The same retention window applies to the Vault/Seal key (`AGORA_SEAL_SERVER_KEY`): rotating it does not unseal old
-  backups for an attacker who has the old key; do not store it in the backups.
+  backups for an attacker who has the old key; do not store it in the backups (the small server is the exception above:
+  its settings backup holds it, readable only with the offline recovery key).
 
 ## 7. Drill schedule
 Monthly human-run restore drill (first Tuesday); additionally after any change to the scripts, the Postgres major

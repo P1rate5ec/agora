@@ -60,6 +60,10 @@ export function RequestCard({ r, box, onAccept, onDecline, onWithdraw }: {
           )}
         </>
       )}
+      {r.proposed_time && (
+        <p className="small muted flush">Suggested time: <time dateTime={r.proposed_time}>
+          {new Date(r.proposed_time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></p>
+      )}
       {r.status === "pending" ? (
         <>
           <div className="rq-acts">

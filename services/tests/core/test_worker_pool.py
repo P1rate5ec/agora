@@ -45,7 +45,10 @@ def test_heartbeat_renews_while_a_long_job_runs_and_releases_at_end(db, monkeypa
     monkeypatch.setattr(worker, "renew", spy)
 
     def slow(db):
-        time.sleep(0.4)  # no database use here: the in-memory SQLite connection is shared with the heartbeat
+        # No database use here: the in-memory SQLite connection is shared with the heartbeat.
+        give_up = time.monotonic() + 20  # until three beats were seen, however slow the machine is
+        while len(beats) < 3 and time.monotonic() < give_up:
+            time.sleep(0.02)
         return "done"
 
     assert worker.run_pass(T0, "w1", [jobs_mod.Job("t.slow", slow, 60)]) == {"t.slow": "ok"}

@@ -2,10 +2,11 @@
 // Small shared pieces of the Questions forum: the vote pill, plain-text bodies, author line, community links, report form.
 import { formatAbsolute } from "@/lib/format";
 import Link from "next/link";
-import { Fragment, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { communityLabel, REPORT_REASONS, type Author, type Community, type Vote } from "@/lib/api/questions";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { communityLabel, REPORT_REASONS, type Author, type Community, type Vote, fieldSlug } from "@/lib/api/questions";
 import { timeAgo } from "@/components/ui";
 import { CodeBlock, InlineCode, splitFences } from "@/components/CodeBlock";
+import { LinkedText } from "@/components/LinkedText";
 import { Avatar, IconButton, pop, toast } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 
@@ -67,7 +68,7 @@ function TextPart({ text }: { text: string }) {
   return (
     <p className="q-p">
       {text.split(/(`[^`\n]+`)/g).map((seg, i) => (seg.length > 2 && seg.startsWith("`") && seg.endsWith("`")
-        ? <InlineCode key={i}>{seg.slice(1, -1)}</InlineCode> : <Fragment key={i}>{seg}</Fragment>))}
+        ? <InlineCode key={i}>{seg.slice(1, -1)}</InlineCode> : <LinkedText key={i} text={seg} />))}
     </p>
   );
 }
@@ -117,8 +118,7 @@ export function FieldLinks({ fields }: { fields: string[] }) {
   return (
     <span className="q-fields">
       {fields.map((f) => {
-        const slug = f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        return <Link key={f} href={`/questions?field=${encodeURIComponent(slug)}`} className="q-field">{f}</Link>;
+        return <Link key={f} href={`/questions?field=${encodeURIComponent(fieldSlug(f))}`} className="q-field">{f}</Link>;
       })}
     </span>
   );

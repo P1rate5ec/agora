@@ -7,6 +7,7 @@ import '../services.dart';
 import 'questions_community.dart';
 import 'questions_detail.dart';
 import 'questions_widgets.dart';
+import '../theme.dart';
 
 /// Ask a question (or edit one with [editing]) in an optional community. While the title is
 /// typed, similar questions (`GET /similar?title=`) are shown so the member can open one instead.
@@ -160,7 +161,7 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12);
+    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: AgoraBrand.readingSize);
     final canPost = _title.text.trim().length >= AskQuestionScreen.minTitle && !_sending;
     final picked = _community;
     final options = [

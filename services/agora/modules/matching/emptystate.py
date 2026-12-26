@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from . import deps, newfit, parts
+from . import deps, newfit, parts, textsim
 from .emptytexts import FACTS as FACT_TEXTS
 from .emptytexts import LANGS, PARTS, REASONS, STEPS, counted
 from .models import Fingerprint, Saved
@@ -62,15 +62,15 @@ def _questions_on() -> bool:
 
 def describe(db: Session, user_id: str, lang: str = "en") -> dict:
     from . import service
-    from .fingerprint import get_fingerprint, refresh
+    from .fingerprint import current
 
     lang = lang if lang in LANGS else "en"
-    fp = get_fingerprint(db, user_id) or refresh(db, user_id)
+    fp = current(db, user_id)
     own = deps.get_profile(db, user_id) or {}
     missing = [p for p in parts.PARTS if p not in parts.filled(own, fp.n_works if fp is not None else 0)]
     skipped = len(service.skipped_ids(db, user_id))
     saved = int(db.scalar(select(func.count()).select_from(Saved).where(Saved.user_id == user_id)) or 0)
-    matchable = fp is not None and bool(fp.vector)
+    matchable = fp is not None and bool(textsim.own_vector(fp))
     facts: list[dict] = []
 
     if deps.hidden_from_matching(db, user_id):

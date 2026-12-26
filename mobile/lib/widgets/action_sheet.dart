@@ -19,6 +19,7 @@ import '../model/internal_link.dart';
 import '../model/narrow.dart';
 import 'actions.dart';
 import 'button.dart';
+import 'chat_host.dart';
 import 'color.dart';
 import 'compose_box.dart';
 import 'content.dart';
@@ -1243,7 +1244,15 @@ void showMessageActionSheet({required BuildContext context, required Message mes
       if (_getShouldShowEditButton(pageContext, message))
         EditButton(message: message, pageContext: pageContext),
     ],
-    if (canReport)
+    if (ChatHost.maybeOf(pageContext) case final host?) ...[
+      // AGORA: reports and blocks go to the hosting app, whatever the chat server offers.
+      if (message.senderId != store.selfUserId) [
+        HostReportMessageButton(message: message, pageContext: pageContext, host: host),
+        if (!(store.getUser(message.senderId)?.isBot ?? false))
+          HostBlockSenderButton(message: message, pageContext: pageContext, host: host,
+            senderName: store.userDisplayName(message.senderId, replaceIfMuted: false)),
+      ],
+    ] else if (canReport)
       [ReportMessageButton(message: message, pageContext: pageContext)],
     if (store.selfCanDeleteMessage(message.id, atDate: now))
       [DeleteMessageButton(message: message, pageContext: pageContext)],
@@ -1844,6 +1853,45 @@ class ReportMessageButton extends MessageActionSheetMenuItemButton {
   void onPressed() {
     ReportMessageDialog.show(pageContext: pageContext, message: message);
   }
+}
+
+/// AGORA: reports a message to the hosting app's moderators ([ChatHost]).
+class HostReportMessageButton extends MessageActionSheetMenuItemButton {
+  HostReportMessageButton({super.key, required super.message, required super.pageContext, required this.host});
+
+  final ChatHostActions host;
+
+  @override
+  IconData get icon => ZulipIcons.flag;
+
+  @override
+  String label(ZulipLocalizations zulipLocalizations) =>
+    zulipLocalizations.actionSheetOptionReportMessage;
+
+  @override
+  void onPressed() => host.reportMessage(message);
+}
+
+/// AGORA: blocks the sender in the hosting app ([ChatHost]).
+class HostBlockSenderButton extends MessageActionSheetMenuItemButton {
+  HostBlockSenderButton({super.key, required super.message, required super.pageContext, required this.host,
+    required this.senderName});
+
+  final ChatHostActions host;
+  final String senderName;
+
+  @override
+  IconData get icon => ZulipIcons.eye_off;
+
+  @override
+  bool get destructive => true;
+
+  @override
+  String label(ZulipLocalizations zulipLocalizations) => 'Block $senderName';
+
+  @override
+  void onPressed() => host.blockPerson(userId: message.senderId, name: senderName,
+    channelId: switch (message) { StreamMessage(:final streamId) => streamId, _ => null });
 }
 
 class DeleteMessageButton extends MessageActionSheetMenuItemButton {

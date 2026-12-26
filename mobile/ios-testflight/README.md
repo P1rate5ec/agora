@@ -4,9 +4,9 @@ The Agora app is a **Flutter** app (a fork of Zulip's open-source Flutter app). 
 `ios/` (`ios/Runner.xcworkspace`), but Flutter has to prepare it first, so the build goes through
 `flutter build ipa`. The script in this folder does all of that for you.
 
-> **Not tested yet.** This app has never been built for iOS, run on an iPhone or the simulator, or uploaded
-> to App Store Connect. It was put together and checked on Linux only (no Mac or Xcode there). Expect to
-> fix a signing or build setting or two on the first run, and please send back any error you hit.
+> **Not tested on an iPhone yet, and never uploaded to App Store Connect.** The workflow `.github/workflows/ios.yml`
+> builds the app without signing and starts it in a simulator; look there first to see whether the current code
+> builds. Signing can only be tried with your Apple account, so expect to fix a setting or two on the first run.
 
 ## What you need
 
@@ -95,9 +95,11 @@ After 5 to 30 minutes the build shows under the app's TestFlight tab.
   (`docs/RUNBOOK.md`, "Links that open the phone app"). `AGORA_LINKS=0` turns this off.
 - **Help, Terms and Privacy links** (Settings > Help and support) open the Agora website: `AGORA_WEB_URL`, or
   `https://app.<AGORA_DOMAIN>` when only the domain is set. Left empty, the links are not shown.
-- **App icon** is a plain blue square for now (no logo yet). Replace the PNGs in
-  `ios/Runner/Assets.xcassets/AppIcon.appiconset/` (same sizes, no transparency) to change it.
-- **Push notifications** won't arrive yet: the push relay for Agora is not set up.
+- **App icon and launch screen** come from Agora's mark: `python3 tools/agora-icons.py` makes them again.
+- **Notifications**: a build without the four `AGORA_FIREBASE_*` values gets none, and the app says so in
+  Settings > Notifications. The values, the Apple key and the server settings are in `lib/agora/push/README.md`.
+  Leave `AGORA_PUSH_RELAY_PUBLIC_KEY` empty unless a relay for the chat server is running.
+- **Privacy answers and what App Review looks for**: `docs/app-store-privacy.md`.
 - The app's display name is "Agora" (`ios/Runner/Info.plist`).
 - Version shown in TestFlight comes from `BUILD_NAME` / `BUILD_NUMBER`, not from `pubspec.yaml`.
 

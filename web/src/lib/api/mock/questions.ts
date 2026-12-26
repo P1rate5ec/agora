@@ -2,7 +2,7 @@
  * try every screen (sorts, votes, accept, nested replies, communities); the real rules live on the server.
  * Tests: setMockQuestions({ answerError }) makes POST /posts answer 403 with that text (younger-member rule);
  * { listError } makes GET /questions fail; { voteError } makes every vote fail (to try the optimistic rollback). */
-import type { Author, Post, QuestionBrief, QuestionFull, Vote } from "../questions";
+import { fieldSlug, type Author, type Post, type QuestionBrief, type QuestionFull, type Vote } from "../questions";
 import { communitiesMock, communityOf, isAdmin, isBanned, joined, resetCommunities } from "./questionsCommunities";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
@@ -17,7 +17,7 @@ interface MP { id: string; q: string; author: string; anonymous: boolean; parent
 
 const NAMES: Record<string, string> = { u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofía Ramírez", u_kwame: "Kwame Mensah", u_mira: "Mira Castell" };
 const H = 3600_000;
-const slug = (f: string) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = fieldSlug;
 let qs: MQ[] = [];
 let ps: MP[] = [];
 let opts: { answerError?: string; listError?: string; voteError?: string } = {};
@@ -99,6 +99,7 @@ function full(q: MQ, me: string, extra: Partial<QuestionFull> = {}): QuestionFul
   const mine = q.author === me;
   return { ...brief(q, me), body: q.body, accepted_post_id: q.accepted, comment_sort: "best",
     answers: top.filter((p) => p.kind === "answer"), replies: top.filter((p) => p.kind === "reply"),
+    reply_anonymous: q.anonymous && mine ? "asker" : ps.some((p) => p.q === q.id && p.author === me && p.anonymous) ? "replied" : null,
     can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true, save: true,
       moderate: isAdmin(communityOf(q.community), me) },
     ...extra };

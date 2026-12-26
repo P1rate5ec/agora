@@ -3,8 +3,9 @@ who hid everything must not be found. Real profile module (no fakes for visibili
 from __future__ import annotations
 
 from agora.modules.matching import api as matching_api
-from agora.modules.matching.fingerprint import INDEX_VERSION, get_fingerprint
+from agora.modules.matching.fingerprint import get_fingerprint
 from agora.modules.matching.models import Fingerprint
+from agora.modules.matching.textsim import index_version
 from tests.conftest import auth
 
 SECRET_METHOD = "gain-of-function assay"
@@ -114,4 +115,4 @@ def test_reindex_job_rebuilds_old_rows(client, db, make_user):
     db.commit()
     assert matching_api.reindex_stale(db)["reindexed"] >= 1
     fp = db.query(Fingerprint).filter_by(user_id=bob.id).one()
-    assert fp.index_version == INDEX_VERSION and SECRET_METHOD not in fp.methods
+    assert fp.index_version == index_version() and SECRET_METHOD not in fp.methods

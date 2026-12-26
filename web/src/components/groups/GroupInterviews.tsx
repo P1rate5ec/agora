@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api/http";
 import { useApi, type ApiState } from "@/lib/useApi";
 import { channelUrl } from "@/lib/chatLinks";
 import { callTarget } from "@/app/(app)/requests/InterviewBox";
+import { ChatLink } from "@/components/chat/ChatLink";
 import { toast } from "@/components/kit";
 
 /** The API's short reasons, said plainly. */
@@ -95,7 +96,7 @@ function InterviewRow({ iv, name, onDone }: { iv: Interview; name: string; onDon
             : r.yes + r.no === 0 ? "No fit ratings from members yet." : `Members' ratings so far: ${r.yes} good fit, ${r.no} not a fit.`}
         </p>
         <p className="small flush row">
-          {iv.conversation_id ? <a href={channelUrl(iv.conversation_id)} target="_blank" rel="noreferrer">Open the interview chat</a>
+          {iv.conversation_id ? <ChatLink url={channelUrl(iv.conversation_id)} newTab={null}>Open the interview chat</ChatLink>
             : <span className="muted">The interview chat is being opened…</span>}
           {iv.jitsi_url && <a href={iv.jitsi_url} {...callTarget(iv.jitsi_url)}>Join the video call</a>}
         </p>

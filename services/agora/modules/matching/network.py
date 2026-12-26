@@ -65,10 +65,20 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.db import cosine, nearest
 from agora.core.embeddings import tokenize
 
-from . import answers, coauthor_index, crossfield, exposure, missing, mutual, overlap, ranking, recognition
+from . import (
+    answers,
+    coauthor_index,
+    crossfield,
+    exposure,
+    missing,
+    mutual,
+    overlap,
+    ranking,
+    recognition,
+    textsim,
+)
 from .models import Fingerprint
 
 if TYPE_CHECKING:
@@ -255,10 +265,10 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     """Who goes in the list, in order; None: this viewer gets the classic ranking (which also answers "nobody" for a
     viewer with nothing to match on). `count`: add a missing identity to FALLBACKS (a list is being shown)."""
     from . import deps, service  # lazy: service imports this module
-    from .fingerprint import _key, get_fingerprint, refresh
+    from .fingerprint import _key, current
 
-    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
-    if viewer is None or not (viewer.vector or viewer.coauthors):
+    viewer = current(db, user_id)
+    if viewer is None or not (textsim.own_vector(viewer) or viewer.coauthors):
         return None
     hidden = recognition.opted_out_ids(db)  # recognition.py: no co-author signal or label, in either direction
     if user_id in hidden:
@@ -302,17 +312,16 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
 
     def load(ids: list[str]) -> None:
         for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(ids))).scalars():
-            sim = cosine(viewer.vector, fp.vector) if viewer.vector and fp.vector else 0.0
-            pool[fp.user_id] = (fp, float(sim))
+            pool[fp.user_id] = (fp, textsim.viewer_cosine(viewer, fp))
 
-    cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
+    cap = service.MAX_POOL // 2 if textsim.own_vector(viewer) else service.MAX_POOL
     fresh = sorted((u for u in aa if u not in colleagues), key=lambda u: (-aa[u], u))[:cap * 2]
     users.update(service._active_humans(db, fresh))
     load([u for u in fresh if networkable(u)][:cap])
     room = service.MAX_POOL - len(pool)
-    if viewer.vector and room > 0:
-        near = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=room,
-                       where=[Fingerprint.user_id.not_in(excluded | colleagues | set(pool))])
+    if (mine := textsim.own_vector(viewer)) and room > 0:
+        near = textsim.nearest(db, mine, k=room, version=viewer.index_version,
+                               where=[Fingerprint.user_id.not_in(excluded | colleagues | set(pool))])
         for fp, sim in near:
             pool[fp.user_id] = (fp, float(sim))
 

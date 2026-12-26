@@ -132,7 +132,7 @@ export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk
         {card.my_state === "member" ? (
           <Link className="btn btn-sm" href={`/chats/${encodeURIComponent(card.id)}`} aria-label={`Open ${card.name}`}>Open</Link>
         ) : card.my_state === "none" ? (
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => onAsk(card.id)} aria-label={`Ask to join ${card.name}`}>Ask to join</button>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onAsk(card.id)} aria-label={`Ask to join ${card.name}`}>Ask to join</button>
         ) : card.my_state === "invited" ? (
           <Link className="btn btn-sm" href="/chats" aria-label={`See your invitation to ${card.name}`}>See your invitation</Link>
         ) : (

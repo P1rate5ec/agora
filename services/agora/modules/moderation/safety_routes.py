@@ -132,8 +132,9 @@ def action_detail(db: Session, a: ModAction) -> dict:
     rep = db.get(Report, a.report_id) if a.report_id else None
     ap = db.execute(select(Appeal).where(Appeal.action_id == a.id)).scalar_one_or_none()
     content = None
-    if rep is not None and rep.target_kind not in _USER_KINDS:
+    if rep is not None and rep.target_kind not in _USER_KINDS and not rep.target_id.startswith("image:"):
         content = {"kind": rep.target_kind, "target_id": rep.target_id}
     return {"id": a.id, "kind": a.kind, "reason": a.reason, "active": a.active, "created_at": a.created_at,
+            "expires_at": a.expires_at if a.active else None,
             "reason_category": rep.reason if rep is not None else "other", "content": content,
             "appeal": {"id": ap.id, "status": ap.status, "decision_note": ap.decision_note} if ap is not None else None}

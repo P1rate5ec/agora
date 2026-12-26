@@ -13,7 +13,7 @@ Policy and design decisions: `docs/security/STAFF_ACCESS.md`.
 - `staffaudit_breakglass`: requester, action, subjects, resource, reason, status (pending|approved|denied), approver, expires_at, used.
 
 ## Routes (under /v1/staffaudit)
-- `GET /me` (human): accesses to my data: at, staff **role**, action, resource_type, reason_given, break_glass. Not the staff identity, not the reason text.
+- `GET /me` (human): accesses to my data: at, staff **role**, action, resource_type, reason_given, break_glass. Not the staff identity, not the reason text. Entries about evidence kept for a serious report appear once it has expired (moderation README).
 - `GET /transparency` (public): total, counts by month and action, break-glass counts by month and status. No ids.
 - `GET /log` (admin): full log with staff ids and reasons; reading it is itself logged.
 - `GET /outbox/dead` (counts) and `GET /outbox/dead/items?kind=` (ids, tries, error class; no payload or key), `POST /outbox/dead/{id}/replay`, `GET /safety-checks` (admin).

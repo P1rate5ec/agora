@@ -28,8 +28,8 @@
 .pv-names h1 { margin: 0; font-size: clamp(24px, 3vw, 34px); overflow-wrap: anywhere; }
 .pv-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px var(--space-3); color: var(--muted); font-size: 13px; }
 .pv-acct { overflow-wrap: anywhere; }
-.pv-bio { margin: 0; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 64ch; }
-.pv-add-bio { align-self: flex-start; min-height: 44px; padding: 0 var(--space-3); border: 1px dashed var(--line-2); border-radius: var(--radius-control);
+.pv-bio { margin: 0; font-size: var(--fs-read); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 64ch; }
+.pv-add-bio { align-self: flex-start; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px dashed var(--line-2); border-radius: var(--radius-control);
   background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 @media (hover: hover) { .pv-add-bio:hover { color: var(--text); border-color: var(--line-3); } }
 .pv-actions { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -54,13 +54,16 @@
 .pv-feed { display: flex; flex-direction: column; }
 .pv-more-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
 .pv-more-wrap > .btn { min-width: 200px; }
-.pv-part .kit-empty-compact { padding: var(--space-3) 0 var(--space-1); }
+/* The section heading already shows the icon. */
+.pv-part .kit-empty-compact { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.pv-part .kit-empty-compact > :not(.kit-empty-glyph) { grid-column: 1; }
+.pv-part .kit-empty-compact > .kit-empty-glyph { display: none; }
 .pv-none { margin: 0; }
 .pv-questions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .pv-questions li { padding: var(--space-3) var(--space-4); border-left: 2px solid var(--primary); background: var(--wash);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0; overflow-wrap: anywhere; }
 .pv-dl { margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.pv-dl dt { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.pv-dl dt { font-size: 11px; letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .pv-dl dd { margin: 0; overflow-wrap: anywhere; }
 .pv-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .pv-works { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
@@ -89,7 +92,7 @@
 .vis-row { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .vis-label { flex: 1; min-width: 0; }
 .vis-compact { justify-content: flex-start; }
-.vis-cap { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.vis-cap { font-size: 12px; color: var(--muted); }
 .vis-pick { position: relative; display: inline-flex; align-items: center; }
 .vis-pick .vis-glyph { position: absolute; left: 12px; pointer-events: none; color: var(--primary); }
 .vis-pick select { width: auto; min-width: 150px; padding-left: 38px; min-height: 40px; border-radius: var(--radius-pill);
@@ -111,7 +114,7 @@
 .pe > .card + .card { margin-top: 0; }
 .pe-group { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; min-width: 0; }
 .pe-legend { display: flex; align-items: center; gap: var(--space-2); float: left; width: 100%; margin-bottom: var(--space-2); padding: 0;
-  font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+  font-size: 13px; color: var(--text); }
 .pe-legend + * { clear: both; }
 .pe-legend .glyph { color: var(--text); }
 .pe-count { font-variant-numeric: tabular-nums; align-self: flex-end; }
@@ -181,7 +184,7 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .ob-resumed { margin: 0; border-color: color-mix(in srgb, var(--primary) 50%, transparent); }
 .ob-q { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--line-1);
   border-radius: var(--radius-card); background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
-.ob-q-h { margin: 0; padding: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text); font-weight: 500; }
+.ob-q-h { margin: 0; padding: 0; font-size: 13px; color: var(--text); font-weight: 500; }
 .ob-fs { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .ob-fs legend { margin-bottom: var(--space-3); }
 .ob-q input[type="text"], .ob-q .field > select, .ob-q textarea { min-height: 52px; font-size: 16px; }
@@ -217,7 +220,7 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
   .ob-q { padding: var(--space-4); }
   .ob-bar { flex-wrap: wrap; }
   .ob-back { order: 1; padding: 0 var(--space-3); }
-  .ob-later { order: 2; padding: 0 var(--space-3); letter-spacing: 0.08em; }
+  .ob-later { order: 2; padding: 0 var(--space-3); min-height: 44px; }
   .ob-next { order: 3; flex: 1 0 100%; min-height: 52px; }
 }
 .ob .gh { flex-wrap: nowrap; align-items: baseline; }
@@ -249,14 +252,16 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 :root[data-motion="reduce"] :is(.ob-body, .ob-done-check) { animation: none; }
 :root[data-motion="reduce"] .ob-done-check path { animation: none; stroke-dashoffset: 0; }
 :root[data-motion="reduce"] :is(.ob-progress > div, .ob-steps button, .sw-track, .sw-thumb, .st-nav a, .pe-goal) { transition: none; }
-/* Onboarding reminder (in the shell) */
-.ob-remind { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--primary) 8%, transparent); }
+/* Onboarding reminder (in the shell, OnboardingReminder.tsx): a quiet strip, never wider than the reading column. The
+   terms notice shares its box. */
+.ob-remind { display: flex; align-items: center; gap: var(--space-2) var(--space-3); max-width: 640px; box-sizing: border-box;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); margin-bottom: var(--space-4); border: 1px solid var(--line-1);
+  border-radius: var(--radius-control); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .ob-remind-glyph { color: var(--primary); flex: none; }
 .ob-remind-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
 .ob-remind-x { font-size: 20px; line-height: 1; }
 .ob-remind .btn { flex: none; }
+@media (max-width: 480px) { .ob-remind:not(.terms-notice) { gap: var(--space-1); } .ob-remind:not(.terms-notice) .btn { padding: 4px 6px; } .ob-remind:not(.terms-notice) .ob-remind-glyph { display: none; } }
 .terms-notice { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
 .terms-notice .ob-remind-text { flex: 1 1 260px; }
 .terms-notice .flush { margin: 0; }

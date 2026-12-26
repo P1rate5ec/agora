@@ -58,6 +58,15 @@ def test_overview_reports_credentials_and_checkup(client, kc, member):
     assert items["password"]["done"]
 
 
+@pytest.mark.parametrize(("kind", "counts"), [("webauthn-passwordless", True), ("webauthn", True), ("otp", True),
+                                              ("recovery-authn-codes", False)])
+def test_what_counts_as_two_step_sign_in(client, kc, member, kind, counts):
+    kc.credentials["sub-ada"] = [{"type": "password", "created": 1}, {"type": kind, "created": 1}]
+    o = client.get("/v1/security/overview", headers=auth(member)).json()
+    assert o["two_factor"] is counts
+    assert {i["key"]: i["done"] for i in o["checkup"]}["two_factor"] is counts
+
+
 def test_fresh_member_has_open_checkup(client, kc, member):
     o = client.get("/v1/security/overview", headers=auth(member)).json()
     assert o["two_factor"] is False and o["recovery_codes"] is False
