@@ -13,7 +13,7 @@ from agora.core.db import get_db
 from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
-from . import content, desk, freeze, imagescan, safety_routes, service, staff_actions, staff_routes
+from . import content, desk, freeze, imagescan, parts, safety_routes, service, staff_actions, staff_routes
 from .models import Appeal, AuditLog, ModAction, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"], lifespan=imagescan.at_start)
@@ -59,6 +59,10 @@ class ResolveIn(BaseModel):
     target_user_id: str | None = Field(default=None, max_length=64)
     # remove_content on a serious report keeps an encrypted copy first; true = remove it even when that copy fails.
     without_copy: bool = False
+
+
+class PartIn(BaseModel):
+    target_id: str = Field(min_length=1, max_length=128)  # one of the `parts` of GET /queue/{id}/content
 
 
 class AppealIn(BaseModel):
@@ -159,11 +163,19 @@ def get_queue(status: str | None = "open", limit: int = 50, offset: int = 0,
 
 @router.get("/queue/{report_id}/content")
 def reported_content(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
-    """The reported words, opened on request. Every opening is in the staff log and in the author's "who looked at my data"."""
+    """The reported words and, under them, the parts others wrote in it (parts.py), opened on request. Every opening is in
+    the staff log and in the "who looked at my data" of everyone whose words were shown."""
     rep = service._report(db, report_id)
-    out = content.view(db, rep)
-    staffaudit.record(db, p, "moderation.read_reported", [rep.target_user_id], ("report", report_id))
+    out = {**content.view(db, rep), "parts": parts.of(db, rep)}
+    staffaudit.record(db, p, "moderation.read_reported", [rep.target_user_id, *dict.fromkeys(x["author_id"] for x in out["parts"])], ("report", report_id))
     return out
+
+
+@router.post("/queue/{report_id}/part")
+def point_at_part(report_id: str, body: PartIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
+    """The report is about one part of what was reported: decisions then reach the person who wrote that part."""
+    rep = parts.point_at(db, report_id, p.user_id, body.target_id)
+    return staffaudit.audited(db, p, "moderation.point_at_part", _one(db, rep), ("report", report_id), subject_ids=[rep.target_user_id])
 
 
 @router.post("/queue/{report_id}/assign")
@@ -180,8 +192,12 @@ def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(staffaudit.s
 @router.get("/audit")
 def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     def row(a: AuditLog) -> dict:
+        rep = db.get(Report, a.subject_id) if a.subject_type == "report" else None
+        detail = a.detail
+        if isinstance(detail, dict) and ("before" in detail or (rep is not None and content.hides_author(db, rep))):
+            detail = {k: v for k, v in detail.items() if k not in ("target_user_id", "before")}  # written without a name
         return {"id": a.id, "actor_id": a.actor_id, "action": a.action, "subject_type": a.subject_type,
-                "subject_id": a.subject_id, "detail": a.detail, "created_at": a.created_at}
+                "subject_id": a.subject_id, "detail": detail, "created_at": a.created_at}
     return staffaudit.audited(db, p, "moderation.audit_view", [row(a) for a in service.audit_log(db, limit, offset)],
                               ("moderation_audit", None))
 

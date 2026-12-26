@@ -19,9 +19,12 @@ SURFACES = [
     Surface("study", "Many Hands study", MHStudy, author="proposer_id",
             text=("title", "summary", "protocol", "materials", "authorship_terms", "frozen_terms", "cancelled_reason"),
             other={"required_methods": "from the list of methods", "data_schema": "names and types of columns",
-                   "problems": "Agora's own words", "pooled": "numbers"}),
-    Surface("lab", "Lab in a study", MHLab, text=("lab_name", "signed_name", "dropped_reason", "ethics_ref"), author="rep_user_id"),
-    Surface("submission", "Data sent to a study", MHSubmission, text=("deviations", "rows"), wipe=("deviations",), author=_rep),
+                   "problems": "Agora's own words", "pooled": "numbers",
+                   "authorship_rule": "from a fixed list"}),
+    Surface("lab", "Lab in a study", MHLab, text=("lab_name", "signed_name", "dropped_reason", "ethics_ref"), author="rep_user_id",
+            within=("study", "study_id")),
+    Surface("submission", "Data sent to a study", MHSubmission, text=("deviations", "rows"), wipe=("deviations",), author=_rep,
+            within=("study", "study_id")),
 ]
 NOT_SHOWN = {
     "manyhands_protocol_versions": "the frozen protocol, kept to check that nobody changed it; the study is reported",

@@ -39,5 +39,7 @@ SURFACES = [
     Surface("thread", "References conversation", Thread, text=("answers",), read=_talk, author=lambda db, t: None, anonymous=True,
             aliases=("labrefs_thread",), hide=_end, keep=("status",),
             other={"candidate_persona": "a one-off pen name", "member_persona": "a one-off pen name"}),
-    Surface("message", "Message about a lab", Message, text=("body",), author=_writer, anonymous=True),
+    Surface("message", "Message about a lab", Message, text=("body",), author=_writer, anonymous=True,
+            within=("thread", "thread_id")),
 ]
+NOT_SHOWN = {"labrefs_inquiries": "the name in it is made by Agora"}

@@ -5,9 +5,10 @@ import { SwitchRow } from "@/components/kit";
 
 /** The asker's one-time rating. It names nobody unless they choose to sign a thank-you. */
 export function Rate({ onRate }: { onRate: (helpful: boolean, showName: boolean, note: string) => Promise<void> }) {
-  const [named, setNamed] = useState(false);
+  const [wantsName, setNamed] = useState(false);
   const [note, setNote] = useState("");
-  const noThanks = useFeatureOff("assists");
+  const noThanks = useFeatureOff("assists"); // the thank-you is written there
+  const named = wantsName && !noThanks;
   const [busy, setBusy] = useState(false);
   const rate = async (yes: boolean) => {
     setBusy(true);

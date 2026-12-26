@@ -7,10 +7,14 @@ from .models import GovDispute, GovMediationNote, GovMediator, GovProposal
 
 SURFACES = [
     Surface("proposal", "Group vote", GovProposal, text=("title", "payload"), wipe=("title",), author="proposer_id",
-            other={"rules": "numbers", "result": "numbers", "handler_result": "Agora's own words"}),
+            other={"rules": "numbers", "result": "numbers", "handler_result": "Agora's own words",
+                   "action": "from a fixed list", "eligible": "ids"}),
     Surface("dispute", "Group dispute", GovDispute, text=("statement", "resolution"), author="opened_by",
-            other={"responses": "accept or reject per person"}),
-    Surface("mediation_note", "Mediator's note", GovMediationNote, text=("note",), author="mediator_id"),
-    Surface("mediator", "Mediator introduction", GovMediator, text=("note",), author="user_id"),
+            other={"responses": "accept or reject per person",
+                   "parties": "ids", "outcome": "from a fixed list"}),
+    Surface("mediation_note", "Mediator's note", GovMediationNote, text=("note",), author="mediator_id",
+            within=("dispute", "dispute_id")),
+    Surface("mediator", "Mediator introduction", GovMediator, text=("note",), author="user_id",
+            within=("dispute", "user_id", "mediator_id")),
 ]
 NOT_SHOWN = {"governance_charters": "numbers and choices from a fixed list"}

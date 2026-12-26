@@ -81,7 +81,7 @@ describe("Account status", () => {
     render(<AccountStatus />);
     const item = await screen.findByRole("listitem", { name: "Content removed" });
     expect(within(item).getByText("Reason: Harassment")).toBeInTheDocument();
-    expect(within(item).getByText("Affected: A post in the feed")).toBeInTheDocument();
+    expect(within(item).getByText("What it was: A post in the feed")).toBeInTheDocument();
     await user.click(within(item).getByRole("button", { name: "Appeal" }));
     await user.type(within(item).getByLabelText(/reconsidered/), "It was a quote");
     await user.click(within(item).getByRole("button", { name: "Send appeal" }));

@@ -55,6 +55,8 @@ export function clientCalls(src: string): ClientCall[] {
     if (SKIP.test(file) || !/\b(http|request|upload)\b/.test(text)) continue;
     const tree = ts.createSourceFile(p, text, ts.ScriptTarget.Latest, true);
     const defs: Env = new Map();
+    // The file's own get()/put() that call nothing of the API (a key store on this device) are no requests.
+    const local = new Set(tree.statements.filter(ts.isFunctionDeclaration).filter((f) => !/\b(http|request|upload)\b/.test(f.getText(tree))).map((f) => f.name?.text));
     for (const s of tree.statements) {
       if (ts.isVariableStatement(s)) for (const d of s.declarationList.declarations) if (ts.isIdentifier(d.name) && d.initializer) defs.set(d.name.text, { e: d.initializer, env: defs });
     }
@@ -65,7 +67,7 @@ export function clientCalls(src: string): ClientCall[] {
       let method: string | undefined, arg: ts.Expression | undefined;
       if (ts.isPropertyAccessExpression(c) && ts.isIdentifier(c.expression) && c.expression.text === "http") [method, arg] = [VERBS[c.name.text], n.arguments[0]];
       else if (ts.isIdentifier(c) && c.text === "request" && n.arguments.length > 1 && ts.isStringLiteralLike(n.arguments[0]!)) [method, arg] = [n.arguments[0].text, n.arguments[1]];
-      else if (ts.isIdentifier(c) && VERBS[c.text]) [method, arg] = [VERBS[c.text], n.arguments[0]];
+      else if (ts.isIdentifier(c) && VERBS[c.text] && !local.has(c.text)) [method, arg] = [VERBS[c.text], n.arguments[0]];
       if (!method || !arg) return;
       const line = tree.getLineAndCharacterOfPosition(n.getStart()).line + 1;
       for (const path of new Set(strings(arg, defs).map((x) => x.split("?")[0]!))) out.push({ file, line, method, path });

@@ -1,178 +1,581 @@
 {
- "agents:agent": "AI agent",
- "agents:prescreen": "AI pre-meeting",
- "agents:room": "AI room",
- "anomaly:entry": "Anomaly entry",
- "assists:assist": "Thank-you for help",
- "blindvalidation:study": "Blind validation study",
- "bots:bot": "Bot",
- "bots:skill": "Skill swap offer",
- "bots:swap": "Skill swap",
- "business:brief": "Business brief",
- "business:interest": "Answer to a brief",
- "business:intro": "Business introduction",
- "business:org": "Organisation page",
- "byoagent:agent": "Connected AI agent",
- "byoagent:exchange": "Exchange between AI agents",
- "coldread:reading": "Cold reading",
- "coldread:submission": "Abstract for a cold read",
- "coopmodel:contribution": "Co-op contribution",
- "coopmodel:coop": "Model co-op",
- "coopmodel:decision": "Co-op decision",
- "coopmodel:licence": "Co-op licence",
- "coopmodel:round": "Training round note",
- "coopmodel:statement": "Co-op statement",
- "datafinder:card": "Data card",
- "datafinder:request": "Request for data",
- "escrow:deal": "Deal",
- "escrow:dispute": "Deal dispute",
- "escrow:dispute_note": "Note in a dispute",
- "escrow:milestone": "Deal milestone",
- "favorloops:item": "Favor offer or need",
- "favorloops:leg": "Note on a favor",
- "favorloops:message": "Loop message",
- "feed:dead_end": "Dead end",
- "fieldverdict:question": "Field Verdict question",
- "folklore:statement": "Folklore statement",
- "frontdesk:desk": "Paper desk",
- "frontdesk:note": "Desk note",
- "frontdesk:question": "Question at a desk",
- "ftlabs:card": "Dataset or model card",
- "ftlabs:engagement": "Lab project",
- "ftlabs:event": "Note in a lab project's history",
- "ftlabs:handover": "Lab handover note",
- "ftlabs:lab": "Fine-tuning lab",
- "ftlabs:source": "Lab data source",
- "ftlabs:staff_title": "Lab staff title",
- "ftlabs:test_note": "Note on a test result",
- "governance:dispute": "Group dispute",
- "governance:mediation_note": "Mediator's note",
- "governance:mediator": "Mediator introduction",
- "governance:proposal": "Group vote",
- "grantshelf:application": "Grant on the shelf",
- "grantshelf:loan": "Request to read a grant",
- "groups:group": "Group",
- "groups:join_note": "Note to join a group",
- "handover:agreement": "Agreement to finish a project",
- "handover:document": "Handover document",
- "handover:project": "Unfinished project",
- "handover:terms": "Terms for finishing a project",
- "houseexam:endpoint": "Exam model address",
- "houseexam:exam": "House exam",
- "houseexam:run": "Exam run",
- "humanhand:ai_use": "AI use in a Human Hand record",
- "humanhand:entry": "Entry in a Human Hand record",
- "humanhand:record": "Human Hand record",
- "ideamarket:idea": "Idea",
- "ideamarket:pitch": "Pitch for an idea",
- "ideamarket:score": "Expert note on an idea",
- "ifwevanish:deposit": "Deposit",
- "ifwevanish:licence": "Licence reference in a deposit",
- "ifwevanish:version": "Note on a deposit version",
- "integrations:work": "Publication on a profile",
- "ipregistry:change": "Proposed change to a title",
- "ipregistry:record": "Registered work",
- "ipregistry:source": "Source of a registered title",
- "ipregistry:terms": "Licence terms",
- "ipregistry:title": "Registered title",
- "ipregistry:version": "Note on a version",
- "labrefs:lab": "Lab",
- "labrefs:message": "Message about a lab",
- "labrefs:thread": "References conversation",
- "ledger:agreement": "Group agreement",
- "ledger:contribution": "Entry in the ledger",
- "ledger:review": "Note on a ledger entry",
- "ledger:version": "Text of a group agreement",
- "lookthenpay:listing": "Listing for sale",
- "makingof:story": "Making-of story",
- "manyhands:lab": "Lab in a study",
- "manyhands:study": "Many Hands study",
- "manyhands:submission": "Data sent to a study",
- "missingpiece:ask": "Invitation to team up",
- "missingpiece:challenge": "Replication challenge",
- "missingpiece:opportunity": "Opportunity",
- "missingpiece:reply": "Answer to a Missing Piece request",
- "missingpiece:request": "Missing Piece request",
- "missingpiece:result": "Replication result",
- "nearmiss:circle": "Near-miss circle",
- "nearmiss:test": "Near-miss test",
- "neutralground:export": "Request to take a file out",
- "neutralground:file": "File name in a room",
- "neutralground:run": "Program run in a room",
- "neutralground:session": "Neutral Ground room",
- "outsideear:adviser": "Outside Ear adviser",
- "outsideear:thanks": "Outside Ear thank-you",
- "outsidetesters:application": "Application to test",
- "outsidetesters:finding": "Finding",
- "outsidetesters:programme": "Testing programme",
- "overmyshoulder:helper": "Helper card",
- "overmyshoulder:rating": "Note after a call",
- "overmyshoulder:request": "Call for help",
- "paperrooms:club": "Reading club",
- "paperrooms:paper": "Paper proposed to a club",
- "paperrooms:room": "Paper room",
- "passport:terms": "Standing terms",
- "passport:test": "Test on an agent passport",
- "payments:plan": "Cost-sharing plan",
- "pilotmatch:checkin": "Pilot check-in",
- "pilotmatch:feedback": "Pilot feedback",
- "pilotmatch:pilot": "Pilot",
- "proam:credit": "Credit for a request",
- "proam:offer": "Offer to help with a request",
- "proam:profile": "Pro-Am profile",
- "proam:request": "Pro-Am request",
- "proam:submission": "Data sent for a request",
- "profile:pen_name": "Pen name",
- "profile:profile": "Profile",
- "publishing:author": "Author name on a manuscript",
- "publishing:decision": "Editor's decision",
- "publishing:figure": "Figure",
- "publishing:invitation": "Invitation to review",
- "publishing:journal": "Journal",
- "publishing:manuscript": "Manuscript",
- "publishing:response": "Answer to a review",
- "publishing:review": "Review",
- "publishing:version": "Text of a manuscript",
- "questions:ban": "Reason for a community ban",
- "questions:community": "Community",
- "questions:post": "Answer or reply",
- "questions:question": "Question",
- "raceradar:watch": "Race Radar watch",
- "referee:session": "Referee question",
- "reputation:award": "Award note",
- "requests:answer": "Answer to a connect request",
- "requests:rating": "Note after a meeting",
- "requests:request": "Connect request",
- "rulebooks:acknowledgement": "Statement by an office",
- "rulebooks:objection": "Objection",
- "rulebooks:rulebook": "Group rulebook",
- "score:proposal": "Score proposal",
- "seal:seal": "Seal",
- "secondopinion:answer": "Second Opinion answer",
- "secondopinion:expert": "Expert card",
- "secondopinion:question": "Second Opinion question",
- "settleit:claim": "Claim in Settle It",
- "settleit:record": "Settle It record",
- "settleit:response": "Response in Settle It",
- "settleit:result": "Result in Settle It",
- "settleit:test": "Test in Settle It",
- "signedskills:skill": "Skill name",
- "signedskills:version": "Skill",
- "signedskills:withdrawal": "Reason a skill was withdrawn",
- "surveys:answer": "Answer to a survey",
- "surveys:comment": "Survey comment",
- "surveys:survey": "Survey",
- "tally:answer": "Answer to Has Anyone Tried",
- "tally:draft": "AI draft for Has Anyone Tried",
- "tally:note": "Note for Has Anyone Tried",
- "tally:question": "Has Anyone Tried question",
- "tickles:branch": "Tickle branch",
- "tickles:canon": "Tickle canon entry",
- "tickles:evidence": "Tickle evidence",
- "tickles:proposal": "Tickle proposal",
- "tickles:revision": "Earlier wording of a canon entry",
- "tickles:tickle": "Tickle",
- "travelinganalysis:dataset": "Dataset for visiting analyses",
- "travelinganalysis:package": "Visiting analysis",
- "workspaces:export": "Request to export a workspace"
+ "agents:agent": {
+  "label": "AI agent"
+ },
+ "agents:prescreen": {
+  "label": "AI pre-meeting"
+ },
+ "agents:room": {
+  "label": "AI room"
+ },
+ "anomaly:entry": {
+  "label": "Anomaly entry"
+ },
+ "assists:assist": {
+  "label": "Thank-you for help"
+ },
+ "blindvalidation:study": {
+  "label": "Blind validation study"
+ },
+ "bots:bot": {
+  "label": "Bot"
+ },
+ "bots:skill": {
+  "label": "Skill swap offer"
+ },
+ "bots:swap": {
+  "label": "Skill swap"
+ },
+ "business:brief": {
+  "label": "Business brief"
+ },
+ "business:interest": {
+  "label": "Answer to a brief"
+ },
+ "business:intro": {
+  "label": "Business introduction"
+ },
+ "business:org": {
+  "label": "Organisation page"
+ },
+ "byoagent:agent": {
+  "label": "Connected AI agent"
+ },
+ "byoagent:exchange": {
+  "label": "Exchange between AI agents"
+ },
+ "coldread:reading": {
+  "label": "Cold reading"
+ },
+ "coldread:submission": {
+  "label": "Abstract for a cold read"
+ },
+ "coopmodel:contribution": {
+  "label": "Co-op contribution"
+ },
+ "coopmodel:coop": {
+  "label": "Model co-op"
+ },
+ "coopmodel:decision": {
+  "label": "Co-op decision"
+ },
+ "coopmodel:licence": {
+  "label": "Co-op licence"
+ },
+ "coopmodel:round": {
+  "label": "Training round note"
+ },
+ "coopmodel:statement": {
+  "label": "Co-op statement",
+  "within": "coopmodel:coop"
+ },
+ "datafinder:card": {
+  "label": "Data card",
+  "within": "datafinder:request"
+ },
+ "datafinder:request": {
+  "label": "Request for data"
+ },
+ "escrow:deal": {
+  "label": "Deal"
+ },
+ "escrow:dispute": {
+  "label": "Deal dispute",
+  "within": "escrow:deal"
+ },
+ "escrow:dispute_note": {
+  "label": "Note in a dispute",
+  "within": "escrow:deal"
+ },
+ "escrow:milestone": {
+  "label": "Deal milestone"
+ },
+ "favorloops:item": {
+  "label": "Favor offer or need",
+  "within": "favorloops:leg"
+ },
+ "favorloops:leg": {
+  "label": "Note on a favor"
+ },
+ "favorloops:message": {
+  "label": "Loop message"
+ },
+ "feed:dead_end": {
+  "label": "Dead end"
+ },
+ "fieldverdict:question": {
+  "label": "Field Verdict question"
+ },
+ "folklore:statement": {
+  "label": "Folklore statement"
+ },
+ "frontdesk:desk": {
+  "label": "Paper desk"
+ },
+ "frontdesk:note": {
+  "label": "Desk note",
+  "within": "frontdesk:desk"
+ },
+ "frontdesk:question": {
+  "label": "Question at a desk"
+ },
+ "ftlabs:card": {
+  "label": "Dataset or model card"
+ },
+ "ftlabs:engagement": {
+  "label": "Lab project"
+ },
+ "ftlabs:event": {
+  "label": "Note in a lab project's history",
+  "within": "ftlabs:engagement"
+ },
+ "ftlabs:handover": {
+  "label": "Lab handover note",
+  "within": "ftlabs:engagement"
+ },
+ "ftlabs:lab": {
+  "label": "Fine-tuning lab"
+ },
+ "ftlabs:source": {
+  "label": "Lab data source"
+ },
+ "ftlabs:staff_title": {
+  "label": "Lab staff title",
+  "within": "ftlabs:lab"
+ },
+ "ftlabs:test_note": {
+  "label": "Note on a test result",
+  "within": "ftlabs:engagement"
+ },
+ "governance:dispute": {
+  "label": "Group dispute"
+ },
+ "governance:mediation_note": {
+  "label": "Mediator's note",
+  "within": "governance:dispute"
+ },
+ "governance:mediator": {
+  "label": "Mediator introduction",
+  "within": "governance:dispute"
+ },
+ "governance:proposal": {
+  "label": "Group vote"
+ },
+ "grantshelf:application": {
+  "label": "Grant on the shelf"
+ },
+ "grantshelf:loan": {
+  "label": "Request to read a grant"
+ },
+ "groups:group": {
+  "label": "Group"
+ },
+ "groups:join_note": {
+  "label": "Note to join a group"
+ },
+ "handover:agreement": {
+  "label": "Agreement to finish a project"
+ },
+ "handover:document": {
+  "label": "Handover document"
+ },
+ "handover:project": {
+  "label": "Unfinished project"
+ },
+ "handover:terms": {
+  "label": "Terms for finishing a project",
+  "within": "handover:agreement"
+ },
+ "houseexam:endpoint": {
+  "label": "Exam model address",
+  "within": "houseexam:exam"
+ },
+ "houseexam:exam": {
+  "label": "House exam"
+ },
+ "houseexam:run": {
+  "label": "Exam run",
+  "within": "houseexam:exam"
+ },
+ "humanhand:ai_use": {
+  "label": "AI use in a Human Hand record"
+ },
+ "humanhand:entry": {
+  "label": "Entry in a Human Hand record"
+ },
+ "humanhand:record": {
+  "label": "Human Hand record"
+ },
+ "ideamarket:idea": {
+  "label": "Idea"
+ },
+ "ideamarket:pitch": {
+  "label": "Pitch for an idea"
+ },
+ "ideamarket:score": {
+  "label": "Expert note on an idea",
+  "within": "ideamarket:idea"
+ },
+ "ifwevanish:deposit": {
+  "label": "Deposit"
+ },
+ "ifwevanish:licence": {
+  "label": "Licence reference in a deposit",
+  "within": "ifwevanish:deposit"
+ },
+ "ifwevanish:version": {
+  "label": "Note on a deposit version",
+  "within": "ifwevanish:deposit"
+ },
+ "integrations:work": {
+  "label": "Publication on a profile",
+  "within": "profile:profile"
+ },
+ "ipregistry:change": {
+  "label": "Proposed change to a title"
+ },
+ "ipregistry:record": {
+  "label": "Registered work"
+ },
+ "ipregistry:source": {
+  "label": "Source of a registered title"
+ },
+ "ipregistry:terms": {
+  "label": "Licence terms"
+ },
+ "ipregistry:title": {
+  "label": "Registered title"
+ },
+ "ipregistry:version": {
+  "label": "Note on a version",
+  "within": "ipregistry:record"
+ },
+ "labrefs:lab": {
+  "label": "Lab"
+ },
+ "labrefs:message": {
+  "label": "Message about a lab",
+  "within": "labrefs:thread"
+ },
+ "labrefs:thread": {
+  "label": "References conversation"
+ },
+ "ledger:agreement": {
+  "label": "Group agreement"
+ },
+ "ledger:contribution": {
+  "label": "Entry in the ledger"
+ },
+ "ledger:review": {
+  "label": "Note on a ledger entry",
+  "within": "ledger:contribution"
+ },
+ "ledger:version": {
+  "label": "Text of a group agreement",
+  "within": "ledger:agreement"
+ },
+ "lookthenpay:listing": {
+  "label": "Listing for sale"
+ },
+ "makingof:story": {
+  "label": "Making-of story"
+ },
+ "manyhands:lab": {
+  "label": "Lab in a study",
+  "within": "manyhands:study"
+ },
+ "manyhands:study": {
+  "label": "Many Hands study"
+ },
+ "manyhands:submission": {
+  "label": "Data sent to a study",
+  "within": "manyhands:study"
+ },
+ "missingpiece:ask": {
+  "label": "Invitation to team up"
+ },
+ "missingpiece:challenge": {
+  "label": "Replication challenge"
+ },
+ "missingpiece:opportunity": {
+  "label": "Opportunity"
+ },
+ "missingpiece:reply": {
+  "label": "Answer to a Missing Piece request"
+ },
+ "missingpiece:request": {
+  "label": "Missing Piece request"
+ },
+ "missingpiece:result": {
+  "label": "Replication result"
+ },
+ "nearmiss:circle": {
+  "label": "Near-miss circle"
+ },
+ "nearmiss:test": {
+  "label": "Near-miss test"
+ },
+ "neutralground:export": {
+  "label": "Request to take a file out"
+ },
+ "neutralground:file": {
+  "label": "File name in a room",
+  "within": "neutralground:session"
+ },
+ "neutralground:run": {
+  "label": "Program run in a room"
+ },
+ "neutralground:session": {
+  "label": "Neutral Ground room"
+ },
+ "outsideear:adviser": {
+  "label": "Outside Ear adviser",
+  "within": "outsideear:thanks"
+ },
+ "outsideear:thanks": {
+  "label": "Outside Ear thank-you"
+ },
+ "outsidetesters:application": {
+  "label": "Application to test"
+ },
+ "outsidetesters:finding": {
+  "label": "Finding"
+ },
+ "outsidetesters:programme": {
+  "label": "Testing programme"
+ },
+ "overmyshoulder:helper": {
+  "label": "Helper card",
+  "within": "overmyshoulder:request"
+ },
+ "overmyshoulder:rating": {
+  "label": "Note after a call",
+  "within": "overmyshoulder:request"
+ },
+ "overmyshoulder:request": {
+  "label": "Call for help"
+ },
+ "paperrooms:club": {
+  "label": "Reading club"
+ },
+ "paperrooms:paper": {
+  "label": "Paper proposed to a club"
+ },
+ "paperrooms:room": {
+  "label": "Paper room"
+ },
+ "passport:terms": {
+  "label": "Standing terms"
+ },
+ "passport:test": {
+  "label": "Test on an agent passport"
+ },
+ "payments:plan": {
+  "label": "Cost-sharing plan"
+ },
+ "pilotmatch:checkin": {
+  "label": "Pilot check-in",
+  "within": "pilotmatch:pilot"
+ },
+ "pilotmatch:feedback": {
+  "label": "Pilot feedback",
+  "within": "pilotmatch:pilot"
+ },
+ "pilotmatch:pilot": {
+  "label": "Pilot"
+ },
+ "proam:credit": {
+  "label": "Credit for a request",
+  "within": "proam:submission"
+ },
+ "proam:offer": {
+  "label": "Offer to help with a request"
+ },
+ "proam:profile": {
+  "label": "Pro-Am profile"
+ },
+ "proam:request": {
+  "label": "Pro-Am request"
+ },
+ "proam:submission": {
+  "label": "Data sent for a request"
+ },
+ "profile:pen_name": {
+  "label": "Pen name"
+ },
+ "profile:profile": {
+  "label": "Profile"
+ },
+ "publishing:author": {
+  "label": "Author name on a manuscript",
+  "within": "publishing:manuscript"
+ },
+ "publishing:decision": {
+  "label": "Editor's decision",
+  "within": "publishing:journal"
+ },
+ "publishing:figure": {
+  "label": "Figure",
+  "within": "publishing:manuscript"
+ },
+ "publishing:invitation": {
+  "label": "Invitation to review"
+ },
+ "publishing:journal": {
+  "label": "Journal"
+ },
+ "publishing:manuscript": {
+  "label": "Manuscript"
+ },
+ "publishing:response": {
+  "label": "Answer to a review",
+  "within": "publishing:review"
+ },
+ "publishing:review": {
+  "label": "Review"
+ },
+ "publishing:version": {
+  "label": "Text of a manuscript",
+  "within": "publishing:manuscript"
+ },
+ "questions:ban": {
+  "label": "Reason for a community ban"
+ },
+ "questions:community": {
+  "label": "Community"
+ },
+ "questions:post": {
+  "label": "Answer or reply"
+ },
+ "questions:question": {
+  "label": "Question"
+ },
+ "raceradar:watch": {
+  "label": "Race Radar watch"
+ },
+ "referee:session": {
+  "label": "Referee question"
+ },
+ "reputation:award": {
+  "label": "Award note"
+ },
+ "requests:answer": {
+  "label": "Answer to a connect request",
+  "within": "requests:request"
+ },
+ "requests:rating": {
+  "label": "Note after a meeting"
+ },
+ "requests:request": {
+  "label": "Connect request"
+ },
+ "rulebooks:acknowledgement": {
+  "label": "Statement by an office"
+ },
+ "rulebooks:objection": {
+  "label": "Objection"
+ },
+ "rulebooks:rulebook": {
+  "label": "Group rulebook",
+  "within": "governance:proposal"
+ },
+ "score:proposal": {
+  "label": "Score proposal"
+ },
+ "seal:seal": {
+  "label": "Seal"
+ },
+ "secondopinion:answer": {
+  "label": "Second Opinion answer",
+  "within": "secondopinion:question"
+ },
+ "secondopinion:expert": {
+  "label": "Expert card",
+  "within": "secondopinion:question"
+ },
+ "secondopinion:question": {
+  "label": "Second Opinion question"
+ },
+ "settleit:claim": {
+  "label": "Claim in Settle It",
+  "within": "settleit:record"
+ },
+ "settleit:record": {
+  "label": "Settle It record"
+ },
+ "settleit:response": {
+  "label": "Response in Settle It",
+  "within": "settleit:record"
+ },
+ "settleit:result": {
+  "label": "Result in Settle It",
+  "within": "settleit:record"
+ },
+ "settleit:test": {
+  "label": "Test in Settle It",
+  "within": "settleit:record"
+ },
+ "signedskills:skill": {
+  "label": "Skill name",
+  "within": "signedskills:version"
+ },
+ "signedskills:version": {
+  "label": "Skill"
+ },
+ "signedskills:withdrawal": {
+  "label": "Reason a skill was withdrawn",
+  "within": "signedskills:version"
+ },
+ "surveys:answer": {
+  "label": "Answer to a survey"
+ },
+ "surveys:comment": {
+  "label": "Survey comment"
+ },
+ "surveys:survey": {
+  "label": "Survey"
+ },
+ "tally:answer": {
+  "label": "Answer to Has Anyone Tried",
+  "within": "tally:question"
+ },
+ "tally:draft": {
+  "label": "AI draft for Has Anyone Tried",
+  "within": "tally:question"
+ },
+ "tally:note": {
+  "label": "Note for Has Anyone Tried"
+ },
+ "tally:question": {
+  "label": "Has Anyone Tried question"
+ },
+ "tickles:branch": {
+  "label": "Tickle branch",
+  "within": "tickles:proposal"
+ },
+ "tickles:canon": {
+  "label": "Tickle canon entry"
+ },
+ "tickles:evidence": {
+  "label": "Tickle evidence"
+ },
+ "tickles:proposal": {
+  "label": "Tickle proposal"
+ },
+ "tickles:revision": {
+  "label": "Earlier wording of a canon entry",
+  "within": "tickles:canon"
+ },
+ "tickles:tickle": {
+  "label": "Tickle"
+ },
+ "travelinganalysis:dataset": {
+  "label": "Dataset for visiting analyses"
+ },
+ "travelinganalysis:package": {
+  "label": "Visiting analysis"
+ },
+ "workspaces:export": {
+  "label": "Request to export a workspace"
+ }
 }

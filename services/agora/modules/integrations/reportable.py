@@ -8,6 +8,7 @@ from .models import IntegrationWork
 SURFACES = [
     Surface("work", "Publication on a profile", IntegrationWork, text=("title", "abstract", "url"), author="user_id",
             other={"doi": "a reference", "external_id": "a reference", "topics": "from the source", "coauthor_keys": "ids",
-                   "references": "ids"}),
+                   "references": "ids"},
+            within=("profile:profile", "user_id", "user_id")),
 ]
 NOT_SHOWN = {"integrations_connections": "only the member sees their own connections"}

@@ -71,6 +71,9 @@ class Surface:
     settle: Callable[[Session, Any], None] | None = None  # staff decided it stays: end the module's own hold
     after: Callable[[Session, Any], None] | None = None  # once cleared or put back (mirrors, search indexes)
     other: dict[str, str] = field(default_factory=dict)  # columns with text that need no report, and why
+    # Shown only inside something else: (its surface, this table's column with that row's id[, that row's column when it is
+    # not the reported id]), or a condition made from that row. A report on the whole shows staff its parts (parts.py).
+    within: tuple[str, str | Callable[[Any], Any]] | tuple[str, str, str] | None = None
     module: str = ""
 
     @property
@@ -105,6 +108,8 @@ def _load() -> tuple[dict[str, Surface], dict[str, Surface], dict[str, dict[str,
         waiting[info.name] = list(getattr(mod, "WAITING", []))
         for raw in getattr(mod, "SURFACES", []):
             s = replace(raw, module=info.name)
+            if s.within is not None and ":" not in s.within[0]:
+                s = replace(s, within=(f"{info.name}:{s.within[0]}", *s.within[1:]))
             if s.ref in by_ref:
                 raise ValueError(f"{s.ref} is listed twice")
             by_ref[s.ref] = s
@@ -253,8 +258,16 @@ def _cleared(s: Surface, attr: str, value: Any) -> Any:
 
 
 def _held(db: Session, rep: Report) -> Removed | None:
-    return db.scalars(select(Removed).where(Removed.target_kind == rep.target_kind, Removed.target_id == rep.target_id,
+    return _removal(db, rep.target_kind, rep.target_id)
+
+
+def _removal(db: Session, kind: str, target_id: str) -> Removed | None:
+    return db.scalars(select(Removed).where(Removed.target_kind == kind, Removed.target_id == target_id,
                                             Removed.restored_at.is_(None)).order_by(Removed.created_at.desc()).limit(1)).first()
+
+
+def is_removed(db: Session, kind: str, target_id: str) -> bool:
+    return _removal(db, kind, target_id) is not None
 
 
 def take_down(db: Session, rep: Report, reason: str = "") -> bool:

@@ -6,11 +6,12 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from agora.core.ids import utcnow
-from agora.core.models import Group, Notification, User
+from agora.core.models import Group, User
 from agora.modules.moderation import content, desk
 from agora.modules.moderation import service as mod
 from agora.modules.moderation.models import ModAction, Removed, Report
 from agora.modules.nearmiss.models import NMReport
+from agora.modules.notifications.models import NotificationItem
 from agora.modules.questions.models import Question
 from agora.modules.surveys.models import Survey, SurveyComment, SurveyResponse
 from tests.conftest import auth
@@ -38,7 +39,7 @@ def _resolve(client, who, rid, action, note=""):
 
 def _notices(db, uid):
     db.expire_all()
-    return [(n.kind, n.title, n.body) for n in db.scalars(select(Notification).where(Notification.user_id == uid))]
+    return [(n.kind, n.title, n.body) for n in db.scalars(select(NotificationItem).where(NotificationItem.user_id == uid))]
 
 
 def test_from_report_to_granted_appeal(client, db, make_user):

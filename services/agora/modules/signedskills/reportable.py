@@ -22,9 +22,11 @@ def _withdraw(db: Session, v: Any, reason: str) -> None:
 
 
 SURFACES = [
-    Surface("skill", "Skill name", SSSkill, text=("name",), author="author_id"),
+    Surface("skill", "Skill name", SSSkill, text=("name",), author="author_id",
+            within=("version", "id", "skill_id")),
     Surface("version", "Skill", SSVersion, text=("description", "content"), author=_skill_author, hide=_withdraw, final=True,
             other={"scan": "worked out by Agora", "test_results": "worked out by Agora", "recheck_results": "worked out by Agora"}),
-    Surface("withdrawal", "Reason a skill was withdrawn", SSRevocation, text=("reason",), author="revoked_by"),
+    Surface("withdrawal", "Reason a skill was withdrawn", SSRevocation, text=("reason",), author="revoked_by",
+            within=("version", "version_id")),
 ]
 NOT_SHOWN = {"signedskills_keys": "keys", "signedskills_signatures": "signatures"}

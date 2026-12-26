@@ -10,17 +10,18 @@ import pytest
 from sqlalchemy import JSON, String, Text
 from sqlalchemy.types import TypeDecorator
 
-import agora.core.models  # noqa: F401
+import agora.main  # noqa: F401 - loads every module's tables, so this file says the same alone and in the whole suite
 from agora.core.db import Base
 from agora.modules.moderation import content
 
 CORE = {
     "users": "the name is reported with the profile", "event_log": "events of the system, ids only", "event_outbox": "events of the system",
     "core_job_runs": "system", "core_side_effects": "system",
+    "core_feature_switches": "system", "core_request_stats": "counters",
 }
 # Columns that hold no words of a member: ids, keys, codes and states of the system.
 CODE = re.compile(r"(^id$|_id$|_ids$|_ref$|_enc$|_sig$|_hash$|_sha256$|_key$|_keys?_|^embedder$|^sha256$|^status$|_status$|^state$|_state$|"
-                  r"^kind$|_kind$|^slug$|^model$|_error$|^nonce$|^ciphertext$|envelope$|^wrapped_key$|^region$|^currency$)")
+                  r"_by$|_by_(user|group)$|_tag$|_pubkey$|_email$|_account$|^user_[ab]$|^kind$|_kind$|^slug$|^model$|_error$|^nonce$|^ciphertext$|envelope$|^wrapped_key$|^region$|^currency$)")
 SHORT = 40  # shorter strings are codes, dates and enumerations
 
 
@@ -83,6 +84,18 @@ def test_a_surface_is_complete(ref):
         assert not dicts, f"say in `wipe` what happens to {dicts}"
     if s.hide is not None and not s.final:
         assert s.keep or s.unhide, "say how it is put back"
+
+
+@pytest.mark.parametrize("ref", sorted(r for r, s in content.surfaces().items() if s.within))
+def test_a_part_belongs_to_something_that_can_be_reported(ref):
+    s = content.surfaces()[ref]
+    whole = content.surfaces()[s.within[0]]
+    assert whole.within is None, "name the whole itself, not another part"
+    if isinstance(s.within[1], str):
+        assert s.within[1] in s.model.__mapper__.attrs
+        assert (s.within[2] if len(s.within) > 2 else whole.by) in whole.model.__mapper__.attrs
+    else:
+        str(s.within[1](whole.model(id="x")))  # the condition can be made
 
 
 def _is_dict(model, name: str) -> bool:
