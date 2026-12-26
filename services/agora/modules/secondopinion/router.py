@@ -15,7 +15,6 @@ from agora.core.auth import (
     get_principal,
     require_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
@@ -23,6 +22,7 @@ from agora.core.models import User
 from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
 from agora.modules.moderation import api as moderation
+from agora.modules.staffaudit import api as staffaudit
 
 from . import asking, feedback, jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
@@ -307,6 +307,6 @@ def expert_credentials(user_id: str, p: Principal = Depends(get_principal), db: 
 
 
 @router.get("/stats")
-def stats(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def stats(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Counts only: are questions getting answered?"""
     return jobs.stats(db)

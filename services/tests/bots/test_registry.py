@@ -3,8 +3,10 @@ import json
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from agora.modules.bots import webhook
+from agora.modules.staffaudit.models import StaffAccess
 from tests.bots.helpers import URL, bot_row, install, register
 from tests.conftest import auth
 
@@ -30,6 +32,8 @@ def test_agoras_own_servers_are_refused(monkeypatch):
     monkeypatch.setattr(get_settings(), "public_base_url", "https://api.agora.example")
     with pytest.raises(HTTPException, match="public server of yours"):
         webhook.validate_webhook_url("https://API.agora.example/v1/x")
+    with pytest.raises(HTTPException, match="public server of yours"):  # the same host, written with the root dot
+        webhook.validate_webhook_url("https://api.agora.example./v1/x")
     res = webhook.HttpWebhookClient(resolver=lambda h: ["93.184.216.34"]).send("https://api.agora.example/v1/x", b"{}", {})
     assert res.problem == "address"
 
@@ -102,6 +106,11 @@ def test_staff_review_and_stop(client, db, w, server):
     assert client.patch(f"/v1/bots/{b['id']}", json={"status": "active"}, headers=auth(w.c)).json()["status"] == "active"
     own = register(client, w.b, name="Mine", is_public=True)
     assert client.post(f"/v1/bots/{own['id']}/review", json={"decision": "approved"}, headers=staff).status_code == 403
+    assert client.post(f"/v1/bots/{own['id']}/unsuspend", headers=staff).status_code == 403
+    db.expire_all()
+    logged = db.execute(select(StaffAccess.action, StaffAccess.subject_user_ids, StaffAccess.reason)).all()
+    assert ("bots.suspend", [w.c.id], "It leaks messages") in [tuple(r) for r in logged]
+    assert {"bots.review", "bots.unsuspend"} <= {r.action for r in logged}  # every staff decision is in the staff log
 
 
 def test_owner_view_and_public_view(client, w, server):

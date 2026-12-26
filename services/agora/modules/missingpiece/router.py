@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, ID, Code, Id
+from agora.modules.staffaudit import api as staffaudit
 
 from . import asks, contact, followup
 from . import opportunity as opp
@@ -142,7 +143,7 @@ def close(request_id: str, body: CloseIn, p: Principal = Depends(require_human),
 
 
 @router.get("/metrics")
-def metrics(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def metrics(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Staff: counts only, no ids and no text."""
     return followup.metrics(db)
 

@@ -9,10 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.fieldlimits import CODE
+from agora.modules.staffaudit import api as staffaudit
 
 from . import reading, upkeep
 from . import service as svc
@@ -100,7 +101,7 @@ def labs(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -
 
 
 @router.get("/metrics")
-def metrics(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def metrics(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Staff: counts only, no ids and no text."""
     return upkeep.metrics(db)
 

@@ -12,10 +12,10 @@ from agora.core.auth import (
     get_principal,
     require_adult_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.fieldlimits import CODE
+from agora.modules.staffaudit import api as staffaudit
 
 from . import cards as card_svc
 from . import privacy
@@ -122,6 +122,6 @@ def deal(request_id: str, body: DealIn, p: Principal = Depends(require_adult_hum
 
 
 @router.get("/stats")
-def stats(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def stats(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Counts only."""
     return privacy.stats(db)
