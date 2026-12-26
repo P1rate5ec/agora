@@ -17,7 +17,7 @@ def work(wid, field="Statistical physics", title="Percolation on random graphs",
 def setup(db, make_user, fake_llm, monkeypatch):
     user = make_user("Epi")
     from agora.modules.profile import api as papi
-    monkeypatch.setattr(papi, "get_profile", lambda db_, uid: {"fields": ["Epidemiology"], "open_questions": ["How do outbreaks spread?"], "bio": ""})
+    monkeypatch.setattr(papi, "matchable_profile", lambda db_, uid: {"fields": ["Epidemiology"], "open_questions": ["How do outbreaks spread?"], "bio": ""})
     monkeypatch.setattr(papi, "profile_text", lambda db_, uid: "epidemiology outbreak spread")
     from agora.modules.integrations import api as iapi
     monkeypatch.setattr(iapi, "works_for", lambda db_, uid: [])
@@ -27,6 +27,8 @@ def setup(db, make_user, fake_llm, monkeypatch):
     monkeypatch.setattr(service, "ai_opted_in", lambda db_, uid: True)
     fake = search.FakeSearch([work("W1"), work("W2", field="Epidemiology", title="Own field"), ])
     search.set_client(fake)
+    service.set_search_consent(db, user.id, True)
+    db.commit()
     yield user, fake
     search.set_client(None)
 
@@ -34,7 +36,7 @@ def setup(db, make_user, fake_llm, monkeypatch):
 def script(fake_llm, picks):
     fake_llm.responses[:] = [
         json.dumps({"problems": [{"problem": "spread on contact networks", "method": "simulation"}]}),
-        json.dumps({"queries": ["threshold of connectivity in random graphs"]}),
+        json.dumps({"rewrites": [{"n": 1, "queries": ["threshold of connectivity in random graphs"]}]}),
         json.dumps({"picks": picks}),
     ]
 
@@ -47,7 +49,7 @@ def test_report_keeps_only_real_papers_and_other_fields(db, setup, fake_llm):
     item = rep["items"][0]
     assert item["paper"]["id"] == "W1" and item["paper"]["doi"] == "10.1/W1" and item["status"] == "suggested"
     assert item["person"]["kind"] == "author" and "@" not in json.dumps(item["person"])
-    assert fake.calls[0][1] == ["epidemiology"]  # own fields passed to the search filter
+    assert fake.calls[0][1] == []  # nothing about the member goes with the query
 
 
 def test_llm_invented_id_is_dropped(db, setup, fake_llm):
@@ -69,7 +71,7 @@ def test_member_preferred_as_person(db, setup, fake_llm, make_user, monkeypatch)
     from agora.modules.matching import api as mapi
     from agora.modules.profile import api as papi
     monkeypatch.setattr(mapi, "search_people", lambda *a, **k: [{"user_id": other.id, "score": 0.5, "why": ""}])
-    monkeypatch.setattr(papi, "visible_profile", lambda db_, uid, v: {"display_name": "Physicist"})
+    monkeypatch.setattr(papi, "visible_profile", lambda db_, uid, v: {"display_name": "Physicist", "fields": ["Statistical physics"]})
     script(fake_llm, [{"id": "W1", "explanation": "x"}])
     assert api.blind_spot_report(db, user.id)["items"][0]["person"]["user_id"] == other.id
 
@@ -93,6 +95,7 @@ def test_routes_rate_limit_feedback_stale(client, db, setup, fake_llm, monkeypat
     row = service.get_row(db, user.id)
     db.refresh(row)
     row.runs = [service.utcnow().isoformat()] * 3
+    row.generating_at = None
     db.commit()
     r = client.post("/v1/rosetta/report/regenerate", headers=h)
     assert r.status_code == 429 and "too often" in r.json()["detail"]

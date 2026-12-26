@@ -181,8 +181,9 @@ FEATURE_JOBS: dict[str, tuple[str, ...]] = {
     "payments_card": ("payments.",), "payments_crypto": ("payments.",),
     "neutralground": ("neutralground.",), "travelinganalysis": ("neutralground.",), "score": ("neutralground.",),
     "workspace_storage": ("workspaces.",), "workspace_mesh": ("workspaces.",),
-    # Deposits happen in API routes; no job (publishing.send_reminders only notifies) needs these credentials.
-    "publishing_zenodo": (), "publishing_doi": (), "publishing_orcid": (),
+    # Deposits are queued side effects, sent by the worker; ORCID is never sent to.
+    "publishing_zenodo": ("core.run_side_effects",), "publishing_doi": ("core.run_side_effects",),
+    "publishing_orcid": (),
 }
 
 

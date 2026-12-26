@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import DateTime, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -14,6 +14,7 @@ from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
 
 class RefereeSession(Base, IdMixin, TimestampMixin):
     __tablename__ = "referee_sessions"
+    __table_args__ = (UniqueConstraint("origin", "origin_ref", name="uq_referee_sessions_origin_ref"),)
 
     a_kind: Mapped[str] = mapped_column(String(8))  # user | group
     a_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -23,7 +24,7 @@ class RefereeSession(Base, IdMixin, TimestampMixin):
     purpose: Mapped[str] = mapped_column(Text, default="")
     origin: Mapped[str] = mapped_column(String(32), default="direct")  # direct | escrow | <module>
     origin_ref: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    # proposed -> approved -> done ; proposed|approved -> cancelled
+    # proposed -> approved -> done ; proposed|approved -> cancelled | expired
     status: Mapped[str] = mapped_column(String(16), default="proposed", index=True)
     questions: Mapped[list] = mapped_column(JSONType, default=list)  # [{"id": "q1", "text": ...}]
     version: Mapped[int] = mapped_column(default=1)
@@ -36,12 +37,15 @@ class RefereeSession(Base, IdMixin, TimestampMixin):
     runner: Mapped[str | None] = mapped_column(String(32), nullable=True)
     attested: Mapped[bool] = mapped_column(default=False)
     ran_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # nothing is held for ever: an unanswered proposal or an unfinished check is erased at this time
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     erasure_seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class RefereeSecret(Base, IdMixin, TimestampMixin):
     __tablename__ = "referee_secrets"
+    __table_args__ = (UniqueConstraint("session_id", "side", name="uq_referee_secrets_session_side"),)
 
     session_id: Mapped[str] = mapped_column(String(64), index=True)
     side: Mapped[str] = mapped_column(String(1))  # a | b

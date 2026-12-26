@@ -113,7 +113,7 @@ def test_leaky_sheet_is_refused_inside_the_ground(client, db, make_user, tmp_pat
     _ground(tmp_path)
     pid, ma, _da = _flow(client, db, make_user, LEAKY_PY)
     r = client.post(f"/v1/score/proposals/{pid}/run", headers=auth(ma))
-    assert r.status_code == 409 and "schema" in r.text
+    assert r.status_code == 409 and "exactly the agreed numbers" in r.text
     assert client.get(f"/v1/score/proposals/{pid}", headers=auth(ma)).json()["status"] == "open"
 
 
@@ -121,7 +121,7 @@ def test_extra_outputs_are_refused(client, db, make_user, tmp_path):
     _ground(tmp_path, job=lambda spec, argv: (0, {"sheet.json": b'{"accuracy":0.5,"n":3}', "x.txt": b"rows"}))
     pid, ma, _da = _flow(client, db, make_user, SCORE_PY)
     r = client.post(f"/v1/score/proposals/{pid}/run", headers=auth(ma))
-    assert r.status_code == 409 and "exactly sheet.json" in r.text
+    assert r.status_code == 409 and "other than the sheet" in r.text
 
 
 @live
@@ -143,4 +143,4 @@ def test_live_leaky_entrypoint_gets_nothing_out(client, db, make_user, tmp_path)
     scorer.set_scorer(scorer.GroundScorer(entrypoint="score.py", timeout_s=60))
     pid, ma, _da = _flow(client, db, make_user, LEAKY_PY)
     r = client.post(f"/v1/score/proposals/{pid}/run", headers=auth(ma))
-    assert r.status_code == 409 and "schema" in r.text
+    assert r.status_code == 409 and "exactly the agreed numbers" in r.text

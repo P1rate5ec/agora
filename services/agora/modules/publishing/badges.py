@@ -1,15 +1,18 @@
 """Badges with explicit, sealed evidence: peer reviewed on Agora, open data, open code, independently replicated."""
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.errors import BadRequest
+from agora.core.errors import BadRequest, Conflict
 from agora.core.ids import utcnow
 
-from .common import author_ids, canonical_sha, get_manuscript, require_group_member, seal
+from .common import author_ids, canonical_sha, clean, limit, optional, require_group_member, seal
+from .manuscripts import POSTED
 from .models import PubBadge, PubManuscript, PubReview
 
 OPEN_KINDS = {"open_data": "dataset", "open_code": "code"}
@@ -29,24 +32,35 @@ def _upsert(db: Session, ms: PubManuscript, kind: str, evidence: dict[str, Any])
     return b
 
 
+def _registry_record(db: Session, record_id: str | None, user_id: str) -> tuple[bool, dict[str, Any] | None]:
+    """(is the IP registry running, the record as this member may see it)."""
+    def go() -> tuple[bool, dict[str, Any] | None]:
+        from agora.modules.ipregistry import api as ip
+
+        return True, ip.get_record(db, record_id or "", user_id)
+
+    return optional(go, (False, None))
+
+
 def claim_open(db: Session, ms: PubManuscript, user_id: str, kind: str, url: str, sha256: str = "",
                ip_record_id: str | None = None) -> PubBadge:
     """Open data / open code. Evidence must be an IP-registry record that is public, openly licensed and owned by
     an author (checked via `ipregistry.api`); if the registry is unavailable, a URL plus content hash is stored and
     flagged `registry_checked: false`."""
     require_group_member(db, ms, user_id)
+    if ms.status not in POSTED:
+        raise Conflict("badges are for posted papers")
     if kind not in OPEN_KINDS:
         raise BadRequest("kind must be open_data or open_code")
-    if not url.strip():
-        raise BadRequest("url required")
-    ev: dict[str, Any] = {"url": url.strip()[:500], "sha256": sha256.lower(), "claimed_by": user_id,
-                          "claimed_at": utcnow().isoformat()}
-    try:
-        from agora.modules.ipregistry import api as ip
-
+    url = clean(url, 500, "url", required=True)
+    if urlsplit(url).scheme not in ("http", "https") or not urlsplit(url).hostname:
+        raise BadRequest("the address must start with https://")
+    limit(db, user_id, "badge", 30)
+    ev: dict[str, Any] = {"url": url, "sha256": sha256.strip().lower(), "claimed_at": utcnow().date().isoformat()}
+    running, rec = _registry_record(db, ip_record_id, user_id)
+    if running:
         if not ip_record_id:
             raise BadRequest("an IP registry record id is required as evidence")
-        rec = ip.get_record(db, ip_record_id, user_id)
         if rec is None or rec["kind"] != OPEN_KINDS[kind]:
             raise BadRequest(f"record must be a {OPEN_KINDS[kind]} record you can see")
         if rec["visibility"] != "public" or rec["license"] not in OPEN_LICENSES:
@@ -55,9 +69,9 @@ def claim_open(db: Session, ms: PubManuscript, user_id: str, kind: str, url: str
             raise BadRequest("record must be owned by an author")
         ev.update({"registry_checked": True, "ip_record_id": rec["id"], "sha256": rec["sha256"],
                    "record_seal_id": rec.get("seal_id"), "license": rec["license"]})
-    except ImportError:
-        if len(ev["sha256"]) != 64:
-            raise BadRequest("sha256 of the shared artefact is required") from None
+    else:
+        if not re.fullmatch(r"[0-9a-f]{64}", ev["sha256"]):
+            raise BadRequest("sha256 of the shared artefact is required")
         ev["registry_checked"] = False
     b = _upsert(db, ms, kind, ev)
     assert b is not None
@@ -71,12 +85,13 @@ def refresh(db: Session, ms: PubManuscript) -> list[dict[str, Any]]:
         _upsert(db, ms, "peer_reviewed", {"reviews": sorted(({"review_id": r.id, "doi": r.doi, "seal_id": r.seal_id,
                                                                 "round": r.round, "recommendation": r.recommendation}
                                                                for r in reviews), key=lambda x: x["review_id"])})
-    try:
+
+    def replications() -> list[str]:
         from agora.modules.missingpiece import api as mp
 
-        got = mp.badges_for(db, "paper", ms.id)
-    except ImportError:
-        got = []
+        return list(mp.badges_for(db, "paper", ms.id))
+
+    got = optional(replications, [])
     if got:
         _upsert(db, ms, "replicated", {"source": "missingpiece", "subject_kind": "paper", "subject_id": ms.id,
                                        "badges": sorted(got)})
@@ -90,6 +105,3 @@ def current(db: Session, ms: PubManuscript) -> list[dict[str, Any]]:
     return [{"kind": b.kind, "evidence": b.evidence, "evidence_sha256": b.evidence_sha256, "seal_id": b.seal_id,
              "at": b.created_at.isoformat()} for b in latest.values()]
 
-
-def for_manuscript(db: Session, manuscript_id: str) -> list[dict[str, Any]]:
-    return refresh(db, get_manuscript(db, manuscript_id))
