@@ -129,7 +129,7 @@ tunnel)
   check "  the services themselves are well" $SM/health.sh --services
   systemctl start cloudflared; sleep 2; check "tunnel back: healthy without a restart" healthy 3 ;;
 watch)  # the owner is told once when something breaks and once when it works again
-  systemctl stop agora-watchdog.timer; look() { systemctl start agora-watchdog.service; }
+  systemctl stop agora-watchdog.timer
   told; pings="$(wc -l <$W/pings)"
   check "test message" sh -c "$SM/watchdog.py test && tail -n 1 $W/messages | grep -q 'can reach you'"; told
   $DC stop web >/dev/null 2>&1; look; check "one bad look: silent" not_told

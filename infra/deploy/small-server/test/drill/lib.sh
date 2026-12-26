@@ -31,8 +31,9 @@ as_before() {  # everything is as snapshot left it
   check "  settings from before" test "$(sha256sum $R/infra/.env | cut -d' ' -f1)" = "$(cat "$W/env")"
   check "  healthy" healthy 18
 }
+look() { systemctl reset-failed agora-watchdog.service 2>/dev/null; systemctl start agora-watchdog.service; }   # systemd allows five starts in ten seconds
 told() {  # let the watchdog say what it has to say by now, and remember how much it has said; its limit per hour starts anew
-  local i; for i in 1 2 3; do systemctl start agora-watchdog.service; done
+  local i; for i in 1 2 3; do look; done
   wc -l 2>/dev/null <"$W/messages" >"$W/told" || echo 0 >"$W/told"
   python3 -c 'import json,sys; p = sys.argv[1]; s = json.load(open(p)); s["sent"] = []; json.dump(s, open(p, "w"))' /var/lib/agora-watch/state.json
 }
