@@ -8,6 +8,7 @@ from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, LargeBinar
 from sqlalchemy.types import TypeDecorator
 
 from agora.core.crypto import seal_secret
+from agora.core.db import Base
 from agora.core.models import User
 from agora.modules.moderation import content
 from agora.modules.moderation.models import Removed, Report
@@ -46,6 +47,20 @@ def _fill(model, text: tuple[str, ...], owner: str):
     return model(**values)
 
 
+def _add(db, row, owner: str):
+    """Store the row after the rows it belongs to: Postgres refuses a milestone without its deal."""
+    for col in row.__table__.columns:
+        for fk in col.foreign_keys:
+            key, table = getattr(row, col.name), fk.column.table
+            model = next(m.class_ for m in Base.registry.mappers if m.local_table is table)
+            if key and db.get(model, key) is None:
+                parent = _fill(model, (), owner)
+                parent.id = key
+                _add(db, parent, owner)
+    db.add(row)
+    db.flush()
+
+
 def _snapshot(row) -> dict:
     return {a.key: getattr(row, a.key) for a in row.__mapper__.column_attrs if a.key != "updated_at"}
 
@@ -58,8 +73,7 @@ def test_read_take_down_and_put_back(ref, db, make_user):
         row = author
     else:
         row = _fill(s.model, s.text, author.id)
-        db.add(row)
-        db.flush()
+        _add(db, row, author.id)
     kind = content.KIND
     rep = Report(target_kind=kind, target_id=f"{ref}:{getattr(row, s.by)}", reason="harassment", target_user_id=author.id)
     db.add(rep)

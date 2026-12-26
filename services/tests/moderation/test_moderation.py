@@ -66,6 +66,7 @@ def test_report_queue_and_resolve_ban_appeal(client, db, make_user, chat, social
         raise AssertionError("second appeal allowed")
     except Exception as e:  # noqa: BLE001
         assert getattr(e, "status_code", None) == 409
+    db.rollback()  # what a refused request does; on Postgres it held the row the next requests need
     assert len(client.get("/v1/moderation/appeals", headers=auth(mod, MOD)).json()) == 1
     # the proposer and the confirmer of the ban may not decide its appeal
     for m in (mod, mod2):

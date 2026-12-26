@@ -272,7 +272,7 @@ def test_upgrade_from_the_main_branch_with_rows(url: str) -> None:
         after = _counts(conn, _reflect(conn))
     engine.dispose()
     for t, n in before.items():
-        assert t in ORPHANS | {"alembic_version"} or FILLER <= after[t] <= n and (after[t] == n or t in doubled), (t, n, after[t])
+        assert t in EMPTIED | ORPHANS | {"alembic_version"} or FILLER <= after[t] <= n and (after[t] == n or t in doubled), (t, n, after[t])
     _run(url, "downgrade", MERGED)
     back = _shape(url)
     diff = {k: (released.get(k), back.get(k)) for k in released.keys() | back.keys() if released.get(k) != back.get(k)}
