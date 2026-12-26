@@ -79,6 +79,16 @@ def clean_milestones(milestones_in: list[dict]) -> list[dict[str, Any]]:
     return out
 
 
+def _refuse_scam_words(*texts: str) -> None:
+    """The other party reads these words before they pay. Contact details are normal in an agreement and stay allowed."""
+    from agora.modules.moderation.api import check_text, plain_reasons
+
+    for text in texts:
+        why = [r for r in check_text(text or "")[1] if r.startswith(("wordlist:", "classifier:"))]
+        if why:
+            raise BadRequest("text not allowed: " + plain_reasons(why))
+
+
 def add_milestones(db: Session, deal: EscrowDeal, clean: list[dict[str, Any]]) -> None:
     for i, m in enumerate(clean):
         db.add(EscrowMilestone(deal_id=deal.id, position=i, amount_minor=m["amount_minor"],
@@ -125,6 +135,7 @@ def create_deal(db: Session, created_by: str, seller_id: str, title: str, milest
     if not 0 <= fee <= 10_000:
         raise BadRequest("fee_bps must be within 0..10000")
     clean = clean_milestones(milestones_in)
+    _refuse_scam_words(title, description, *(m["description"] for m in clean))
     total = sum(m["amount_minor"] for m in clean)
     deal = EscrowDeal(id=new_id("deal"), created_by=created_by, buyer_id=buyer_id, buyer_group_id=buyer_group_id,
                       seller_id=seller_id, title=title.strip()[:200], description=description[:TEXT], purpose=purpose,

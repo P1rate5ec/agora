@@ -45,6 +45,19 @@ def _check_text(*texts: str) -> None:
     check(*texts)
 
 
+def _checked_name(db: Session, slug: str, name: str) -> str:
+    """Not a name of Agora itself, and not one that reads the same as another community's."""
+    from agora.modules.moderation.api import check_name
+    from agora.modules.profile.api import name_skeleton
+
+    name = check_name(name)
+    same = name_skeleton(name)
+    if any(name_skeleton(other) == same for other in db.scalars(select(QuestionCommunity.name).where(
+            QuestionCommunity.slug != slug, QuestionCommunity.status != "rejected"))):
+        raise Conflict("another community already has this name, or one that looks the same")
+    return name
+
+
 def get(db: Session, slug: str) -> QuestionCommunity | None:
     return db.scalar(select(QuestionCommunity).where(QuestionCommunity.slug == address(slug)))
 
@@ -121,6 +134,7 @@ def request(db: Session, user_id: str, slug: str, name: str, description: str, r
     name, description, rules = name.strip(), description.strip(), rules.strip()
     if len(name) < 3:
         raise BadRequest("give the community a name of at least 3 characters")
+    name = _checked_name(db, slug, name)
     if _taken(db, slug):
         raise Conflict("that address is taken")
     pending = db.scalar(select(func.count()).select_from(QuestionCommunity).where(
@@ -207,6 +221,8 @@ def edit(db: Session, user_id: str, slug: str, name: str | None, description: st
     _rate(db, user_id, "admin")
     if name is not None and len(name.strip()) < 3:
         raise BadRequest("give the community a name of at least 3 characters")
+    if name is not None and name.strip() != c.name:
+        name = _checked_name(db, c.slug, name.strip())
     given = {k: v.strip() for k, v in (("name", name), ("description", description), ("rules", rules)) if v is not None}
     text = {k: v for k, v in given.items() if v != getattr(c, k)}
     if c.pending_edit and any(k in c.pending_edit for k in given if k not in text):

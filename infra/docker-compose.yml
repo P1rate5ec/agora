@@ -160,6 +160,7 @@ x-agora-bridges: &agora-bridges
   AGORA_SKILL_SIGNING_KEY: ${AGORA_SKILL_SIGNING_KEY:-}
   # Staff tools of the moderation module (services/agora/modules/moderation/README.md; explained in .env.example). All
   # three are off by default: emergency freeze, a sealed copy before a deletion, known-image check on uploads.
+  AGORA_NEW_ACCOUNT_HOURS: ${AGORA_NEW_ACCOUNT_HOURS:-72}
   AGORA_STAFF_FREEZE: ${AGORA_STAFF_FREEZE:-off}
   AGORA_STAFF_FREEZE_HOURS: ${AGORA_STAFF_FREEZE_HOURS:-72}
   AGORA_STAFF_FREEZE_PER_DAY: ${AGORA_STAFF_FREEZE_PER_DAY:-5}
