@@ -125,7 +125,8 @@ test_folders() {  # every tests/<dir>/ except pg (its own job; it skips without 
 run_shard() {  # $1 shard number, $2 backend (sqlite|postgres), rest: folders. Writes <logs>/<backend>/<folder>.{log,rc}
   local shard="$1" backend="$2"; shift 2
   local url="" d
-  [ "$backend" = postgres ] && url="${PG_URL}/${PREFIX}_s${shard}"
+  # lock_timeout: a test session left open while a request waits for its row fails with a name instead of hanging.
+  [ "$backend" = postgres ] && url="${PG_URL}/${PREFIX}_s${shard}?options=-c%20lock_timeout%3D60s"
   for d in "$@"; do
     # timeout: a test that leaves a transaction open blocks the next TRUNCATE on Postgres forever.
     (cd "$SVC" && AGORA_TEST_DATABASE_URL="$url" run_timeout "${CI_FOLDER_TIMEOUT:-3600}" "$PY/pytest" -o addopts= -p no:cacheprovider -q \
