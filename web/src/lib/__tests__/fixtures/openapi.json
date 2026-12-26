@@ -848,6 +848,7 @@
      "key_fingerprint": {
       "anyOf": [
        {
+        "maxLength": 64,
         "pattern": "^[0-9a-fA-F]{64}$",
         "type": "string"
        },
@@ -3054,6 +3055,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "pattern": "^[A-Za-z]{3}$",
       "title": "Currency",
       "type": "string"
@@ -8837,6 +8839,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "pattern": "^[A-Za-z]{3}$",
       "title": "Currency",
       "type": "string"
