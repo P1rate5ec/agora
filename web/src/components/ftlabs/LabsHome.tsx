@@ -6,7 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { Async, EmptyState, PageHeader, StatusTag, timeAgo } from "@/components/ui";
-import { CardTitle, Dialog, TabPanel, Tabs } from "@/components/kit";
+import { CardTitle, Dialog, TabPanel, Tabs, YourTurn } from "@/components/kit";
 import { useStaffRole } from "@/components/staff/staffKit";
 import { RequestForm } from "./RequestForm";
 import { SOURCE_STATUS, STATUS } from "./labels";
@@ -21,7 +21,7 @@ function Projects({ rows, side, label }: { rows: EngagementRow[]; side: "group" 
         <li key={e.id}>
           <div className={s.row}>
             <Link href={`/fine-tuning-labs/${encodeURIComponent(e.id)}`}><strong>{e.goal.split("\n")[0]}</strong></Link>
-            <StatusTag status={e.status} label={STATUS[e.status]} />
+            {(side === "group" ? ["scoped", "trained"] : ["requested"]).includes(e.status) ? <YourTurn>{STATUS[e.status]}</YourTurn> : <StatusTag status={e.status} label={STATUS[e.status]} />}
           </div>
           <p className="small muted flush">{side === "group" ? `${e.lab_name} · for ${e.group_name}` : `${e.group_name} · ${e.lab_name}`} · {timeAgo(e.updated_at)}</p>
         </li>
@@ -36,10 +36,10 @@ function LabCard({ lab, onAsk }: { lab: Lab; onAsk: () => void }) {
     <li className="card stack">
       <div className="spread"><CardTitle as="h2">{lab.name}</CardTitle><span className="tag">{lab.field}</span></div>
       {lab.description && <p className={s.text}>{lab.description}</p>}
-      <ReportContent surface="ftlabs:lab" id={lab.id} what="this lab" mine={lab.is_team} />
       <p className="small muted flush">{lab.staff.length ? lab.staff.map((p) => `${p.name} (${p.title.toLowerCase()})`).join(", ") : "The team is being put together."}</p>
       <p className="small muted flush">{places}</p>
       <div><button type="button" className="btn btn-sm btn-primary" onClick={onAsk} aria-label={`Ask ${lab.name}`}>Ask this lab</button></div>
+      <ReportContent surface="ftlabs:lab" id={lab.id} what="this lab" mine={lab.is_team} />
     </li>
   );
 }

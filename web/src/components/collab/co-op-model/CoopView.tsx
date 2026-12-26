@@ -87,11 +87,11 @@ function Overview({ coop, go }: TabProps) {
           {coop.base_model && <div><dt>Starts from</dt><dd>{coop.base_model}</dd></div>}
         </dl>
       </Part>
-      <div className="row"><ReportContent surface="coopmodel:coop" id={coop.id} what="this co-op" /></div>
       <Part title={`The rules (version ${coop.rulebook_version})`}>
         <RulesView rules={coop.rulebook} />
         <p className="notice" role="note">{coop.statement}</p>
       </Part>
+      <div className="row"><ReportContent surface="coopmodel:coop" id={coop.id} what="this co-op" /></div>
     </div>
   );
 }

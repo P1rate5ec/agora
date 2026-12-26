@@ -90,12 +90,12 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
               {c.summary && <span>{c.summary}</span>}
               {c.state === "disputed" && c.dispute_note && <span className="small">Their reason: {c.dispute_note}</span>}
               {c.evidence.length > 0 && <span className="small">Evidence: {c.evidence.map(evidenceText).join(", ")}</span>}
-              <div><ReportContent surface="humanhand:entry" id={c.id} what="this entry" mine={c.is_me || c.added_by_me} /></div>
               {removable(c) && (
                 <span className="row">
                   <ConfirmButton label="Remove" question={`Remove this entry about ${c.name}?`} yesLabel="Remove" onConfirm={() => run(() => humanhand.removeContribution(record.id, c.id), losesAccess(c) ? leave : onChange)} />
                 </span>
               )}
+              <div><ReportContent surface="humanhand:entry" id={c.id} what="this entry" mine={c.is_me || c.added_by_me} /></div>
             </li>
           ))}
         </ul>

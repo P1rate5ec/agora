@@ -22,7 +22,7 @@ beforeEach(() => {
   setMockMode(true);
   resetMock();
   setSession(devSession("u_ada"));
-  setMockFeatures({ secondopinion: "ga" });
+  setMockFeatures({ secondopinion: "ga", assists: "ga" });
   clearToasts();
   query = "";
 });

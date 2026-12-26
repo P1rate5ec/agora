@@ -31,12 +31,12 @@ export function ScoreDetail({ p, onChange }: Props) {
       {!p.released && (
         <section className="card stack">
           <h2 className="kit-card-title">What was agreed</h2>
-          <div><ReportContent surface="score:proposal" id={p.id} what="this proposal" /></div>
           <p><strong>{nameOf(p, "model")}</strong> brings the model, <strong>{nameOf(p, "data")}</strong> brings the data.</p>
           <Measured metrics={p.metrics} />
           <SheetTable fields={p.schema.fields} sheet={null} />
           <p className="small muted">All these numbers together can carry at most {p.max_bits} bits of information, about {Math.max(1, Math.ceil(p.max_bits / 8))} letters&apos; worth, even if a program tried to hide something in them. Once signed, {p.visibility === "public" ? "anyone with the link can see them." : "only the two groups see them."}</p>
           {p.price_minor > 0 && <p>Price: {moneyText(p.price_minor, p.currency)}, paid by the model&apos;s side to the admin who approved for the data&apos;s group, as a person.</p>}
+          <div><ReportContent surface="score:proposal" id={p.id} what="this proposal" /></div>
         </section>
       )}
       {active && (

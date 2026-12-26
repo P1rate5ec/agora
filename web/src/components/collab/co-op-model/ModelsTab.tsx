@@ -155,10 +155,10 @@ function LicenceRow({ l, version, canAsk, coopId, asked }: { l: GrantedLicence; 
     <li className="stack">
       <div className="spread"><strong style={{ overflowWrap: "anywhere" }}>{l.licensee}, version {version}</strong><StatusTag status={l.ended ? "closed" : "active"} label={l.ended ? "Ended" : "Running"} /></div>
       <p className="small" style={{ overflowWrap: "anywhere" }}>{l.terms}</p>
-      <div><ReportContent surface="coopmodel:licence" id={l.id} what="this licence" /></div>
       <Problem text={error} />
       {canAsk && !l.ended && <div><ConfirmButton label="Ask to end it" question="Open a vote to end this licence?" yesLabel="Open the vote"
         onConfirm={async () => { if (await act(() => coops.propose(coopId, "end_license", { license_id: l.id }))) asked(); }} /></div>}
+      <div><ReportContent surface="coopmodel:licence" id={l.id} what="this licence" /></div>
     </li>
   );
 }

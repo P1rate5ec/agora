@@ -28,7 +28,6 @@ export function OpportunityCard({ o, onChange, onTeam }: { o: Opportunity; onCha
         {o.deadline ? <>Deadline <When at={o.deadline} day /></> : "No deadline"} · shared by {o.mine ? "you" : <PersonLink id={o.poster_id} name={o.poster_name} />}
       </p>
       <PlainText text={o.description} />
-      <div><ReportContent surface="missingpiece:opportunity" id={o.id} what="this opportunity" /></div>
       <Tags items={o.fields} label="Fields" />
       <div className="mp-acts">
         {open && <button type="button" className="btn btn-primary btn-sm" onClick={() => setTeaming(true)}>Find a team</button>}
@@ -37,6 +36,7 @@ export function OpportunityCard({ o, onChange, onTeam }: { o: Opportunity; onCha
           onConfirm={async () => { if (await act(() => opportunities.close(o.id), "Closed.")) onChange(); }} />}
       </div>
       {teaming && <TeamSheet o={o} onClose={() => setTeaming(false)} onDone={() => { setTeaming(false); onTeam(); }} />}
+      <div><ReportContent surface="missingpiece:opportunity" id={o.id} what="this opportunity" /></div>
     </article>
   );
 }

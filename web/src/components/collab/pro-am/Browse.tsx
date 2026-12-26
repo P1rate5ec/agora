@@ -65,12 +65,14 @@ export function Browse({ hasProfile, toProfile }: { hasProfile: boolean; toProfi
   }, [filters, pages]);
   return (
     <div className="stack">
-      <form className="row" role="search" aria-label="Filter requests" onSubmit={(ev) => { ev.preventDefault(); setPages(1); setFilters({ ...draft }); }}>
+      <form className="stack" role="search" aria-label="Filter requests" onSubmit={(ev) => { ev.preventDefault(); setPages(1); setFilters({ ...draft }); }}>
         <Field id="f-q" label="Words"><input id="f-q" value={draft.q ?? ""} maxLength={100} onChange={(ev) => setDraft({ ...draft, q: ev.target.value })} /></Field>
-        <Field id="f-region" label="Region"><input id="f-region" value={draft.region ?? ""} maxLength={40} placeholder="CA-ON" onChange={(ev) => setDraft({ ...draft, region: ev.target.value })} /></Field>
+        <div className="tool-filters">
+        <Field id="f-region" label="Region"><input id="f-region" value={draft.region ?? ""} maxLength={40} placeholder="For example CA-ON" onChange={(ev) => setDraft({ ...draft, region: ev.target.value })} /></Field>
         <Field id="f-eq" label="Equipment"><Select id="f-eq" value={draft.equipment ?? ""} onChange={(v) => setDraft({ ...draft, equipment: v })} options={any("Any equipment", EQUIPMENT)} /></Field>
         <Field id="f-kind" label="Kind of work"><Select id="f-kind" value={draft.kind ?? ""} onChange={(v) => setDraft({ ...draft, kind: v })} options={any("Any kind", KINDS)} /></Field>
-        <button type="submit" className="btn">Show</button>
+        </div>
+        <div><button type="submit" className="btn">Show</button></div>
       </form>
       <Async state={list} empty={(d) => d.length === 0} emptyState={<EmptyState title="No open requests match" text="Try fewer filters, or check back later." />}>
         {(rows) => (

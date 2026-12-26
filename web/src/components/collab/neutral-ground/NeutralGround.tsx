@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/useApi";
 import { PageHeader, StatusTag } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
-import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
+import { EmptyState, ErrorState, Skeleton, YourTurn } from "@/components/kit";
 import { formatDay } from "@/lib/format";
 import { isFeatureDisabled } from "@/lib/api/tools";
 import { PAGE, ng, type Room } from "./client";
@@ -90,7 +90,7 @@ function RoomCard({ room: r }: { room: Room }) {
         <StatusTag status={r.status} label={ROOM_WORD[r.status]} />
       </div>
       {r.purpose && <p className="small" style={{ overflowWrap: "anywhere" }}>{r.purpose.length > 160 ? `${r.purpose.slice(0, 160)}…` : r.purpose}</p>}
-      {r.waiting_for_me.map((w) => <p key={w}><strong>{NEED[w]}</strong></p>)}
+      {r.waiting_for_me.map((w) => <YourTurn key={w}>{NEED[w]}</YourTurn>)}
       {r.status === "open" && r.expires_at && <p className="small muted">Will be wiped on {formatDay(r.expires_at)}</p>}
     </li>
   );

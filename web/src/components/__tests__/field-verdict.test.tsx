@@ -31,7 +31,7 @@ describe("judging", () => {
     const user = userEvent.setup();
     render(<FieldVerdict start={null} />);
     for (const id of ["mu_1", "mu_2", "mu_3"]) {
-      await user.click(await screen.findByRole("button", { name: "Skip or report" }));
+      await user.click(await screen.findByRole("button", { name: "Skip this one" }));
       await user.click(await screen.findByRole("button", { name: "The question is unclear" }));
       await waitFor(() => expect(skip).toHaveBeenCalledWith(id, "unclear"));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

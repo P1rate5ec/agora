@@ -72,6 +72,13 @@ export function formatHm(hm: string, o: Pick<FormatOptions, "lang"> = {}): strin
   return formatClock(d, o);
 }
 
+/** "NL" as "Netherlands". Anything that is not a country code comes back as it is. */
+export function countryName(code: string | null | undefined): string {
+  try {
+    return code && /^[A-Z]{2}$/.test(code) ? new Intl.DisplayNames([LOCALE[currentLang()]], { type: "region" }).of(code) ?? code : code ?? "";
+  } catch { return code ?? ""; }
+}
+
 /** A month as the API sends it ("2026-11"): "November 2026", or "Nov 2026" with `short`. */
 export function formatMonth(ym: string, o: Pick<FormatOptions, "lang"> & { short?: boolean } = {}): string {
   const m = /^(\d{4})-(\d{2})/.exec(ym);

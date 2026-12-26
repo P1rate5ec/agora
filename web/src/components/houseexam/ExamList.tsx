@@ -6,7 +6,7 @@ import { groups as groupsApi } from "@/lib/api/groups";
 import { houseExam, type ExamSummary } from "@/lib/api/houseExam";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState } from "@/components/ui";
-import { BottomSheet, Select } from "@/components/kit";
+import { BottomSheet, Select, StateTag } from "@/components/kit";
 import { plural, useAct } from "./parts";
 
 function status(x: ExamSummary): string {
@@ -62,7 +62,6 @@ export function ExamList() {
   const add = <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>New exam</button>;
   return (
     <div className="stack">
-      <p>Turn questions from your own past work into a private test. Let AI models take it, and see on your own evidence whether a new model is better for you.</p>
       <Async state={list}>
         {(rows) => rows.length === 0 ? (
           <EmptyState k="verify" title="No exam yet" text="Write a few questions you already know the answer to, let the model you use now take them, then a new one.">{add}</EmptyState>
@@ -77,7 +76,7 @@ export function ExamList() {
                       <h2 className="kit-card-title"><Link href={`/house-exam/${encodeURIComponent(x.id)}`}>{x.title}</Link></h2>
                       <p className="small muted">{x.group_name} · {plural(x.questions.approved, "question")} · {plural(x.runs.done, "finished run")}{x.current_model ? ` · you use: ${x.current_model}` : ""}</p>
                     </div>
-                    <span className="tag">{status(x)}</span>
+                    <StateTag tone={x.runs.needs_grading || x.questions.draft ? "turn" : "quiet"}>{status(x)}</StateTag>
                   </div>
                 </li>
               ))}

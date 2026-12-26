@@ -40,7 +40,6 @@ function Vote({ d, coop, after }: { d: Decision; coop: TabProps["coop"]; after: 
   return (
     <li className="card stack">
       <div className="spread"><h3 style={{ overflowWrap: "anywhere" }}>{d.title}</h3><StatusTag status={d.status} label={DECISION_WORD[d.status]} /></div>
-      <div><ReportContent surface="coopmodel:decision" id={d.id} what="this proposal" /></div>
       <p className="small muted">
         Asked by {groupName(coop, d.group_id)} on {formatDay(d.created_at)}.
         {d.status === "open" && d.closes_at ? ` Ends ${formatDate(d.closes_at)}.` : ""}
@@ -60,6 +59,7 @@ function Vote({ d, coop, after }: { d: Decision; coop: TabProps["coop"]; after: 
       )}
       {mine && d.status === "open" && <div><ConfirmButton label="Take this vote back" question="Take this vote back? It will have no effect." yesLabel="Take it back"
         onConfirm={async () => { await act(() => coops.takeBack(coop.id, d.id)); }} /></div>}
+      <div><ReportContent surface="coopmodel:decision" id={d.id} what="this proposal" /></div>
     </li>
   );
 }

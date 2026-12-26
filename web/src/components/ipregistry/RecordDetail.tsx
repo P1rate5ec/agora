@@ -96,7 +96,6 @@ export function RecordDetail({ r, settings, onChange }: { r: IpRecord; settings:
         </section>)}
       <section className="card stack" aria-label="About this record">
         {r.description && <p className={s.text}>{r.description}</p>}
-        <div><ReportContent surface="ipregistry:record" id={r.id} what="this record" mine={r.is_owner} /></div>
         <dl className="kv">
           <div><dt>Kind</dt><dd>{ITEM_LABEL[r.kind]}</dd></div>
           <div><dt>Registered by</dt><dd>{r.is_owner ? "You" : r.owner_name}</dd></div>
@@ -110,6 +109,7 @@ export function RecordDetail({ r, settings, onChange }: { r: IpRecord; settings:
           {r.can_export && <><Link className="btn" href={`/ip-registry/records/${encodeURIComponent(r.id)}/certificate`}>Page to print</Link><button type="button" className="btn" disabled={busy} onClick={() => void save()}>Download with proof</button></>}
         </div>
         <Technical rows={[["Fingerprint of the file (SHA-256)", r.sha256]]} />
+        <div><ReportContent surface="ipregistry:record" id={r.id} what="this record" mine={r.is_owner} /></div>
       </section>
       {(r.contributors.length > 0 || r.waiting_contributors > 0) && (
         <section className="card stack" aria-label="Who worked on it"><h2 className="flush">Who worked on it</h2>

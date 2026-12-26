@@ -57,8 +57,8 @@ export function PublicPaperView({ p }: { p: PublicPaper }) {
           </article>
         ))}
       </section>
-      <div><ReportContent parts={[{ surface: "publishing:manuscript", id: p.id, what: "this paper" }, ...p.reviews.map((r) => ({ surface: "publishing:review", id: r.id, what: `the review by ${r.reviewer}` }))]} /></div>
       <p className="notice" role="note">{p.statement}</p>
+      <div><ReportContent parts={[{ surface: "publishing:manuscript", id: p.id, what: "this paper" }, ...p.reviews.map((r) => ({ surface: "publishing:review", id: r.id, what: `the review by ${r.reviewer}` }))]} /></div>
     </>
   );
 }

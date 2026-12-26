@@ -33,7 +33,6 @@ export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reloa
               <p className="small muted">{e.run_id ? <>From the program “{from(e) || e.summary}”</> : <>{e.summary || "No description"}. This file is not stored in the room.</>}
                 {e.size !== null ? ` · ${fileSize(e.size)}` : e.size_band ? ` · all results of this program together: ${e.size_band}` : ""}</p>
               {open && <p className="small">Still to sign: {waiting.join(" and ")}.</p>}
-              <div><ReportContent surface="neutralground:export" id={e.export_id} what="this file" /></div>
               {open && room.decides_for && (
                 <div className="row">
                   {!signed && <ConfirmButton label="Sign" yesLabel="Sign" danger={false} className="btn-primary" disabled={busy !== null}
@@ -50,6 +49,7 @@ export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reloa
               )}
               {e.status === "released" && !e.run_id && <p className="small">Both groups signed. Agora never had this file, so send it to each other yourselves.</p>}
               {e.sha256 && <details><summary>Fingerprint</summary><p className="small" style={{ overflowWrap: "anywhere" }}><code>{e.sha256}</code></p></details>}
+              <div><ReportContent surface="neutralground:export" id={e.export_id} what="this file" /></div>
             </li>
           );
         })}

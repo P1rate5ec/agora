@@ -79,10 +79,10 @@ function shares(w: Ws): Record<string, number> {
 export function workspacesMock(method: string, path: string, body: unknown, me: string, query: Record<string, unknown>): Result {
   const b = (body ?? {}) as Obj;
   const [bare, search = ""] = path.split("?") as [string, string?];
-  const ballot = /^\/governance\/(?:groups\/([^/]+)\/proposals|proposals\/(prop_ws_\d+)\/vote)$/.exec(bare);
-  if (ballot?.[1] && method === "GET") return ok(s.votes.filter((v) => v.group_id === ballot[1]));
-  if (ballot?.[2]) {
-    const v = s.votes.find((x) => x.id === ballot[2]);
+  const ballot = /^\/governance\/proposals\/(prop_ws_\d+)\/vote$/.exec(bare);
+  // The list of a group's votes is the governance mock's; it adds these.
+  if (ballot) {
+    const v = s.votes.find((x) => x.id === ballot[1]);
     if (v) { v.my_vote = b.choice; if (b.choice === "yes") { v.status = "passed"; const p = v.payload as { workspace_id: string; rules: string[] }; s.ws[p.workspace_id]!.upload_rules = p.rules; } }
     return v ? ok({ choice: b.choice }) : no(404, "proposal not found");
   }

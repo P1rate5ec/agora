@@ -199,11 +199,11 @@ export async function newTempIdentity(): Promise<Identity> {
   const kp = (await subtle().generateKey({ name: "X25519" }, false, ["deriveBits"])) as CryptoKeyPair;
   return { privateKey: kp.privateKey, publicKeyB64: b64e(new Uint8Array(await subtle().exportKey("raw", kp.publicKey))) };
 }
-async function put(name: string, id: Identity): Promise<void> {
+async function keep(name: string, id: Identity): Promise<void> {
   await putCryptoKey(name, id.privateKey);
   await putSecretJson(name, { public_key: id.publicKeyB64 });
 }
-async function get(name: string): Promise<Identity | null> {
+async function readKept(name: string): Promise<Identity | null> {
   const privateKey = await getCryptoKey(name);
   const meta = await getSecretJson<{ public_key: string }>(name);
   return privateKey && meta ? { privateKey, publicKeyB64: meta.public_key } : null;
@@ -215,23 +215,23 @@ async function drop(name: string): Promise<void> {
 /** The key for the next request, kept here BEFORE it is sent: if Agora's answer gets lost, the request can still be
  * finished here. It stands beside the key of an earlier request, which stays until a request with this one is seen. */
 export async function nextTempIdentity(userId: string): Promise<Identity> {
-  const kept = await get(nextName(userId));
+  const kept = await readKept(nextName(userId));
   if (kept) return kept;
   const id = await newTempIdentity();
-  await put(nextName(userId), id);
+  await keep(nextName(userId), id);
   return id;
 }
 /** Replaces the one kept here: the pieces for an open request can be opened with nothing else. */
 export async function saveTempIdentity(userId: string, id: Identity): Promise<void> {
-  await put(tempName(userId), id);
+  await keep(tempName(userId), id);
 }
 /** The key of the request with this `publicKey`, or null when it was not started here. Without it: the present one. */
 export async function loadTempIdentity(userId: string, publicKey?: string): Promise<Identity | null> {
-  const now = await get(tempName(userId));
+  const now = await readKept(tempName(userId));
   if (!publicKey || now?.publicKeyB64 === publicKey) return now;
-  const next = await get(nextName(userId));
+  const next = await readKept(nextName(userId));
   if (next?.publicKeyB64 !== publicKey) return null;
-  await put(tempName(userId), next); // that request exists: now it may replace the earlier one
+  await keep(tempName(userId), next); // that request exists: now it may replace the earlier one
   await drop(nextName(userId));
   return next;
 }

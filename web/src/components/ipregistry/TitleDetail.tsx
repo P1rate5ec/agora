@@ -144,7 +144,6 @@ export function TitleDetail({ t, settings, meId, reload }: { t: Title; settings:
             : <><p className="small muted flush">Tell the people on this page what you think is wrong. They see your name and your words. The page itself does not change.</p><div><AskButton label="Object" prompt="What is not right?" submitLabel="Send" required onSubmit={(x) => act(() => titles.object(t.id, x), "Sent to the people on this page")} /></div></>}
         {canDelete && <div><ConfirmButton label="Delete this title" question="Delete it for good?" yesLabel="Delete" onConfirm={async () => { if (await run(() => titles.remove(t.id), "Deleted")) router.push("/ip-registry"); }} /></div>}
       </section>
-      <div><ReportContent parts={[{ surface: "ipregistry:title", id: t.id, what: "this title", mine: t.is_owner }, { surface: "ipregistry:terms", id: t.terms?.id, what: "its terms", mine: t.is_owner }, ...t.derived_from.map((e) => ({ surface: "ipregistry:source", id: e.id, what: "a source it was built from", mine: t.is_owner }))]} /></div>
       <p className="small muted">{t.statement}</p>
       <BottomSheet open={sheet !== null} onClose={() => setSheet(null)} width={600} title={{ terms: "Terms", shares: "Change the shares", transfer: "Give my share to someone", see: "Who can see it", version: "Add a new version", source: "Add a source" }[sheet ?? "terms"]}>
         {sheet === "terms" && (licences.data ? <TermsSheet t={t} done={done} licences={licences.data} warning={settings.disclosure_warning} /> : <ErrorLine text={licences.error} />)}
@@ -155,6 +154,7 @@ export function TitleDetail({ t, settings, meId, reload }: { t: Title; settings:
         {sheet === "see" && <VisibilityEditor now={{ visibility: t.visibility, group_id: t.group_id ?? "", understood: false }} warning={settings.disclosure_warning} fixedGroup={t.group_id}
           onSave={async (v) => { const out = await titles.edit(t.id, { visibility: v.visibility, ...(v.visibility === "public" ? { acknowledge_disclosure: t.visibility === "public" || v.understood } : {}) }); done(out.change?.status === "open" ? "Sent to the other owners. It stays as it is until they agree" : "Saved"); }} />}
       </BottomSheet>
+      <div><ReportContent parts={[{ surface: "ipregistry:title", id: t.id, what: "this title", mine: t.is_owner }, { surface: "ipregistry:terms", id: t.terms?.id, what: "its terms", mine: t.is_owner }, ...t.derived_from.map((e) => ({ surface: "ipregistry:source", id: e.id, what: "a source it was built from", mine: t.is_owner }))]} /></div>
     </div>
   );
 }

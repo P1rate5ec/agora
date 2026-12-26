@@ -15,7 +15,7 @@ const card = async (title: string | RegExp) => within((await screen.findByRole("
 describe("Governance", () => {
   it("asks which group first", async () => {
     render(<Governance />);
-    expect(await screen.findByRole("heading", { name: "Choose a group" })).toBeInTheDocument();
+    expect(await screen.findByText("Every group has its own votes and rules.")).toBeInTheDocument();
     // A mediator is never in the group they help, so their case shows without choosing one.
     expect((await card(/Field data from 2024/)).getByText("Your turn")).toBeInTheDocument();
   });

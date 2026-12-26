@@ -56,7 +56,7 @@ function Dispute({ d, onChange }: { d: GovDispute; onChange: () => void }) {
         {a.error && <p role="alert" className="alert alert-error">{a.error}</p>}
       </NowBox>
       {d.you_mediate && d.status === "mediation" && <Mediate d={d} onChange={onChange} />}
-      <ReportContent surface="governance:dispute" id={d.id} what="this dispute" />
+      <div><ReportContent surface="governance:dispute" id={d.id} what="this dispute" /></div>
     </li>
   );
 }

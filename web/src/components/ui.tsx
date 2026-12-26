@@ -57,7 +57,9 @@ export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnP
   useTopBarBack(back);
   useTopBarAction(topBarAction ?? null, topBarActionKey);
   // A tool's front page: the first-visit card says what the one-line description says, only better, so never both.
-  const tool = useToolIntro();
+  // A page with a way back is one item, even when only the query (?room=...) tells it from the front page.
+  const intro = useToolIntro();
+  const tool = back ? null : intro;
   const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone && !tool ? " keep-lead" : ""}`;
   return (
     <>

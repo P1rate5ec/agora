@@ -69,12 +69,12 @@ function StudyView({ study: s, onChange, reload, onLeft }: { study: Study; onCha
           {payout && <p>The team can only pay once you have a payout account at the card partner. <Link href={`/escrow/${encodeURIComponent(s.deal_id!)}`}>Set it up in the agreement</Link></p>}
           {waiting && <p className="muted" style={{ margin: 0 }}>{payout ? "If you have one, there is nothing" : "Nothing"} to do for you now. You get a notification when it is your turn.</p>}
         </NowCard>
-        <div><ReportContent surface="blindvalidation:study" id={s.id} what="this study" mine={s.your_role === "team"} /></div>
         {s.state === "opened" && <OpenedStudy {...p} />}
         <section><h2>Steps</h2><Steps steps={studySteps(s)} label="Steps of this study" /></section>
         {s.protocol_sha256 && !can("agree_protocol") && <Protocol study={s} />}
         <Terms study={s} />
         <Manage study={s} onChange={onChange} onLeft={onLeft} />
+        <div><ReportContent surface="blindvalidation:study" id={s.id} what="this study" mine={s.your_role === "team"} /></div>
       </div>
     </>
   );

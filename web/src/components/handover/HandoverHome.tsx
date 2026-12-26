@@ -17,7 +17,7 @@ export function HandoverHome({ initial = "mine", group }: { initial?: string; gr
   const [tab, setTab] = useState(HANDOVER_TABS.some((t) => t.id === initial) ? initial : "mine");
   return (
     <>
-      <PageHeader title="Unfinished Business" topBarTitle="Handovers" subtitle="Hand work on properly, and find someone to finish what stalled, with credit agreed up front."
+      <PageHeader title="Unfinished Business" subtitle="Hand work on properly, and find someone to finish what stalled, with credit agreed up front."
         actions={<div className="row"><PreviewTag /></div>} />
       <Tabs base="handover" label="Unfinished Business" items={HANDOVER_TABS} value={tab} onChange={setTab} />
       <TabPanel base="handover" id={tab}>

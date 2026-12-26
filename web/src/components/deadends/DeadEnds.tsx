@@ -25,7 +25,7 @@ export function DeadEnds() {
       <div><button type="button" className="btn btn-primary" onClick={() => setForm("new")}>Write one down</button></div>
       <form role="search" className="deal-search" onSubmit={search}>
         <label htmlFor="de-q" className="sr-only">Search dead ends</label>
-        <input id="de-q" type="search" value={typed} onChange={(e) => { setTyped(e.target.value); if (!e.target.value) setQ(""); }} placeholder="What are you about to try?" />
+        <input id="de-q" type="search" value={typed} onChange={(e) => { setTyped(e.target.value); if (!e.target.value) setQ(""); }} placeholder="What will you try?" />
         <button type="submit" className="btn">Search</button>
       </form>
       <Async state={state} skeleton="card" empty={(l) => !l.length}

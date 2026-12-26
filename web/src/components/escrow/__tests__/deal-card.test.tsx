@@ -138,8 +138,8 @@ describe("paying", () => {
     expect(await screen.findByText(/The vote is open/)).toBeInTheDocument();
     await press("Check again");
     await user.click(await screen.findByRole("button", { name: "Pay from the group's wallet" }));
-    expect(sheet()).toHaveTextContent(/600\.00 leaves the wallet of Bayesian Methods/);
-    await press(/^Pay \D*600\.00$/, sheet());
+    expect(sheet()).toHaveTextContent(/600\.00\sUSD leaves the wallet of Bayesian Methods/);
+    await press(/^Pay 600\.00\sUSD$/, sheet());
     await waitFor(() => expect(fund).toHaveBeenCalledWith("deal_group", expect.stringMatching(/^vote_/)));
     await waitFor(() => expect(next()).toHaveTextContent("Waiting for the seller's delivery"));
   });

@@ -49,7 +49,6 @@ export function LoanRequests({ identity }: { identity: Identity | null }) {
                   </div>
                   <Borrower l={l} />
                   {l.message && <blockquote className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>{l.message}</blockquote>}
-                  <div><ReportContent surface="grantshelf:loan" id={l.id} what="this message" /></div>
                   {l.state === "active" && (
                     <p className="small muted">Until {formatAbsolute(l.expires_at!)} · {l.terms_accepted ? "accepted the terms" : "has not accepted the terms yet"} · {l.views === 0 ? "not opened" : l.views === 1 ? "opened once" : `opened ${l.views} times`}{l.watermark_id && ` · code ${markCode(l.watermark_id)}`}
                       {l.key_changed && " · their key changed since, so they cannot open it any more"}</p>
@@ -68,6 +67,7 @@ export function LoanRequests({ identity }: { identity: Identity | null }) {
                     ? <ApproveLoan loan={l} identity={identity} onCancel={() => setPanel(null)} onDone={() => void act(async () => undefined, "Lent. They can open it once they accept the terms.")} />
                     : <p role="note" className="alert alert-warning">Unlock your vault key at the top of this page to approve. It is needed to pass the text on.</p>)}
                   {panel?.id === l.id && panel.what === "history" && <History loan={l.id} />}
+                  <div><ReportContent surface="grantshelf:loan" id={l.id} what="this message" /></div>
                 </li>
               ))}
             </ul>

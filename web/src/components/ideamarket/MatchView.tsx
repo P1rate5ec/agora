@@ -163,10 +163,10 @@ function Body({ m, onChange }: { m: IdeaMatch; onChange: Change }) {
         {m.status !== "signed" && m.idea?.teaser && <section className="card stack" aria-label="Teaser"><CardTitle as="h2">The teaser</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.idea.teaser}</p></section>}
         {m.pitch && <section className="card stack" aria-label="The offer"><CardTitle as="h2">{m.role === "owner" ? "What the builder would bring" : "What you offered"}</CardTitle><p className="deal-text" style={{ margin: 0 }}>{m.pitch}</p></section>}
         <MoneySafety />
-        {m.pitch && <div><ReportContent surface="ideamarket:pitch" id={m.id} what="this offer" mine={m.role !== "owner"} /></div>}
         {(isOpen(m) || m.status === "signed") && <TermsBox m={m} onChange={onChange} />}
         {(m.status === "accepted" || m.status === "signed") && <Agreement m={m} onChange={onChange} />}
         <Overlap m={m} onChange={onChange} />
+        {m.pitch && <div><ReportContent surface="ideamarket:pitch" id={m.id} what="this offer" mine={m.role !== "owner"} /></div>}
       </div>
       <div className="stack">
         <section className="card stack" aria-label="Progress"><CardTitle as="h2">Progress</CardTitle><Steps label="Progress" items={matchSteps(m)} /></section>

@@ -98,9 +98,9 @@ function Body({ v, onChange, reload }: { v: SkillVersion; onChange: (v: SkillVer
       {v.content && (
         <section className="card stack" aria-labelledby="text-h">
           <h2 id="text-h">What it tells the assistant</h2>
-          <div><ReportContent surface="signedskills:version" id={v.version_id} what="this skill" /></div>
           <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "68ch", lineHeight: 1.6 }}>{v.content.instructions}</p>
           {v.content.tools.length > 0 && <div><h3>Written for these tools</h3><ul>{v.content.tools.map((t, i) => <li key={i}>{t.name}{t.description && `: ${t.description}`}{otherText(t).map((x, n) => <span key={n} className="small muted" style={{ display: "block", overflowWrap: "anywhere" }}>{x}</span>)}</li>)}</ul></div>}
+          <div><ReportContent surface="signedskills:version" id={v.version_id} what="this skill" /></div>
         </section>
       )}
       {v.signers.length > 0 && <SkillTrust v={v} />}

@@ -56,7 +56,6 @@ function Entry({ c, coop, after }: { c: DataEntry; coop: TabProps["coop"]; after
       {c.checked_by_group && <p className="small muted">{c.status === "rejected" ? "Refused" : "Checked"} by {groupName(coop, c.checked_by_group)}.</p>}
       {c.status === "active" && !c.checked_by_group && <p className="small muted">No other group has checked this: there was only one group when it was added.</p>}
       {c.note && <p className="small" style={{ overflowWrap: "anywhere" }}>{c.note}</p>}
-      <div><ReportContent surface="coopmodel:contribution" id={c.id} what="this data" mine={coop.my_groups.some((g) => g.group_id === c.group_id)} /></div>
       <Fingerprint value={c.sha256} />
       {c.status === "pending" && mine && <p className="small muted">{alone ? "Counts as soon as a second group has joined and checked it." : "Another group has to check this before it counts."}</p>}
       <Problem text={error} />
@@ -70,6 +69,7 @@ function Entry({ c, coop, after }: { c: DataEntry; coop: TabProps["coop"]; after
         <div><ConfirmButton label="Withdraw" question="Withdraw this data? New rounds will not use it. A model already trained keeps what it learned." yesLabel="Withdraw it"
           onConfirm={async () => { await act(() => coops.withdrawData(c.id)); }} /></div>
       )}
+      <div><ReportContent surface="coopmodel:contribution" id={c.id} what="this data" mine={coop.my_groups.some((g) => g.group_id === c.group_id)} /></div>
     </li>
   );
 }

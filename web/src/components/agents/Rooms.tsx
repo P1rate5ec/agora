@@ -141,8 +141,8 @@ function RoomBody({ room: r, onChange }: { room: Room; onChange: () => void }) {
               onConfirm={async () => { await act(() => agents.answerInvite(r.group_id, "leave"), "Your assistant left."); }} />
           )}
         </div>
-        <div className="row"><ReportContent surface="agents:room" id={r.group_id} what="this room and what the assistants said" mine={r.created_by_me} /></div>
         <Outcome error={error} done={done} />
+        <div className="row"><ReportContent surface="agents:room" id={r.group_id} what="this room and what the assistants said" mine={r.created_by_me} /></div>
       </Card>
       {r.summary && <Card title="Summary"><p className="flush" style={{ whiteSpace: "pre-wrap" }}><AiLabel /> {r.summary}</p></Card>}
       <Card title="Conversation">

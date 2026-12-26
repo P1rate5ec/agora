@@ -38,7 +38,7 @@ export function ReportContent(props: ReportPart | { parts: ReportPart[] }) {
   }
   return (
     <>
-      <button type="button" className="btn btn-sm btn-ghost" aria-label={sent ? undefined : `Report ${name}`} disabled={sent} onClick={() => { setPicked(null); setOpen(true); }}>
+      <button type="button" className="btn btn-sm btn-ghost report-btn" aria-label={sent ? undefined : `Report ${name}`} disabled={sent} onClick={() => { setPicked(null); setOpen(true); }}>
         <Glyph k="report" /> {sent ? "Reported" : "Report"}
       </button>
       {sent && <span role="status" className="small muted">Thanks. Agora&apos;s moderators will look at it.</span>}

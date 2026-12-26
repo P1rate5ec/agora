@@ -33,7 +33,6 @@ function Inside({ club, reload }: { club: Club; reload: () => void }) {
           {club.is_organiser && !club.archived && <button type="button" className="btn" onClick={() => setSettings(true)}>Settings</button>}</>} />
       <div className="stack pr-gap pr-narrow">
         <p className="small muted">In the group {club.group_name}. <Link href={`/paper-rooms/map/${encodeURIComponent(club.group_id)}`}>See its reading map</Link></p>
-        <div><ReportContent surface="paperrooms:club" id={club.id} what="this club's name" mine={club.is_organiser} /></div>
         {!running && <p className="notice" role="note">{club.archived ? "This group is archived. You can read, but nothing can change." : "This club has ended."}</p>}
         <Meetings club={club} running={running} reload={reload} />
         <ReadingList club={club} running={running} reload={reload} />
@@ -42,6 +41,7 @@ function Inside({ club, reload }: { club: Club; reload: () => void }) {
             onChange={(e) => { const on = e.target.checked; void act.run(() => paperrooms.muteReminders(club.id, !on)).then((yes) => { if (yes) reload(); }); }} />
         )}
         <Said err={act.err} />
+        <div><ReportContent surface="paperrooms:club" id={club.id} what="this club's name" mine={club.is_organiser} /></div>
       </div>
       <BottomSheet open={settings} onClose={() => setSettings(false)} title="Club settings"><Settings club={club} onSaved={() => { setSettings(false); reload(); }} /></BottomSheet>
     </>

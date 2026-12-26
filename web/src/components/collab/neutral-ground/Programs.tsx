@@ -73,7 +73,6 @@ function RunCard({ room, run: r, busy, onApprove, onDecline, onAgain }: {
         {r.duration_ms !== null && <> · ran for up to {seconds(r.duration_ms)}</>}
       </p>
       {help && <p className="notice">{help}</p>}
-      {!mine && <div><ReportContent surface="neutralground:run" id={r.run_id} what="this program" /></div>}
       <details open={open && !approvedByMe}>
         <summary>{open && mine && !approvedByMe ? "Read what it does" : "What it runs"}</summary>
         <div className="stack" style={{ marginTop: 8 }}>
@@ -97,6 +96,7 @@ function RunCard({ room, run: r, busy, onApprove, onDecline, onAgain }: {
         </div>
       ))}
       {onAgain && !open && !isLive(r) && r.status !== "voided" && <div><button type="button" className="btn btn-sm" onClick={onAgain}>Propose it again</button></div>}
+      {!mine && <div><ReportContent surface="neutralground:run" id={r.run_id} what="this program" /></div>}
     </li>
   );
 }

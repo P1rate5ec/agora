@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
+import { countryName } from "@/lib/format";
 import { When } from "@/lib/format/When";
 import { AddMoney } from "./AddMoney";
 import { workspaces, type Enrolment, type WsEvent } from "./api";
@@ -59,7 +60,7 @@ export function OverviewTab(p: TabProps) {
           ...(own ? [["Looked after by", own.declaration.administrator], ["Last report", own.last_heartbeat_at ? <When at={own.last_heartbeat_at} /> : "None yet"],
             ...(report?.disk_free_gb !== undefined ? [["Free disk space", bytes(report.disk_free_gb * 1024 ** 3)] as [string, string]] : []),
             ["Encrypted disk area", own.encrypted_volume ? "Yes" : "No, the group looks after its own disks"]] as [string, ReactNode][]
-            : [["Place", ws.country || ws.region], ["Price", `${money(ws.monthly_price_minor, ws.currency)} a month`], ["Runs at", ws.provider === "fake" ? "Pretend hosting provider (test)" : "A hosting provider"]] as [string, ReactNode][]),
+            : [["Place", countryName(ws.country) || ws.region], ["Price", `${money(ws.monthly_price_minor, ws.currency)} a month`], ["Runs at", ws.provider === "fake" ? "Pretend hosting provider (test)" : "A hosting provider"]] as [string, ReactNode][]),
           ["Reachable from", ws.access === "public" ? "The internet, with a sign-in" : ws.access === "mesh" ? "The group's private network only" : "Not set up yet"],
         ]} />
         {own && <p className="small muted">{own.agora_verifies_nothing}</p>}

@@ -114,7 +114,7 @@ export function RequestCard({ request: r, onChanged, onAskAgain }: {
 
       {r.state === "completed" && r.role !== "pinged" && !r.rated && <RateForm request={r} onDone={onChanged} />}
 
-      <ReportContent surface="overmyshoulder:request" id={r.id} what="this request" />
+      {r.role !== "pinged" && <div><ReportContent surface="overmyshoulder:request" id={r.id} what="this request" mine={requester} /></div>}
       {(live || r.state === "completed") && otherId && otherName && <BlockReport targetId={otherId} userId={otherId} name={otherName} />}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
     </li>

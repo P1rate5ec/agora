@@ -115,5 +115,5 @@ export function priceLabel(p: Pick<Plan, "price_minor" | "currency">, annual?: n
   if (p.price_minor === null) return "Custom";
   if (p.price_minor === 0) return "Free";
   const amount = annual ?? p.price_minor;
-  return `${p.currency} ${(amount / 100).toLocaleString("en-CA", { minimumFractionDigits: amount % 100 ? 2 : 0 })}${annual ? "/yr" : "/mo"}`;
+  return `${(amount / 100).toLocaleString("en-CA", { minimumFractionDigits: amount % 100 ? 2 : 0 })} ${p.currency} a ${annual ? "year" : "month"}`;
 }

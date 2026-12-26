@@ -113,7 +113,7 @@ describe("Glyph", () => {
     const { container } = render(<><StatusTag status="pending" /><StatusTag status="odd_one" /><EmptyState /></>);
     expect(screen.getByText("Pending").querySelector("svg.glyph")).toHaveAttribute("data-icon", "hourglass_empty");
     expect(screen.getByText("Pending").textContent).toBe("Pending");
-    expect(screen.getByText("odd one").querySelector(".glyph")).toBeNull();
+    expect(screen.getByText("Odd one").querySelector(".glyph")).toBeNull();
     expect(container.querySelector(".empty-glyph")?.getAttribute("data-icon")).toBe("inbox");
     expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();
   });

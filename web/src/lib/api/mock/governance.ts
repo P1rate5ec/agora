@@ -2,6 +2,8 @@
 import type { Charter, GovDispute, MediatorNote, Proposal, Rules, Template } from "../governance";
 import type { DeadEnd } from "../deadends";
 
+import { mockWorkspaces } from "./workspaces";
+
 type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
 const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
@@ -59,7 +61,7 @@ export function governanceMock(method: string, full: string, body: unknown, me: 
     const t = b.template as Template;
     return ok(s.charters[m[1]!] = { group_id: m[1]!, version: 1, template: t, rules: RULES[t], adopted: true, adopted_by: me });
   }
-  if ((m = is("GET", /^\/governance\/groups\/([^/]+)\/proposals$/))) return ok(s.proposals.filter((p) => p.group_id === m![1]));
+  if ((m = is("GET", /^\/governance\/groups\/([^/]+)\/proposals$/))) return ok([...(mockWorkspaces().votes as unknown as Proposal[]), ...s.proposals].filter((p) => p.group_id === m![1]));
   if ((m = is("POST", /^\/governance\/groups\/([^/]+)\/proposals$/))) {
     const p: Proposal = { id: `gv_new_${++s.n}`, group_id: m[1]!, proposer_id: me, action: String(b.action), payload: b.payload as Record<string, unknown>, title: String(b.title), status: "open",
       rules: { quorum: 0.5, threshold: "simple" }, closes_at: at(72), result: null, my_vote: null };

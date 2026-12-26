@@ -129,7 +129,7 @@ describe("allowance", () => {
     await press();
     await waitFor(() => expect(save).toHaveBeenCalledWith("ag_helper", { per_tx_minor: 1050, per_day_minor: 2000, per_month_minor: 10000, currency: "EUR",
       purposes: ["escrow:dataset:EUR"], counterparties: null, enabled: true }));
-    expect(await within(await card("Ada's helper")).findByText(/May spend up to EUR 10.50/)).toBeInTheDocument();
+    expect(await within(await card("Ada's helper")).findByText(/May spend up to 10\.50\sEUR/)).toBeInTheDocument();
   });
   it("shows the server's refusal and keeps what was typed", async () => {
     const f = await openEditor();

@@ -29,7 +29,6 @@ function OfferRow({ o, r, waitingData, done }: { o: Offer; r: ProamRequestView; 
       </div>
       <p className="small muted" style={{ margin: 0 }}>{[o.region, o.equipment.map((x) => EQUIPMENT[x] ?? x).join(", "), o.tier].filter(Boolean).join(" · ")}</p>
       {o.note && <p className="small" style={{ margin: 0 }}>{o.note}</p>}
-      <div><ReportContent surface="proam:offer" id={o.id} what="this offer" /></div>
       {o.user_id && <AmateurProfileView userId={o.user_id} name={o.display_name} />}
       {o.status === "pending" && (
         <div className="row">
@@ -45,6 +44,7 @@ function OfferRow({ o, r, waitingData, done }: { o: Offer; r: ProamRequestView; 
       {r.credit_type === "paid" && (o.status === "assigned" || o.status === "accepted") && (o.escrow_deal_id
         ? <p className="small" style={{ margin: 0 }}><Link href="/escrow">See the test payment draft</Link></p>
         : <div className="notice">No test payment draft was made. <button type="button" className="btn btn-sm" onClick={() => done(() => proam.paymentDraft(o.id))}>Try again</button></div>)}
+      <div><ReportContent surface="proam:offer" id={o.id} what="this offer" /></div>
     </li>
   );
 }
@@ -69,10 +69,10 @@ function SentRow({ s, r, done }: { s: Sent; r: ProamRequestView; done: Done }) {
         </div>
       )}
       {s.credit && <p className="small" style={{ margin: 0 }}>Credit: {s.credit.note}</p>}
-      <div><ReportContent surface="proam:submission" id={s.id} what="what was sent" /></div>
       {s.credit && !s.credit.recorded && (r.credit_type === "co_authorship" || r.credit_type === "assists") && (
         <div className="row"><button type="button" className="btn btn-sm" onClick={() => done(() => proam.retryCredit(s.id))}>Record the credit again</button></div>
       )}
+      <div><ReportContent surface="proam:submission" id={s.id} what="what was sent" /></div>
     </li>
   );
 }

@@ -140,7 +140,6 @@ export function JournalPage(p: Props) {
     <div className="stack">
       <p className="muted" style={{ margin: 0 }}>{j.field}{j.issn_is_placeholder ? "" : ` · ISSN ${j.issn}`}{j.my_role ? ` · you are ${BOARD[j.my_role].toLowerCase()}` : ""}</p>
       {j.description && <p className="pub-plain">{j.description}</p>}
-      <div><ReportContent surface="publishing:journal" id={j.id} what="this journal" /></div>
       {j.my_invitation && <BoardInvitation {...p} />}
       <Opening {...p} />
       <Tabs base="jn" label="Journal" value={tab} onChange={setTab} items={[...(j.my_role ? [{ id: "papers", label: "Editors" }] : []), { id: "articles", label: "Articles" }, { id: "rules", label: "Rules" }, { id: "board", label: "Board" }]} />
@@ -153,6 +152,7 @@ export function JournalPage(p: Props) {
         {tab === "board" && <Board {...p} />}
       </TabPanel>
       <p className="notice" role="note">{j.statement}</p>
+      <div><ReportContent surface="publishing:journal" id={j.id} what="this journal" /></div>
     </div>
   );
 }

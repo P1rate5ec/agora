@@ -132,7 +132,7 @@ describe("Folklore File", () => {
   it("says it is not open when the server has the flag off", async () => {
     vi.spyOn(folklore, "reviews").mockRejectedValue(new ApiError(404, "feature not enabled"));
     render(<FolklorePage />);
-    expect(await screen.findByText(/not open on this server/)).toBeInTheDocument();
+    expect(await screen.findByText(/not available yet/)).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 });

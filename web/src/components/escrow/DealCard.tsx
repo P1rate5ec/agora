@@ -75,8 +75,8 @@ export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d:
       <DealFees deal={deal} />
       <History deal={deal} act={act} />
       <MoneySafety />
-      <div><ReportContent parts={[{ surface: "escrow:deal", id: deal.id, what: "the agreement" }, ...(deal.milestones ?? []).map((m) => ({ surface: "escrow:milestone", id: m.id, what: `step ${m.position + 1}` }))]} /></div>
       {deal.notice && <p className="small muted" role="note">{deal.notice}</p>}
+      <div><ReportContent parts={[{ surface: "escrow:deal", id: deal.id, what: "the agreement" }, ...(deal.milestones ?? []).map((m) => ({ surface: "escrow:milestone", id: m.id, what: `step ${m.position + 1}` }))]} /></div>
     </article>
   );
 }

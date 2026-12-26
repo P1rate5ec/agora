@@ -29,13 +29,13 @@ export function Helpers({ r, state }: { r: PieceRequest; state: ApiState<Helper[
                   {h.source === "board" ? "Found it on the open board" : h.source === "referral" ? `Suggested by ${h.referred_by_name ?? "someone we asked"}` : h.why}
                 </PersonLine>
                 <PlainText text={h.note} />
-                <div><ReportContent surface="missingpiece:reply" id={h.reply_id} what="this note" /></div>
                 <div className="mp-acts">
                   {h.connection === "none" && <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen({ kind: "connect", h })}>Connect</button>}
                   {h.connection === "pending" && <span className="small muted">Connect request sent. <Link href="/requests">See it</Link></span>}
                   {h.connection === "connected" && <Link className="btn btn-primary btn-sm" href="/chats" aria-label={`You are connected with ${h.display_name}: open chats`}>Open chats</Link>}
                   <button type="button" className="btn btn-sm" onClick={() => setOpen({ kind: "group", h })}>Invite to a group</button>
                 </div>
+                <div><ReportContent surface="missingpiece:reply" id={h.reply_id} what="this note" /></div>
               </li>))}</ul>}
       {open?.kind === "connect" && <ConnectHelper r={r} h={open.h} onClose={() => setOpen(null)} onDone={() => { setOpen(null); invalidate(["requests"]); state.reload(); }} />}
       {open?.kind === "group" && <InviteHelper r={r} h={open.h} onClose={() => setOpen(null)} />}

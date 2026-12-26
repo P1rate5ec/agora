@@ -47,7 +47,6 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
       {AI_NOTE[s.ai_note] && <p className="small muted">{AI_NOTE[s.ai_note]}</p>}
       {s.missing_sources.length > 0 && <p className="small muted">Some records could not be read when this was drafted, so it may be incomplete. Draft it again later.</p>}
       <ActionStatus error={action.error} done={action.done} />
-      <div><ReportContent surface="makingof:story" id={s.id} what="this story" /></div>
 
       {editing && s.can.edit ? <StoryEditor story={s} busy={action.busy} onSave={save} onCancel={() => setEditing(null)} /> : (
         <section className="card stack" aria-labelledby="mo-words">
@@ -119,6 +118,7 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
           <ul>{s.rejected_claims.map((c, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{c.text} <span className="small muted">({c.why})</span></li>)}</ul>
         </details>
       )}
+      <div><ReportContent surface="makingof:story" id={s.id} what="this story" /></div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const PAGES: [string, Record<string, unknown>, string][] = [
   ["byoagent.group_access", { group_id: "g" }, "/chats/g/manage?open=ai"], ["byoagent.group_access_removed", { group_id: "g" }, "/connect-ai"],
   ["byoagent.prescreen", {}, "/connect-ai"], ["byoagent.draft_failed", {}, "/approvals"],
   ["securemsg.new", {}, "/secure"], ["securemsg.group_invite", {}, "/secure"], ["securemsg.new_device", {}, "/secure"], ["securemsg.device_approved", {}, "/secure"], ["securemsg.recovery", {}, "/secure"],
-  ["signedskills.endorsed", { link: "/signed-skills/v" }, "/signed-skills/v"], ["signedskills.withdrawn", {}, "/signed-skills"],
+  ["signedskills.endorsed", { link: "/signed-skills/v" }, "/signed-skills/v"], ["signedskills.withdrawn", {}, "/signed-skills?tab=installed"],
   ["ftlabs.accepted", { link: "/fine-tuning-labs/e" }, "/fine-tuning-labs/e"], ["ftlabs.accepted", {}, "/fine-tuning-labs"],
   ["humanhand.signed", { link: "/human-hand/r" }, "/human-hand/r"], ["humanhand.signed", {}, "/human-hand"],
   ["outsideear.update", {}, "/outside-ear"],

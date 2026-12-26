@@ -82,7 +82,6 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
           <CardTitle>{a.opportunity.title}</CardTitle>
           <p className="mp-meta">{OPP_KIND_LABELS[a.opportunity.kind] ?? "Other"}{a.opportunity.deadline && <> · deadline <When at={a.opportunity.deadline} day /></>}</p>
           <PlainText text={a.opportunity.description} clamp />
-          <div><ReportContent surface="missingpiece:ask" id={a.ask_id} what="this message" /></div>
           {a.why && <p className="mp-why">{a.why}</p>}
           {a.opportunity.url && <p className="mp-text"><OutLink url={a.opportunity.url} label="Read the call" /></p>}
           {a.status === "interested" ? (
@@ -94,6 +93,7 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void answer(a, false)}>Not for me</button>
             </div>
           )}
+          <div><ReportContent surface="missingpiece:ask" id={a.ask_id} what="this message" /></div>
         </li>))}</ul>
     </section>
   );

@@ -52,7 +52,7 @@ function Claim({ c, reload }: { c: MyClaim; reload: () => void }) {
         {[c.requester_name, c.deadline ? `due ${formatDay(c.deadline)}` : null].filter(Boolean).join(" · ")}
       </p>
       <ol className="row small" aria-label="Progress" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-        {STEPS.map((step, i) => <li key={step} className={i < reached(c) ? "tag tag-accent" : "tag"} aria-current={i + 1 === reached(c) ? "step" : undefined}>{step}</li>)}
+        {STEPS.map((step, i) => <li key={step} className={i + 1 === reached(c) ? "tag state-tag state-turn" : i < reached(c) ? "tag state-tag state-good" : "tag state-tag state-quiet"} aria-current={i + 1 === reached(c) ? "step" : undefined}>{step}</li>)}
       </ol>
       <p style={{ margin: 0 }}><strong>{nextStep(c)}</strong></p>
       {s?.review_note && <p className="notice">From the researcher: {s.review_note}</p>}

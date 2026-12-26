@@ -27,7 +27,6 @@ export function RefereeDetail({ s, onChange }: Props) {
       {s.status === "expired" && <Turn yours={false} title="This check ran out of time"><p>No answers were given. Any text that had been added was erased. You can propose it again.</p></Turn>}
       {open && <Questions s={s} onChange={onChange} info={info} />}
       {s.purpose && <section className="card stack"><h2 className="kit-card-title">What it is for</h2><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{s.purpose}</p></section>}
-      <div><ReportContent surface="referee:session" id={s.session_id} what="this session" /></div>
       {open && (
         <div className="stack">
           <Deadline at={s.expires_at} />
@@ -37,6 +36,7 @@ export function RefereeDetail({ s, onChange }: Props) {
         </div>
       )}
       {!!history.data?.length && <details className="card"><summary>History</summary><div style={{ marginTop: 8 }}><History items={history.data} words={HISTORY} /></div></details>}
+      <div><ReportContent surface="referee:session" id={s.session_id} what="this session" /></div>
     </div>
   );
 }

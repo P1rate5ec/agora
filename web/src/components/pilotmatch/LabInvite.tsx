@@ -49,8 +49,8 @@ export function InviteDetail({ id }: { id: string }) {
       </section>
       {v.status === "invited" && <Answer v={v} reload={state.reload} />}
       {running && <Progress v={v} reload={state.reload} />}
-      <div><ReportContent surface="pilotmatch:pilot" id={v.pilot.id} what="this pilot" /></div>
       {v.maker_id && <Safety id={v.maker_id} name={v.maker_name ?? "the maker"} />}
+      <div><ReportContent surface="pilotmatch:pilot" id={v.pilot.id} what="this pilot" /></div>
     </div>
   );
 }

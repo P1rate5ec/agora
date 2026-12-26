@@ -341,6 +341,8 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "", contact_page: "/contact" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
+  ["GET", /^\/moderation\/queue\/([^/]+)\/content$/, ([id]) => ({ label: "Post", state: "shown", text: [{ name: "Text", text: "Buy cheap antibodies at my shop. Limited offer!" }],
+    author_id: db.reports.find((x) => x.id === id)?.target_user_id ?? null, author_hidden: false, written_at: new Date(Date.now() - 7_200_000).toISOString() })],
   ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     return Object.assign(r, { assigned_to: me() });

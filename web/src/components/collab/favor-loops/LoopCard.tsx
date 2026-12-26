@@ -57,7 +57,6 @@ function Step({ leg, loop, run, busy }: { leg: Leg; loop: Loop; run: Run; busy: 
         <p className="small flush"><span className="tag">{leg.status === "done" ? "Confirmed" : "Will not happen"}</span></p>
       )}
       {leg.note && <p className="small muted flush">Note: {leg.note}</p>}
-      {leg.note && <div><ReportContent surface="favorloops:leg" id={leg.id} what="this note" /></div>}
       {otherId && <p className="small flush"><Link href={`/profile/${encodeURIComponent(otherId)}`}>View {otherName}’s profile</Link></p>}
       {leg.can_confirm && <Confirming leg={leg} run={run} busy={busy} />}
       {leg.can_fail && (
@@ -74,6 +73,7 @@ function Step({ leg, loop, run, busy }: { leg: Leg; loop: Loop; run: Run; busy: 
           <div className="row"><button type="button" className="btn btn-sm" disabled={busy} onClick={() => void run(() => favorApi.sendThanks(leg.id))}>Send the thank-you again</button></div>
         </div>
       )}
+      {leg.note && <div><ReportContent surface="favorloops:leg" id={leg.id} what="this note" /></div>}
     </div>
   );
 }

@@ -21,7 +21,7 @@ describe("Business hub", () => {
     expect(await screen.findByRole("article", { name: "Try our soil sensor kit for 3 weeks" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "For organisations" }));
     const plan = await screen.findByRole("article", { name: "Business plan" });
-    expect(within(plan).getByText("CAD 349/mo")).toBeInTheDocument();
+    expect(within(plan).getByText("349 CAD a month")).toBeInTheDocument();
   });
 
   it("lets a member raise a hand and change intro consent", async () => {
@@ -51,7 +51,7 @@ describe("Business hub", () => {
 describe("Organisation page", () => {
   it("shows owner tools with pen names only on raised hands", async () => {
     render(<OrgDetail slug="mycelia-labs" />);
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Mycelia Labs");
+    expect(await screen.findByRole("heading", { level: 1, name: /Mycelia Labs/ })).toBeInTheDocument();
     const hand = await screen.findByRole("article", { name: "Raised hand from quiet-heron" });
     expect(within(hand).getByText(/ORCID-verified/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Interested" })).toBeNull();

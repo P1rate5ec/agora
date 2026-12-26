@@ -46,8 +46,8 @@ export function SearchShelf({ hasKey, onAsked }: { hasKey: boolean; onAsked: () 
                       onClick={() => setAsking(asking === g.id ? null : g.id)}>Ask to borrow</button>
                   </div>
                   <p className="small muted">Offers: {g.offers.map((p) => PART_LABELS[p]).join(", ")}. Lent by <PenName who={g.lender} fallback="a member who stays anonymous" />.</p>
-                  <div><ReportContent surface="grantshelf:application" id={g.id} what="this listing" /></div>
                   {asking === g.id && <AskForm g={g} hasKey={hasKey} onAsked={onAsked} />}
+                  <div><ReportContent surface="grantshelf:application" id={g.id} what="this listing" /></div>
                 </li>
               ))}
             </ul>

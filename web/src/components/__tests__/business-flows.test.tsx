@@ -114,7 +114,7 @@ describe("Organisation tools", () => {
     render(<OrgDetail slug="mycelia-labs" />);
     await user.click(await screen.findByRole("radio", { name: /Yearly/ }));
     await user.click(screen.getByRole("button", { name: "Request Business" }));
-    expect(screen.getByText(/CAD 3,490\/yr/, { selector: ".small" })).toBeInTheDocument();
+    expect(screen.getByText(/3,490 CAD a year/, { selector: ".small" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send request" }));
     await user.click(await screen.findByRole("button", { name: "Cancel request" }));
     await user.click(screen.getByRole("button", { name: "Cancel it" }));

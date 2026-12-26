@@ -60,9 +60,9 @@ export function RoomView({ id, onGone }: { id: string; onGone: () => void }) {
       {started && <Files room={room} runs={runs} reload={reload} />}
       {started && <Programs room={room} runs={runs} reload={reload} />}
       {started && <Results room={room} runs={runs} reload={reload} />}
-      <div><ReportContent surface="neutralground:session" id={room.session_id} what="this room" /></div>
       {room.status === "open" && <Wipe room={room} reload={reload} />}
       {insider && <Log room={room} />}
+      <div><ReportContent surface="neutralground:session" id={room.session_id} what="this room" /></div>
     </div>
   );
 }

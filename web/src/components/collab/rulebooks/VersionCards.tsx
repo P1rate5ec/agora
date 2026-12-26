@@ -33,9 +33,9 @@ export function InForce({ groupId, v, projects, admin, onChange }: { groupId: st
         <blockquote key={a.id} style={{ margin: 0 }}>
           <p style={{ margin: 0 }}><strong>{a.office}</strong>, {formatDay(a.acknowledged_on)}: {a.statement}</p>
           <p className="small muted">{a.label} Added by {a.added_by_name}.</p>
-          <div><ReportContent surface="rulebooks:acknowledgement" id={a.id} what="this statement" /></div>
           {admin && <ConfirmButton label="Remove" question="Remove this note?" yesLabel="Remove it"
             onConfirm={() => rulebooks.removeAck(groupId, a.id).then(onChange, (e) => setErr(message(e)))} />}
+          <div><ReportContent surface="rulebooks:acknowledgement" id={a.id} what="this statement" /></div>
         </blockquote>
       ))}
       {!v.acknowledgements.length && <p className="small muted">No acknowledgement recorded.</p>}
@@ -114,10 +114,10 @@ export function OpenVote({ groupId, pending, active, onChange }: { groupId: stri
         </>
       )}
       <p className="small"><Link href="/governance">See this vote in Governance</Link></p>
-      <div><ReportContent surface="governance:proposal" id={pending.proposal_id} what="this proposal" /></div>
       {pending.can_withdraw && <div><ConfirmButton label="Withdraw proposal" question="Withdraw it? The vote can then change nothing." yesLabel="Withdraw"
         onConfirm={() => rulebooks.withdraw(groupId, pending.id).then(onChange, (e) => setErr(message(e)))} /></div>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
+      <div><ReportContent surface="governance:proposal" id={pending.proposal_id} what="this proposal" /></div>
     </section>
   );
 }

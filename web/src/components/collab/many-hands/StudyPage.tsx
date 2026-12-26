@@ -80,9 +80,9 @@ export function StudyPage({ id }: { id: string }) {
             </p>
             <NowBox title={<span role="status">{nextStep(s)}</span>} tone="wait" />
             <Plan s={s} />
-            <div><ReportContent surface="manyhands:study" id={s.id} what="this study" mine={s.you.role === "proposer"} /></div>
             {s.you.role === "proposer" ? <ProposerPanel study={s} reload={study.reload} /> : <LabPanel study={s} reload={study.reload} />}
             <Notices items={[NOTICE]} />
+            <div><ReportContent surface="manyhands:study" id={s.id} what="this study" mine={s.you.role === "proposer"} /></div>
           </div>
         )}
     </>

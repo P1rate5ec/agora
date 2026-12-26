@@ -94,7 +94,7 @@ describe("questions and conversations", () => {
     const list = await screen.findByRole("region", { name: "Conversations" });
     expect(within(list).getByRole("link", { name: "Quiet Heron" })).toHaveAttribute("href", "/outside-ear/ec_1");
     expect(within(list).getByText("asked you")).toBeInTheDocument();
-    expect(within(list).getByText("New")).toBeInTheDocument();
+    expect(within(list).getByText("New message")).toBeInTheDocument();
   });
 
   it("shows days, never a time or an age", async () => {

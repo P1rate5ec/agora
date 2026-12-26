@@ -79,7 +79,6 @@ function Entry({ x, onChange, onFix }: { x: Contribution; onChange: () => void; 
         {x.status === "disputed" && x.reviews.filter((r) => r.verdict === "dispute").map((r) => <p key={r.user_id} className="small flush"><strong>{r.name}:</strong> {r.note || "No reason given."}</p>)}
         {x.status === "disputed" && live && <p className="small muted flush">{x.mine ? "Correct the entry, or talk with them. It does not count for credit until this is settled." : "It does not count for credit until this is settled."}</p>}
         <ErrorLine text={error} />
-        <div><ReportContent surface="ledger:contribution" id={x.id} what="this entry" mine={x.mine} /></div>
         {live && (
           <div className={s.actions}>
             {!x.mine && x.my_verdict !== "confirm" && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => ledger.review(x.id, "confirm"), "Confirmed")}>Confirm</button>}
@@ -88,6 +87,7 @@ function Entry({ x, onChange, onFix }: { x: Contribution; onChange: () => void; 
             {x.mine && <ConfirmButton label="Take back" question="Take it back? It stays visible as taken back." yesLabel="Take back" onConfirm={() => act(() => ledger.retract(x.id), "Taken back")} />}
           </div>
         )}
+        <div><ReportContent surface="ledger:contribution" id={x.id} what="this entry" mine={x.mine} /></div>
       </div>
     </li>
   );

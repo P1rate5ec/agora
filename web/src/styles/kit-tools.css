@@ -8,7 +8,7 @@
 .tool-intro-when { margin-top: var(--space-1) !important; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .tool-intro-when span { color: var(--primary); }
 .tool-intro-acts { display: flex; flex-direction: column; align-items: center; gap: var(--space-1) var(--space-4); }
-.tool-intro-help { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; }
+.tool-intro-help { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--primary); }
 .tool-intro-when span::after { content: ":"; }
 .tool-about { margin: var(--space-6) 0 0; }
 .tool-about .btn { color: var(--muted); padding-inline: 0; }
@@ -16,6 +16,19 @@
   .tool-intro { grid-template-columns: auto minmax(0, 1fr); margin-bottom: var(--space-4); }
   .tool-intro-acts { grid-column: 2; flex-direction: row; }
 }
+
+/* Report: always there, never the loudest thing on a card. */
+.report-btn { padding-inline: 0; color: var(--muted); font-weight: 400; }
+.report-btn:hover { color: var(--text); }
+/* A chip is as wide as its words, also in a grid or a column. */
+.tag { width: fit-content; max-width: 100%; }
+.stack > .report-btn { align-self: flex-start; justify-self: start; }
+
+.tool-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-3); }
+progress { appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--line-1); }
+progress::-webkit-progress-bar { background: var(--line-1); }
+progress::-webkit-progress-value { background: var(--primary); }
+progress::-moz-progress-bar { background: var(--primary); }
 
 .tag-new-tool { padding: 0 7px; font-size: 11px; line-height: 1.6; font-weight: 600; border-color: transparent;
   color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
@@ -52,7 +65,7 @@
 .state-quiet { color: var(--muted); }
 
 /* A page that spaces its children itself does not also need the header's own margin: one gap, not two. */
-:is(.mp, .fx, .stack, .dc-page, .rq-page, .sr-page) > :is(.page-header, .tool-intro) { margin-bottom: 0; }
+:is(.mp, .stack, .dc-page, .rq-page, .sr-page) > :is(.page-header, .tool-intro) { margin-bottom: 0; }
 
 /* The browser's own "Choose file" button, dressed like the others. */
 input[type="file"] { max-width: 100%; font: inherit; font-size: 14px; color: var(--muted); }

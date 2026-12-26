@@ -48,14 +48,14 @@ function Rows({ pages, label, empty, children }: {
   );
 }
 
-function Head({ who, userId, a, label }: { who: string; userId: string; a: Mine; label: string }) {
+function Head({ who, userId, a, label, mine }: { who: string; userId: string; a: Mine; label: string; /** The reader has to answer. */ mine?: boolean }) {
   return (
     <div className="spread">
       <span>
         {who} <Link href={`/profile/${encodeURIComponent(userId)}`}><strong>{label}</strong></Link>
         <span className="small muted"> · {kindLabel(a.context_kind)} · <When at={a.created_at} />{a.edited ? " · corrected" : ""}</span>
       </span>
-      <StatusTag status={a.status} />
+      <StatusTag status={a.status} label={a.status === "pending" ? (mine ? "Waiting for you" : "Waiting for them") : undefined} />
     </div>
   );
 }
@@ -81,7 +81,7 @@ function ReceivedCard({ a, reload }: { a: Mine; reload: () => void }) {
   }
   return (
     <>
-      <Head who="From" userId={a.giver_id} label={a.giver_name} a={a} />
+      <Head who="From" userId={a.giver_id} label={a.giver_name} a={a} mine />
       <Words text={a.text} />
       <LinkOut link={a.link} />
       {a.status === "pending" && (

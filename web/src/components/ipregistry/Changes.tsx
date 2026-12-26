@@ -32,7 +32,6 @@ export function ChangeCard({ c, onDone, meId }: { c: Change; onDone: () => void;
     <article className="card stack" aria-label="Proposed change">
       {c.item && <h3 className={s.title}><Link href={`/ip-registry/titles/${encodeURIComponent(c.title_id)}`}>{c.item.title}</Link></h3>}
       <p className={s.text}>{changeText(c)}</p>
-      <div><ReportContent surface="ipregistry:change" id={c.id} what="this proposal" mine={c.proposed_by === meId} /></div>
       {c.status !== "open" ? <State tone="quiet" k={c.status === "done" ? "done" : "stop"}>{DONE[c.status]}</State> : <p className={s.meta}>Asked {formatDay(c.created_at)}. Waiting for {open.join(", ")}.</p>}
       <ErrorLine text={error} />
       {c.status === "open" && <div className={s.actions}>
@@ -41,6 +40,7 @@ export function ChangeCard({ c, onDone, meId }: { c: Change; onDone: () => void;
           <button type="button" className="btn" disabled={busy} onClick={() => void act(() => titles.refuse(c.id), "Declined")}>Say no</button></>}
         {!c.my_answer_needed && (!meId || c.proposed_by === meId) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => titles.refuse(c.id), "Taken back")}>Take it back</button>}
       </div>}
+      <div><ReportContent surface="ipregistry:change" id={c.id} what="this proposal" mine={c.proposed_by === meId} /></div>
     </article>
   );
 }

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { handover, type Offer } from "@/lib/api/handover";
 import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
-import { Skeleton, ErrorState, EmptyState } from "@/components/kit";
+import { Skeleton, ErrorState, EmptyState, YourTurn } from "@/components/kit";
 import { DIVIDED, PLAIN_LIST, Problem, useAction } from "./common";
 import { ReportContent } from "@/components/ReportContent";
 
@@ -22,7 +22,7 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
     <div className="stack">
       <div className="spread">
         <strong>{o.title ?? o.teaser}</strong>
-        <StatusTag status={o.status} label={STATUS[o.status]} />
+        {o.status === "offered" || o.status === "terms_proposed" ? <YourTurn>{STATUS[o.status]}</YourTurn> : <StatusTag status={o.status} label={STATUS[o.status]} />}
       </div>
       {o.summary && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{o.summary}</p>}
       <p className="small muted" style={{ margin: 0 }}>{[o.status !== "agreed" && `Credit offered: ${o.credit_offered}`, o.group_name].filter(Boolean).join(" · ")}</p>
@@ -42,14 +42,13 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
         <p style={{ margin: 0 }}>Next step: get in touch with <Link href={`/profile/${o.contact.user_id}`}>{o.contact.display_name}</Link>.</p>
       )}
       {notice && <p role="status" className="notice">{notice}</p>}
-      <div><ReportContent surface="handover:agreement" id={o.id} what="this offer" /></div>
       <Problem text={error} />
       <div className="row">
         {o.status === "offered" && <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void act(() => handover.interest(o.id, true))}>I am interested</button>}
         {o.status === "offered" && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => handover.interest(o.id, false))}>Not for me</button>}
         {o.status === "terms_proposed" && (
           <>
-            <ConfirmButton label="Accept these terms" danger={false} question="Accept exactly the terms shown?" yesLabel="Yes, accept"
+            <ConfirmButton label="Accept these terms" danger={false} className="btn-sm btn-primary" question="Accept exactly the terms shown?" yesLabel="Yes, accept"
               onConfirm={async () => { await act(() => handover.accept(o.id, true, o.terms_version)); }} />
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => handover.accept(o.id, false, o.terms_version))}>Decline terms</button>
           </>
@@ -59,6 +58,7 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
             onConfirm={async () => { await act(() => handover.interest(o.id, false)); }} />
         )}
       </div>
+      <div><ReportContent surface="handover:agreement" id={o.id} what="this offer" /></div>
     </div>
   );
 }

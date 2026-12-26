@@ -48,7 +48,6 @@ function NoteRow({ group, note, onChange, onGone }: { group: MyGroup; note: Grou
   return (
     <li className="card stack" aria-label={`Note by ${note.author_name ?? "a former member"}`}>
       <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.text}</p>
-      <div><ReportContent surface="tally:note" id={note.id} what="this note" mine={note.mine} /></div>
       <p className="small muted" style={{ margin: 0 }}>{note.mine ? "You" : note.author_name ?? "A former member"} · {formatDay(note.created_at)} · {note.ai_ok ? "AI may read it" : "Not for AI"}</p>
       <Problem text={err} />
       {(note.can_edit || note.can_delete) && <div className="row">
@@ -56,6 +55,7 @@ function NoteRow({ group, note, onChange, onGone }: { group: MyGroup; note: Grou
         {note.can_delete && <ConfirmButton label="Delete" question="Delete this note for the whole group?" yesLabel="Yes, delete"
           onConfirm={async () => { try { await tally.removeNote(note.id); onGone(); } catch (e) { setErr(errText(e)); } }} />}
       </div>}
+      <div><ReportContent surface="tally:note" id={note.id} what="this note" mine={note.mine} /></div>
     </li>
   );
 }

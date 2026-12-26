@@ -47,9 +47,9 @@ export function ReplicationDetail({ id }: { id: string }) {
         {!c.results.length ? <EmptyState compact glyph="study" title="No report yet" text={c.mine ? "You get a notification when someone reports." : "Repeat it and be the first to report. A different result is just as useful."} />
           : <ul className="mp-list">{c.results.map((r) => <li key={r.id}><ResultCard r={r} c={c} onChange={state.reload} /></li>)}</ul>}
       </section>
-      <div><ReportContent surface="missingpiece:challenge" id={c.id} what="this call to repeat work" mine={c.mine} /></div>
       {!c.mine && <Safety id={c.owner_id} name={c.owner_name} />}
       {reporting && <ReportSheet c={c} onClose={() => setReporting(false)} onDone={() => { setReporting(false); state.reload(); }} />}
+      <div><ReportContent surface="missingpiece:challenge" id={c.id} what="this call to repeat work" mine={c.mine} /></div>
     </div>
   );
 }
@@ -73,7 +73,6 @@ function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onCha
         <StatusTag status={r.outcome} label={OUTCOMES[r.outcome] ?? "Reported"} />
       </div>
       <PlainText text={r.report || "No report text."} />
-      <div><ReportContent surface="missingpiece:result" id={r.id} what="this report" /></div>
       {r.artifact_hashes.length > 0 && (
         <details className="mp-details"><summary className="small">Fingerprints of their files ({r.artifact_hashes.length})</summary>
           {r.artifact_hashes.map((h) => <p key={h} className="mp-hash"><code>{h}</code></p>)}</details>)}
@@ -89,6 +88,7 @@ function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onCha
           <div className="mp-acts"><button type="submit" className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>Save answer</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button></div>
         </form>)}
+      <div><ReportContent surface="missingpiece:result" id={r.id} what="this report" /></div>
     </article>
   );
 }

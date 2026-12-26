@@ -84,7 +84,6 @@ function DatasetCard({ d, info, mine, onChange, onGone }: { d: Dataset; info: Tr
         <span className="tag">{!d.ready ? "No files yet" : d.listed ? "Offered to others" : "Only your group sees it"}</span></div>
       <p className="small muted">{d.group_name}</p>
       {d.description && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{d.description}</p>}
-      <div><ReportContent surface="travelinganalysis:dataset" id={d.dataset_id} what="this dataset" mine={d.mine} /></div>
       {!!d.files?.length && (
         <ul className="stack" aria-label={`Files in ${d.title}`} style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {d.files.map((f) => (
@@ -103,6 +102,7 @@ function DatasetCard({ d, info, mine, onChange, onGone }: { d: Dataset; info: Tr
             <ConfirmButton label="Delete this data" question="Delete it and its files from Agora? Open requests for it cannot run any more." yesLabel="Yes, delete" disabled={busy} onConfirm={async () => { await act(async () => { await traveling.deleteDataset(d.dataset_id); onGone(); }, "Deleted"); }} /></div>
         </>
       )}
+      <div><ReportContent surface="travelinganalysis:dataset" id={d.dataset_id} what="this dataset" mine={d.mine} /></div>
     </article>
   );
 }

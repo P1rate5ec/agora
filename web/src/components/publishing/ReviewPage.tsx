@@ -107,8 +107,8 @@ function Paper({ inv }: { inv: Invitation }) {
           <>
             <SectionHeading glyph="read">The paper{c.version ? `, version ${c.version}` : ""}</SectionHeading>
             <Reader content={c.content} format={c.format} label="Paper" />
-            <div><ReportContent surface="publishing:manuscript" id={inv.manuscript_id} what="this paper" /></div>
             {c.references.length > 0 && <details><summary>References ({c.references.length})</summary><ol>{c.references.map((r, i) => <li key={i} className="pub-plain">{r}</li>)}</ol></details>}
+            <div><ReportContent surface="publishing:manuscript" id={inv.manuscript_id} what="this paper" /></div>
           </>
         )}
       </Async>

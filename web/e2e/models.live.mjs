@@ -505,7 +505,7 @@ await step("verdict: two objections pause a question; its owner is told, retires
     await expecting(j, ["404 /matchup"], async () => {
       await j.page.goto(`${WEB}/field-verdict`);
       await said(j.page, "What did Dr Smith from room 12 do wrong?");
-      await btn(j.page, "Skip or report").click();
+      await btn(j.page, "Skip this one").click();
       await btn(sheet(j.page), "It names or gives away a person").click();
       await said(j.page, "Thank you. If another judge agrees");
     });

@@ -135,7 +135,7 @@ route group (`AppShell`: auth guard, nav).
 | Bots | Groups | `/bots`, `/bots/[botId]` | `bots` | own: `components/bots` |
 | Wallet and split plans | Trust and deals | `/payments`, `/payments/practice/[ref]`, `/payments/return` | `payments` | own: `components/payments` |
 | Workspaces | Groups | `/workspaces` | `workspaces` | own: `components/collab/workspaces` |
-| Deals | Trust and deals | `/escrow`, `/escrow/[dealId]` | `escrow` | own: `components/escrow` |
+| Deals | Trust and deals | `/escrow`, `/escrow/[dealId]`, `/escrow/practice/[dealId]` | `escrow` | own: `components/escrow` |
 | Assists | Discover | `/assists`, `/assists/[id]` | `assists` | own: `components/collab/assists` |
 | Blind Spot Report | Discover | `/rosetta` | `rosetta` | own: `components/rosetta` |
 | Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | own: `components/collab/neutral-ground`, feature flag |

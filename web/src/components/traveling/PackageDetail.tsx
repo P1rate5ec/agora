@@ -54,7 +54,6 @@ function About({ p }: { p: Package }) {
       <h2 className="kit-card-title">The request</h2>
       <p>{p.viewer_role === "requester" ? "You asked" : `${p.requester_name} asks`} for a table from <strong>{p.dataset_title ?? "data that is no longer offered"}</strong>.</p>
       {p.description && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{p.description}</p>}
-      <div><ReportContent surface="travelinganalysis:package" id={p.package_id} what="this request" /></div>
       <ScrollTable label="Columns that may come back">
         <table className={css.table}>
           <thead><tr><th scope="col">Column</th><th scope="col">Holds</th><th scope="col">Allowed labels</th></tr></thead>
@@ -65,6 +64,7 @@ function About({ p }: { p: Package }) {
       </ScrollTable>
       <p className="small muted">At most {p.manifest.output_schema.max_rows} rows. Rows with fewer than {p.min_count} records behind them are hidden.</p>
       {p.manifest.allow_free_text && <p className="notice">This table may hold free text. Free text can carry private details, so read the result very carefully before releasing it.</p>}
+      <div><ReportContent surface="travelinganalysis:package" id={p.package_id} what="this request" /></div>
     </section>
   );
 }

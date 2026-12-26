@@ -64,7 +64,6 @@ function CircleCard({ c, groupId, admin, act }: {
 }) {
   return (
     <li className="card mp-card">
-    <div><ReportContent surface="nearmiss:circle" id={c.id} what="this circle's name" /></div>
       <CardHead title={c.name} status={c.status === "invited" ? <StatusTag status="pending" label="Invitation" /> : undefined} />
       <p className="mp-meta">{c.owner ? "Your group made it" : `Made by ${c.owner_name}`} · {c.group_count === 1 ? "1 group" : `${c.group_count} groups`} in it</p>
       {c.status === "invited" ? (
@@ -110,6 +109,7 @@ function CircleCard({ c, groupId, admin, act }: {
           )}
         </>
       )}
+      <div><ReportContent surface="nearmiss:circle" id={c.id} what="this circle's name" mine={c.owner} /></div>
     </li>
   );
 }

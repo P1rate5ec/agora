@@ -71,7 +71,6 @@ function Request({ r, act }: { r: InboxRequest; act: Act }) {
       {r.searcher ? <PersonLine id={r.searcher.user_id} name={r.searcher.display_name}>asked <When at={r.created_at} /></PersonLine>
         : <p className="mp-meta">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""} · <When at={r.created_at} /></p>}
       {r.message && <div className="mp-why"><PlainText text={r.message} /></div>}
-      {r.message && <div><ReportContent surface="datafinder:request" id={r.id} what="this request" /></div>}
       {r.can_decide && <p className="small muted">Their name is shown only if you agree.</p>}
       {r.can_decide && (
         <div className="mp-acts">
@@ -87,6 +86,7 @@ function Request({ r, act }: { r: InboxRequest; act: Act }) {
       {r.deal_id && <p className="small">A draft deal was made: <Link href={`/escrow/${encodeURIComponent(r.deal_id)}`}>open it</Link>.</p>}
       {r.can_propose_deal && <DealForm id={r.id} act={act} />}
       {r.status === "revealed" && !r.can_propose_deal && !r.deal_id && <p className="small muted">Agree the terms in your conversation. Deals with payment are not available here.</p>}
+      {r.message && <div><ReportContent surface="datafinder:request" id={r.id} what="this request" /></div>}
     </li>
   );
 }

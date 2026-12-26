@@ -119,7 +119,7 @@
   "routes": {
     "/home": "voice", "/discover": "seek", "/requests": "bond", "/questions": "question", "/chats": "talk", "/surveys": "vote", "/secure": "key", "/notifications": "bell",
     "/profile": "person", "/settings": "setup", "/moderation": "review", "/tools": "tool",
-    "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/operations": "operate", "/waitlist-staff": "wait", "/escrow-staff": "money", "/feature-queues": "tasks", "/search": "search",
+    "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/operations": "operate", "/waitlist-staff": "wait", "/escrow-staff": "money", "/feature-queues": "tasks", "/staff-today": "trust", "/search": "search",
     "/business": "make",
     "/connect-ai": "machine",
     "/approvals": "consent",

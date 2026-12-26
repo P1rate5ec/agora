@@ -30,11 +30,11 @@ function Pair({ pair, busy, moved, onVote, onSkip }: { pair: MatchUp; busy: bool
         <button type="button" className="btn" disabled={busy} onClick={() => onVote("tie")}>About equal</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onVote("B")}>B is better</button>
       </div>
-      <div><button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setSkipping(true)}>Skip or report</button></div>
-      <div><ReportContent surface="fieldverdict:question" id={pair.question_id} what="this question and its answers" /></div>
+      <div><button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setSkipping(true)}>Skip this one</button></div>
       <ActionSheet open={skipping} onClose={() => setSkipping(false)} title="Why skip it?">
         {SKIPS.map(([r, label]) => <ActionItem key={r} onClick={() => { setSkipping(false); onSkip(r); }}>{label}</ActionItem>)}
       </ActionSheet>
+      <div><ReportContent surface="fieldverdict:question" id={pair.question_id} what="this question and its answers" /></div>
     </div>
   );
 }

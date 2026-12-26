@@ -149,6 +149,7 @@ const Map<String, String> agoraRouteGlyphs = {
   '/waitlist-staff': 'wait',
   '/escrow-staff': 'money',
   '/feature-queues': 'tasks',
+  '/staff-today': 'trust',
   '/search': 'search',
   '/business': 'make',
   '/connect-ai': 'machine',
