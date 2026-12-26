@@ -20,6 +20,7 @@ from agora.core import events
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.groups import is_member
 from agora.core.ids import utcnow
+from agora.core.llm import LLMError
 from agora.core.notify import notify
 from agora.jobs import commit_point
 
@@ -50,7 +51,7 @@ class MarkLater(Exception):
 
 
 def _short_limit(exc: HTTPException) -> bool:
-    return exc.status_code == 429 and "rate limit" in str(exc.detail)
+    return getattr(exc, "reason", "") == "rate_limit"  # agents.gateway: its refusals carry a `reason`
 
 
 def _fresh(db: Session, run_id: str) -> ExamRun | None:
@@ -211,6 +212,10 @@ def step(db: Session, run_id: str, now: datetime, quiet: bool = False) -> None:
     except LookupError:
         _stop(db, exam, run, "one of the questions could not be read; open the exam and check them", quiet)
         return
+    except LLMError as exc:  # before HTTPException: the gateway's version of it is both
+        log.warning("exam question failed (%s)", exc.kind)
+        _trouble(db, exam, run, "the model did not answer", now, quiet)
+        return
     except HTTPException as exc:
         _http_trouble(db, exam, run, exc, now, quiet)
         return
@@ -309,8 +314,7 @@ def _judge(db: Session, exam: Exam, run: ExamRun) -> Judge | None:
 
 def _http_trouble(db: Session, exam: Exam, run: ExamRun, exc: HTTPException, now: datetime, quiet: bool) -> None:
     """The AI gateway or the storage said no: wait when it can pass (budget, rate limit, pause), stop when it cannot."""
-    detail = str(exc.detail)
-    if exc.status_code == 503 and "policy" in detail:
+    if getattr(exc, "reason", "") == "policy":
         _stop(db, exam, run, "the built-in AI may not receive private questions on this server yet", quiet)
     elif exc.status_code in (429, 503):
         if now - _aware(run.created_at) > GIVE_UP_AFTER:

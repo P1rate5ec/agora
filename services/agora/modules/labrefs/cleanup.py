@@ -71,10 +71,16 @@ def purge(db: Session, now: datetime, limit: int = 500) -> int:
     return len(ids) + len(done)
 
 
+def erase(db: Session, now: datetime | None = None) -> dict[str, int]:
+    """Also while the feature is off (core.release.ALWAYS_JOBS): what somebody took back must go, and so must old
+    conversations. Starts nothing and tells nobody anything new."""
+    now = now or utcnow()
+    return {"closed": finish_closing(db, now), "forgotten": purge(db, now)}
+
+
 def tick(db: Session, now: datetime | None = None) -> dict[str, Any]:
     now = now or utcnow()
-    # Also while the feature is off: what somebody took back must go, and so must old conversations.
-    erased = {"closed": finish_closing(db, now), "forgotten": purge(db, now)}
+    erased = erase(db, now)
     if not service.flag_enabled():
         return {"skipped": "off", **erased}
     return {**erased, "passed_on": release_due(db, now), "checked": service.recheck_evidence(db), "published": service.publish_pools(db)}

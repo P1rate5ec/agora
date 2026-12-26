@@ -93,3 +93,11 @@ def test_untrusted_text_stays_out_of_system(db, fake_llm):
     assert "evil" not in call["system"] and call["system"].startswith(rt.STANDING_RULES) and call["system"].endswith("FIXED")
     agents_api.ask_llm(db, "u1", "test.p", "FIXED", MSG, standing_rules=False)
     assert fake_llm.calls[-1]["system"] == "FIXED"
+
+
+def test_refusals_carry_a_reason_other_modules_can_rely_on():
+    """House Exam and others decide by `reason`; the sentences may be reworded."""
+    from agora.modules.agents import runtime
+
+    got = {e.reason for e in (gateway.ProviderRefused("x"), gateway.Paused(), runtime.RateLimited(), runtime.BudgetExceeded("daily"))}
+    assert got == {"policy", "paused", "rate_limit", "budget"}

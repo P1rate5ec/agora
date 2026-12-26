@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from . import cleanup, conversations, orcid, service
 from .models import Affiliation, Barred, Inquiry, Invite, Lab, Message, Thread
 
-PERIODIC_JOBS = [("labrefs.tick", cleanup.tick, 3600)]
+PERIODIC_JOBS = [("labrefs.tick", cleanup.tick, 3600), ("labrefs.erase", cleanup.erase, 3600)]
 
 
 def flag_enabled() -> bool:

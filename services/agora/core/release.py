@@ -60,6 +60,11 @@ ALWAYS_HANDLERS = frozenset({
     "agora.modules.agents.handlers:on_ai_policy_changed",  # since when a group allows AI (a consent record, audit N9)
     "agora.modules.agents.handlers:on_group_created",  # ... from the group's first day
     "agora.modules.bots.handlers:on_member_left",  # an owner leaving a group takes their bots along
+    "agora.modules.ftlabs.handlers:on_member_left",  # training data loses the permission its voucher gave
+    # Side effects (queued calls) that only delete or close: removed training files, chat accounts of deleted AIs and bots
+    "agora.modules.ftlabs.handlers:_remove_files",
+    "agora.modules.agents.identity:_close_account",
+    "agora.modules.bots.identity:_retire",
     "agora.modules.score.handlers:on_ground_wiped",  # the sealed room is gone: an unsigned sheet goes with it
 })
 # Jobs that run even when their module is off: what must be wiped, cut off, expired or deleted by a promised time.
@@ -74,11 +79,10 @@ ALWAYS_JOBS = frozenset({
     "tally.purge_expired",  # raw answers of questions that are over
     "travelinganalysis.expire_due", "travelinganalysis.sweep_code",  # code sent for review, rows nobody released
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
-    "agora.modules.ftlabs.handlers:on_member_left",  # training data loses the permission its voucher gave
-    # Side effects (queued calls) that only delete or close: removed training files, chat accounts of deleted AIs and bots
-    "agora.modules.ftlabs.handlers:_remove_files",
-    "agora.modules.agents.identity:_close_account",
-    "agora.modules.bots.identity:_retire",
+    "datafinder.expire_and_purge", "labrefs.erase",  # old search texts; references taken back and old conversations
+    "vault.close_expired_recovery", "vault.forget_dead_keys", "grantshelf.forget_expired_keys",  # key copies past their use
+    "lookthenpay.purge_held",  # sealed files and keys of purchases that are over
+    "surveys.purge_expired",  # surveys and answers past the date respondents were told
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
