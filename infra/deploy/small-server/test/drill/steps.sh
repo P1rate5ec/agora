@@ -58,7 +58,10 @@ update)  # the old version to the new one
   check "recovery timer off again" sh -c '! systemctl is-active agora-update-recover.timer' ;;
 
 broken)  # broken <kind>: a version that must not stay
-  $V "$2"; snapshot; start=$SECONDS; $SM/update.sh >$W/update.log 2>&1; rc=$?
+  $V "$2"; snapshot; start=$SECONDS; rm -f $W/gone
+  (while sleep 1; do [ "$(q agora-db agora "select count(*) from users" 2>/dev/null)" != 0 ] || { touch $W/gone; break; }; done) & watch=$!
+  $SM/update.sh >$W/update.log 2>&1; rc=$?; kill $watch 2>/dev/null
+  [ "$2" != loses-members ] || check "the new version really had deleted every member" test -e $W/gone
   check "$2: update.sh says it failed ($((SECONDS - start)) s)" test $rc = 1
   check "  and that it went back" grep -q "The version from before is running" $W/update.log; tail -n 12 $W/update.log
   as_before ;;

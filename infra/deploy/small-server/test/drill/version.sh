@@ -10,8 +10,8 @@ migration() {  # migration <12 hex> <python line>: on top of the newest one
 case "$1" in
   new) git rm -rq .; cp -a /srv/trees/new/. . ;;
   loses-members)  # the worst kind: its migration deletes, then the API does not start
-    migration badbadbadbad 'op.execute("delete from users")'
-    sed -i 's/^from __future__ import annotations$/&\nraise SystemExit("drill: this version does not start")/' services/agora/main.py ;;
+    migration badbadbadbad 'op.execute("truncate users cascade")'
+    sed -i 's/^from __future__ import annotations$/&\nimport sys\nif "alembic" not in sys.argv[0]:\n    raise SystemExit("drill: this version does not start")/' services/agora/main.py ;;
   bad-migration) migration badbadbadbae 'op.execute("select 1/0")' ;;
   good) echo "$(date +%s)" >>services/agora/drill.txt ;;
 esac
