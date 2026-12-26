@@ -48,11 +48,12 @@ def create(server: str, name: str) -> None:
 
 def people() -> list[dict]:
     """Everybody a walk made, oldest first, with what the app asks for once (Terms, onboarding) out of the way."""
+    from sqlalchemy import select
+
     from agora.core.db import session_factory
     from agora.core.ids import utcnow
     from agora.core.models import GroupMember, User
     from agora.main import load_modules
-    from sqlalchemy import select
 
     local(os.environ["AGORA_DATABASE_URL"])
     load_modules()

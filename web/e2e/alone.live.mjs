@@ -155,16 +155,16 @@ async function walkModule(module) {
 }
 
 const all = [];
-for (const module of modules) {
+for (const name of modules) {
   const t = Date.now();
   let r;
-  try { r = await walkModule(module); } catch (e) { r = { module, screens: 0, passed: 0, skipped: [], faults: [`stopped: ${String(e?.message ?? e).slice(0, 600)}`] }; }
+  try { r = await walkModule(name); } catch (e) { r = { module: name, screens: 0, passed: 0, skipped: [], faults: [`stopped: ${String(e?.message ?? e).slice(0, 600)}`] }; }
   r.seconds = Math.round((Date.now() - t) / 1000);
   all.push(r);
   mkdirSync(join(STATE, "results"), { recursive: true });
-  writeFileSync(join(STATE, "results", `${module}.json`), JSON.stringify(r, null, 1));
-  const flags = closure(module).flatMap((m) => FLAGS[m] ?? []).map((f) => `AGORA_FLAG_${f}=1`);
-  console.log(`\n${r.faults.length ? "FAIL" : "PASS"} ${module} (${r.screens} screens, ${r.passed} steps of its walk, ${r.seconds} s)${flags.length ? `; also needs ${flags.join(" ")}` : ""}`);
+  writeFileSync(join(STATE, "results", `${name}.json`), JSON.stringify(r, null, 1));
+  const flags = closure(name).flatMap((m) => FLAGS[m] ?? []).map((f) => `AGORA_FLAG_${f}=1`);
+  console.log(`\n${r.faults.length ? "FAIL" : "PASS"} ${name} (${r.screens} screens, ${r.passed} steps of its walk, ${r.seconds} s)${flags.length ? `; also needs ${flags.join(" ")}` : ""}`);
   for (const x of r.skipped) console.log(`   skipped: ${x}`);
   for (const f of r.faults) console.log(`   - ${f}`);
 }

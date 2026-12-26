@@ -25,8 +25,8 @@ export function screens({ browser, app, routes, enabled, module }) {
       [`dev:${id}${roles ? `:${roles}` : ""}`, id]);
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
-    const m = { id, page, at: "", width: "desktop" };
-    const note = (what) => fault(`${m.at} (${m.width})`, what);
+    const m = { id, page, at: "", from: "", width: "desktop" };
+    const note = (what) => fault(`${m.at} (${m.width}${m.from ? `, from ${m.from}` : ""})`, what);
     page.on("pageerror", (e) => note(`page error: ${e.message}`));
     page.on("console", (c) => {
       if (c.type() === "error" && !/Failed to load resource/.test(c.text())) note(`console error: ${trim(c.text())}`);
@@ -145,16 +145,18 @@ export function screens({ browser, app, routes, enabled, module }) {
   const pattern = (path) => routes.find((r) => r.re.test(path.split("?")[0]))?.pattern ?? path;
   /** From these screens on, every screen of the walked modules that can be reached: up to `each` of one kind. */
   async function crawl(m, startPaths, { each = 2, max = 24, only = () => true } = {}) {
-    const queue = [...startPaths], done = new Set(), kinds = new Map();
+    const queue = startPaths.map((path) => ({ path, from: "" })), done = new Set(), kinds = new Map();
     while (queue.length && done.size < max) {
-      const path = queue.shift();
+      const { path, from } = queue.shift();
       const key = path.replace(/[?&](q|sort)=[^&]*/g, "");
       if (done.has(key)) continue;
       const kind = `${pattern(path)}${path.includes("?") ? "?" : ""}`;
       if ((kinds.get(kind) ?? 0) >= each) continue;
       kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
       done.add(key);
-      for (const l of await visit(m, path)) if (l.mod && enabled.has(l.mod) && only(l)) queue.push(l.path);
+      m.from = from;
+      for (const l of await visit(m, path)) if (l.mod && enabled.has(l.mod) && only(l)) queue.push({ path: l.path, from: path });
+      m.from = "";
     }
     return [...done];
   }

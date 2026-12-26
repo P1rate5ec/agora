@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { Toaster, clearToasts } from "@/components/kit";
 import { ApiError, setMockMode } from "@/lib/api/http";
+import { setMockFeatures } from "@/lib/api/mock/features";
 import { resetMock } from "@/lib/api/mock/router";
 import { axeViolations } from "@/test/axe";
 import { chooseOption } from "@/test/select";
@@ -21,7 +22,7 @@ function show(query = "") {
 }
 const card = (text: RegExp) => screen.findByRole("listitem", { name: text });
 
-beforeEach(() => { setMockMode(true); resetMock(); });
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ tally: "ga", agents: "ga" }); });
 afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); setMockMode(null); });
 
 describe("Has Anyone Tried This?", () => {

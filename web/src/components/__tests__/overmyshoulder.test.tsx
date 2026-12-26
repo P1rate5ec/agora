@@ -7,7 +7,7 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { setMockFeatures, resetFeatures } from "@/lib/api/mock/features";
 
-beforeEach(() => { setMockMode(true); resetMock(); });
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ assists: "ga" }); });
 afterEach(() => { setMockMode(null); resetFeatures(); vi.restoreAllMocks(); });
 
 const tab = () => {
