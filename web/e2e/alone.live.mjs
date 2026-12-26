@@ -126,6 +126,7 @@ async function walkModule(module) {
     const s = screens({ browser, app, routes, enabled: new Set(CORE), module: `${module}-off` });
     const members = people();
     const m = await s.member(members[0].id);
+    m.expect = /^404 GET \/(desk|paper)\//; // a public page that is gone
     await whereItShows(s, m, []);
     for (const p of [...visited].slice(0, 14)) {
       await s.open(m, p);
