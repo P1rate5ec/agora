@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Health check for Agora's small server. Exit 0 = healthy. Usage: infra/deploy/small-server/health.sh [--services] [domain]
+# Health check for Agora's small server. Exit 0 = healthy. Usage: infra/deploy/small-server/health.sh [--services|--ping] [domain]
 # Also fails when the newest backup is too old, the disk is nearly full, the tunnel does not deliver, a certificate is about
 # to run out or an update stopped half way; --services looks at the services only (what update.sh judges a version by).
+# --ping: also opens HEALTH_PING_URL (infra/.env) when all is well: a dead man's switch service then writes to the owner when
+# that stops, whatever the reason. install.sh runs it every 15 minutes once that setting is there.
 # Asks Caddy on this machine the way visitors reach it (tunnel: plain HTTP on 127.0.0.1; direct: HTTPS on 443).
 # Prints status lines only, never a secret.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../.."
-services_only=0; if [ "${1:-}" = --services ]; then services_only=1; shift; fi
+services_only=0; ping=""
+case "${1:-}" in --services) services_only=1; shift ;; --ping) ping="$(sed -n 's/^HEALTH_PING_URL=//p' .env | tail -1)"; shift ;; esac
 prefix="$(sed -n 's/^AGORA_HOST_PREFIX=//p' .env | tail -1)"
 domain="${1:-$(sed -n 's/^DOMAIN=//p' .env)}"; ingress="$(sed -n 's/^AGORA_INGRESS=//p' .env)"
 port="$(sed -n 's/^AGORA_TUNNEL_PORT=//p' .env)"; port="${port:-8480}"
@@ -58,4 +61,5 @@ used="$(df -Pk "$HERE" /var/lib/docker 2>/dev/null | awk 'NR>1 {sub("%", "", $5)
 if [ "${used:-0}" -ge 90 ]; then echo "FAIL  disk: $used% full (README.md, If something breaks)"; [ "$services_only" = 1 ] || fail=1; else echo "ok    disk: ${used:-?}% full"; fi
 [ "$services_only" = 1 ] || "$HERE/backup.sh" status || fail=1
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps -q --filter label=com.docker.compose.project=agora) 2>/dev/null | sed 's/^/mem   /'
+if [ -n "$ping" ] && [ "$fail" = 0 ]; then curl -fsS -m 20 -o /dev/null "$ping" || echo "WARN  could not reach HEALTH_PING_URL"; fi
 exit $fail

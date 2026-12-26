@@ -25,11 +25,13 @@ prepare)  # the code (old version), a stand-in for the tunnel, a bucket outside 
 install)
   cd $R; cp infra/.env.example infra/.env; chmod 600 infra/.env
   { echo "BACKUP_AGE_RECIPIENTS=$(grep -oE 'age1[0-9a-z]+' /srv/recovery.key | head -1)"; echo BACKUP_S3_ENDPOINT=http://127.0.0.1:9900
-    echo BACKUP_S3_BUCKET=agora-backups; echo BACKUP_S3_ACCESS_KEY_ID=drill; echo BACKUP_S3_SECRET_ACCESS_KEY=drill-secret-1; } >>infra/.env
+    echo BACKUP_S3_BUCKET=agora-backups; echo BACKUP_S3_ACCESS_KEY_ID=drill; echo BACKUP_S3_SECRET_ACCESS_KEY=drill-secret-1
+    echo HEALTH_PING_URL=http://127.0.0.1:9900/minio/health/live; } >>infra/.env
   start=$SECONDS; AGORA_INGRESS=tunnel AGORA_HOST_PREFIX=$P $SM/install.sh $D >$W/install.log 2>&1; rc=$?
   check "install.sh ends well ($((SECONDS - start)) s)" test $rc = 0; [ $rc = 0 ] || tail -40 $W/install.log
   check "healthy, backup included" healthy 6; cat $W/health
   check "nightly backup on" systemctl is-active agora-small-backup.timer
+  check "regular health check on, and it runs" sh -c 'systemctl is-active agora-health.timer && systemctl start agora-health.service'
   cp /etc/agora/recovery-sheet.env /srv/sheet.env
   check "only loopback ports besides the pretend bucket" sh -c 'test "$(docker ps --format "{{.Ports}}" | grep -oE "[0-9.:\[\]]*:[0-9]+->" | grep -v ^127.0.0.1: | wc -l)" = 0' ;;
 

@@ -258,7 +258,7 @@ Names only; `install.sh` and `infra/scripts/gen-secrets.sh` write them. Every `*
   in Resend (it asks for DNS records). Then run `install.sh` again: it turns e-mail confirmation on.
 - **Owner enters, optional**: `ANTHROPIC_API_KEY` (real AI replies; without it AI features use a stand-in).
 - **Owner enters, for backups**: `BACKUP_AGE_RECIPIENTS`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`,
-  `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above).
+  `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above), `HEALTH_PING_URL` (Health, below).
 - Plain settings: `AGORA_TEST_LOGINS` (space-separated usernames), `DOMAIN`, `PUBLIC_SCHEME`, `AGORA_INGRESS`, `AGORA_SIGNUP`, `AGORA_MIN_AGE=18`, `AGORA_OPS_ALLOW_IP`.
 
 `install.sh` sets `SMTP_AUTH` from whether `SMTP_USER` is filled in. Turning confirmation on applies to existing
@@ -273,6 +273,10 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
 - `infra/deploy/small-server/health.sh` checks every public name end to end, the background jobs, the tunnel (or the
   certificates), the disk, the age of the newest backup and unfinished updates, and prints memory per container. `--services`:
   only what the running version is judged by. Exit code 0 = healthy, so it can run from a monitor.
+- **Being told when Agora is down**: make a check at a "dead man's switch" service (it e-mails you when a visit does not come;
+  expect one every 15 minutes), put its address into `infra/.env` as `HEALTH_PING_URL=<address>` and run `install.sh` again.
+  The server then opens that address every 15 minutes, only while `health.sh` finds nothing wrong. So you also hear of a
+  dead server, a dead tunnel, a full disk and missing backups. The address says nothing about members.
 - Logs: at most 5 files of 10 MB per container (`dc logs`), Caddy's access log 14 days without visitors' addresses.
 - Web path for an uptime check: `https://Papi.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
   the compose files (`dc ps` shows them).

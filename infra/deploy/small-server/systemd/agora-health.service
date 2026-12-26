@@ -1,0 +1,11 @@
+# Installed by deploy/small-server/install.sh when HEALTH_PING_URL is set; it fills in @INFRA@.
+[Unit]
+Description=Agora: health check, reported to the owner's watch service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@INFRA@/deploy/small-server/health.sh --ping
+Nice=10
+TimeoutStartSec=5min

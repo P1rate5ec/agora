@@ -166,6 +166,14 @@ fi
 root=(); [ "$(id -u)" = 0 ] || root=(sudo)
 ${root[@]+"${root[@]}"} "$HERE/backup.sh" expire-timer || echo "WARNING: old update copies are not removed by themselves (above)."
 
+if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
+  root=(); [ "$(id -u)" = 0 ] || root=(sudo)
+  if [ -n "$(get HEALTH_PING_URL)" ]; then
+    for t in service timer; do sed "s#@INFRA@#$PWD#" "$HERE/systemd/agora-health.$t" | ${root[@]+"${root[@]}"} tee "/etc/systemd/system/agora-health.$t" >/dev/null; done
+    ${root[@]+"${root[@]}"} systemctl daemon-reload; ${root[@]+"${root[@]}"} systemctl enable --now agora-health.timer >/dev/null 2>&1
+  elif [ -e /etc/systemd/system/agora-health.timer ]; then ${root[@]+"${root[@]}"} systemctl disable --now agora-health.timer >/dev/null 2>&1 || true; fi
+fi
+
 say "health"
 well=0
 for i in $(seq 30); do if "$HERE/health.sh" --services "$domain" >/dev/null 2>&1; then well=1; break; fi; sleep 10; done
