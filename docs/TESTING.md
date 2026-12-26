@@ -55,6 +55,9 @@ Default set: `lock-check lint services-sqlite services-postgres concurrency migr
 
 ## How CI runs it
 
+- On SQLite each test gets a copy of one empty database and reuses the route tables built for the first app
+  (`services/tests/conftest.py`): about 50 ms of setup per test instead of one to three seconds. A failure that
+  depends on the order of tests is a leak between them, so fix the test that leaves something behind.
 - The backend suite is too long for one runner, so it is split: `services` runs four shards, `postgres` three, `mac`
   three plus one for the scripts and the web app. `CI_SHARD=i/N` picks the folders (`scripts/test_shards.py`, weights in
   `scripts/test_weights.txt`; a new folder counts as 30 s, refresh the weights from a CI log when shards drift apart).
