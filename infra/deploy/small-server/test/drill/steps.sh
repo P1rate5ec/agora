@@ -139,12 +139,14 @@ watch)  # the owner is told once when something breaks and once when it works ag
   check "pings all the time" test "$(wc -l <$W/pings)" -ge $((pings + 6)); systemctl start agora-watchdog.timer
   check "as a systemd unit it has what it needs" sh -c 'journalctl -u agora-watchdog -n 30 --no-pager -o cat | grep -q "^ok    backups"' ;;
 feature)  # one feature on for the testers, on for everybody, off again; and one that cannot go on
-  F="${2:-vault}"; told; snapshot; route() { curl -s -m 20 -o /dev/null -w '%{http_code}' "https://${P}api.$D/v1/features" ; curl -s -m 20 "https://${P}api.$D/v1/features" | grep -c "\"$F\"" ; }
+  F="${2:-surveys}"; told; snapshot; route() { curl -s -m 20 -o /dev/null -w '%{http_code}' "https://${P}api.$D/v1/features" ; curl -s -m 20 "https://${P}api.$D/v1/features" | grep -c "\"$F\"" ; }
   check "off at first" sh -c "$SM/feature.sh status $F | grep -q \"is on 'off'\""
-  $SM/feature.sh keys $F
   check "$F on for testers" $SM/feature.sh on $F; tail -n 3 $W/check.out; check "  a visitor does not see it" test "$(route)" = 2000
   check "$F on for everybody" $SM/feature.sh on $F ga; check "  a visitor sees it" test "$(route)" = 2001
   check "$F off" $SM/feature.sh off $F; check "  a visitor does not see it" test "$(route)" = 2000
+  check "vault needs seal first: refused" sh -c "! $SM/feature.sh on vault"; grep BLOCKS $W/check.out
+  check "seal's key made, seal on, vault on" sh -c "$SM/feature.sh keys seal && $SM/feature.sh on seal && $SM/feature.sh on vault"
+  check "both off" sh -c "$SM/feature.sh off vault && $SM/feature.sh off seal"
   check "video calls cannot go on here, and that changes nothing" sh -c "! $SM/feature.sh on overmyshoulder"
   counts >$W/after; check "nothing lost" same $W/before $W/after; cat $W/rows
   check "healthy" healthy 6; check "no alarm because of the switch" not_told ;;

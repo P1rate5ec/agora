@@ -42,8 +42,8 @@ sudo cat /etc/agora/recovery-sheet.env                 # into your password mana
 | Is all well? | `sudo infra/deploy/small-server/health.sh` |
 | A new version | `tmux`, then `sudo infra/deploy/small-server/update.sh` (goes back by itself when it fails) |
 | The new version is bad after all | `sudo infra/deploy/small-server/update.sh --rollback` (what was written since is lost) |
-| A feature on, for testers | `sudo infra/deploy/small-server/feature.sh on vault` |
-| ... for everybody, or off | `sudo infra/deploy/small-server/feature.sh on vault ga`, `... feature.sh off vault` |
+| A feature on, for testers | `sudo infra/deploy/small-server/feature.sh on surveys` |
+| ... for everybody, or off | `sudo infra/deploy/small-server/feature.sh on surveys ga`, `... feature.sh off surveys` |
 | A backup now, or which exist | `sudo infra/deploy/small-server/backup.sh run`, `... backup.sh list` |
 | An alarm came, or a line says FAIL | "If something breaks", below |
 | The server is gone | "Restore", below: a new server, the recovery sheet, the recovery key |
@@ -179,12 +179,13 @@ Everything beyond the launch core is installed but off. `feature.sh` switches on
 
 ```sh
 sudo infra/deploy/small-server/feature.sh list               # every feature and what it still needs
-sudo infra/deploy/small-server/feature.sh status vault       # the full check for one
-sudo infra/deploy/small-server/feature.sh on vault           # staff and invited testers; "on vault ga" = everybody
-sudo infra/deploy/small-server/feature.sh off vault          # takes it back; nothing is deleted
+sudo infra/deploy/small-server/feature.sh status surveys       # the full check for one
+sudo infra/deploy/small-server/feature.sh on surveys           # staff and invited testers; "on surveys ga" = everybody
+sudo infra/deploy/small-server/feature.sh off surveys          # takes it back; nothing is deleted
 ```
 
-It refuses when something is missing, and puts the settings back by itself when Agora is not healthy afterwards. The
+It refuses when something is missing and says what. Two examples: `vault` needs `seal` first, and `seal` needs a random key:
+`feature.sh keys seal`, `feature.sh on seal`, `feature.sh on vault`. It also puts the settings back by itself when Agora is not healthy afterwards. The
 settings from before the last switch are kept in `/var/lib/agora-rollback/feature`. The weekly routine: `docs/RELEASE.md`.
 Video calls are not on this server, so features that are a call (Over My Shoulder) stay blocked here.
 
