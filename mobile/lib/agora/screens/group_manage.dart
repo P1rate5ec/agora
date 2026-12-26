@@ -12,6 +12,7 @@ import '../widgets/parts.dart';
 import 'group_limit.dart';
 import 'group_links.dart';
 import 'group_members.dart';
+import 'group_recognition.dart';
 import 'group_requests.dart';
 
 /// Manage group (admins): members, join requests, invitations, links, bans, the group's name and visibility, AI
@@ -69,6 +70,7 @@ class ManageGroupScreen extends StatelessWidget {
               () => go(GroupVisibilityScreen(group: g))),
             if (g.maxMembers case final most?) row('limit', 'group', 'Member limit', 'Up to $most members',
               () => go(GroupLimitScreen(group: g))),
+            row('recognition', 'honor', 'Reputation in this group', null, () => go(GroupRecognitionScreen(groupId: g.id))),
             if (agentsOn) row('ai', 'machine', 'AI policy', groupAiPolicies[g.aiPolicy] ?? g.aiPolicy,
               () => chooseAiPolicy(context, g, reload)),
             const SectionTitle('Danger zone'),

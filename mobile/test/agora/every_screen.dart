@@ -75,6 +75,7 @@ import 'package:zulip/agora/screens/group_limit.dart';
 import 'package:zulip/agora/screens/group_links.dart';
 import 'package:zulip/agora/screens/group_manage.dart';
 import 'package:zulip/agora/screens/group_members.dart';
+import 'package:zulip/agora/screens/group_recognition.dart';
 import 'package:zulip/agora/screens/group_requests.dart';
 import 'package:zulip/agora/screens/group_share.dart';
 import 'package:zulip/agora/screens/groups.dart';
@@ -162,6 +163,7 @@ final Map<String, Widget Function()> everyScreen = {
   'group bans': () => const GroupBansScreen(groupId: 'g1'),
   'group name': () => EditGroupScreen(group: _group),
   'group visibility': () => GroupVisibilityScreen(group: _group),
+  'group reputation': () => const GroupRecognitionScreen(groupId: 'g1'),
   'group limit': () => GroupLimitScreen(group: _group),
   'share an update': () => ShareUpdateScreen(group: _group),
   'group assistant': () => const GroupAssistantScreen(groupId: 'g1', groupName: 'Bayes club'),

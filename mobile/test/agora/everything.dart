@@ -166,6 +166,7 @@ FakeBackend everything() {
     'end': '07:00', 'timezone': 'Europe/Paris'}, 'email': {'digest': 'daily', 'language': 'en'},
     'push_previews': false});
   // Safety, support, search, agents
+  on('/v1/reputation/groups/g1/recognition', {'group_id': 'g1', 'recognition_enabled': true});
   on('/v1/moderation/blocks', [{'blocked_id': 'u9', 'display_name': 'Rae'}]);
   on('/v1/moderation/mutes', [{'user_id': 'u9', 'display_name': 'Rae'}]);
   on('/v1/moderation/restricts', [{'user_id': 'u9', 'display_name': 'Rae'}]);

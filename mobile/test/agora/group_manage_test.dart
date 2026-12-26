@@ -352,6 +352,26 @@ void groupPageTests() => group('group page', () {
     expect(find.text('Bayes club is archived'), findsOneWidget);
   });
 
+  testWidgets('an admin turns reputation in the group off; a refusal leaves the switch as it was', (tester) async {
+    const path = '/v1/reputation/groups/g1/recognition';
+    fake
+      ..on('GET $path', {'group_id': 'g1', 'recognition_enabled': true})
+      ..on('POST $path', {'group_id': 'g1', 'recognition_enabled': false});
+    await tester.pumpWidget(screen(fake.services(), const ManageGroupScreen(groupId: 'g1')));
+    await tester.pumpAndSettle();
+    await tapShown(tester, find.byKey(const Key('manage-recognition')));
+    final row = find.byKey(const Key('group-recognition'));
+    bool on() => tester.widget<SwitchListTile>(row).value;
+    check(on()).isTrue();
+    await tapShown(tester, row);
+    check(fake.lastBody('POST $path')).deepEquals({'enabled': false});
+    check(on()).isFalse();
+    fake.on('POST $path', http.Response('{"detail":"x"}', 500));
+    await tapShown(tester, row);
+    check(on()).isFalse();
+    expect(find.textContaining("Couldn't save"), findsOneWidget);
+  });
+
   testWidgets('share an update posts it as the member\'s own', (tester) async {
     fake.on('POST /v1/feed/groups/g1/share-summary', {'id': 's1'});
     await tester.pumpWidget(screen(fake.services(), ShareUpdateScreen(group: AgoraGroup.fromJson(groupJson()))));

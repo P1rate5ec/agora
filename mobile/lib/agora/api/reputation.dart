@@ -147,6 +147,13 @@ class ReputationClient {
   Future<String> setVisibility(String level) async =>
     str(obj(await http.put('$_r/settings', body: {'rank_visibility': level}))['rank_visibility'], level);
 
+  /// Whether what members do inside the group counts towards their reputation; only an admin may change it.
+  Future<bool> groupRecognition(String group) async =>
+    boolean(obj(await http.get('$_r/groups/${Uri.encodeComponent(group)}/recognition'))['recognition_enabled']);
+
+  Future<bool> setGroupRecognition(String group, bool on) async => boolean(obj(await http.post(
+    '$_r/groups/${Uri.encodeComponent(group)}/recognition', body: {'enabled': on}))['recognition_enabled']);
+
   Future<Award> showAward(String id, bool visible) async => Award.fromJson(obj(
     await http.post('$_r/awards/${Uri.encodeComponent(id)}/visibility', body: {'visible': visible})));
 

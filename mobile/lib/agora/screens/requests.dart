@@ -8,6 +8,7 @@ import '../api/mvp_models.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'connections.dart';
 import 'profile.dart';
 import '../widgets/errors.dart';
@@ -133,8 +134,9 @@ class _RequestList extends StatelessWidget {
             return ListTile(
               title: UserName(userId: other),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.note.isEmpty ? '(no note)' : r.note),
+                Text(r.note.isEmpty ? 'No note' : r.note),
                 if (r.proposedTime case final t?) Text('Suggested time: ${suggestedTimeWords(context, t)}'),
+                if (incoming && r.note.isNotEmpty) ReportContent('requests:request', r.id, 'this note'),
               ]),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ProfileScreen(userId: other))),
@@ -215,7 +217,7 @@ class _InterviewListState extends State<InterviewList> {
           title: iv.otherDisplayName != null ? Text(iv.otherDisplayName!)
             : other.isEmpty ? const Text('Group interview') : UserName(userId: other),
           subtitle: Text(iv.rateDueAt == null ? 'Interview'
-            : 'Rate the fit by ${iv.rateDueAt!.toLocal().toString().substring(0, 16)}'),
+            : 'Rate the fit by ${suggestedTimeWords(context, iv.rateDueAt!)}'),
           actions: [
             if (iv.conversationId != null) OutlinedButton(key: Key('interview-open-${iv.id}'),
               onPressed: () => services.push.openChat(iv.conversationId), child: const Text('Open the chat')),
