@@ -31,7 +31,7 @@ describe("the app's requests", () => {
     const used = new Set(known.map((c) => routeOf(paths, c)));
     const modules = new Set([...used].map((r) => r?.split("/")[2]));
     expect(FEATURES.filter((f) => f.custom && !modules.has(f.module)).map((f) => f.slug)).toEqual([]);
-    for (const [method, path] of [["POST", "/workspaces/{}/storage/upload-url"], ["GET", "/byoagent/agents/{}/group-grants"], ["GET", "/escrow/deals/{}/evidence-pack"]] as const)
+    for (const [method, path] of [["POST", "/workspaces/{}/storage/upload-url"], ["PUT", "/byoagent/agents/{}/groups"], ["GET", "/escrow/deals/{}/evidence-pack"]] as const)
       expect(used, path).toContain(routeOf(paths, { method, path }));
   });
 });

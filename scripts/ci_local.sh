@@ -257,7 +257,19 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   # per person, content high enough on desktop (390 and 1280).
   NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" \
     node "$ROOT/web/e2e/consistency.mock.mjs" || rc=$((rc + 1))
+  # Phone shell (nothing behind the bottom bar), the waitlist, and getting in by invite.
+  local walk; for walk in shell waitlist invite; do
+    NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" node "$ROOT/web/e2e/$walk.mock.mjs" || rc=$((rc + 1))
+  done
   kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; kill_port "$port"
+  # An open chat inside Agora: the same build with chats in a frame, and a stand-in chat server on the next port.
+  local web2=$((port + 2)) chat=$((port + 1))
+  (cd "$ROOT/web" && NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_CHAT_EMBED=1 NEXT_PUBLIC_CHAT_URL="http://localhost:$chat" \
+    exec npx next start -p "$web2" >"$LOGS/e2e-embed.log" 2>&1) & pid=$!
+  for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$web2/signin" && break; sleep 1; done
+  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$web2" CHAT_EMBED_PORT="$chat" \
+    node "$ROOT/web/e2e/chat-embed.mock.mjs" || rc=$((rc + 1))
+  kill "$pid" 2>/dev/null; pkill -f "next start -p $web2" 2>/dev/null; kill_port "$web2"
   return $rc
 }
 
