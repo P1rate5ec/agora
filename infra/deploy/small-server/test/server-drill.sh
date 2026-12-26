@@ -41,15 +41,21 @@ tree() {  # tree <name> <revision>: the code of that revision, with the stand-in
     mkdir "$work/own"; cp -R "$t/infra/env" "$t/infra/.env.example" "$work/own/"; rm -rf "$t/infra"
     git -C "$root" archive "$new" infra | tar -x -C "$t"; cp "$work/own/.env.example" "$t/infra/"; cp "$work"/own/env/*.example "$t/infra/env/"
   fi
-  rm -rf "$t/services/tests"; python3 "$here/drill/patch-tree.py" "$t"
+  rm -rf "$t/services/tests"; python3 "$here/drill/patch-tree.py" "$t" ${DRILL_CA:+ca}
 }
 build() {
   tree old "$old"; tree new "$new"
-  tar -C "$work" -cf - trees | docker exec -i "$N" tar -C /srv -xf -; docker cp -q "$here/drill" "$N:/srv/drill"
+  tar -C "$work" -cf - trees | docker exec -i "$N" tar -C /srv -xf -; scripts
+  # With an extra certificate authority the builds inside need it too: base images that trust it, under the names patch-tree.py gave.
+  [ -z "${DRILL_CA:-}" ] || in_server bash -c 'set -e; mkdir -p /tmp/base; cp /usr/local/share/ca-certificates/drill-ca.crt /tmp/base/ca.crt; cd /tmp/base
+    for k in python node; do from="$(sed -n "s/^# drill: $k from //p" /srv/trees/new/services/Dockerfile /srv/trees/new/web/Dockerfile)"
+      printf "FROM %s\nCOPY ca.crt /drill-ca.crt\nENV PIP_CERT=/drill-ca.crt SSL_CERT_FILE=/drill-ca.crt NODE_EXTRA_CA_CERTS=/drill-ca.crt\n" "$from" >Dockerfile
+      docker build -q -t "agora-test/$k:1" .; done'
   in_server bash -c 'set -e; for v in old new; do cd /srv/trees/$v
     docker build -q --build-context infra=infra -t agora/api:$v services; docker build -q -t agora/web:$v web; done
     docker tag agora/api:old agora/api:small; docker build -q -t agora-test/engine:1 /srv/drill/engine'
 }
+scripts() { tar -C "$here" -cf - drill | docker exec -i "$N" tar -C /srv -xf -; }
 step() {
   local s=$SECONDS; echo; echo "== $*"
   if in_server bash /srv/drill/steps.sh "$@"; then results+=("ok    $* ($((SECONDS - s)) s)"); else results+=("FAIL  $* ($((SECONDS - s)) s)"); failed+=("$*"); fi
@@ -67,6 +73,7 @@ run() {
     *) step "$1" ;;
   esac
 }
+docker inspect "$N" >/dev/null 2>&1 && scripts   # a server from an earlier run (DRILL_KEEP): today's steps
 steps=("$@"); [ $# -gt 0 ] || steps=(server build prepare install seed update mcp loses-members bad-migration cut-by-kill cut-by-restart
   reboot tunnel full-disk-update full-disk backup practice-restore restore memory smoke)
 for s in "${steps[@]}"; do run "$s"; done
