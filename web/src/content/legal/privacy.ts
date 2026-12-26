@@ -75,8 +75,10 @@ export function privacyFor(minAge: number): LegalDoc {
       ul(
         "Account and profile: while your account is open.",
         "Undelivered secure messages: deleted after a short period (14 days by default).",
-        "Security records: [TBD by lawyer: retention period, e.g. 90 days].",
-        "Support requests: while your account is open, or [TBD by lawyer: period] for signed-out requests.",
+        "Notifications: 180 days. E-mails and push messages we sent you: 30 days, and their text one day after sending.",
+        "The rough description of a device you signed in with: 180 days after you last used it. [TBD by lawyer: confirm this period and the ones for other security records.]",
+        "Support requests: while your account is open, or 180 days for signed-out requests. [TBD by lawyer: confirm this period.]",
+        "Each feature you use: Settings, Your data, What Agora knows about you says what it keeps and for how long.",
         "Backups: overwritten within [TBD by lawyer: period].",
       ),
       p("Some records may be kept longer where the law requires it (for example tax records for payments)."),
@@ -85,7 +87,8 @@ export function privacyFor(minAge: number): LegalDoc {
       ul(
         "Access: download a copy of your data from Settings, or ask us for it.",
         "Correction: edit your profile at any time, or ask us to correct information.",
-        "Deletion: delete your account from Settings. You have a 30-day grace period to change your mind; after that your account and content are permanently deleted, apart from what the law requires us to keep.",
+        "Deletion: delete your account from Settings. You have a 30-day grace period to change your mind; after that we erase your name, email address, profile, connections, settings, private content and feed posts, and close your chat account.",
+        "What stays after deletion, without your name: messages you sent stay in the chats they were sent to and show \"Deleted user\"; a question that others answered shows \"[deleted]\"; a group keeps its shared records, such as finished votes; the fingerprint and date of something you sealed stay; and safety and payment records stay where they are needed. Papers and reviews that were published stay public with the name printed on them. If a message you wrote contains personal details, delete it before you delete your account. [TBD by lawyer: confirm what may be kept after deletion, why and for how long.]",
         "Withdraw consent: switch off optional features such as AI or imports at any time.",
         "Complaints: contact our privacy officer; you can also complain to the Office of the Privacy Commissioner of Canada.",
       ),

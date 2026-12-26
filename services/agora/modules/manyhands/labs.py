@@ -51,7 +51,8 @@ def recruit(db: Session, s: MHStudy, query: str | None, limit: int) -> list[dict
     text = query or " ".join([s.title, *s.required_methods, *map(str, s.materials)])
     skip = [s.proposer_id, *invited, *(lab.rep_user_id for lab in labs)]
     try:
-        found = matching.search_people(db, text, exclude_user_ids=skip, limit=min(limit, room))
+        found = matching.search_people(db, text, exclude_user_ids=skip, limit=min(limit, room), viewer_id=s.proposer_id,
+                                       basis="public")  # typed text: it must not test who has a hidden field (N4)
     except Exception as exc:  # the proposer must know the search failed, not read it as "nobody fits"
         raise HTTPException(503, "could not search for labs just now; try again in a moment") from exc
     out = []

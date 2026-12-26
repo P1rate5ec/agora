@@ -60,6 +60,6 @@ def mobile_session(db: Session, user_id: str) -> dict[str, Any]:
         got = fetch(user.zulip_user_id)
     except Exception as exc:  # noqa: BLE001  (BridgeError, network): no key, no e-mail in the log
         status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
-        log.warning("chat session for %s failed (engine status %s)", user_id, status)
+        log.warning("chat session failed (engine status %s)", status)
         raise HTTPException(503 if status == 503 else 502, UNAVAILABLE if status == 503 else UNREACHABLE) from None
     return {"realm_url": base, "email": got["email"], "user_id": int(got["user_id"]), "api_key": got["api_key"]}

@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import partial
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from agora.core import release
@@ -85,6 +85,7 @@ def erase_user(db: Session, user_id: str) -> None:
         r.requested_by = ""
     for h in db.scalars(select(BusinessInterest).where(BusinessInterest.answered_by == user_id)):
         h.answered_by = ""
+    db.execute(update(BusinessOrg).where(BusinessOrg.created_by == user_id).values(created_by=""))
     owned = [s.org_id for s in db.scalars(select(BusinessSeat).where(BusinessSeat.user_id == user_id,
                                                                     BusinessSeat.role == "owner"))]
     db.execute(delete(BusinessSeat).where(BusinessSeat.user_id == user_id))
@@ -92,7 +93,6 @@ def erase_user(db: Session, user_id: str) -> None:
         org = db.get(BusinessOrg, org_id)
         if org is None:
             continue
-        org.created_by = "" if org.created_by == user_id else org.created_by
         heir = db.scalar(select(BusinessSeat).where(
             BusinessSeat.org_id == org_id, BusinessSeat.role == "admin", BusinessSeat.accepted.is_(True))
             .order_by(BusinessSeat.created_at))

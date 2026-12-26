@@ -44,8 +44,12 @@ def dispute_status(db: Session, dispute_id: str) -> dict[str, Any]:
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     from sqlalchemy import select
 
-    from .models import GovVote
+    from .models import GovMediator, GovProposal, GovVote
 
     votes = db.execute(select(GovVote).where(GovVote.user_id == user_id)).scalars().all()
     return {"votes": [{"proposal_id": v.proposal_id, "choice": v.choice} for v in votes],
+            "proposals": [{"id": p.id, "title": p.title, "action": p.action, "status": p.status} for p in db.scalars(
+                select(GovProposal).where(GovProposal.proposer_id == user_id))],
+            "mediator": [{"active": m.active, "note": m.note} for m in db.scalars(
+                select(GovMediator).where(GovMediator.user_id == user_id))],
             "disputes": disputes.disputes_for(db, user_id)}

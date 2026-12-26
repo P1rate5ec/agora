@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core.errors import NotFound
+from agora.core.release_gate import FeatureUnavailable
 
 from . import held
 from .claims import with_text
@@ -27,6 +28,8 @@ def _money(db: Session, p: LtpPurchase) -> str:
         deal, ms = deal_view(db, p)
     except NotFound:
         return "none"
+    except FeatureUnavailable:  # deals are switched off: an export still says everything else
+        return "unknown"
     if deal in ("disputed", "cancelled"):
         return {"disputed": "disputed", "cancelled": "stopped"}[deal]
     return {"released": "paid_out", "releasing": "sending", "refunded": "refunded", "split": "paid_out",

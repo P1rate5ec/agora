@@ -255,6 +255,7 @@ def _reachable(db: Session, user_id: str) -> bool:
 
 def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Job (hourly): queue one digest per member per day with the unread items whose kinds have email_digest on."""
+    from . import actors
     from .hidden import visible_clause
     from .service import flags_for
 
@@ -278,6 +279,9 @@ def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
             NotificationItem.created_at > since, visible_clause(NotificationItem.kind))
             .order_by(NotificationItem.created_at)).scalars()
             if not is_security(i.kind) and flags_for(prefs, i.kind)["email_digest"]]
+        # As in the list: nothing about someone the member blocked since, or who may no longer be seen (actors.view).
+        names = actors.names_for(db, prefs.user_id, items)
+        items = [i for i in items if not actors.view(prefs.user_id, i.kind, i.title, i.body, i.data, names)["hidden"]]
         prefs.digest_last_sent_at = now
         if not items:
             stats["empty"] += 1

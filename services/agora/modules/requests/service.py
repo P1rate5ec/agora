@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from types import ModuleType
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -421,8 +421,22 @@ def purge_user(db: Session, user_id: str) -> None:
         db.delete(c)
     for rt in db.execute(select(FitRating).where(or_(FitRating.rater_id == user_id, FitRating.other_id == user_id))).scalars().all():
         db.delete(rt)
-    for ip in db.execute(select(InterviewParticipant).where(InterviewParticipant.user_id == user_id)).scalars().all():
-        db.delete(ip)
+    _forget_in_interviews(db, user_id)
+
+
+def _forget_in_interviews(db: Session, user_id: str) -> None:
+    """An intro talk with someone who left is gone with the connection. A group interview stays for the group, without
+    them; when they were the newcomer there is nothing left to decide."""
+    mine = select(InterviewParticipant.interview_id).where(InterviewParticipant.user_id == user_id)
+    for iv in db.execute(select(Interview).where(or_(Interview.id.in_(mine), Interview.newcomer_id == user_id))).scalars().all():
+        if iv.kind == "pair":
+            db.execute(delete(InterviewParticipant).where(InterviewParticipant.interview_id == iv.id))
+            db.delete(iv)
+            continue
+        iv.participant_ids = [u for u in iv.participant_ids or [] if u != user_id]
+        if iv.newcomer_id == user_id:
+            iv.newcomer_id, iv.status = None, "closed"
+    db.execute(delete(InterviewParticipant).where(InterviewParticipant.user_id == user_id))
 
 
 def export_user_data(db: Session, user_id: str) -> dict:

@@ -118,7 +118,8 @@ def find_matches(db: Session, project_id: str, user_id: str) -> dict:
             from agora.modules.matching import api as matching
 
             hits = matching.search_people(db, " ".join([*p.skills, p.summary]),
-                                          exclude_user_ids=[*members, *already], limit=MAX_MATCHES * 2)
+                                          exclude_user_ids=[*members, *already], limit=MAX_MATCHES * 2,
+                                          viewer_id=user_id)  # skills are typed: public profile parts only
         except Exception:  # noqa: BLE001 - matching unavailable: no new matches
             log.info("matching unavailable for handover project")
     added = 0
@@ -126,7 +127,8 @@ def find_matches(db: Session, project_id: str, user_id: str) -> dict:
         uid = h["user_id"]
         person = db.get(User, uid)
         if (added >= room or uid in already or uid in members or person is None or person.is_agent
-                or hidden_pair(db, p, uid) or not moderation.may_reach(db, user_id, uid)):
+                or hidden_pair(db, p, uid) or not moderation.may_reach(db, user_id, uid)
+                or user_id in moderation.muted_ids(db, uid)):
             continue
         match = HandoverMatch(project_id=p.id, user_id=uid, status="offered")
         db.add(match)

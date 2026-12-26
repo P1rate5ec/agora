@@ -177,6 +177,13 @@ def blocked_ids(db: Session, user_id: str) -> set[str]:
     return set(api.blocked_ids(db, user_id) or ())
 
 
+def muted_ids(db: Session, user_id: str) -> set[str]:
+    """People `user_id` muted ("you stop seeing them"): never suggested to them. The muted person is not told, and
+    `user_id` may still be suggested to them."""
+    api = _api("moderation")
+    return set(api.muted_ids(db, user_id) or ()) if api is not None and hasattr(api, "muted_ids") else set()
+
+
 def reachable_ids(db: Session, user_ids: set[str]) -> set[str]:
     """moderation.api.reachable_ids: who may be shown at all (active, past the age check). Missing module
     (development only): everyone given. A failing check shows no one (fail closed)."""

@@ -18,7 +18,19 @@ export interface Lifecycle {
   deletion_scheduled_at: string | null;
 }
 
+/** What one feature keeps about the member, in plain words (services/agora/modules/<feature>/data/privacy.json). */
+export interface AboutFeature {
+  key: string;
+  name: string;
+  holds: string;
+  seen_by: string;
+  kept: string;
+  on_delete: string;
+}
+
 export const privacy = {
+  /** Only the features this member can use now. */
+  aboutMyData: () => http.get<{ features: AboutFeature[] }>("/account/about-my-data").then((r) => r.features),
   get: () => http.get<PrivacyPrefs>("/account/privacy"),
   set: (p: Partial<PrivacyPrefs>) => http.put<PrivacyPrefs & { chat_applied: boolean }>("/account/privacy", p),
   lifecycle: async (): Promise<Lifecycle> => {

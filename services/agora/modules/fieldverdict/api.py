@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import boards, collecting, rating, service
 from .models import Collection, ConflictDeclaration, FVModel, Matchup, Question
-from .secrets_store import dec
+from .secrets_store import dec as _dec  # "_" = not gated: export, deletion
 
 fit_bradley_terry = rating.fit
 
@@ -44,7 +44,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
     votes = db.scalars(select(Matchup).where(Matchup.voter_id == user_id))
     conflicts = db.scalars(select(ConflictDeclaration).where(ConflictDeclaration.user_id == user_id))
     return {"questions": [{"id": q.id, "field": q.field, "status": q.status, "is_check": q.is_gold,
-                           "text": dec(q.nonce, q.ciphertext, q.id)} for q in qs],
+                           "text": _dec(q.nonce, q.ciphertext, q.id)} for q in qs],
             "votes": [{"matchup_id": m.id, "field": m.field, "status": m.status, "choice": m.choice,
                        "skip_reason": m.skip_reason} for m in votes],
             "conflicts": [c.vendor for c in conflicts]}

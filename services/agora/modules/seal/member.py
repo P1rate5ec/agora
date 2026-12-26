@@ -11,7 +11,7 @@ import secrets
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Text, cast, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
@@ -268,19 +268,21 @@ def scrub(db: Session, seal: Seal) -> None:
 def forget_named(db: Session, user_id: str) -> None:
     """A named person deleted their account: they leave recipient lists; as an approver a placeholder keeps the rule as
     strict as it was (it is never loosened), and the owner is told they can name someone else."""
-    rows = db.execute(select(Seal).join(SealPerson, SealPerson.seal_id == Seal.id).where(SealPerson.user_id == user_id)
-                      .distinct()).scalars().all()
+    named = select(SealPerson.seal_id).where(SealPerson.user_id == user_id)  # member seals; other features' are matched as text
+    rows = db.execute(select(Seal).where(or_(Seal.id.in_(named), *(
+        cast(col, Text).contains(user_id, autoescape=True) for col in (Seal.release_policy, Seal.approvals))))).scalars().all()
     for seal in rows:
         service.lock(db, seal)
         mark, pol = policy.GONE + new_id()[:8], dict(seal.release_policy or {})
         if "recipients" in pol:
             pol["recipients"] = [r for r in pol["recipients"] if r != user_id]
         was_approver = user_id in (pol.get("approvers") or [])
-        pol["approvers"] = [mark if a == user_id else a for a in pol.get("approvers") or []]
+        pol = {k: [mark if a == user_id else a for a in v] if isinstance(v, list) else mark if v == user_id else v
+               for k, v in pol.items()}
         seal.release_policy = pol
         seal.approvals = [{**a, "user_id": mark} if a["user_id"] == user_id else a for a in seal.approvals or []]
         approved = any(a["user_id"] == mark for a in seal.approvals)
-        if was_approver and not approved and not service.is_released(seal):
+        if was_approver and not approved and seal.owner_id != "deleted" and not service.is_released(seal):
             notify(db, seal.owner_id, "seal.approver_gone", "Someone named in your seal left Agora",
                    "Name another person so the seal can still open.", {"seal_id": seal.id})
     db.execute(delete(SealPerson).where(SealPerson.user_id == user_id))

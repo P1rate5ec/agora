@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Conflict
 from agora.core.ids import utcnow
+from agora.core.release_gate import FeatureUnavailable
 
 from . import held
 from .checker import get_ground
@@ -215,13 +216,18 @@ def delete_user_data(db: Session, user_id: str) -> None:
         row.state, row.descriptor, row.title, row.search_text = "withdrawn", {}, "[deleted]", ""
     for pid in list(db.scalars(select(LtpPurchase.id).where(or_(LtpPurchase.buyer_id == user_id,
                                                                 LtpPurchase.seller_id == user_id)))):
-        p = settle(db, s.lock(db, pid))
-        if p.state in s.OPEN:
-            if p.deal_id and s.deal_view(db, p)[0] in s.PAID:
-                refund(db, p, "stopped")
-            else:
-                close_unpaid(db, p, "cancelled", by=user_id)
-        elif p.state == "exchanged" and p.buyer_id == user_id:
+        p = s.lock(db, pid)
+        try:
+            with db.begin_nested():
+                p = settle(db, p)
+                if p.state in s.OPEN:
+                    if p.deal_id and s.deal_view(db, p)[0] in s.PAID:
+                        refund(db, p, "stopped")
+                    else:
+                        close_unpaid(db, p, "cancelled", by=user_id)
+        except FeatureUnavailable:  # deals are switched off: the member's own data still goes; `sweep` ends the purchase later
+            log.warning("lookthenpay: a purchase of a deleted account waits until deals are on")
+        if p.state == "exchanged" and p.buyer_id == user_id:
             clean(db, p)
         p.ciphertext_location = None
         if p.seller_id == user_id and p.terms:

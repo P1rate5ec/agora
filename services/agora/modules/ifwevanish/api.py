@@ -11,9 +11,10 @@ from agora.core.errors import NotFound
 from agora.core.ids import utcnow
 
 from . import release, views, watch
-from .common import locked, record
+from .common import locked as _locked  # "_" = not gated: export, deletion
+from .common import record
 from .models import IwvAgent, IwvBeneficiary, IwvDeposit, IwvHandover
-from .service import take_off
+from .service import take_off as _take_off  # the same
 
 
 def deposit_status(db: Session, deposit_id: str) -> dict:
@@ -32,7 +33,7 @@ def check_heartbeats(db: Session, now: datetime | None = None) -> list[dict]:
 def record_verification(db: Session, deposit_id: str, ok: bool, source: str) -> dict:
     """Referee / Neutral Ground confirms the deposit still runs."""
 
-    d = locked(db, deposit_id)
+    d = _locked(db, deposit_id)
     if ok:
         d.last_verified_at = utcnow()
     record(d, "verified" if ok else "verification_failed", None, source=source[:64])
@@ -80,14 +81,14 @@ def delete_user_data(db: Session, user_id: str) -> None:
         .order_by(IwvDeposit.id)).scalars().all()
 
     for deposit_id in ids:
-        d = locked(db, deposit_id)
+        d = _locked(db, deposit_id)
         release.drop_agent(db, d, user_id)
         release.drop_recipient(db, d, user_id)
         for h in db.execute(select(IwvHandover).where(IwvHandover.deposit_id == d.id,
                                                       IwvHandover.agent_id == user_id)).scalars():
             h.agent_id = f"deleted:{h.id}"[:64]  # a piece already passed on stays with its recipient
         if d.arbiter_id == user_id:
-            take_off(db, d, user_id, "arbiter")
+            _take_off(db, d, user_id, "arbiter")
         if d.company_id == user_id:
             d.company_id, d.client_ref = "deleted", None
             if d.group_id is None:

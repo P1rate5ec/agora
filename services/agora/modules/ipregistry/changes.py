@@ -10,7 +10,7 @@ import hashlib
 import json
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, or_, select, update
 from sqlalchemy.orm import Session
 
 from agora.core.errors import Conflict, NotFound
@@ -19,7 +19,7 @@ from agora.core.notify import notify
 from . import licensing, people, titlepage
 from . import terms as T
 from . import titles as TT
-from .models import IPChange, IPTitle
+from .models import IPChange, IPEdge, IPTerms, IPTitle
 from .service import disclosure_check
 
 MAX_OPEN = 10
@@ -149,8 +149,20 @@ def forget_user(db: Session, user_id: str) -> None:
     for c in db.execute(select(IPChange).where(IPChange.status == "open")).scalars():
         if user_id in c.needed:
             c.status = "outdated"
-    for c in db.execute(select(IPChange).where(IPChange.proposed_by == user_id)).scalars():
-        c.payload = {k: v for k, v in (c.payload or {}).items() if k != "note"}
+    for c in db.execute(select(IPChange).where(or_(IPChange.proposed_by == user_id, *(
+            cast(col, Text).contains(user_id, autoescape=True) for col in (IPChange.needed, IPChange.agreed, IPChange.payload))))).scalars():
+        payload = dict(c.payload or {})
+        if c.proposed_by == user_id:
+            payload.pop("note", None)
+            c.proposed_by = people.GONE
+        if payload.get("owners"):
+            payload["owners"] = [{**o, "user_id": None, "name": people.GONE} if o.get("user_id") == user_id else o
+                                 for o in payload["owners"]]
+        c.payload = {k: [x for x in v if x != user_id] if isinstance(v, list) else people.GONE if v == user_id else v
+                     for k, v in payload.items()}
+        c.needed, c.agreed = [u for u in c.needed if u != user_id], [u for u in c.agreed if u != user_id]
+    for model, col in ((IPEdge, IPEdge.added_by), (IPTerms, IPTerms.attached_by), (IPTitle, IPTitle.created_by)):
+        db.execute(update(model).where(col == user_id).values({col: people.GONE}))
 
 
 def to_dict(db: Session, c: IPChange, viewer_id: str) -> dict[str, Any]:

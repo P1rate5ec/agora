@@ -50,7 +50,7 @@ def project(client, user, gid, **extra):
 def matching_returns(monkeypatch, *users):
     from agora.modules.matching import api as matching
 
-    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20: [
+    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20, **_: [
         {"user_id": u.id, "score": 0.9, "why": ""} for u in users if u.id not in set(exclude_user_ids)])
 
 

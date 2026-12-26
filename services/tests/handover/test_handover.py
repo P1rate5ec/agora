@@ -80,7 +80,7 @@ def test_stalled_project_teaser_terms_then_disclosure(client, db, make_user, mon
     helper, stranger = make_user("helper"), make_user("stranger")
     from agora.modules.matching import api as matching
 
-    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20:
+    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20, **_:
                         [{"user_id": admin.id, "score": 0.9, "why": ""}, {"user_id": helper.id, "score": 0.8, "why": ""}])
     r = client.post(f"/v1/handover/groups/{gid}/stalled", json={
         "title": "Secret zebrafish screen", "summary": "Half of a CRISPR screen in zebrafish", "skills": ["CRISPR", "zebrafish"],

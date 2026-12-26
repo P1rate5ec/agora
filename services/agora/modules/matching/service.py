@@ -60,6 +60,7 @@ def excluded_ids(db: Session, user_id: str) -> set[str]:
     return (
         {user_id}
         | deps.blocked_ids(db, user_id)
+        | deps.muted_ids(db, user_id)
         | deps.connected_or_pending(db, user_id)
         | _skipped_and_saved(db, user_id)
         | _collision_partner(db, user_id)
@@ -220,7 +221,7 @@ class PairRules:
 
     def __init__(self, db: Session, user_id: str, candidates: set[str]) -> None:
         self.db, self.user_id = db, user_id
-        self.blocked = deps.blocked_ids(db, user_id)
+        self.blocked = deps.blocked_ids(db, user_id) | deps.muted_ids(db, user_id)
         self.pending = deps.pending_with(db, user_id)
         self.minors = deps.minor_ids(db, candidates | {user_id})
         # Blocks come from the batch (moderation.api.blocked_ids: either direction) unless is_blocked was replaced.

@@ -11,7 +11,8 @@ from agora.core import crypto
 
 from . import matches, service
 from .models import Idea, IdeaMatch, IdeaReveal, IdeaScore
-from .views import card, flag_on
+from .views import card as _card  # "_" = not gated: export, deletion
+from .views import flag_on
 
 
 def is_enabled() -> bool:
@@ -21,7 +22,7 @@ def is_enabled() -> bool:
 
 def teaser_card(db: Session, idea_id: str) -> dict | None:
     idea = db.get(Idea, idea_id)
-    return card(db, idea) if idea is not None and idea.status not in service.HIDDEN else None
+    return _card(db, idea) if idea is not None and idea.status not in service.HIDDEN else None
 
 
 def scores(db: Session, idea_id: str) -> dict:
@@ -50,7 +51,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
     def at(v: datetime | None) -> str | None:
         return v.isoformat() if v else None
 
-    return {"ideas": [{**card(db, i, user_id), "full_text": service.read_full_text(db, i, user_id),
+    return {"ideas": [{**_card(db, i, user_id), "full_text": service.read_full_text(db, i, user_id),
                        "secret_code": crypto.open_secret(i.salt_enc)} for i in ideas],
             "matches": [{"id": m.id, "idea_id": m.idea_id, "status": m.status,
                          "role": "owner" if m.owner_id == user_id else "builder",

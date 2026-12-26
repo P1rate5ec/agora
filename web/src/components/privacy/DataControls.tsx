@@ -13,6 +13,7 @@ import { SettingsRow } from "@/components/settings/Rows";
 import { useT } from "@/lib/i18n";
 import { isReauthRequired } from "@/lib/vault/keyChange";
 import { LocalSecureMessages } from "@/components/securemsg/LocalCopy";
+import { AboutMyData } from "./AboutMyData";
 import { REAUTH_ASK, ReauthAsk } from "./ReauthAsk";
 import { forgetWrappedIdentity } from "@/lib/vault/crypto";
 
@@ -100,6 +101,8 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
           </div>
         </div>
       )}
+
+      <AboutMyData />
 
       <div className="st-item">
         <div className="st-item-text">

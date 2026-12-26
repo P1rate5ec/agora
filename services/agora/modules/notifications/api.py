@@ -76,8 +76,11 @@ def send_operator_mail(to: str, subject: str, text: str, key: str = "") -> None:
 
 
 def prune_items(db: Session, now=None) -> dict[str, int]:
-    """Job (daily): notification retention and clearing of legacy stored chat text (audit N12)."""
-    return service.prune_items(db, now=now)
+    """Job (daily): notification retention, finished pushes and e-mails, and legacy stored chat text (audit N12)."""
+    from . import forget
+
+    done = forget.prune_outboxes(db, now=now)
+    return {**service.prune_items(db, now=now), "pushes_deleted": done["push"], "emails_deleted": done["email"]}
 
 
 PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600), ("notifications.prune_items", prune_items, 86400)]

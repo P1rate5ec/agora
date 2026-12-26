@@ -59,10 +59,10 @@ def provision_user(db: Session, user_id: str) -> AccountProvisioning | None:
     Never raises: failures are stored on the provisioning row and `retry_failed` picks them up.
     """
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.status == "deleted":
         return None
     prov = get_provisioning(db, user_id, lock=True)  # row lock: a retry and the after-commit run never both create
-    if user.is_agent or user.status in ("banned", "deleted"):
+    if user.is_agent or user.status == "banned":
         prov.zulip_status = prov.mastodon_status = "skipped"  # agents act through bots, not accounts
         db.flush()
         return prov
@@ -82,7 +82,7 @@ def provision_user(db: Session, user_id: str) -> AccountProvisioning | None:
             _join_group_channels(db, user)
         except Exception as exc:  # noqa: BLE001
             prov.zulip_status, prov.zulip_error = "failed", _short(exc)
-            log.warning("zulip provisioning failed for %s", user_id)
+            log.warning("chat account could not be created (%s); it is retried", type(exc).__name__)
     else:
         prov.zulip_status, prov.zulip_error = "ok", ""
     # Feed engine: the account is created by the engine at the member's first single sign-on and linked through
@@ -102,8 +102,8 @@ def _join_group_channels(db: Session, user: User) -> None:
     for channel_id in rows:
         try:
             get_chat_bridge().add_channel_members(channel_id, [user.zulip_user_id])
-        except Exception:  # noqa: BLE001
-            log.warning("could not add %s to a group channel after provisioning", user.id)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("could not add a new member to a group channel (%s)", type(exc).__name__)
 
 
 def retry_failed(db: Session) -> int:

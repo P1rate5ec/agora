@@ -184,7 +184,7 @@ def test_recruit_names_people_skips_the_invited_and_allows_declining(study, monk
     u, _ = s.labs[0]
     seen = []
 
-    def search(db, text, exclude_user_ids=(), limit=20):
+    def search(db, text, exclude_user_ids=(), limit=20, **_):
         seen.append(set(exclude_user_ids))
         return [{"user_id": u.id, "score": 0.9, "why": "method"}]
 

@@ -143,7 +143,7 @@ def test_recruit_uses_matching_and_notifies(client, world, db, monkeypatch):
     prop, labs = world
     sid, _ = frozen(client, prop)
     from agora.modules.matching import api as matching
-    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20:
+    monkeypatch.setattr(matching, "search_people", lambda db, text, exclude_user_ids=(), limit=20, **_:
                         [{"user_id": labs[0][0].id, "score": 0.9, "why": "method"}])
     r = client.post(f"/v1/manyhands/studies/{sid}/recruit", json={}, headers=auth(prop))
     assert r.json()["invited"][0]["user_id"] == labs[0][0].id

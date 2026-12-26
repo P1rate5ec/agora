@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
+from agora.core.models import User
 
-from . import claim, hidden, mail, notices, providers, sendcheck, webpush
+from . import claim, forget, hidden, mail, notices, providers, sendcheck, webpush
 from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 from .pushprivacy import (  # noqa: F401
     GENERIC_PUSH_TITLES,
@@ -184,6 +185,9 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     now = now or utcnow()
     if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
         log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
+        return None
+    who = db.get(User, user_id)
+    if who is not None and who.status == "deleted":  # nobody reads it, and it would outlive the erasure
         return None
     held = not mail.is_security(kind) and mail.paused_recipient(db, user_id)
     if held and not kind.startswith(KEPT_WHILE_PAUSED):
@@ -429,6 +433,7 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
 def purge_user(db: Session, user_id: str) -> None:
     for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox, EmailOutbox, EmailNotice):
         db.execute(delete(model).where(model.user_id == user_id))
+    forget.forget_person(db, user_id)
 
 
 def send_test(db: Session, user_id: str) -> dict[str, int]:

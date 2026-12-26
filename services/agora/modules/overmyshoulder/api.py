@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from . import service
 from .models import HelpRequest, Ping, Rating
-from .views import helper_view, request_view
+from .views import helper_view as _helper_view  # "_" = not gated: export, deletion
+from .views import request_view as _request_view
 
 KEEP_DAYS = 90
 
@@ -17,14 +18,14 @@ KEEP_DAYS = 90
 def request_help(db: Session, requester_id: str, instrument: str, problem: str, urgency: str = "normal",
                  languages: list[str] | None = None) -> dict[str, Any]:
     """Open a bench-help request and ping the first wave of helpers."""
-    return request_view(service.create_request(db, requester_id, instrument, problem, urgency, languages))
+    return _request_view(service.create_request(db, requester_id, instrument, problem, urgency, languages))
 
 
 def status(db: Session, request_id: str) -> dict[str, Any]:
     """No permission check: callers pass only requests their user owns."""
     req = service.get_request(db, request_id)
     service.advance(db, req)
-    return request_view(req)
+    return _request_view(req)
 
 
 def advance_due(db: Session, now: datetime | None = None) -> int:
@@ -38,8 +39,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     pings = db.execute(select(Ping).where(Ping.helper_id == user_id)).scalars()
     ratings = db.execute(select(Rating).where(or_(Rating.rater_id == user_id, Rating.ratee_id == user_id))).scalars()
     return {
-        "helper_profile": helper_view(h) if h else None,
-        "requests": [request_view(r, user_id) for r in reqs],
+        "helper_profile": _helper_view(h) if h else None,
+        "requests": [_request_view(r, user_id) for r in reqs],
         "pings": [{"request_id": p.request_id, "wave": p.wave, "status": p.status} for p in pings],
         "ratings": [{"request_id": r.request_id, "given": r.rater_id == user_id, "stars": r.stars,
                      "note": r.note if r.rater_id == user_id else ""} for r in ratings],

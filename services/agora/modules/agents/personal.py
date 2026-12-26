@@ -253,6 +253,7 @@ def decide(db: Session, owner_id: str, approval_id: str, approve: bool, edited_t
 
 def suggest_people(db: Session, owner_id: str, limit: int = 5) -> list[dict]:
     """[{user_id, name, why, score}]: people whose work fits the owner's AI-shareable profile. No model call."""
+    from agora.modules.moderation import api as moderation_api
     from agora.modules.profile import api as profile_api
 
     agent = require_personal(db, owner_id)
@@ -268,7 +269,8 @@ def suggest_people(db: Session, owner_id: str, limit: int = 5) -> list[dict]:
     except Exception as exc:
         log.warning("people suggestions are not available (%s)", type(exc).__name__)
         raise AIUnavailable("error", retryable=True) from exc
-    names = profile_api.visible_names(db, [h["user_id"] for h in hits], owner_id)
+    muted = moderation_api.muted_ids(db, owner_id)
+    names = profile_api.visible_names(db, [h["user_id"] for h in hits if h["user_id"] not in muted], owner_id)
     out = [{"user_id": h["user_id"], "name": names[h["user_id"]], "why": h.get("why") or "", "score": h.get("score")}
            for h in hits if h["user_id"] in names and not _blocked(db, owner_id, h["user_id"])][:limit]
     rt.audit(db, agent, "personal.suggest_people", actor_id=owner_id, detail={"count": len(out)})

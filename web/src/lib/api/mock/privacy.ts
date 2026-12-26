@@ -6,6 +6,13 @@ const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, out: null, status, error });
 const DEFAULTS = { discoverable_by_email: false, search_engine_indexing: false, show_online_status: true, read_receipts: true, appear_in_search: true };
 
+const ABOUT = [
+  { key: "account", name: "Your account", holds: "Your name, e-mail address and privacy switches.", seen_by: "Your name: members. The rest: only you.",
+    kept: "While your account is open.", on_delete: "Your name and e-mail address are erased." },
+  { key: "chat", name: "Chats", holds: "The messages you send.", seen_by: "The people in that chat.", kept: "While your account is open.",
+    on_delete: "Messages you sent stay in the chats they were sent to, without your name." },
+];
+
 let prefs = { ...DEFAULTS };
 let prior = "active";
 export function resetPrivacy(): void {
@@ -44,6 +51,7 @@ export function privacyMock(method: string, path: string, body: unknown, _me: st
       return ok({ ...prefs, chat_applied: false });
     }
   }
+  if (method === "GET" && path === "/account/about-my-data") return ok({ features: ABOUT });
   if (method === "POST" && path === "/account/deactivate") {
     deactivate();
     return ok(lifecycle());

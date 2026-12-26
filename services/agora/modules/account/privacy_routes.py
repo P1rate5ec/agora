@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 
-from . import lifecycle
+from . import datamap, lifecycle
 
 DB = Depends(get_db)
 PRINCIPAL = Depends(get_principal)
@@ -35,6 +35,11 @@ def put_privacy(body: PrivacyIn, p: Principal = HUMAN, db: Session = DB) -> dict
     return lifecycle.update_privacy(db, p.user_id, body.model_dump())
 
 
+def about_my_data(p: Principal = PRINCIPAL) -> dict[str, Any]:
+    """What Agora keeps about a member, who sees it, how long, and what deletion does, for each feature they can use."""
+    return {"features": datamap.about_me(p)}
+
+
 def deactivate(p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
     return {"status": "deactivated", **lifecycle.deactivate(db, p.user_id)}
 
@@ -48,8 +53,9 @@ def cancel_deletion(p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
     return lifecycle.cancel_deletion(db, p.user_id)
 
 
-ROUTES = [("GET", "/privacy", get_privacy), ("PUT", "/privacy", put_privacy), ("POST", "/deactivate", deactivate),
-          ("POST", "/reactivate", reactivate), ("POST", "/me/cancel-deletion", cancel_deletion)]
+ROUTES = [("GET", "/about-my-data", about_my_data), ("GET", "/privacy", get_privacy),
+          ("PUT", "/privacy", put_privacy), ("POST", "/deactivate", deactivate), ("POST", "/reactivate", reactivate),
+          ("POST", "/me/cancel-deletion", cancel_deletion)]
 
 
 def register(router: APIRouter) -> None:

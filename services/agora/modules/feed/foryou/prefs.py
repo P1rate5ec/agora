@@ -13,7 +13,7 @@ from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from ..models import FeedPost, FeedPreference, FeedSignal
+from ..models import FeedForYouSnapshot, FeedPost, FeedPreference, FeedSignal
 from ..vectors import made_now
 from . import params
 from .scoring import CONTENT_AUDIENCES, Taste
@@ -164,6 +164,7 @@ def erase(db: Session, user_id: str) -> None:
     db.execute(delete(FeedPreference).where(FeedPreference.user_id == user_id))
     db.execute(delete(FeedSignal).where(FeedSignal.user_id == user_id))
     db.execute(delete(FeedSignal).where(FeedSignal.author_user_id == user_id))
+    db.execute(delete(FeedForYouSnapshot).where(FeedForYouSnapshot.user_id == user_id))
     db.flush()
 
 

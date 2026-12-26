@@ -81,7 +81,7 @@ def _lift_minor_hold(user: User) -> None:
             if a.get("suspended"):
                 lift(str(a["id"]))
     except Exception as exc:  # noqa: BLE001
-        log.warning("feed hold could not be lifted for %s: %s", user.id, type(exc).__name__)
+        log.warning("feed hold could not be lifted: %s", type(exc).__name__)
 
 
 def _take_state(db: Session, state: str) -> AccountFeedLink:
@@ -115,7 +115,7 @@ def finish_link(db: Session, state: str, code: str | None, error: str | None = N
         out = get_social_bridge().link_account(code, open_secret(link.code_verifier) or "", get_settings().feed_oauth_redirect_uri,
                                                expected_email=user.email)
     except Exception as exc:
-        log.warning("feed link exchange failed for %s: %s", user.id, type(exc).__name__)
+        log.warning("feed link exchange failed: %s", type(exc).__name__)
         raise LinkError("exchange_failed", 502) from exc
     if not out.get("email_matches"):
         raise LinkError("account_mismatch", 409)
