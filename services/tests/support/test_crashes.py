@@ -28,7 +28,7 @@ def test_counts_by_route_and_digest_for_staff(client, db, make_user):
     db.expire_all()
     stored = [{k: v for k, v in vars(r).items() if k[0] != "_"} for r in db.scalars(select(CrashCount))]
     assert member.id not in str(stored)
-    assert set(stored[0]) == {"id", "day", "route", "digest", "count", "created_at", "updated_at"}
+    assert set(stored[0]) == {"id", "day", "platform", "release", "route", "digest", "count", "created_at", "updated_at"}
 
 
 @pytest.mark.parametrize("route", ["", "chats", "/chats/0f8fad5b-d9cb-469f-a165-70867728950e", "/chats/42", "/profile/u_ada",
@@ -64,3 +64,18 @@ def test_window_and_retention(db):
         crashes.record(db, "/home", "", NOW - timedelta(days=d))
     assert crashes.summary(db, 7, NOW)["total"] == 2 and crashes.summary(db, 30, NOW)["total"] == 3
     assert crashes.purge(db, NOW) == {"deleted": 1}
+
+
+def test_errors_group_by_app_and_release(client, db):
+    send = lambda **kw: client.post("/v1/support/crash", json={"route": "/chats/[groupId]", "digest": "abc", **kw})
+    assert send(platform="ios", release="1.2.0+5").status_code == 202
+    assert send(platform="ios", release="1.2.0+5").status_code == 202
+    assert send().status_code == 202  # an older web app sends neither
+    out = crashes.summary(db, 1)
+    assert [(r["platform"], r["release"], r["count"]) for r in out["releases"]] == [("ios", "1.2.0+5", 2), ("web", "", 1)]
+    assert out["total"] == 3 and out["items"][0]["platform"] == "ios"
+
+
+@pytest.mark.parametrize("extra", [{"platform": "symbian"}, {"release": "1.0 <script>"}, {"release": "x" * 41}])
+def test_app_and_release_are_shape_checked(client, extra):
+    assert client.post("/v1/support/crash", json={"route": "/home", **extra}).status_code == 422

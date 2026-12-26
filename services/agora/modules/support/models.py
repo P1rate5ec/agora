@@ -36,12 +36,15 @@ class Message(Base, IdMixin, TimestampMixin):
 
 
 class CrashCount(Base, IdMixin, TimestampMixin):
-    """Times the web app's error page was shown, per UTC day, route pattern and error digest (crashes.py)."""
+    """Times a client hit an error, per UTC day, app, release, route pattern and error code (crashes.py)."""
 
     __tablename__ = "support_crash_counts"
-    __table_args__ = (UniqueConstraint("day", "route", "digest", name="uq_support_crash_counts_day_route_digest"),)
+    __table_args__ = (UniqueConstraint("day", "platform", "release", "route", "digest",
+                                      name="uq_support_crash_counts_day_app_route_digest"),)
 
     day: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD
+    platform: Mapped[str] = mapped_column(String(8), default="web", server_default="web")  # web | ios | android
+    release: Mapped[str] = mapped_column(String(40), default="", server_default="")  # app version or commit
     route: Mapped[str] = mapped_column(String(300))  # a pattern such as /chats/[groupId], never an address
     digest: Mapped[str] = mapped_column(String(40), default="")  # empty: the error happened in the browser
     count: Mapped[int] = mapped_column(Integer, default=0)

@@ -1,6 +1,7 @@
 """What other modules may call. Import lazily and degrade gracefully if this module is missing."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -224,3 +225,19 @@ def purge_evidence(db: Session, now: Any = None) -> dict[str, int]:
 
 
 PERIODIC_JOBS = [("moderation.expire_freezes", expire_freezes, 300), ("moderation.purge_evidence", purge_evidence, 3600)]
+
+
+# Report kinds that belong to one module, for the staff figures of a newly switched-on feature.
+_KINDS_OF = {"chat": ("chat_message",), "feed": ("feed_status",), "groups": ("group",), "profile": ("profile", "user"),
+             "agents": ("agent",)}
+
+
+def reports_about(db: Session, module: str, since: datetime, until: datetime) -> int:
+    """How many reports members filed about this module's things in the period. A number only."""
+    from sqlalchemy import func, or_, select
+
+    from .models import Report
+
+    mine = or_(Report.target_kind.in_(_KINDS_OF.get(module, ())), Report.target_id.startswith(f"{module}:", autoescape=True))
+    return int(db.scalar(select(func.count()).select_from(Report).where(
+        Report.source == "user", Report.created_at >= since, Report.created_at < until, mine)) or 0)
