@@ -40,9 +40,8 @@ export function DisputeRow({ d }: { d: Dispute }) {
   const who = d.you === "runner" ? `${d.names.A} and ${d.names.B}` : `With ${d.you === "A" ? d.names.B : d.names.A}`;
   return (
     <li className="card stack">
-      <Link href={`/settle-it/${encodeURIComponent(d.id)}`}><strong>{d.topic}</strong></Link>
+      <div className="spread"><Link href={`/settle-it/${encodeURIComponent(d.id)}`}><strong>{d.topic}</strong></Link>{!CLOSED.includes(d.status) && <TurnBadge d={d} />}</div>
       <span className="small muted">{who}{d.you === "runner" ? " · you run the test" : ""} · {d.status === "invited" && d.you === "B" ? "Invited you" : STATUS_LABEL[d.status]}</span>
-      {!CLOSED.includes(d.status) && <span><TurnBadge d={d} /></span>}
     </li>
   );
 }

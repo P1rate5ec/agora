@@ -19,7 +19,7 @@ export function PlanCards({ info }: { info: PlansInfo }) {
         <article key={p.id} className={`${s.plan} ${p.id === "business" ? s.planFeatured : ""}`} aria-label={`${p.label} plan`}>
           <div className={s.cardHead}><span className={s.cardName}>{p.label}</span><span className={s.meta}>{p.kinds.join(" · ")}</span></div>
           <div className={s.price}>{priceLabel(p)}</div>
-          {!!p.price_minor && !!p.annual_price_minor && <div className={s.meta}>or {priceLabel(p, p.annual_price_minor)}, paid yearly</div>}
+          {!!p.price_minor && !!p.annual_price_minor && <div className={s.meta}>or {priceLabel(p, p.annual_price_minor)}</div>}
           <p className="small" style={{ margin: 0 }}>{p.summary}</p>
           <ul className={s.planList}>
             <li>{p.seats} seats</li>

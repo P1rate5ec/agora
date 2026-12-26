@@ -30,7 +30,7 @@ PLANS: dict[str, dict[str, Any]] = {
     "partner": {
         "label": "Partner", "price_minor": None, "currency": "CAD", "kinds": ("startup", "business"),
         "seats": 50, "open_briefs": 100, "contacts_per_month": 300, "verified_badge": True,
-        "summary": "From CAD 2,000/month: sponsored research rooms, private challenges, SSO, invoicing.",
+        "summary": "From 2,000 CAD a month: sponsored research rooms, private challenges, SSO, invoicing.",
     },
 }
 

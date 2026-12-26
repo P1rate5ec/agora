@@ -30,7 +30,6 @@ export function BriefItem({ brief, showOrg = true, canRaise = true }: { brief: B
       <p className="small" style={{ margin: 0 }}>{brief.body}</p>
       {brief.compensation && <p className="small muted" style={{ margin: "var(--space-1) 0 0" }}>{brief.compensation}</p>}
       {msg && <p className="small" role="status">{msg}</p>}
-      <ReportContent surface="business:brief" id={brief.id} what="this brief" mine={brief.yours} />
       {brief.yours && <p className="small muted">This is your organisation&apos;s brief.</p>}
       {brief.raised && !msg && <p className="small muted">You raised your hand on this.</p>}
       {open ? (
@@ -46,6 +45,7 @@ export function BriefItem({ brief, showOrg = true, canRaise = true }: { brief: B
       ) : (
         canRaise && !brief.yours && !msg && !brief.raised && brief.status === "open" && <button className="btn btn-sm" style={{ marginTop: "var(--space-2)" }} onClick={() => setOpen(true)}>Interested</button>
       )}
+      <ReportContent surface="business:brief" id={brief.id} what="this brief" mine={brief.yours} />
     </article>
   );
 }

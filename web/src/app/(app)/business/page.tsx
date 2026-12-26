@@ -39,7 +39,7 @@ export default function BusinessPage() {
       </Section>
       <Section glyph="promise" title="Our promise to members" id="promise"
         lede="Organisations pay for reach that members allow, never for members' data. Nothing below is for sale at any price.">
-        <p className="small"><span className={s.free}>Members pay CAD 0.</span> Profiles use pen names; an organisation only learns about you when you act first.</p>
+        <p className="small"><span className={s.free}>Free for members.</span> Profiles use pen names; an organisation only learns about you when you act first.</p>
         <Async state={plans}>{(info) => <PromiseList items={info.never_for_sale} />}</Async>
       </Section>
         </>}

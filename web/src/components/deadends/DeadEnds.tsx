@@ -2,7 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { BottomSheet, EmptyState, SegmentedControl, toast } from "@/components/kit";
 import { ReportContent } from "@/components/ReportContent";
-import { Async, Tags } from "@/components/ui";
+import { PreviewTag } from "@/components/FeatureScreen";
+import { Async, PageHeader, Tags } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { ListInput } from "@/components/ListInput";
 import { Person, useAction } from "@/components/deals/parts";
@@ -21,8 +22,10 @@ export function DeadEnds() {
   const search = (e: FormEvent) => { e.preventDefault(); setQ(typed.trim()); };
   const clear = () => { setTyped(""); setQ(""); };
   return (
+    <>
+    <PageHeader title="Dead ends" subtitle="Things that did not work, so nobody has to find out twice."
+      actions={<><PreviewTag /><button type="button" className="btn btn-primary" onClick={() => setForm("new")}>Write one down</button></>} />
     <div className="stack">
-      <div><button type="button" className="btn btn-primary" onClick={() => setForm("new")}>Write one down</button></div>
       <form role="search" className="deal-search" onSubmit={search}>
         <label htmlFor="de-q" className="sr-only">Search dead ends</label>
         <input id="de-q" type="search" value={typed} onChange={(e) => { setTyped(e.target.value); if (!e.target.value) setQ(""); }} placeholder="What will you try?" />
@@ -37,6 +40,7 @@ export function DeadEnds() {
         {form && <EntryForm key={form === "new" ? "new" : form.id} d={form === "new" ? null : form} onDone={() => { setForm(null); state.reload(); }} />}
       </BottomSheet>
     </div>
+    </>
   );
 }
 

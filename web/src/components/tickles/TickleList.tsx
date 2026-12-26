@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { tickles, type TickleKind, type TickleVisibility } from "@/lib/api/tickles";
 import { useApi } from "@/lib/useApi";
-import { Async, EmptyState } from "@/components/ui";
-import { GroupPicker } from "@/components/FeatureScreen";
+import { Async, EmptyState, PageHeader } from "@/components/ui";
+import { GroupPicker, PreviewTag } from "@/components/FeatureScreen";
 import { BottomSheet, SegmentedControl } from "@/components/kit";
 import { Select } from "@/components/kit/Select";
 import { useAction } from "@/components/settleit/parts";
@@ -50,11 +50,12 @@ export function TickleList() {
   const [creating, setCreating] = useState(false);
   const state = useApi(() => tickles.list({ limit }), [limit]);
   return (
+    <>
+    <PageHeader title="Tickles" subtitle="Hypothetical questions, world-building and “is sci-fi becoming real?”. Your group votes proposals into the canon."
+      actions={<><PreviewTag /><button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Start a tickle</button></>} />
     <div className="stack">
-      <div><button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Start a tickle</button></div>
       <TickleCreate open={creating} onClose={() => setCreating(false)} />
-      <section aria-labelledby="tk-list" className="stack">
-        <h2 id="tk-list">Tickles</h2>
+      <section aria-label="All tickles" className="stack">
         <Async state={state} empty={(d) => !d.items.length} emptyState={<EmptyState k="imagine" text="No tickles yet. Start one for your group." />}>
           {(d) => (
             <>
@@ -74,5 +75,6 @@ export function TickleList() {
         </Async>
       </section>
     </div>
+    </>
   );
 }

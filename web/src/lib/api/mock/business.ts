@@ -13,7 +13,7 @@ const PLANS = [
   { id: "business", label: "Business", price_minor: 34900, currency: "CAD", kinds: ["startup", "business"], seats: 10, open_briefs: 20, contacts_per_month: 75, verified_badge: true,
     summary: "Verified page, 20 briefs, 10 seats, 75 intro requests a month, aggregate brief stats." },
   { id: "partner", label: "Partner", price_minor: null, currency: "CAD", kinds: ["startup", "business"], seats: 50, open_briefs: 100, contacts_per_month: 300, verified_badge: true,
-    summary: "From CAD 2,000/month: sponsored research rooms, private challenges, SSO, invoicing." },
+    summary: "From 2,000 CAD a month: sponsored research rooms, private challenges, SSO, invoicing." },
 ];
 const UNPAID = { id: "business_unpaid", label: "Page only (no plan yet)", price_minor: 0, currency: "CAD", kinds: ["business"], seats: 2, open_briefs: 0, contacts_per_month: 0, verified_badge: false, summary: "" };
 const CATS = ["hiring", "consulting", "advisory", "beta_testing", "research_partnership", "pilot"];
@@ -35,7 +35,7 @@ function seed() {
       { id: "br_1", org_id: "org_1", category: "beta_testing", title: "Try our soil sensor kit for 3 weeks", body: "We ship a kit; you log readings next to your usual probes.",
         fields: ["Ecology"], compensation: "Kit is yours to keep", remote: true, status: "open", created_at: now },
       { id: "br_2", org_id: "org_2", category: "research_partnership", title: "Co-author a drought-stress protein study", body: "Looking for a lab with field trial data.",
-        fields: ["Cell biology"], compensation: "Funded, CAD 40k", remote: true, status: "open", created_at: now },
+        fields: ["Cell biology"], compensation: "Funded, 40,000 CAD", remote: true, status: "open", created_at: now },
     ] as Obj[],
     seats: [
       { id: "seat_1", org_id: "org_1", user_id: "__me__", role: "owner", accepted: true, name: "You" },

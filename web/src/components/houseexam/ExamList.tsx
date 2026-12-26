@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { groups as groupsApi } from "@/lib/api/groups";
 import { houseExam, type ExamSummary } from "@/lib/api/houseExam";
 import { useApi } from "@/lib/useApi";
-import { Async, EmptyState } from "@/components/ui";
+import { PreviewTag } from "@/components/FeatureScreen";
+import { Async, EmptyState, PageHeader } from "@/components/ui";
 import { BottomSheet, Select, StateTag } from "@/components/kit";
 import { plural, useAct } from "./parts";
 
@@ -61,13 +62,14 @@ export function ExamList() {
   const [open, setOpen] = useState(false);
   const add = <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>New exam</button>;
   return (
+    <>
+    <PageHeader title="House Exam" subtitle="Test AI models on your own questions, not on someone else's benchmark."
+      actions={<><PreviewTag />{list.data?.length ? add : null}</>} />
     <div className="stack">
       <Async state={list}>
         {(rows) => rows.length === 0 ? (
           <EmptyState k="verify" title="No exam yet" text="Write a few questions you already know the answer to, let the model you use now take them, then a new one.">{add}</EmptyState>
         ) : (
-          <>
-            <div>{add}</div>
             <ul className="ait-list" aria-label="Exams of your groups">
               {rows.map((x) => (
                 <li key={x.id} className="card">
@@ -81,10 +83,10 @@ export function ExamList() {
                 </li>
               ))}
             </ul>
-          </>
         )}
       </Async>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="New exam"><NewExam onClose={() => setOpen(false)} /></BottomSheet>
     </div>
+    </>
   );
 }
