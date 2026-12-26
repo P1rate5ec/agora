@@ -1,23 +1,11 @@
 "use client";
 import Link from "next/link";
-import { tools, toItems } from "@/lib/api/tools";
 import { rosetta } from "@/lib/api/rosetta";
 import { useApi } from "@/lib/useApi";
 import { Glyph } from "@/components/Glyph";
 
-/** Accepted, visible assists shown on a profile (GET /assists/user/{id}). Renders nothing when there are none. */
-export function ProfileAssists({ userId }: { userId: string }) {
-  const s = useApi(() => tools.get(`/assists/user/${encodeURIComponent(userId)}`).then(toItems).catch(() => []), [userId]);
-  if (!s.data?.length) return null;
-  return (
-    <section className="card" aria-label="Assists" style={{ marginTop: 16 }}>
-      <h2 className="gh"><Glyph k="aid" />Assists</h2>
-      <ul className="stack" style={{ margin: 0, paddingLeft: 18 }}>
-        {s.data.map((a, i) => <li key={String(a.id ?? i)}>{String(a.text ?? "")}</li>)}
-      </ul>
-    </section>
-  );
-}
+/** Accepted, visible assists on a profile: the block lives with the rest of the Assists screens. */
+export { ProfileBlock as ProfileAssists } from "./collab/assists/ProfileBlock";
 
 /** One report item as text (services rosetta: problem, explanation, paper{title, field}). */
 export function bridgeText(it: { problem?: string; explanation?: string; paper?: { title?: string; field?: string } }): { head: string; detail: string } {

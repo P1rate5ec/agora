@@ -119,7 +119,6 @@ export interface Feature {
 const T = ["title", "name", "text", "identifier", "kind"];
 // Buttons only where the API accepts them (review 736d350 #20: buttons showed regardless of status and 409'd).
 const OPEN = { key: "status", values: ["open"] };
-const PENDING = { key: "status", values: ["pending"] };
 
 const WAVE1_FEATURES: Feature[] = [
   {
@@ -333,8 +332,8 @@ const WAVE1_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true,
-    description: "A private server the group rents (or already owns): create, lifecycle status, upload rules and keys.",
+    slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true, custom: true,
+    description: "A private server for your group, rented or your own: files, notebooks, code, people and costs in one place.",
     notices: [
       "Sandbox provider in this environment: no real servers are created or billed.",
       "Keys: the group owns the server and the keys. Each admin registers an X25519 (age) public key; Agora stores public keys only and has no access to the server. Optionally the recovery secret is split k-of-n among members (Agora stores only the policy). Lose the keys and Agora cannot recover the data.",
@@ -370,23 +369,9 @@ const WAVE1_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "assists", label: "Assists", group: "Discover", module: "assists",
+    slug: "assists", label: "Assists", group: "Discover", module: "assists", custom: true,
     description: "Thank someone for help; accepted assists show on their profile.",
-    sections: [
-      {
-        title: "Received", list: "/assists/received", titleKeys: ["text"], metaKeys: ["status", "giver_id", "visible"],
-        actions: [{ label: "Accept", path: "/assists/{id}/respond", body: { accept: true, visible: true }, showIf: PENDING }, { label: "Decline", path: "/assists/{id}/respond", body: { accept: false }, showIf: PENDING }],
-      },
-      {
-        title: "Given", list: "/assists/given", titleKeys: ["text"], metaKeys: ["status", "receiver_id"],
-        create: { label: "Give an assist", path: "/assists", fields: [
-          { name: "receiver_id", label: "Who helped you", type: "person", required: true, example: "$user" },
-          { name: "text", label: "What they did and what it unblocked", type: "textarea", required: true, hint: "At least 40 characters",
-            example: "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission." },
-          { name: "link", label: "Link (URL or DOI)", example: "https://example.org/notes" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "rosetta", label: "Blind Spot Report", group: "Discover", module: "rosetta", custom: true,
@@ -394,7 +379,7 @@ const WAVE1_FEATURES: Feature[] = [
     notices: ["AI-assisted report, labelled; verify before citing."], sections: [],
   },
   {
-    slug: "neutral-ground", label: "Neutral Ground", group: "Trust and deals", module: "neutralground", flagged: true,
+    slug: "neutral-ground", label: "Neutral Ground", group: "Trust and deals", module: "neutralground", custom: true, flagged: true,
     description: "A sealed room where two groups compare data; only signed exports leave.",
     sections: [{
       title: "Sessions", list: "/neutralground/sessions", titleKeys: ["purpose", "id"], metaKeys: ["status", "expires_at"],
@@ -419,8 +404,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", flagged: true,
-    description: "Ask a quiet question to people likely to know; get a tally of who tried it and what happened.",
+    slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", custom: true, flagged: true,
+    description: "Ask research groups quietly whether they tried something. You get totals, never names.",
     sections: [{
       title: "My questions", list: "/tally/questions", titleKeys: ["text"], metaKeys: ["status", "released"],
       create: { label: "Ask", path: "/tally/questions", fields: [

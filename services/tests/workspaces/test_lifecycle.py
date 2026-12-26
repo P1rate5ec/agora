@@ -127,6 +127,8 @@ def test_wipe_destroys_instance_and_snapshots(db, team, pay, vps):
     with pytest.raises(BadRequest):
         service.confirm_end(db, ws, team["admin"].id, "wrong name")
     service.confirm_end(db, ws, team["admin"].id, "Lab Group")
+    assert ws.state == "ending" and vps.instances  # nothing is destroyed before the commit
+    sideeffects.drain(db)
     assert ws.state == "ended" and not vps.instances and not vps.snapshots
 
 

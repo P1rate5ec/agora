@@ -30,7 +30,7 @@ abstract final class Feature {
   static const tickles = 'tickles', settleit = 'settleit', surveys = 'surveys', business = 'business';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
-  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
+  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, vault,
     workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle', 'ledger',
     tickles, settleit, surveys, business};
 }

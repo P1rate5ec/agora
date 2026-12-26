@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fillBody, fillPath, isFeatureDisabled, tools, toItems } from "../tools";
 import { ApiError, setMockMode } from "../http";
 import { resetMock } from "../mock/router";
+import { genericMock } from "../mock/generic";
 import { FEATURES } from "@/lib/features";
 
 describe("tools helpers", () => {
@@ -54,10 +55,12 @@ describe("generic mock covers every registered list path", () => {
       await expect(got, `${f.slug} ${p}`).resolves.toBeDefined();
     }
   });
-  it("create appends to the list (including body-scoped group lists)", async () => {
+  it("create appends to the list (including group lists)", async () => {
     await tools.send("POST", "/missingpiece/requests", { title: "Need a statistician" });
     expect((await tools.list("/missingpiece/requests/mine")).map((i) => i.title)).toContain("Need a statistician");
-    await tools.send("POST", "/nearmiss/circles", { group_id: "g_lab", name: "Draft" });
-    expect(await tools.list("/nearmiss/circles?group_id=g_lab")).toHaveLength(1);
+    // Every group list has its own mock today, so ask the shared one directly: it stays the fallback for the next feature.
+    const path = "/governance/groups/g_lab/proposals";
+    expect(genericMock("POST", path, { title: "Draft" }, "u_ada").hit).toBe(true);
+    expect(genericMock("GET", path, undefined, "u_ada").out).toHaveLength(1);
   });
 });

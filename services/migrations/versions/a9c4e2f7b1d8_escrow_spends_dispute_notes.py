@@ -4,7 +4,7 @@ Additive: two new tables, no change to existing rows. A Bitcoin payment that was
 prepared again from the milestone's own amounts the first time someone opens it.
 
 Revision ID: a9c4e2f7b1d8
-Revises: c5e2b7a4d9f1
+Revises: c4d7e2a9b153
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from alembic import op
 from agora.core.db import JSONType
 
 revision = "a9c4e2f7b1d8"
-down_revision = "c5e2b7a4d9f1"
+down_revision = "c4d7e2a9b153"
 branch_labels = None
 depends_on = None
 

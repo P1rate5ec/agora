@@ -41,17 +41,6 @@ export async function encryptFile(file: Blob): Promise<{ ciphertext: Blob; sha25
   return { ciphertext: new Blob([iv, ct]), sha256: bytesToHex(sha256.create().update(iv).update(ct).digest()), keyB64: toB64(raw) };
 }
 
-/**
- * A new X25519 key pair made in this browser: the public key as base64 of its 32 raw bytes (what the API stores) and
- * the private key as base64 PKCS#8 for the user to keep. Throws where the browser has no X25519 in SubtleCrypto.
- */
-export async function x25519KeyPair(): Promise<{ publicB64: string; privatePkcs8B64: string }> {
-  const pair = (await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"])) as CryptoKeyPair;
-  const pub = await crypto.subtle.exportKey("raw", pair.publicKey);
-  const priv = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
-  return { publicB64: toB64(pub), privatePkcs8B64: toB64(priv) };
-}
-
 /** Save a blob as a file download. */
 export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);

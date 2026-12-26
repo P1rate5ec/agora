@@ -233,3 +233,16 @@ def test_purge_only_removes_what_is_over(client, db, make_user, tmp_path, monkey
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     for x in (asked, paid):
         assert seal.owner_payload(db, service.get_purchase(db, x).key_seal_id, service.key_owner(p if x == asked else q)) is None
+
+
+def test_clean_up_jobs_run_while_the_features_are_off(monkeypatch):
+    from types import SimpleNamespace
+
+    from agora.core import release
+    from agora.modules.surveys import api as surveys
+
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "launch")
+    jobs = {name: release.job_allowed(SimpleNamespace(name=name, func=fn, source=name.split(".")[0]))
+            for name, fn, _ in [*api.PERIODIC_JOBS, *surveys.PERIODIC_JOBS]}
+    assert jobs["lookthenpay.purge_held"] and jobs["surveys.purge_expired"]
+    assert not jobs["lookthenpay.sweep"] and not jobs["surveys.close_due"]

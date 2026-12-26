@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api/agora_models.dart';
 import 'money/money_links.dart';
 import 'ip/ip.dart' show ipLink;
+import 'features/assists_screen.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -57,6 +58,8 @@ AppLink? linkFor(AgoraNotification n) {
     return AppLink(screen: () => GroupDetailScreen(groupId: group));
   }
   switch (prefix) {
+    case 'assist':
+      return AppLink(screen: () => const AssistsScreen());
     case 'questions':
       final q = _id(d['question_id']);
       return q == null ? const AppLink(tab: AgoraTab.questions)

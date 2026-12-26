@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
+import { assistsMock, resetAssists } from "./assists";
 import { notifyprefsMock, resetNotifyprefs } from "./notifyprefs";
 import { privacyMock, resetPrivacy } from "./privacy";
 import { resetVault, vaultMock } from "./vault";
@@ -13,15 +14,25 @@ import { ideaMarketMock, resetIdeaMarket } from "./ideamarket";
 import { lookThenPayMock, resetLookThenPay } from "./lookthenpay";
 import { resetSettleit, settleitMock } from "./settleit";
 import { resetTickles, ticklesMock } from "./tickles";
+import { passportMock, resetPassport } from "./passport";
+import { resetRulebooks, rulebooksMock } from "./rulebooks";
 import { launchMock } from "./launch";
+import { ifwevanishMock, resetIfwevanish } from "./ifwevanish";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
+import { resetWorkspaces, workspacesMock } from "./workspaces";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
+import { manyhandsMock, resetManyhands } from "./manyhands";
 import { resetSurveys, surveysMock } from "./surveys";
 import { paymentsMock, resetPayments } from "./payments";
+import { resetTally, tallyMock } from "./tally";
+import { coopmodelMock, resetCoopmodel } from "./coopmodel";
+import { favorloopsMock, resetFavorloops } from "./favorloops";
+import { proamMock, resetProam } from "./proam";
+import { neutralgroundMock, resetNeutralground } from "./neutralground";
 import { publishingMock, resetPublishing } from "./publishing";
 import { houseExamMock, resetHouseExam } from "./houseExam";
 import { fieldVerdictMock, resetFieldVerdict } from "./fieldVerdict";
@@ -78,6 +89,7 @@ export function resetMock(): void {
   handledMock = {};
   matchChoice = { recognised: true, shown: true };
   resetGeneric();
+  resetAssists();
   resetFeedSocial();
   resetNotifyprefs();
   resetPrivacy();
@@ -88,12 +100,21 @@ export function resetMock(): void {
   resetLookThenPay();
   resetSettleit();
   resetTickles();
+  resetPassport();
+  resetRulebooks();
   resetStaffops();
   resetStaffqueues();
+  resetWorkspaces();
   resetFeedlink();
   resetBusiness();
+  resetManyhands();
   resetSurveys();
   resetPayments();
+  resetTally();
+  resetCoopmodel();
+  resetFavorloops();
+  resetProam();
+  resetNeutralground();
   resetPublishing();
   resetHouseExam();
   resetFieldVerdict();
@@ -122,6 +143,7 @@ export function resetMock(): void {
   resetScore();
   resetTraveling();
   idn.resetIdentity();
+  resetIfwevanish();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -462,7 +484,12 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
+  const iwv = await ifwevanishMock(method, path, body, me(), query ?? {});
+  if (iwv.hit) {
+    if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
+    return structuredClone(iwv.out) as T;
+  }
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, ledgerMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, paymentsMock, sealsMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);

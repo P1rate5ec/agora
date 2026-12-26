@@ -35,11 +35,16 @@ class RunnableGround(Protocol):
         """Store one input for slot "a" or "b" (mounted read-only). Returns {"sha256", "size"}."""
         ...
 
+    def unstage(self, ref: str, slot: str, name: str) -> dict:
+        """Delete one staged input. Returns {"removed": bool}."""
+        ...
+
     def run(self, ref: str, run_id: str, command: list[str], timeout_s: int | None = None, *,
             inputs: dict[str, list[str]] | None = None, inputs_exact: bool = False,
             output_schema: dict | None = None) -> dict:
         """Run sealed. `inputs` = approved input hashes per slot (checked before running), `output_schema` =
-        {files?, max_total_bytes?} (outputs outside it are dropped, status "output_rejected"). Returns {"status", "exit_code", "duration_ms", "outputs": [{name, sha256, size}], ...};
+        {files?, max_total_bytes?} (outputs outside it are dropped, status "output_rejected"). Returns {"status",
+        "exit_code", "duration_ms", "outputs": [{name, sha256, size}], ...};
         outputs are held on the ground, never returned as bytes."""
         ...
 
@@ -70,19 +75,29 @@ class FakeGroundProvider:
         if g is None:
             return {"destroyed": True, "evidence": {"note": "already gone"}}
         g["alive"] = False
+        g.pop("inputs", None)
+        g.pop("held", None)
         at = utcnow().isoformat()
         digest = hashlib.sha256(f"fake-destroy|{ref}|{at}".encode()).hexdigest()
         return {"destroyed": True, "evidence": {"provider": self.name, "at": at, "digest": digest}}
 
+    def _live(self, ref: str) -> dict:
+        g = self.grounds.get(ref)
+        if g is None or not g["alive"]:
+            raise RuntimeError("ground not found (destroyed?)")
+        return g
+
+    def unstage(self, ref: str, slot: str, name: str) -> dict:
+        return {"removed": self._live(ref).get("inputs", {}).pop(f"{slot}/{name}", None) is not None}
 
     def stage(self, ref: str, slot: str, name: str, data: bytes) -> dict:
-        self.grounds[ref].setdefault("inputs", {})[f"{slot}/{name}"] = data
+        self._live(ref).setdefault("inputs", {})[f"{slot}/{name}"] = data
         return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
     def run(self, ref: str, run_id: str, command: list[str], timeout_s: int | None = None, *,
             inputs: dict[str, list[str]] | None = None, inputs_exact: bool = False,
             output_schema: dict | None = None) -> dict:
-        g = self.grounds[ref]
+        g = self._live(ref)
         if inputs is not None:
             have = {slot: sorted(hashlib.sha256(d).hexdigest() for k, d in g.get("inputs", {}).items()
                                  if k.startswith(slot + "/")) for slot in ("a", "b")}
@@ -101,7 +116,7 @@ class FakeGroundProvider:
                             for n, d in outputs.items()]}
 
     def read_output(self, ref: str, run_id: str, name: str) -> bytes:
-        return self.grounds[ref]["held"][run_id][name]
+        return self._live(ref)["held"][run_id][name]
 
 
 _provider: GroundProvider | None = None

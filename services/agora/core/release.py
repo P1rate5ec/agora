@@ -56,6 +56,15 @@ ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
 })
+# Protective jobs that run even when their module is off: what must be wiped, cut off or deleted by a promised time.
+# Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then).
+ALWAYS_JOBS = frozenset({
+    "lookthenpay.purge_held",  # sealed files and keys of purchases that are over
+    "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
+    "surveys.purge_expired",  # surveys and answers past the date respondents were told
+    "tally.purge_expired",  # raw answers of questions that are over
+    "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+})
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
 
@@ -339,7 +348,7 @@ def job_module(job: Any) -> str | None:
 
 def job_allowed(job: Any) -> bool:
     m = job_module(job)
-    return m is None or is_running(m)
+    return m is None or is_running(m) or getattr(job, "name", "") in ALWAYS_JOBS
 
 
 def provider_modes() -> dict[str, str]:

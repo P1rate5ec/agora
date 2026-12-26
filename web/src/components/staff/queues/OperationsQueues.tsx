@@ -174,6 +174,7 @@ export function BudgetTool() {
 
 export function WorkspaceQueue() {
   const q = useStaffList(staffQueues.operatorTasks);
+  const care = useStaffList(staffQueues.workspacesNeedingCare);
   return (
     <>
       <StaffPanel title="Server tasks to do by hand" role="admin" state={q} isEmpty={(d) => d.length === 0} empty="No server task is waiting." note="Do the task in the hosting provider's panel, then report it here. The workspace waits until you do.">
@@ -183,10 +184,24 @@ export function WorkspaceQueue() {
               <StaffRow key={t.id} label={`Task ${t.id}`} title={<strong>{words(t.action)}</strong>} meta={<>workspace <Id>{t.workspace_id}</Id></>}
                 actions={<StaffAction label="Report done" name={`Report done: task ${t.id}`} title="Report this task as done?" confirm="It is done" effect={<p>The workspace moves on as if the provider had finished: <strong>{words(t.action)}</strong>. Only report what you really did.</p>}
                   fields={[{ name: "status", label: "The server is now", required: true, options: [{ value: "running", label: "Running" }, { value: "stopped", label: "Stopped" }, { value: "destroyed", label: "Deleted" }] },
-                    { name: "ip", label: "Its address", maxLength: 45 }, { name: "ref", label: "The provider's reference", maxLength: 120 }]}
-                  run={async (v) => { await staffQueues.completeTask(t.id, { status: v.status!, ...(v.ip ? { main_ip: v.ip } : {}), ...(v.ref ? { instance_ref: v.ref } : {}) }); return "Reported."; }} onDone={q.reload} />}>
+                    { name: "ip", label: "Its address", maxLength: 45 }, { name: "ref", label: "The provider's reference", maxLength: 120 },
+                    { name: "sealed", label: "Windows only: the first sign-in, sealed with age to the admins' keys", multiline: true, maxLength: 4000 }]}
+                  run={async (v) => { await staffQueues.completeTask(t.id, { status: v.status!, ...(v.ip ? { main_ip: v.ip } : {}), ...(v.ref ? { instance_ref: v.ref } : {}), ...(v.sealed ? { sealed_credentials: v.sealed } : {}) }); return "Reported."; }} onDone={q.reload} />}>
                 <TaskDetails d={t.details} />
               </StaffRow>
+            ))}
+          </StaffRows>
+        )}
+      </StaffPanel>
+      <StaffPanel title="Servers that may need help" role="admin" state={care} isEmpty={(d) => d.length === 0} empty="Every server is fine." note="Stuck, failed, or nobody left in the group. You see ids and states only.">
+        {(d) => (
+          <StaffRows label="Servers that may need help">
+            {d.map((w) => (
+              <StaffRow key={w.id} label={`Server ${w.id}`} title={<strong>{w.nobody_left ? "Nobody left in the group" : words(w.state)}</strong>}
+                meta={<>workspace <Id>{w.id}</Id>, {words(w.provider)}, {words(w.state)} since {new Date(w.since).toLocaleString()}</>}
+                actions={w.nobody_left ? <StaffAction label="Wipe and end" name={`Wipe and end: server ${w.id}`} title="Wipe and end this server?" confirm="Wipe it" danger reason
+                  effect={<p>The server and its snapshots are deleted for good. Only possible because the group has no members left.</p>}
+                  run={async (v) => { await staffQueues.endWorkspace(w.id, v.reason!); return "The server is being wiped."; }} onDone={care.reload} /> : undefined} />
             ))}
           </StaffRows>
         )}

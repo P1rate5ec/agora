@@ -404,41 +404,6 @@
   }
  },
  {
-  "name": "assists / Received / Accept",
-  "section": "assists / Received",
-  "list": "/assists/received",
-  "itemKey": "id",
-  "method": "POST",
-  "path": "/assists/{id}/respond",
-  "body": {
-   "accept": true,
-   "visible": true
-  },
-  "showIf": {
-   "key": "status",
-   "values": [
-    "pending"
-   ]
-  }
- },
- {
-  "name": "assists / Received / Decline",
-  "section": "assists / Received",
-  "list": "/assists/received",
-  "itemKey": "id",
-  "method": "POST",
-  "path": "/assists/{id}/respond",
-  "body": {
-   "accept": false
-  },
-  "showIf": {
-   "key": "status",
-   "values": [
-    "pending"
-   ]
-  }
- },
- {
   "name": "neutral-ground / Sessions / Accept",
   "section": "neutral-ground / Sessions",
   "list": "/neutralground/sessions",

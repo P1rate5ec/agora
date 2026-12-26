@@ -58,6 +58,11 @@ write_files:
     permissions: "0700"
     content: |
 @@{export_script}
+  - path: /usr/local/sbin/agora-rekey
+    permissions: "0700"
+    content: |
+@@{rekey_script}
+@@{agent_policy}
   - path: /usr/local/sbin/agora-upload-hook
     permissions: "0700"
     content: |
@@ -73,6 +78,7 @@ write_files:
       [Service]
       ExecStart=/usr/local/sbin/agora-upload-hook
       Restart=always
+      RestartSec=5
       [Install]
       WantedBy=multi-user.target
 runcmd:

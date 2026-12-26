@@ -28,7 +28,7 @@ def test_every_module_is_in_the_manifest_and_only_the_core_is_on(launch):
 
 
 def test_money_modules_stay_off_without_payment_activation(launch):
-    launch.setenv("AGORA_FEATURES_ENABLED", "escrow,payments=beta,lookthenpay=labs,neutralground=labs")
+    launch.setenv("AGORA_FEATURES_ENABLED", "escrow,payments=beta,lookthenpay=labs,seal=labs,neutralground=labs")
     st = release.state()
     for m in MONEY:
         assert st.modules[m].channel == "off"

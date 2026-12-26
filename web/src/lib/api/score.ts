@@ -14,6 +14,8 @@ export interface ScoreProposal {
   seal_id: string | null; released_at: string | null; released: boolean; attempts: number; price_minor: number;
   currency: string; deal_id: string | null; created_at: string; expires_at: string | null; proposed_by_me: boolean;
   asked_by_group: string | null; your_side: ScoreSide | null; can_act: boolean; waiting_for: ScoreSide[]; your_turn: boolean;
+  /** The room is closed for everyone, but its files are not confirmed erased yet. */
+  erasing: boolean;
 }
 export interface PublicScore { id: string; title: string; metrics: string[]; schema: { fields: SheetField[] }; sheet: Sheet; sheet_sha256: string }
 export interface ScoreInfo {

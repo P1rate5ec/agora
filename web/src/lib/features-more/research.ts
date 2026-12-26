@@ -1,14 +1,12 @@
 // Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
 // Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
-// Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
+// Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
-import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
+import { act, area, button, check, choice, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
 const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
-const MH = "/manyhands/studies/{pid}";
-const C = "/coopmodel/coops/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
@@ -128,34 +126,6 @@ export const RESEARCH: Record<string, Extension> = {
       act("Offer terms to a match", "Send terms", "/handover/stalled/{project_id}/matches/{match_id}/terms", [idInPath("project_id", "Project id"), idInPath("match_id", "Match id"), req(area("terms", "Terms"))]),
     ],
   },
-  "many-hands": {
-    patch: {
-      "Open studies": {
-        detail: [
-          view("Study", MH), view("Participating labs", `${MH}/labs`), view("Progress", `${MH}/progress`),
-          act("Join with my group", "Join", `${MH}/join`, [req(myGroup("group_id", "Group")), req(text("signed_name", "Sign with your name")), req(text("terms_hash", "Terms hash", { hint: "Shown on the study: it proves which terms you signed." }))]),
-          act("Decline the invitation", "Decline", `${MH}/decline`),
-          act("Submit our data", "Submit", `${MH}/submissions`, [
-            req(num("protocol_version", "Protocol version you followed", { initial: "1" })), req(json("data", "Rows", { initial: "[]", example: [{ n: 20 }] })),
-            req(tags("deviations", "Deviations from the protocol", { hint: "Write none if there were none.", example: ["none"] })),
-          ], { show: true }),
-          view("Our submissions", `${MH}/submissions/mine`),
-          act("Leave the study", "Drop out", `${MH}/dropout`, [text("reason", "Reason")]),
-          view("Results", `${MH}/results`, "Released to everyone at once, after the freeze."),
-        ],
-      },
-      Mine: {
-        detail: [
-          view("Study", MH),
-          act("Edit the plan", "Save", MH, [area("summary", "Summary"), area("protocol", "Protocol"), area("authorship_terms", "Authorship terms"), date("deadline", "Deadline", { example: "2027-06-30T00:00:00Z" })], { method: "PATCH" }),
-          act("Invite labs", "Find and invite", `${MH}/recruit`, [text("query", "Who to look for"), num("limit", "How many", { initial: "20" })], { show: true }),
-          act("Freeze the protocol", "Freeze", `${MH}/freeze`, [], { hint: "After the freeze the protocol cannot change and labs can start." }),
-          act("Release the results", "Release", `${MH}/release`, [], { show: true }),
-        ],
-      },
-    },
-    sections: [view("Terms template", "/manyhands/terms-template")],
-  },
   "missing-piece": {
     patch: {
       "My requests": {
@@ -208,27 +178,6 @@ export const RESEARCH: Record<string, Extension> = {
       ] }),
     ],
   },
-  "co-op-model": {
-    patch: {
-      "My co-ops": {
-        create: { label: "Found a co-op", path: "/coopmodel/coops", fields: [req(myGroup("group_id", "Founding group")), req(text("name", "Name")), text("base_model", "Base model"), area("purpose", "Purpose")] },
-        detail: [
-          view("Co-op", C),
-          { ...list("Applications", `${C}/applications`, { titleKeys: ["group_name", "group_id"], metaKeys: ["status"] }), create: { label: "Apply with my group", path: `${C}/applications`, fields: [req(myGroup("group_id", "Group"))] } },
-          { ...list("Contributions", `${C}/contributions`, { titleKeys: ["name"], metaKeys: ["group_id", "weight", "status"], actions: [
-            button("Withdraw", "/coopmodel/contributions/{id}/withdraw", { danger: true }),
-          ] }), create: { label: "Contribute data", path: `${C}/contributions`, fields: [
-            req(myGroup("group_id", "Group")), req(text("name", "Name")), sha("sha256", "SHA-256 of the data"), num("weight", "Weight", { initial: "1" }),
-          ] }, hint: "Only a description and a hash are recorded. The data never leaves your group's own storage." },
-          act("Propose a decision", "Put to a vote", `${C}/proposals`, [req(text("title", "Title")), choice("action", "Decision", ["admit_member", "start_round", "release_model", "license_outsider", "distribute_revenue"], { required: true }), json("payload", "Details", { initial: "{}" })], { show: true }),
-          view("Training rounds", `${C}/rounds`), view("Model versions", `${C}/versions`), view("Licences", `${C}/licenses`), view("Statements", `${C}/statements`),
-          act("Preview a revenue split", "Preview", `${C}/revenue/preview`, [req(text("version_id", "Model version id")), req(num("amount_minor", "Amount (cents)", { initial: "10000" }))], { show: true }),
-          act("Record a finished training round", "Complete round", "/coopmodel/rounds/{round_id}/complete", [idInPath("round_id", "Round id"), sha("model_sha256", "SHA-256 of the trained model")], { show: true }),
-          act("Leave the co-op", "Leave", `${C}/leave`, [req(myGroup("group_id", "Group"))]),
-        ],
-      },
-    },
-  },
   "who-has-this-data": {
     patch: {
       "My requests": { hint: "Requests you sent. The holder decides whether to reveal who they are." },
@@ -245,18 +194,6 @@ export const RESEARCH: Record<string, Extension> = {
       act("Answer a request", "Decide", "/datafinder/requests/{request_id}/decide", [idInPath("request_id", "Request id"), check("reveal", "Reveal my group to the asker")]),
       act("Turn a request into an escrow deal", "Create deal", "/datafinder/requests/{request_id}/deal", [idInPath("request_id", "Request id"), req(text("title", "Title")), req(num("amount_minor", "Amount (cents)", { initial: "10000" })), choice("currency", "Currency", ["USD", "EUR", "GBP"])], { show: true }),
     ],
-  },
-  "favor-loops": {
-    patch: {
-      "My offers and asks": { actions: [button("Remove", "/favorloops/items/{id}", { method: "DELETE", danger: true })] },
-      "My loops": {
-        actions: [button("Join this loop", "/favorloops/loops/{id}/respond", { body: { accept: true } }), button("Pass", "/favorloops/loops/{id}/respond", { body: { accept: false } })],
-        detail: [
-          view("Loop", "/favorloops/loops/{pid}"),
-          act("Confirm a favour", "Confirm", "/favorloops/legs/{leg_id}/confirm", [idInPath("leg_id", "Leg id"), choice("status", "What happened", ["done", "failed"], { required: true }), text("note", "What the help was and what it unblocked", { hint: "Needed when you confirm: it becomes an assist on their profile." })]),
-        ],
-      },
-    },
   },
   agents: {
     sections: [
@@ -287,17 +224,6 @@ export const RESEARCH: Record<string, Extension> = {
         button("Delete", "/bots/{id}", { method: "DELETE", danger: true }),
       ] }),
     ],
-  },
-  assists: {
-    patch: {
-      Received: {
-        actions: [
-          button("Show on my profile", "/assists/{id}/visibility", { body: { visible: true } }), button("Hide", "/assists/{id}/visibility", { body: { visible: false } }),
-          button("Proof", "/assists/{id}/verify", { method: "GET", show: true }),
-        ],
-      },
-    },
-    sections: [view("Export my assists", "/assists/me/export")],
   },
   "anomaly-drawer": {
     patch: { "My anomalies": { actions: [button("Delete", "/anomaly/entries/{id}", { method: "DELETE", danger: true })], detail: [view("Entry", "/anomaly/entries/{pid}")] } },

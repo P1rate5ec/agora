@@ -7,13 +7,14 @@ import os
 import pytest
 
 from agora.core.groups import create_group
-from agora.modules.workspaces import providers, service
+from agora.modules.workspaces import governed, providers
 
 
 class FakePayments:
     def __init__(self):
         self.balances: dict[str, int] = {}
         self.charges: dict[str, int] = {}
+        self.credits: dict[str, int] = {}
 
     def get_or_create_wallet(self, db, owner_kind, owner_id, currency="USD"):
         wid = f"w-{owner_kind}-{owner_id}"
@@ -32,6 +33,12 @@ class FakePayments:
         self.charges[idempotency_key] = amount_minor
         return True
 
+    def credit_wallet(self, db, wallet_id, amount_minor, memo, idempotency_key, source="platform"):
+        if idempotency_key not in self.credits:
+            self.balances[wallet_id] = self.balances.get(wallet_id, 0) + amount_minor
+            self.credits[idempotency_key] = amount_minor
+        return True
+
     def fund(self, group_id, amount):
         wid = f"w-group-{group_id}"
         self.balances[wid] = self.balances.get(wid, 0) + amount
@@ -42,7 +49,7 @@ def pay(monkeypatch):
     fp = FakePayments()
     from agora.modules.payments import api as payments
 
-    for name in ("get_or_create_wallet", "wallet_balance", "charge_wallet"):
+    for name in ("get_or_create_wallet", "wallet_balance", "charge_wallet", "credit_wallet"):
         monkeypatch.setattr(payments, name, getattr(fp, name))
     return fp
 
@@ -57,7 +64,7 @@ def vps():
 
 @pytest.fixture(autouse=True)
 def no_governance(monkeypatch):
-    monkeypatch.setattr(service, "_governance", lambda: None)
+    monkeypatch.setattr(governed, "governance", lambda: None)
 
 
 def pubkey() -> str:

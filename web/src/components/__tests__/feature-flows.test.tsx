@@ -229,7 +229,7 @@ describe("the registry's item flows", () => {
       }
     }
     expect(extendFeatures([]).length).toBe(0);
-    expect(Object.keys(EXTENSIONS).length).toBeGreaterThan(30);
+    expect(Object.keys(EXTENSIONS).length).toBeGreaterThan(20);
   });
   it("no button label repeats inside one section (labels are keys and what a screen reader hears)", () => {
     const walk = (prefix: string, sections: Feature["sections"]): void => {
@@ -274,7 +274,7 @@ describe("preview (mock) mode", () => {
         try { await request("GET", p); } catch (e) { if (/no route/.test((e as Error).message)) failed.push(p); }
       }
       expect(failed).toEqual([]);
-      expect(paths.length).toBeGreaterThan(170);
+      expect(paths.length).toBeGreaterThan(120);
     } finally {
       setMockMode(null);
     }

@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from agora.core import groups
 from agora.core.groups import create_group
-from agora.modules.workspaces import mesh, ownserver, templates
+from agora.modules.workspaces import devices, lifecycle, mesh, ownserver, templates
 from agora.modules.workspaces.models import MeshDevice, Workspace
 from tests.conftest import auth
 
@@ -174,7 +174,7 @@ def test_device_limit_and_workspace_must_be_up(client, team):
     s.get(W, ws_id).state = "active"
     s.commit()
     s.close()
-    for _ in range(ownserver.MAX_DEVICES_PER_MEMBER):
+    for _ in range(devices.MAX_DEVICES_PER_MEMBER):
         assert client.post(f"/v1/workspaces/{ws_id}/mesh/devices", json={}, headers=auth(team["member"])).status_code == 201
     assert client.post(f"/v1/workspaces/{ws_id}/mesh/devices", json={}, headers=auth(team["member"])).status_code == 409
 
@@ -231,7 +231,12 @@ def test_member_left_survives_mesh_failure(client, team, db, fake_mesh, monkeypa
     monkeypatch.setattr(fake_mesh, "expire_key", lambda *a: (_ for _ in ()).throw(mesh.MeshError("down")))
     groups.remove_member(db, team["group"].id, team["member"].id)
     db.commit()
-    assert db.execute(select(MeshDevice).where(MeshDevice.kind == "device")).scalar_one().state == "revoked"
+    dev = db.execute(select(MeshDevice).where(MeshDevice.kind == "device")).scalar_one()
+    assert dev.state == "revoking"  # not called "revoked" while the network may still let it in
+    monkeypatch.undo()
+    mesh.set_mesh_provider(fake_mesh)
+    lifecycle.tick(db)
+    assert dev.state == "revoked" and fake_mesh.keys[dev.key_id]["expired"]
 
 
 # ---- rented servers join the mesh by default -------------------------------------------------------------
@@ -285,13 +290,14 @@ def test_rented_workspace_public_alternative(client, team, pay, vps, db, monkeyp
     assert "agora-mesh-join" not in ud and "443/tcp" in ud
 
 
-def test_rented_falls_back_to_public_if_mesh_down(client, team, pay, vps, db, fake_mesh, monkeypatch):
+def test_rented_server_is_never_public_because_the_network_is_down(client, team, pay, vps, db, fake_mesh, monkeypatch):
     monkeypatch.setattr(fake_mesh, "create_key", lambda *a, **k: (_ for _ in ()).throw(mesh.MeshError("down")))
     pay.fund(team["group"].id, 5000)
     r = client.post(f"/v1/workspaces/groups/{team['group'].id}", json=create_body(team["admin"].id),
                     headers=auth(team["admin"]))
     assert r.status_code == 201
-    assert "443/tcp" in vps.instances[db.get(Workspace, r.json()["id"]).instance_id]["user_data"]
+    ws = db.get(Workspace, r.json()["id"])
+    assert ws.state == "failed" and not vps.instances and ws.billing_period == 0  # the paid period waits for a retry
 
 
 def test_acl_example_file_matches_generator():

@@ -3,11 +3,19 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
-from . import lifecycle, service
-from .models import ExportRequest, Workspace, WorkspaceEvent, WorkspaceKey
+from . import lifecycle, people, service
+from .models import (
+    ExportRequest,
+    MeshDevice,
+    Sponsorship,
+    UsageReport,
+    Workspace,
+    WorkspaceEvent,
+    WorkspaceKey,
+)
 
 
 def workspace_for_group(db: Session, group_id: str) -> dict | None:
@@ -21,20 +29,51 @@ def tick(db: Session, now: datetime | None = None) -> int:
     return lifecycle.tick(db, now)
 
 
+def finish_ended(db: Session, now: datetime | None = None) -> int:
+    """Job, also while the module is off: finish wipes a group asked for and cut off revoked devices."""
+    return lifecycle.finish_ended(db, now)
+
+
+PERIODIC_JOBS = [("workspaces.finish_ended", finish_ended, 300)]
+
+
 def export_user_data(db: Session, user_id: str) -> dict:
     """What Agora holds about this user for workspaces (never workspace contents: Agora cannot read them)."""
-    ks = db.execute(select(WorkspaceKey).where(WorkspaceKey.user_id == user_id)).scalars().all()
-    exports = db.execute(select(ExportRequest).where(ExportRequest.user_id == user_id)).scalars().all()
-    evs = db.execute(select(WorkspaceEvent).where(WorkspaceEvent.actor_id == user_id)).scalars().all()
+    def rows(q: Select) -> list:
+        return list(db.scalars(q))
+
+    devices = rows(select(MeshDevice).where(MeshDevice.user_id == user_id))
+    splits = db.execute(select(Workspace.id, Workspace.billing_split)).all()
     return {
         "public_keys": [{"workspace_id": k.workspace_id, "fingerprint": k.fingerprint,
-                         "age_recipient": k.age_recipient} for k in ks],
+                         "age_recipient": k.age_recipient}
+                        for k in rows(select(WorkspaceKey).where(WorkspaceKey.user_id == user_id))],
+        "devices": [{"workspace_id": d.workspace_id, "label": d.label, "node_name": d.node_name, "state": d.state,
+                     "created_at": d.created_at.isoformat()} for d in devices],
+        "sponsorships": [{"workspace_id": s.workspace_id,
+                          "role": "sponsor" if s.sponsor_user_id == user_id else "beneficiary",
+                          "max_monthly_minor": s.max_monthly_minor, "active": s.active,
+                          "created_at": s.created_at.isoformat()}
+                         for s in rows(select(Sponsorship).where(or_(Sponsorship.sponsor_user_id == user_id,
+                                                                     Sponsorship.beneficiary_user_id == user_id)))],
+        "usage": [{"workspace_id": u.workspace_id, "period": u.period, "units": u.units}
+                  for u in rows(select(UsageReport).where(UsageReport.user_id == user_id))],
+        "cost_shares": [{"workspace_id": w, "mode": sp["mode"], "weight": (sp.get("shares") or {}).get(user_id)}
+                        for w, sp in splits if sp and (sp.get("payer_id") == user_id
+                                                          or user_id in (sp.get("shares") or {}))],
         "export_requests": [{"workspace_id": e.workspace_id, "status": e.status,
-                             "created_at": e.created_at.isoformat()} for e in exports],
+                             "created_at": e.created_at.isoformat()}
+                            for e in rows(select(ExportRequest).where(ExportRequest.user_id == user_id))],
         "actions": [{"workspace_id": e.workspace_id, "action": e.action, "at": e.created_at.isoformat()}
-                    for e in evs],
+                    for e in rows(select(WorkspaceEvent).where(WorkspaceEvent.actor_id == user_id))],
         "note": "Workspace files live on the group's own server; export them there.",
     }
+
+
+def delete_user_data(db: Session, user_id: str) -> None:
+    """Account deletion: devices cut off, keys, requests, usage, sponsorships and codes deleted, and the person's id
+    taken out of the group's audit trail (also runs on `user.deleted`; idempotent)."""
+    people.erase(db, user_id)
 
 
 # ---- workspace object storage (see storage.py) ----------------------------------------------------------------
@@ -46,7 +85,7 @@ def _group_ws(db: Session, group_id: str, workspace_id: str | None = None) -> st
         ws = service.live_workspace_for_group(db, group_id)
     else:
         ws = db.get(Workspace, workspace_id)
-    if ws is None or ws.group_id != group_id or ws.state not in lifecycle.LIVE_STATES:
+    if ws is None or ws.group_id != group_id or ws.state not in lifecycle.LIVE_STATES or ws.state == "ending":
         raise LookupError("group has no live workspace storage")
     return ws.id
 
