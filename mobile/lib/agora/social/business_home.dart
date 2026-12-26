@@ -3,6 +3,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
@@ -83,8 +84,7 @@ class _PagedState<T> extends State<_Paged<T>> with Busy<_Paged<T>> {
       child: Center(child: CircularProgressIndicator(semanticsLabel: 'Loading')))
     else if (_error != null) AgoraErrorState(error: _error!, onRetry: _reload)
     else ...[
-      if (_items.isEmpty) Padding(padding: const EdgeInsets.all(24),
-        child: Text(widget.empty, textAlign: TextAlign.center)),
+      if (_items.isEmpty) EmptyNote(glyph: 'make', title: widget.empty),
       for (final item in _items) widget.row(item, _reload),
       if (_more) Buttons([TextButton(onPressed: busy ? null : _next, child: const Text('Show more'))]),
     ],
@@ -114,7 +114,7 @@ class _DirectoryState extends State<_Directory> {
   @override
   Widget build(BuildContext context) => _Paged<Org>(key: ValueKey('$_asked|$_kind'),
     load: (offset) => businessApi(context).directory(q: _asked, kind: _kind.isEmpty ? null : _kind, offset: offset),
-    empty: 'No organisations match.',
+    empty: 'No organisations match',
     header: [
       TextField(controller: _q, maxLength: 100, textInputAction: TextInputAction.search,
         onSubmitted: (_) => _search(), decoration: InputDecoration(labelText: 'Search organisations', counterText: '',
@@ -139,7 +139,7 @@ class _Briefs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Paged<Brief>(
     load: (offset) => businessApi(context).briefs(offset: offset),
-    empty: 'No open briefs right now.',
+    empty: 'No open briefs right now',
     header: const [Muted('What organisations are looking for. They never see who looked. They learn about you only '
       'if you say you are interested.')],
     row: (b, reload) => BriefBox(key: ValueKey('${b.id}:${b.raised}'), brief: b, reload: reload));

@@ -1,0 +1,149 @@
+"""The small server's watchdog: what counts as broken, one message per change, no flood, nothing lost."""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3] / "infra" / "deploy" / "small-server"
+
+
+def _load(name: str):
+    sys.path.insert(0, str(ROOT))
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+checks = _load("watchdog_checks")
+watchdog = _load("watchdog")
+
+DOWN = {"chat": (False, "HTTP 502")}
+UP = {"chat": (True, "answers")}
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    out: list[tuple[str, str]] = []
+    monkeypatch.setattr(watchdog, "notify", lambda env, s, t: out.append((s, t)) or True)
+    return out
+
+
+def _run(tmp_path, results, at):
+    return watchdog.step({"DOMAIN": "agora.test"}, results, tmp_path / "s.json", now=at)
+
+
+def test_one_message_per_change(tmp_path, sent):
+    _run(tmp_path, DOWN, 1000)
+    assert sent == []  # one failed look is not a problem yet
+    for t in (1120, 1240, 1360):
+        _run(tmp_path, DOWN, t)
+    assert [s for s, _ in sent] == ["Agora: 1 problem"]
+    _run(tmp_path, UP, 1480)
+    _run(tmp_path, UP, 1600)
+    _run(tmp_path, UP, 1720)
+    assert [s for s, _ in sent] == ["Agora: 1 problem", "Agora: recovered"]
+    assert "was broken for 10 min" in sent[1][1]
+
+
+def test_a_blip_is_silent_and_a_long_problem_is_repeated_daily(tmp_path, sent):
+    _run(tmp_path, DOWN, 1000)
+    _run(tmp_path, UP, 1120)
+    _run(tmp_path, DOWN, 1240)
+    assert sent == []
+    _run(tmp_path, DOWN, 1360)
+    _run(tmp_path, DOWN, 1360 + watchdog.REMIND_S + 1)
+    assert len(sent) == 2 and "STILL" in sent[1][1]
+
+
+def test_an_unsent_message_is_tried_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(watchdog, "notify", lambda *a: False)
+    _run(tmp_path, DOWN, 1000)
+    assert _run(tmp_path, DOWN, 1120)
+    got: list[str] = []
+    monkeypatch.setattr(watchdog, "notify", lambda env, s, t: got.append(s) or True)
+    _run(tmp_path, DOWN, 1240)
+    assert got == ["Agora: 1 problem"]
+
+
+def test_never_more_than_the_hourly_cap(tmp_path, sent):
+    t = 1000.0
+    for _ in range(20):
+        for results in (DOWN, DOWN, UP, UP):
+            t += 30
+            _run(tmp_path, results, t)
+    assert len(sent) == watchdog.MAX_PER_HOUR
+
+
+def test_channels_skip_the_mail_catcher():
+    env = {"WATCH_EMAIL": "o@example.org", "SMTP_HOST": "mailpit"}
+    assert watchdog.channels(env) == []
+    both = {**env, "SMTP_HOST": "smtp.example.org", "WATCH_WEBHOOK_URL": "https://ntfy.example.org/x"}
+    assert [n for n, _ in watchdog.channels(both)] == ["e-mail", "webhook"]
+
+
+def test_database_checks():
+    good = "worker|40\njobs|\ndead|0\nconnections|12/60\n"
+    out = checks.database_checks(lambda q: good)
+    assert all(ok for ok, _ in out.values()) and len(out) == 5
+    bad = checks.database_checks(lambda q: "worker|4000\njobs|support.purge\ndead|2\nconnections|55/60\n")
+    assert [k for k, (ok, _) in bad.items() if not ok] == [
+        "database connections", "background worker", "scheduled jobs", "stuck deliveries"]
+
+    def boom(q):
+        raise RuntimeError("no")
+
+    assert checks.database_checks(boom)["database"][0] is False
+
+
+def test_the_query_names_real_tables_and_columns():
+    from agora.core.db import Base
+
+    for table, columns in {"core_job_runs": ("last_started_at", "last_status", "name"),
+                           "event_outbox": ("status",), "core_side_effects": ("status",)}.items():
+        assert table in checks.SQL
+        assert set(columns) <= set(Base.metadata.tables[table].columns.keys())
+
+
+def test_containers():
+    out = checks.container_checks("api running healthy\nzulip running unhealthy\nworker exited \nmigrate exited \n")
+    assert out["containers"] == (False, "worker exited, zulip unhealthy")
+    assert checks.container_checks("")["containers"][0] is False
+    assert checks.container_checks("api running healthy\n")["containers"][0] is True
+
+
+def test_memory_and_swap(tmp_path):
+    info = tmp_path / "meminfo"
+    info.write_text("MemTotal: 8000000 kB\nMemAvailable: 400000 kB\nSwapTotal: 1000 kB\nSwapFree: 300 kB\n")
+    out = checks.resource_checks((str(tmp_path),), str(info))
+    assert not out["memory"][0] and not out["swap"][0] and "disk" in out
+
+
+def test_web_checks_against_a_local_stand_in():
+    import http.server
+    import threading
+
+    class Stub(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = {"/readyz": b'{"ready":true}', "/signin": b"<html>", "/health": b"OK"}.get(self.path)
+            self.send_response(200 if body else 502)
+            self.end_headers()
+            self.wfile.write(body or b"")
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        env = {"DOMAIN": "agora.invalid", "AGORA_INGRESS": "tunnel", "AGORA_TUNNEL_PORT": str(server.server_port)}
+        out = checks.web_checks(env)
+    finally:
+        server.shutdown()
+    assert out["api"][0] and out["website"][0] and out["feed"][0]
+    assert out["chat"] == (False, "HTTP 502") and out["sign-in"] == (False, "HTTP 502")
+    assert out["certificate and tunnel"][0] is False  # the public name does not exist

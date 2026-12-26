@@ -8,7 +8,7 @@ import { CardHead, Expander, PlainText } from "@/components/discovery/parts";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { RuleList } from "./TestsTab";
 
-const STATE: Record<Report["status"], string> = { waiting: "Waiting for a batch", shared: "Shared", removed: "Removed by Agora", withdrawn: "Withdrawn" };
+const STATE: Record<Report["status"], string> = { waiting: "Not out yet", shared: "Shared", removed: "Removed by Agora", withdrawn: "Withdrawn" };
 
 export function MineTab({ groupId, admin }: { groupId: string; admin: boolean }) {
   const list = usePaged((o, n) => nearmiss.mine(groupId, o, n), [groupId], (r) => r.id);
@@ -41,7 +41,7 @@ export function MineTab({ groupId, admin }: { groupId: string; admin: boolean })
                 <CardHead title={r.title} status={<StatusTag status={r.status === "shared" ? "accepted" : r.status === "waiting" ? "pending" : "closed"} label={STATE[r.status]} />} />
                 <PlainText text={r.did_wrong} />
                 <p className="mp-meta">{r.other_teams_ran === null
-                  ? `Results from other teams appear in groups of ${r.counts_hidden_below}.`
+                  ? `You see how other teams did once ${r.counts_hidden_below} of them have tried it.`
                   : `${r.other_teams_also_fail} of ${r.other_teams_ran} other teams also failed it.`}</p>
                 <Expander label="The shared test"><blockquote className="nmr-quote">{r.test.prompt}</blockquote><RuleList rules={r.test.property} /></Expander>
                 {(admin || r.filed_by_me) && (

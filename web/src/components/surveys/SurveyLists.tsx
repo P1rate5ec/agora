@@ -66,7 +66,7 @@ export function AnswerTab() {
 }
 
 /** Surveys I answered: withdraw while open, or go back to the discussion. */
-export function AnsweredTab() {
+export function AnsweredTab({ onOpen }: { onOpen: () => void }) {
   const list = useApi(() => surveys.answered(), []);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   async function withdraw(id: string) {
@@ -82,7 +82,7 @@ export function AnsweredTab() {
     <div className="stack">
       {msg && <p role={msg.error ? "alert" : "status"} className={msg.error ? "alert alert-error" : "alert"}>{msg.text}</p>}
       <Async state={list}>
-        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="You have not answered any surveys yet." /> : (
+        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="You have not answered any surveys yet." actions={[{ label: "See open surveys", onClick: onOpen }]} /> : (
           <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Surveys you answered">
             {rows.map((s) => (
               <li key={s.id} className="card stack">
@@ -112,11 +112,11 @@ export function paymentLabel(s: OwnedSurvey): string {
   return "Not paid yet";
 }
 
-export function MySurveys() {
+export function MySurveys({ onNew }: { onNew: () => void }) {
   const list = useApi(() => surveys.mine(), []);
   return (
     <Async state={list}>
-      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet. Start with a free poll in one of your groups, under New survey." /> : (
+      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet. Start with a free poll in one of your groups." actions={[{ label: "New survey", onClick: onNew }]} /> : (
         <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="My surveys">
           {rows.map((s) => (
             <li key={s.id} className="card">

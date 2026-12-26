@@ -26,6 +26,7 @@ ALLOWED = {
     ("POST", "/v1/bridge/mastodon/events"): "feed engine webhook: no member token, its own signature",
     ("POST", "/v1/bridge/zulip/events"): "chat engine webhook: no member token, its own shared secret",
     ("POST", "/v1/notifications/unsubscribe"): "one-click e-mail unsubscribe from a signed link (anti-spam law)",
+    ("POST", "/v1/notifications/mail-events"): "mail provider webhook (bounces, complaints): its own shared secret",
     ("POST", "/v1/notifications/relay/zulip"): "chat engine push relay: no member token, its own shared secret",
     ("POST", "/v1/support/contact"): "signed-out contact form: reaches staff only (a held account is told to use it)",
     ("POST", "/v1/support/crash"): "anonymous count of error pages: a route pattern and a digest, any sign-in is ignored",

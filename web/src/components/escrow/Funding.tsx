@@ -1,6 +1,6 @@
 "use client";
 // Paying for a signed deal, one panel per way to pay: card page, the group's vote and wallet, or the Bitcoin address.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { escrow, type FundOut } from "@/lib/api/escrow";
 import { formatAbsolute } from "@/lib/format";
@@ -17,6 +17,19 @@ export function Funding({ deal, act }: Part) {
   return deal.buyer_group_id ? <GroupPay deal={deal} act={act} /> : <CardPay deal={deal} act={act} />;
 }
 
+/** The partner's page opens beside the deal. The practice page of a test server is one of ours: it opens in place. */
+function PartnerPage({ href, children }: { href: string; children: ReactNode }) {
+  const own = practicePath(href);
+  return own ? <Link className="btn btn-primary btn-sm" href={own}>{children}</Link>
+    : <a className="btn btn-primary btn-sm" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+export function practicePath(url: string): string | null {
+  try {
+    const { pathname } = new URL(url, "http://localhost");
+    return /^\/escrow\/practice\/[^/]+$/.test(pathname) ? pathname : null;
+  } catch { return null; }
+}
+
 const waitsForArbiter = (s?: string) => s === "nominated";
 
 function CardPay({ deal, act }: Part) {
@@ -29,7 +42,7 @@ function CardPay({ deal, act }: Part) {
       {!out && <div className="esc-actions"><Go primary disabled={wait} onGo={() => act(async () => setOut(await escrow.fund(deal.id)))}>{deal.payment_open ? "Open the payment page again" : "Pay by card"}</Go></div>}
       {out && (out.checkout_url
         ? <div className="stack" role="status"><p className="small flush">The payment partner&apos;s page asks for your card. Agora never sees the number.</p>
-          <div className="esc-actions"><a className="btn btn-primary btn-sm" href={out.checkout_url} target="_blank" rel="noopener noreferrer">Open the payment page</a><Go onGo={refresh}>I have paid, check now</Go></div></div>
+          <div className="esc-actions"><PartnerPage href={out.checkout_url}>Open the payment page</PartnerPage><Go onGo={refresh}>I have paid, check now</Go></div></div>
         : <div className="stack" role="status"><p className="small flush">The payment was started at the card partner. This page says &quot;paid&quot; as soon as the partner confirms it.</p>
           <div className="esc-actions"><Go onGo={refresh}>Check now</Go></div></div>)}
       <p className="small muted flush">A payment that fails can be repeated. If the terms change or the deal is cancelled before you pay, anything that still arrives is sent back.</p>
@@ -128,7 +141,7 @@ export function SellerPayouts({ deal, act }: Part) {
       <p className="small flush" role="status">{deal.payout_ready ? "Your payout account is connected to this deal." : "No payout account yet. The buyer cannot pay before you have one."}</p>
       {!link && !deal.payout_ready && <div className="field"><label htmlFor="esc-country">Your country</label>
         <Select id="esc-country" value={country} onChange={setCountry} options={COUNTRIES.map((c) => ({ value: c, label: names?.of(c) ?? c })).sort((a, b) => a.label.localeCompare(b.label))} /></div>}
-      <div className="esc-actions">{link ? <a className="btn btn-sm btn-primary" href={link} target="_blank" rel="noopener noreferrer">Continue at the payment partner</a>
+      <div className="esc-actions">{link ? <PartnerPage href={link}>Continue at the payment partner</PartnerPage>
         : <Go primary={!deal.payout_ready} onGo={start}>{deal.payout_ready ? "Check or update the account" : "Set up payouts"}</Go>}</div>
     </Section>
   );

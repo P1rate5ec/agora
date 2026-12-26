@@ -58,6 +58,8 @@ for kv in "DOMAIN=$domain" "AGORA_HOST_PREFIX=$prefix" "AGORA_MAIL_DOMAIN=$maild
           "AGORA_ALLOW_FAKE_PROVIDERS=llm,embeddings,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters,workspace_storage,workspace_mesh,integrations,rosetta"; do
   set_kv .env "${kv%%=*}" "${kv#*=}"
 done
+# Which version this is, for error counts and /v1/admin/release (a server package without git keeps what it has).
+sha="$(git -C .. rev-parse --short=12 HEAD 2>/dev/null || true)"; [ -z "$sha" ] || set_kv .env AGORA_RELEASE_SHA "$sha"
 [ -n "${AGORA_TEST_LOGINS:-}" ] && set_kv .env AGORA_TEST_LOGINS "$AGORA_TEST_LOGINS"  # usernames for accounts.sh
 [ -n "$(get ANTHROPIC_API_KEY)" ] && set_kv .env AGORA_ALLOW_FAKE_PROVIDERS "$(get AGORA_ALLOW_FAKE_PROVIDERS | sed 's/^llm,//')"
 # Mail: keep a real relay once it is set; otherwise everything goes to the on-server catcher.
@@ -160,6 +162,13 @@ fi
 # Also on a server without backups: the unencrypted copy an update keeps for going back is not there for ever.
 root=(); [ "$(id -u)" = 0 ] || root=(sudo)
 ${root[@]+"${root[@]}"} "$HERE/backup.sh" expire-timer || echo "WARNING: old update copies are not removed by themselves (above)."
+
+if [ -n "$(get WATCH_EMAIL)$(get WATCH_WEBHOOK_URL)" ]; then
+  say "watchdog"
+  ${root[@]+"${root[@]}"} "$HERE/watchdog.py" setup || echo "WARNING: THE WATCHDOG IS NOT RUNNING (above)."
+else
+  echo "WARNING: nobody is told when something breaks. README.md, \"Being told when something breaks\"."
+fi
 
 say "health"
 "$HERE/health.sh" "$domain" || true

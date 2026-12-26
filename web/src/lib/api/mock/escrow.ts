@@ -102,10 +102,14 @@ export function escrowMock(method: string, path: string, body: unknown, me: stri
   return one(d, role, method, m[2] ?? "", b, me);
 }
 
+const practice = (d: MockDeal, role: string) => ({ deal_id: d.id, title: d.title, amount_minor: d.total_minor, currency: d.currency, state: d.state, your_role: role,
+  payable: role === "buyer" && d.state === "accepted" && !!d.payment_open, payout_ready: !!d.payout_ready });
+
 function one(d: MockDeal, role: string, method: string, sub: string, b: Obj, me: string): Res {
   const say = (action: string, by: string, data?: Obj) => { d.updated_at = new Date().toISOString(); d.log.push({ action, by, user: by === role ? me : undefined, at: d.updated_at, data }); };
   const back = (action?: string, data?: Obj) => { if (action) say(action, role, data); return ok(view(d, me)); };
   const party = role === "buyer" || role === "seller";
+  if (method === "GET" && sub === "practice-payment") return party && d.rail === "card" && !d.buyer_group_id ? ok(practice(d, role)) : no(404, "deal not found");
   if (method === "GET") return read(d, sub, me);
   if (!party && !sub.startsWith("arbiter/")) return no(403, "only the buyer or the seller can do this");
   if (method === "PATCH" && sub === "terms") {
@@ -138,9 +142,17 @@ function one(d: MockDeal, role: string, method: string, sub: string, b: Obj, me:
     const out = { deal_id: d.id, rail: d.rail, amount_minor: d.total_minor, currency: d.currency };
     if (d.rail === "crypto") { d.keys_fixed = true; return ok({ ...out, state: d.state, address: d.address }); }
     if (d.buyer_group_id && !(d.funding_vote?.status === "passed" && b.vote_id === d.funding_vote.id)) return no(403, "the group has to vote first");
-    d.state = "funded"; // the mock partner confirms at once
+    if (!d.buyer_group_id) { d.payment_open = true; return ok({ ...out, state: d.state, checkout_url: `/escrow/practice/${d.id}` }); }
+    d.state = "funded"; // the group's wallet pays at once
     say("funded", "system");
-    return ok({ ...out, state: d.state, ...(d.buyer_group_id ? {} : { checkout_url: `https://checkout.example.invalid/${d.id}` }) });
+    return ok({ ...out, state: d.state });
+  }
+  if (sub === "practice-payment") {
+    if (role !== "buyer") return no(404, "deal not found");
+    if (d.state === "accepted" && !d.payment_open) return no(409, "this deal is not waiting for a card payment");
+    if (d.state === "accepted" && b.outcome === "paid") { d.state = "funded"; say("funded", "system"); }
+    else if (d.state === "accepted") say("funding_failed", "system");
+    return ok(practice(d, role));
   }
   if (sub === "pubkey") {
     const keys = { ...(d.pubkeys ?? { buyer: null, seller: null, arbiter: null }), [role]: String(b.pubkey) };
@@ -150,7 +162,7 @@ function one(d: MockDeal, role: string, method: string, sub: string, b: Obj, me:
     return back("pubkey_set");
   }
   if (sub === "payout-address") { d.your_payout_address = String(b.payout_address); d.payout_address_set = { buyer: false, seller: false, ...d.payout_address_set, [role]: true }; return back("payout_address_set"); }
-  if (sub === "seller-account") { d.payout_ready = true; say("seller_account_set", role); return ok({ deal_id: d.id, account: "acct_mock", onboarding_url: "https://connect.example.invalid/onboard" }); }
+  if (sub === "seller-account") { d.payout_ready = true; say("seller_account_set", role); return ok({ deal_id: d.id, account: "acct_mock", onboarding_url: `/escrow/practice/${d.id}` }); }
   if (sub === "check-funding") {
     if (!d.address) return no(400, "no address for this deal");
     if (d.deposit) { d.deposit = { seen_minor: d.total_minor, confirmed_minor: d.total_minor, checked_at: at(0) }; d.state = "funded"; return back("funded"); }

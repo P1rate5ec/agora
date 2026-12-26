@@ -24,7 +24,7 @@ type Calls<T> = { [K in keyof T]: () => Promise<unknown> };
 const OPS: Calls<typeof staffOps> = {
   provisioning: () => staffOps.provisioning(), retryProvisioning: () => staffOps.retryProvisioning("u_new1"), retryAllProvisioning: () => staffOps.retryAllProvisioning(),
   erasures: () => staffOps.erasures("in_progress"), retryErasure: () => staffOps.retryErasure("er_1"), engines: () => staffOps.engines("u_lin"),
-  resyncEngines: () => staffOps.resyncEngines("u_lin"), resetAgeCheck: () => staffOps.resetAgeCheck("u_lin", WHY), crashes: () => staffOps.crashes(7), deadItems: () => staffOps.deadItems("notify.push"),
+  resyncEngines: () => staffOps.resyncEngines("u_lin"), resetAgeCheck: () => staffOps.resetAgeCheck("u_lin", WHY), crashes: () => staffOps.crashes(7), health: () => staffOps.health(), deadItems: () => staffOps.deadItems("notify.push"),
   reconcile: () => staffOps.reconcile(), closeDueVotes: () => staffOps.closeDueVotes(), mailHealth: () => staffOps.mailHealth(), safetyChecks: () => staffOps.safetyChecks(), chatSafety: () => staffOps.chatSafety(),
   applyChatSafety: () => staffOps.applyChatSafety(), switches: () => staffOps.switches(), setSwitch: () => staffOps.setSwitch("exports", true, WHY), release: () => staffOps.release(),
   trapHits: () => staffOps.trapHits(), mintTrap: () => staffOps.mintTrap("api_key", "example"), traps: () => staffOps.traps(), retireTrap: () => staffOps.retireTrap("ht_0"),
@@ -36,6 +36,7 @@ const OPS: Calls<typeof staffOps> = {
 const ESCROW: Calls<typeof staffEscrow> = {
   queue: () => staffEscrow.queue(), dispute: () => staffEscrow.dispute("dis_1"), reviewFunding: () => staffEscrow.reviewFunding("deal_h1", true, WHY), assignMediator: () => staffEscrow.assignMediator("dis_1", "u_x", WHY),
   applySplit: () => staffEscrow.applySplit("dis_2", SPLIT), resolve: () => staffEscrow.resolve("dis_1", SPLIT), retryPayout: () => staffEscrow.retryPayout("deal_p1", "ms_p1", WHY),
+  settleRefund: () => staffEscrow.settleRefund("ref_1", "again", WHY),
   fees: () => staffEscrow.fees("due"), setFee: () => staffEscrow.setFee("fee_1", "invoiced", "A-1"),
 };
 const QUEUES: Calls<typeof staffQueues> = {

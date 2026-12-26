@@ -48,7 +48,7 @@ return 404 `{"detail": "feature not enabled"}` otherwise). Funders' confidential
 
 ## Events and notifications
 Publishes `grantshelf.requested`. Consumes `user.deleted`. Job `grantshelf.forget_expired_keys` (hourly) erases the wrapped
-keys of loans that ran out; the export leaves them out from the first minute. Notifications:
+keys of loans that ran out, also while the feature is off; the export leaves them out from the first minute. Notifications:
 `grantshelf.request`, `.approved`, `.declined`, `.ended`, `.thanks`; they never contain the message, the thank-you or a name.
 
 ## Not done

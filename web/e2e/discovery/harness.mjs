@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const env = process.env;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const THEME = env.AGORA_DISCOVERY_THEME || ""; // "dark" or "light"; empty: what a new member sees
+const TEXT = Number(env.AGORA_DISCOVERY_TEXT || 100); // percent
 const VIEWPORTS = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 860 } };
 
 export async function createHarness() {
@@ -26,6 +28,7 @@ export async function createHarness() {
   const results = [];
   const noise = [];
   const overflow = [];
+  const clipped = [];
   let members = {};
 
   const h = {
@@ -39,12 +42,14 @@ export async function createHarness() {
     name: (key) => h.seed.names[key],
     group: (key) => h.seed.groups[key],
 
-    /** A signed-in page for a seeded member (or `null` = a visitor without an account). */
-    async member(key, role = "") {
-      const slot = key ?? "visitor";
+    /** A signed-in page for a seeded member (or `null` = a visitor without an account). `device`: a second browser of
+     * the same member, which shares nothing with the first (a lost phone). */
+    async member(key, role = "", device = "") {
+      const slot = `${key ?? "visitor"}${device && `-${device}`}`;
       if (members[slot]) return members[slot].page;
-      const context = await browser.newContext({ viewport: VIEWPORTS[h.width], deviceScaleFactor: 1 });
+      const context = await browser.newContext({ viewport: VIEWPORTS[h.width], deviceScaleFactor: 1, ...(THEME && { colorScheme: THEME }) });
       context.setDefaultTimeout(30_000);
+      if (THEME) await context.addInitScript((theme) => localStorage.setItem("agora.theme", theme), THEME);
       if (key) {
         const uid = h.id(key);
         await context.addInitScript(([token, userId]) => {
@@ -78,7 +83,9 @@ export async function createHarness() {
     },
 
     async go(page, path) {
+      const before = page.url().split("#")[0];
       await page.goto(`${WEB}${path}`, { waitUntil: "domcontentloaded", timeout: 180_000 });
+      if (path.includes("#") && before === page.url().split("#")[0]) await page.reload({ waitUntil: "domcontentloaded" }); // only the hash changed: that alone loads nothing
       await h.settle(page);
     },
     async settle(page) {
@@ -110,6 +117,27 @@ export async function createHarness() {
       await page.getByRole("option", { name: option }).first().click();
     },
 
+    /** Text at TEXT percent, like a browser's own text zoom: letters grow, boxes stay. Returns with it still on. */
+    async grow(page) {
+      if (TEXT <= 100) return;
+      await page.evaluate((by) => {
+        const all = [...document.querySelectorAll("body *")];
+        const sizes = all.map((e) => { const s = getComputedStyle(e); return [parseFloat(s.fontSize), parseFloat(s.lineHeight)]; });
+        all.forEach((e, i) => {
+          e.dataset.before = e.getAttribute("style") ?? "";
+          e.style.setProperty("font-size", `${sizes[i][0] * by}px`, "important");
+          if (sizes[i][1]) e.style.setProperty("line-height", `${sizes[i][1] * by}px`, "important");
+        });
+      }, TEXT / 100).catch(() => undefined);
+    },
+    async shrink(page) {
+      if (TEXT <= 100) return;
+      await page.evaluate(() => document.querySelectorAll("[data-before]").forEach((e) => {
+        if (e.dataset.before) e.setAttribute("style", e.dataset.before); else e.removeAttribute("style");
+        delete e.dataset.before;
+      })).catch(() => undefined);
+    },
+    /** Sideways overflow, and words cut off by their own box (an ellipsis or a line clamp is a choice, not a fault). */
     async check(page, label) {
       const w = await page.evaluate(() => {
         const W = window.innerWidth;
@@ -119,12 +147,26 @@ export async function createHarness() {
           if (getComputedStyle(e).visibility === "hidden") return false;
           return !e.closest("[data-scroll-x], .kit-hscroll, .tabs, [role=tablist], pre, code, table, .sr-only, [aria-hidden=true]");
         }).slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]} "${(e.textContent || "").trim().slice(0, 30)}"`);
-        return { scroll: document.documentElement.scrollWidth - W, out };
+        const cut = [...document.querySelectorAll("main *, [role=dialog] *")].filter((e) => {
+          if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length) return false;
+          if (e.clientWidth < 3 && e.clientHeight < 3) return false; // for screen readers only
+          const s = getComputedStyle(e);
+          if (s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none" || e.closest(".sr-only, textarea, select, svg")) return false;
+          const hides = (v) => v === "hidden" || v === "clip";
+          return (hides(s.overflowX) && e.scrollWidth > e.clientWidth + 1) || (hides(s.overflowY) && e.scrollHeight > e.clientHeight + 2)
+            || (e.matches("button, .btn, .tag") && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2));
+        }).slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]} "${e.textContent.trim().slice(0, 30)}"`);
+        return { scroll: document.documentElement.scrollWidth - W, out, cut };
       }).catch(() => null);
       if (w && (w.scroll > 1 || w.out.length)) overflow.push(`${h.width} ${label} ${page.url().replace(WEB, "")} +${w.scroll}px ${w.out.join(", ")}`);
+      if (w?.cut.length) clipped.push(`${h.width} ${label} ${page.url().replace(WEB, "")} ${w.cut.join(", ")}`);
     },
     async shot(page, label) {
+      // from the top, so that the sticky bars are where they belong; the dev server's own badge is not part of the screen
+      const y = await page.evaluate(() => { const at = window.scrollY; window.scrollTo(0, 0); return at; }).catch(() => 0);
+      await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }).catch(() => undefined);
       await page.screenshot({ path: `${SHOTS}/${h.width}-${label.replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true }).catch(() => undefined);
+      await page.evaluate((at) => window.scrollTo(0, at), y).catch(() => undefined);
     },
 
     /** One step. After a failed step the rest of its flow is skipped (they would only fail for the same reason). */
@@ -138,8 +180,10 @@ export async function createHarness() {
         console.log(`PASS [${h.width}] ${full}`);
         for (const [who, m] of Object.entries(members)) {
           if (m.page.url() === "about:blank") continue;
+          await h.grow(m.page);
           await h.check(m.page, full);
           await h.shot(m.page, `${full}-${who}`);
+          await h.shrink(m.page);
         }
       } catch (e) {
         h.failedFlow = true;
@@ -182,9 +226,10 @@ export async function createHarness() {
         for (const [width, c] of Object.entries(byWidth)) console.log(`${flow} | ${width} | ${c.pass}/${c.pass + c.FAIL + c.skip}`);
       }
       console.log(`\nsideways overflow (${overflow.length}):\n${[...new Set(overflow)].join("\n")}`);
+      console.log(`\ncut-off text (${clipped.length}):\n${[...new Set(clipped)].join("\n")}`);
       console.log(`\nconsole errors and failed requests (${noise.length}):`);
       for (const n of noise) console.log(`[${n.who}] ${n.at} | ${n.kind} ${n.text}`);
-      writeFileSync(`${SHOTS}/results.json`, JSON.stringify({ results, overflow, noise }, null, 1));
+      writeFileSync(`${SHOTS}/results.json`, JSON.stringify({ results, overflow, clipped, noise }, null, 1));
       await browser.close();
       return failed.length;
     },

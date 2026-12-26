@@ -39,9 +39,13 @@ def _executor() -> ThreadPoolExecutor:
     return _pool
 
 
+def _inline(db: Session) -> bool:
+    return INLINE and db.get_bind().dialect.name == "sqlite"
+
+
 def start(db: Session, kind: str, payload: dict[str, Any], *, key: str = "") -> None:
     sqlite = db.get_bind().dialect.name == "sqlite"
-    if sqlite and INLINE:
+    if _inline(db):
         sideeffects._handlers[kind](db, payload)
         return
     row_id = sideeffects.enqueue(db, kind, payload, key=key)

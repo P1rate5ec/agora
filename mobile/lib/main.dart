@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'agora/app.dart'; // AGORA: Agora shell hosts ZulipApp in its Chats tab
+import 'agora/config.dart'; // AGORA
+import 'agora/crash_report.dart'; // AGORA: counted crashes, no content
 import 'licenses.dart';
 import 'log.dart';
 import 'model/binding.dart';
@@ -16,6 +18,7 @@ import 'notifications/ios_service.dart';
 
 void main() {
   mainInit();
+  CrashReporter.install(AgoraConfig.fromEnvironment().apiBaseUrl); // AGORA
   runApp(const AgoraApp()); // AGORA: was `runApp(const ZulipApp());`
 }
 

@@ -33,7 +33,9 @@ def create_request(db: Session, requester_id: str, instrument: str, problem: str
 
     ok, reasons = mod.check_text(f"{instrument} {problem}")
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
     if not mod.allow_action(db, requester_id, "overmyshoulder.request", REQUEST_LIMIT, REQUEST_WINDOW):
         raise Conflict("too many help requests; try again later")
     req = HelpRequest(requester_id=requester_id, instrument=instrument, problem=problem, urgency=urgency,

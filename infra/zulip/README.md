@@ -18,7 +18,7 @@ notifies Agora's admins. Staff check: `GET /v1/bridge/chat-safety` (admin), or
 
 | Need | Realm setting -> value |
 |---|---|
-| Members cannot start DMs; every DM must include an administrator (the bridge bot is one). Agora opens all DMs (intro DMs after a connect request, outreach, agents' private replies) as the bridge bot, so members reply in those. | `direct_message_initiator_group`, `direct_message_permission_group` -> `role:administrators` |
+| Members cannot start DMs, and can reply in the ones Agora opened. Agora opens all DMs (intro DMs after a connect request, outreach, agents' private replies) as the bridge bot, so members reply in those. | `direct_message_initiator_group` -> `role:administrators`, `direct_message_permission_group` -> `role:members` (the web app leaves bots out of this check, so administrators here would switch replies off) |
 | Invite-only organization, only admins invite (members arrive only through Agora's sign-up, which runs the age check; the Account module pre-creates them) | `invite_required` -> true, `can_invite_users_group`, `create_multiuse_invite_group` -> `role:administrators` |
 | No public web access; only admins create channels or add people to them (Agora creates group channels as the bridge bot, which is subscribed to all of them, so the chat filter sees every channel) | `enable_spectator_access` -> false, `can_create_web_public_channel_group`, `can_create_public_channel_group`, `can_create_private_channel_group`, `can_add_subscribers_group` -> `role:administrators` |
 
@@ -27,11 +27,8 @@ provisioning account (`AGORA_ZULIP_ADMIN_EMAIL` / `AGORA_ZULIP_ADMIN_API_KEY`) m
 the engine lets only owners change `invite_required`. Env: `AGORA_ZULIP_REALM_APPLY` (default 1; 0 = check only),
 `AGORA_CHAT_SAFETY_ENFORCE` (default strict; `warn` only for the very first bootstrap, never left on).
 
-**Unverified against a real engine** (tested only with an in-memory fake and a mocked HTTP transport): the `POST /register`
-keys (`realm_<setting>`, `realm_user_groups` with system groups and their `members`), `PATCH /realm` accepting
-`{"new": <group id>}` for every setting above on 12.6 (the code retries with bare ids), and that a member can reply in a
-DM the bridge bot started while `direct_message_initiator_group` is administrators-only. Run
-`services/tests/live/test_chat_realm_live.py` (changes the realm: test engine only) against the live-local engine to check.
+Checked on the real engine (12.7) with `services/tests/live/test_chat_realm_live.py` (changes the realm: test engine
+only) and `scripts/live_embed.sh`; run both again after a chat engine upgrade.
 Existing channels (e.g. the engine's default `#general`) are not changed: remove members' access to any channel the
 bridge bot is not subscribed to, or archive it, at first start.
 

@@ -2,7 +2,6 @@
 import { http } from "./http";
 
 export type Purpose = "research" | "commercial" | "redistribution";
-export const PURPOSE_LABEL: Record<Purpose, string> = { research: "Research", commercial: "Commercial use", redistribution: "Sharing it onwards" };
 export interface Finding { code: string; severity: "conflict" | "warning" | "info"; message: string; next_step: string; depth: number;
   upstream: { title?: string; item_kind?: string; licence?: string | null; status?: string; title_id?: string | null };
   links: { label: string; title_id?: string; url?: string }[] }

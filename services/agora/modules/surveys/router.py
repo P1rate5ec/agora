@@ -92,7 +92,7 @@ def owner_view(s: Survey) -> dict:
             "max_responses": s.max_responses, "duration_days": s.duration_days, "paid": s.paid,
             "price_minor": s.price_minor, "currency": s.currency, "sponsored": s.sponsored,
             "sponsor_name": s.sponsor_name, "review_status": s.review_status, "review_reason": s.review_reason,
-            "review_note": s.review_note, "likes": s.likes, "dislikes": s.dislikes,
+            "review_note": s.review_note, "payment_hold": s.payment_hold, "likes": s.likes, "dislikes": s.dislikes,
             "closes_at": s.closes_at.isoformat() if s.closes_at else None}
 
 

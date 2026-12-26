@@ -64,7 +64,7 @@ describe("Near-Miss Exchange", () => {
     for (const box of screen.getAllByRole("checkbox").filter((c) => c.closest("fieldset"))) await user.click(box);
     await user.click(screen.getByRole("button", { name: "Share" }));
     await vi.waitFor(() => expect(share).toHaveBeenCalled());
-    expect(await screen.findByText("Waiting for a batch")).toBeInTheDocument();
+    expect(await screen.findByText("Not out yet")).toBeInTheDocument();
   });
 
   it("accepts a circle invitation and confirms before deleting", async () => {

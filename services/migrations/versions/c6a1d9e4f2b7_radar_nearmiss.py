@@ -36,8 +36,10 @@ def _base() -> list[sa.Column]:
     return [sa.Column("id", sa.String(length=64), primary_key=True), _ts("created_at"), _ts("updated_at")]
 
 
-def _drop_duplicates(table: str, columns: str) -> None:
-    op.execute(sa.text(f"DELETE FROM {table} WHERE id NOT IN (SELECT MIN(id) FROM {table} GROUP BY {columns})"))
+def _drop_duplicates(table: str, columns: str, keep: str) -> None:
+    """Keep one row of each set: the first in the order `keep`."""
+    op.execute(sa.text(f"DELETE FROM {table} WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER ("  # noqa: S608 - constants
+                       f"PARTITION BY {columns} ORDER BY {keep}) AS n FROM {table}) d WHERE n > 1)"))
 
 
 def upgrade() -> None:
@@ -46,13 +48,17 @@ def upgrade() -> None:
         t.add_column(sa.Column("phrase_hashes", _JSON, nullable=True))
         t.add_column(sa.Column("scheme", sa.Integer(), nullable=False, server_default="1"))
         t.add_column(_str("key_name", 32, default="tags"))
-    _drop_duplicates("raceradar_alerts", "group_id, paper_key")
+    _drop_duplicates("raceradar_alerts", "group_id, paper_key", "created_at, id")
     with op.batch_alter_table("raceradar_alerts") as t:
         t.add_column(sa.Column("why", sa.Text(), nullable=False, server_default=""))
         t.add_column(_ts("dismissed_at", nullable=True))
         t.add_column(_str("dismissed_by", default=""))
         t.create_unique_constraint("uq_raceradar_alerts_group_paper", ["group_id", "paper_key"])
-    _drop_duplicates("raceradar_overlaps", "fingerprint_a, fingerprint_b")
+    # what the two groups already agreed or answered is kept before a copy nobody touched
+    _drop_duplicates("raceradar_overlaps", "fingerprint_a, fingerprint_b",
+                     "CASE WHEN status = 'revealed' THEN 0 WHEN consent_a IS NOT NULL AND consent_b IS NOT NULL THEN 1 "
+                     "WHEN consent_a IS NOT NULL OR consent_b IS NOT NULL THEN 2 WHEN status = 'pending' THEN 3 ELSE 4 END, "
+                     "detected_at, id")
     with op.batch_alter_table("raceradar_overlaps") as t:
         t.add_column(_str("consent_a_by", default=""))
         t.add_column(_str("consent_b_by", default=""))

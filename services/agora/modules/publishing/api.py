@@ -92,3 +92,15 @@ def create_manuscript_shell(db: Session, user_id: str, title: str, *, group_id: 
     db.flush()
     manuscripts.add_version(db, ms.id, user_id, "\n".join(lines), f"created from {SOURCES.get(source_kind, source_kind)}")
     return {"id": ms.id, "group_id": group_id, "authors_added": added, "authors_pending": pending}
+
+
+def on_late_side_effect(db: Session, kind: str, payload: dict[str, Any]) -> None:
+    """The deposit was asked for before Publishing was switched off for a long time: it is not sent on its own any more,
+    the author presses "try again" (core/release_resume.py)."""
+    from . import deposits
+    from .models import PubDeposit
+
+    dep = db.get(PubDeposit, str(payload.get("deposit_id", ""))) if kind == deposits.KIND else None
+    if dep is not None and dep.status == "sending":
+        dep.status, dep.error = "failed", "Posting was paused before this was sent. You can try again."
+        db.flush()

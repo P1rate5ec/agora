@@ -34,14 +34,15 @@ class TermsPart extends StatelessWidget {
       if (deliverable.isNotEmpty && deal.description.isNotEmpty) Fact('More', deal.description),
       Fact('Price', moneyText(deal.total, deal.currency)),
       Fact("Agora's fee", '${percentText(deal.feeBps)} on what the seller is paid, at most '
-        '${moneyText(fee, deal.currency)}. ${feeBilled(deal) ? 'Billed to the seller separately.'
-          : "Taken from the seller's part."}'),
+        '${moneyText(fee, deal.currency)}. ${feeHow(deal)}'),
+      if (pre && deal.role == 'seller') _OpenFees(part.api),
       Fact('Payment', railWords(deal)),
       Fact('Deliver by', by == null ? 'No date agreed' : '${timeWords(by)}${grace > 0 ? ', plus $grace hours' : ''}. '
         'After that, what is missing goes back to the buyer.'),
       Fact('Review time', review > 0 ? '$review hours after each delivery. If the buyer says nothing, the seller is paid.'
         : 'As set by Agora'),
       Fact('Licence', licence.isEmpty ? 'Nothing agreed about who may use the result' : licence),
+      if (deal.works.isNotEmpty) _Works(part, (names) => Fact('Ownership', ownershipWords(deal, names))),
       if (strList(c['expertise']) case final List<String> x when x.isNotEmpty) Fact('Arbiter needs', x.join(', ')),
       if (deal.draftedByAgent case final String a) Quiet('Drafted by the AI agent ${deal.nameOf(a)}. Only people can '
         'sign.'),
@@ -65,6 +66,8 @@ class TermsPart extends StatelessWidget {
         Text(buyer ? '${deal.buyerGroupId == null ? 'You' : 'Your group'} will pay '
             '${moneyText(deal.total, deal.currency)} for "${deal.title}", delivered by ${deal.sellerName}.'
           : 'You will deliver "${deal.title}" to ${deal.buyerName} for ${moneyText(deal.total, deal.currency)}.'),
+        if (deal.transferBps != null) _Works(part, (names) => Text('Ownership: ${ownershipWords(deal, names)}',
+          style: const TextStyle(fontWeight: FontWeight.w700))),
         Quiet('Your signature counts for the version on this page. If anything is changed later, it falls away and you '
           'are asked again.${buyer ? ' Nothing is charged by signing.' : ''}'),
         CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: read,
@@ -91,4 +94,43 @@ class _Changes extends StatelessWidget {
         Text('Now: ${changedValue(str(c['field']), c['after'], deal.currency)}'),
       ]))),
   ]);
+}
+
+/// [builder] with the names of the works the terms are about; "a registered work" for one that cannot be read.
+class _Works extends StatefulWidget {
+  const _Works(this.part, this.builder);
+
+  final DealPart part;
+  final Widget Function(List<String> names) builder;
+
+  @override
+  State<_Works> createState() => _WorksState();
+}
+
+class _WorksState extends State<_Works> {
+  late final Future<List<String?>> _names = Future.wait([for (final id in widget.part.deal.works) widget.part.api.workName(id)]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<String?>>(future: _names, builder: (context, snap) =>
+    widget.builder([for (final (i, _) in widget.part.deal.works.indexed) snap.data?[i] ?? 'a registered work']));
+}
+
+/// Before a seller signs: what they still owe Agora from earlier sales. Nothing when there is nothing.
+class _OpenFees extends StatefulWidget {
+  const _OpenFees(this.api);
+
+  final DealsApi api;
+
+  @override
+  State<_OpenFees> createState() => _OpenFeesState();
+}
+
+class _OpenFeesState extends State<_OpenFees> {
+  late final Future<List<FeeLine>> _lines = widget.api.fees().catchError((Object _) => <FeeLine>[]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<FeeLine>>(future: _lines, builder: (context, snap) {
+    final open = openFees(snap.data ?? const []);
+    return open.isEmpty ? const SizedBox.shrink() : Fact('Your fees to Agora, still open', open);
+  });
 }

@@ -37,6 +37,7 @@ def test_chargeback_after_the_money_was_spent(client, db, topup):
     assert event(client, c, "dispute_debit", "d2", 1000, detail="dp_1:needs_response").status_code == 200
     assert balance(db, w) == -900 and _row(db, c).disputed_minor == 1000
     assert api.charge_wallet(db, w, 1, "more", "bill2") is False  # below zero: nothing can be paid
+    db.commit()  # the refused charge still holds the wallet's row lock (Postgres): end it before the next event
     assert len(_notes(db, "payments.topup_disputed")) == 1
     low = _notes(db, "payments.wallet_low")
     assert len(low) == 1 and low[0]["user_id"] == u.id  # told although no warning level is set

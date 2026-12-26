@@ -35,8 +35,9 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
     vaultBackup.getBackup()
       .then((b) => { if (live) setBackup(b); })
       .catch((e: unknown) => { if (live) { if (isNotFound(e)) setBackup(null); else setLoadErr(true); } });
-    Promise.all([vaultBackup.myRequest(), loadTempIdentity(userId)])
-      .then(([r, t]) => { if (live) setForeignRequest(r?.status === "open" && r.temp_public_key !== t?.publicKeyB64); })
+    vaultBackup.myRequest()
+      .then(async (r) => r?.status === "open" && !(await loadTempIdentity(userId, r.temp_public_key)))
+      .then((foreign) => { if (live) setForeignRequest(foreign); })
       .catch(() => undefined);
     return () => { live = false; };
   }, [userId]);
@@ -46,6 +47,7 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
       <h2 id="vault-recovery-h" className="gh"><Glyph k="key" />Vault recovery</h2>
       <p className="small muted">Your vault is encrypted on your device (not independently reviewed yet), so what Agora stores cannot be opened without your key, and nobody can reset your passphrase. Set up a way
         back in before you need it.</p>
+      <IncomingRecovery userId={userId} />
       {foreignRequest && (
         <p role="alert" className="alert alert-error">A vault recovery request for your account is open. If you did not start it,
           cancel it under &quot;Lost your device?&quot; below and change your sign-in details.</p>
@@ -62,7 +64,6 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
           <RecoveryRestore userId={userId} memberId={memberId} iterations={iterations} />
         </>
       )}
-      <IncomingRecovery userId={userId} />
     </section>
   );
 }

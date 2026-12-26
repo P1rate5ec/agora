@@ -1,12 +1,12 @@
 // Live walk of the Pro-Am Bridge through the real screens and API: amateur profile with equipment, a request with data
 // fields, offer, choose, send data, send back, resend, accept, the Assist; declined and withdrawn offers; a risky
 // request held and decided by a moderator; a deadline that passes. u_ada asks, u_bea and u_cy (phone) help.
-import { RUN, PHONE, start, fits, pick } from "./lib.mjs";
+import { RUN, PHONE, start, fits, isOn, pick } from "./lib.mjs";
 
 const { member, step, finish } = await start("pro-am");
 const ada = await member("u_ada");
 // Assists allows one thank-you per pair a week: the helper is someone u_ada has not thanked lately, so re-runs work.
-const given = (await ada.api("GET", "/assists/given?limit=100")).body ?? [];
+const given = isOn("assists") ? (await ada.api("GET", "/assists/given?limit=100")).body ?? [] : [];
 const lately = new Set(given.filter((a) => Date.now() - Date.parse(a.created_at) < 7 * 864e5).map((a) => a.receiver_id));
 const who = ["u_bea", "u_eli", "u_dee", "u_cy"].find((id) => !lately.has(id)) ?? "u_bea";
 const other = who === "u_cy" ? "u_eli" : "u_cy";
@@ -48,7 +48,7 @@ async function profile(m, kind) {
   await fits(m.page);
 }
 
-async function post(name, { hazard = false, credit = "An Assist (signed thank-you)" } = {}) {
+async function post(name, { hazard = false, credit = isOn("assists") ? "An Assist (signed thank-you)" : "Acknowledgement" } = {}) {
   const p = ada.page;
   await ada.go("/pro-am");
   await tab(ada, "My requests");
@@ -150,6 +150,7 @@ await step("accept; the credit arrives as an Assist with its wording", async () 
     await ada.page.waitForTimeout(20000);
   }
   await bea.go("/pro-am?tab=work");
+  if (!isOn("assists")) return see(bea, "Promised: ");
   if (!fresh) {  // everyone was thanked this week: the refusal must be said to both sides, with a way to retry
     await c.getByRole("button", { name: "Record the credit again" }).waitFor();
     await card(bea, title).getByText("Your Assist has not been sent yet.").waitFor();

@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { getServerSessionState, getSessionState, subscribeSession } from "@/lib/auth/session";
 import { featuresApi, type FeatureSet } from "@/lib/api/features";
+import { isEnabled } from "@/lib/release";
 import { useApi, type ApiState } from "@/lib/useApi";
 
 /** GET /v1/features for the signed-in member (refetched when the member changes). Works outside AuthProvider too
@@ -31,4 +32,11 @@ export function useFeatures(): ApiState<FeatureSet> {
     return { ...live, data: kept, error: null, loading: false, isPending: false };
   }
   return live;
+}
+
+/** True once the list says this feature is off for the member: a screen then does not offer the part that needs it
+ * (features are released one at a time). False while the list loads. */
+export function useFeatureOff(module: string): boolean {
+  const { data } = useFeatures();
+  return !!data && !isEnabled(data, module);
 }

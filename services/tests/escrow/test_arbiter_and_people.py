@@ -5,7 +5,7 @@ import pytest
 
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.groups import add_member, create_group
-from agora.modules.escrow import api, arbiterdraw, dealcard, service, settlement, terms, views
+from agora.modules.escrow import agentspend, api, arbiterdraw, dealcard, service, settlement, terms, views
 from agora.modules.escrow.models import EscrowDisputeNote
 from tests.conftest import auth
 from tests.escrow import flow
@@ -184,7 +184,7 @@ def test_a_draft_is_private_and_notifications_do_not_quote_it(client, db, make_u
 def test_a_draft_by_an_agent_belongs_to_its_owner(db, make_user, monkeypatch):
     owner, seller = make_user(), make_user()
     bot = make_user(is_agent=True, owner_user_id=owner.id)
-    monkeypatch.setattr(dealcard, "authorize_agent", lambda *a, **k: None)
+    monkeypatch.setattr(agentspend, "authorize", lambda *a, **k: None)
     did = api.create_deal(db, bot.id, seller.id, "t", [{"amount_minor": 500}], agent_id=bot.id)["id"]
     deal = service.get_deal(db, did)
     assert deal.buyer_id == owner.id and flow.told(db, owner, "escrow_agent_draft")

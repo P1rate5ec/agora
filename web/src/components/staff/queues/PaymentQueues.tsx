@@ -5,6 +5,7 @@ import { staffQueues, type LedgerCheck, type PaymentWebhook } from "@/lib/api/st
 import { moneyText } from "@/lib/money";
 import { timeAgo } from "@/components/ui";
 import { SegmentedControl } from "@/components/kit";
+import { RefundFailed } from "./RefundFailed";
 import { Id, StaffAction, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "../staffKit";
 
 export function PaymentQueues() {
@@ -25,7 +26,7 @@ function Messages() {
     <StaffPanel title="Payment messages" role="admin" state={q} isEmpty={(d) => d.length === 0} empty={show === "dead" ? "No payment message failed." : "No payment message is held."}
       note="Messages from the payment partner that Agora could not book. Fix the cause first, then try again."
       filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "dead", label: "Failed" }, { value: "held", label: "Held" }]} />}>
-      {(d) => <StaffRows label="Payment messages">{d.map((w) => <Message key={w.id} w={w} onDone={q.reload} />)}</StaffRows>}
+      {(d) => <StaffRows label="Payment messages">{d.map((w) => w.choices ? <RefundFailed key={w.id} w={w} onDone={q.reload} /> : <Message key={w.id} w={w} onDone={q.reload} />)}</StaffRows>}
     </StaffPanel>
   );
 }

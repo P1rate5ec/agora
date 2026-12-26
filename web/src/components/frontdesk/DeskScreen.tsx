@@ -88,13 +88,13 @@ function DeskState({ desk, onChange }: { desk: Desk; onChange: (d: Desk) => void
       <p className="small muted">The proof is your ORCID iD: sign in to Agora with ORCID, make sure the paper is on your ORCID record, then check again. If you cannot, a moderator will look at it. You can write notes in the meantime.</p>
       {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
       <div className="row">
-        <Link href={`/front-desk?desk=${encodeURIComponent(desk.id)}&view=notes`} className="btn btn-sm">Write notes</Link>
         <button type="button" className="btn btn-sm btn-primary" disabled={act.busy} onClick={async () => {
           const d = await act.run(() => frontdesk.create(desk.doi || desk.arxiv_id || desk.url || desk.title));
           if (!d) return;
           onChange(d);
           toast(d.status === "active" ? "Confirmed. Your desk is open." : "Still no match. Is the paper on your ORCID record?");
         }}>{act.busy ? "Checking…" : "Check again"}</button>
+        <Link href={`/front-desk?desk=${encodeURIComponent(desk.id)}&view=notes`} className="btn btn-sm">Write notes</Link>
       </div>
     </section>
   );

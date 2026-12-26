@@ -14,12 +14,16 @@ import time
 
 import httpx
 
+from agora.core.crypto import same_secret
+
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
 TOLERANCE_SECONDS = 300
 _PAID = {"checkout.session.completed", "checkout.session.async_payment_succeeded"}
 _EXPIRED = {"checkout.session.expired", "checkout.session.async_payment_failed"}
 _REFUNDED = {"charge.refunded"}
+# Sent for every change of a refund; only "it did not arrive" matters here (charge.refunded reports the refund itself).
+_REFUND_STATE = {"refund.failed", "refund.updated", "charge.refund.updated"}
 _DISPUTE = {"charge.dispute.created": "dispute_open", "charge.dispute.funds_withdrawn": "dispute_debit",
             "charge.dispute.funds_reinstated": "dispute_credit", "charge.dispute.closed": "dispute_closed"}
 _DISPUTE_KEPT = {"won", "warning_closed"}  # the only dispute outcomes that leave the whole payment with the merchant
@@ -49,7 +53,7 @@ def verify_signature(secret: str, body: bytes, header: str, now: float | None = 
     if ts is None or not sigs:
         raise WebhookError("malformed Stripe-Signature")
     expected = compute_signature(secret, ts, body)
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    if not any(same_secret(s, expected) for s in sigs):
         raise WebhookError("bad signature")
     if abs((now if now is not None else time.time()) - ts) > tolerance:
         raise WebhookError("stale webhook")
@@ -189,6 +193,11 @@ class StripeProvider:
             return WebhookEvent(kind="refunded", checkout_id=pi_meta.get("agora_checkout_id", ""),
                                 amount_minor=obj.get("amount_refunded"), currency=(obj.get("currency") or "").upper(),
                                 event_id=event.get("id", ""), raw_type=etype, payment_ref=_payment_intent(obj))
+        if etype in _REFUND_STATE and obj.get("status") in ("failed", "canceled"):
+            # One event id per refund: Stripe reports the same failure under several event types.
+            return WebhookEvent(kind="refund_failed", payment_ref=_payment_intent(obj), amount_minor=obj.get("amount"),
+                                currency=(obj.get("currency") or "").upper(), event_id=f"refund_failed:{obj.get('id', '')}",
+                                raw_type=etype, detail=f"{obj.get('id', '')}:{obj.get('status', '')}"[:128])
         if etype in _DISPUTE:
             # The dispute carries its own (empty) metadata, so the checkout is found by its PaymentIntent.
             return WebhookEvent(kind=_DISPUTE[etype], checkout_id=meta.get("agora_checkout_id", ""),

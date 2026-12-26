@@ -134,7 +134,7 @@ class _ProofCheckScreenState extends State<ProofCheckScreen> with VaultAction {
         ActionRow(title: const Text('Original content'), subtitle: Text(_content?.name ?? 'Not chosen'), actions: [
           OutlinedButton(key: const Key('pick-content'), onPressed: busy ? null : () => act(() async {
             final f = await VaultFiles.instance.pick();
-            if (f != null && f.size > 100 * 1000 * 1000) {
+            if (f != null && f.size > maxPickedBytes) {
               throw const VaultProblem('That file is larger than anything the vault takes.');
             }
             if (f != null) { _content = f; _result = null; }

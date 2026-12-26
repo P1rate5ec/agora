@@ -41,11 +41,13 @@ def side_ready(p: ScoreProposal, group_id: str) -> bool:
     return all(f["staged"] for f in files)
 
 
-def _export(db: Session, p: ScoreProposal) -> dict:
-    if not p.session_id or not p.export_id:
-        return {}
-    exports = ground.call(db, "session_status", p.session_id)["exports"]
-    return next((e for e in exports if e["export_id"] == p.export_id), {})
+def _room(db: Session, p: ScoreProposal) -> tuple[dict, bool]:
+    """The sheet's export, and whether the room is closed while its files are not confirmed erased yet."""
+    if not p.session_id:
+        return {}, False
+    room = ground.call(db, "session_status", p.session_id)
+    export = next((e for e in room["exports"] if p.export_id and e["export_id"] == p.export_id), {})
+    return export, room["status"] == "wiping"
 
 
 class Roles:
@@ -75,11 +77,13 @@ def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | N
     your_side = next((s for s in SIDES if roles.member(ids[s])), None)
     acting = [s for s in SIDES if roles.admin(ids[s])]
     can_act = len(acting) == 1
-    export = _export(db, p)
+    export, erasing = _room(db, p)
     signed = set(export.get("signed_by_groups", []))
     ready = {s: side_ready(p, ids[s]) for s in SIDES}
     waiting: list[str] = []
-    if p.status == "proposed":
+    if erasing:
+        pass  # nobody can add, run or sign anything in a closed room
+    elif p.status == "proposed":
         waiting = [s for s in SIDES if ids[s] not in (p.approvals or {})]
     elif p.status == "open":
         waiting = [s for s in SIDES if not ready[s]] or list(SIDES)  # all files in: either side may start the run
@@ -100,7 +104,7 @@ def to_dict(db: Session, p: ScoreProposal, user_id: str | None, names: Names | N
         "attempts": p.attempts or 0, "price_minor": p.price_minor, "currency": p.currency, "deal_id": p.deal_id,
         "created_at": iso(p.created_at), "expires_at": iso(p.expires_at), "proposed_by_me": user_id == p.proposed_by,
         "asked_by_group": p.asked_by, "your_side": your_side, "can_act": can_act, "waiting_for": waiting,
-        "your_turn": bool(mine and mine in waiting),
+        "your_turn": bool(mine and mine in waiting), "erasing": erasing,
     }
 
 

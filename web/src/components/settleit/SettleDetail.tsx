@@ -11,6 +11,7 @@ import { RecordResult, ResultStep } from "./ResultStep";
 import { RunnerStep } from "./RunnerStep";
 import { TestStep } from "./TestStep";
 import { CLOSED, STATUS_LABEL, Stepper, turnText, useAction } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 /** What happens next, in plain words. */
 export function nextText(d: Dispute): string {
@@ -81,6 +82,7 @@ export function DisputeView({ d, reload }: { d: Dispute; reload: () => void }) {
       {d.status !== "invited" && <TestStep d={d} reload={reload} />}
       {d.status !== "invited" && <Claims d={d} reload={reload} />}
       <p className="small muted">{page.note}</p>
+      <div><ReportContent surface="settleit:record" id={d.id} what="this record" /></div>
     </div>
   );
 }

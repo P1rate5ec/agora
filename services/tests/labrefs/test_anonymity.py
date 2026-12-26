@@ -261,7 +261,8 @@ def test_staff_see_reported_conversations_without_identities(w, db):  # noqa: F8
     seen += [w.client.get(f"{BASE}/admin/threads", headers=h).text, w.client.get(url, params=q, headers=h).text]
     log = db.query(StaffAccess).filter(StaffAccess.action.like("labrefs.%")).all()
     seen.append(json.dumps([[r.resource_id, r.subject_user_ids, r.reason] for r in log]))
-    assert len(log) == 1 and not any(i in s for i in ids for s in seen)
+    # opening the list and reading one conversation are both logged, neither names anybody
+    assert [r.action for r in log] == ["labrefs.report_queue", "labrefs.read_reported"] and not any(i in s for i in ids for s in seen)
     r = w.client.post(f"{url}/close", json={"reason": "abusive questions", "bar": "candidate"}, headers=h)
     assert r.json() == {"status": "closed"}
     assert w.ok(w.get(w.asker, f"/threads/{tid}"))["status"] == "closed"

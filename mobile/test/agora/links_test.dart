@@ -25,6 +25,13 @@ AgoraNotification note(String kind, Map<String, Object?> data, {String source = 
 int tab(WidgetTester tester) => tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
 
 void main() {
+  test('without a screen here, the page the server names opens; never another site', () {
+    check(linkFor(note('labrefs.asked', {'link': '/references?tab=asked'}))!.webPath).equals('/references?tab=asked');
+    check(linkFor(note('labrefs.asked', {}))).isNull();
+    check(linkFor(note('labrefs.asked', {'link': '//evil.example'}))).isNull();
+    check(linkFor(note('labrefs.asked', {'link': 'https://evil.example'}))).isNull();
+  });
+
   test('what each notification opens', () {
     final chat = linkFor(note('chat.message', {'conversation_id': 'dm:1,2', 'topic': '', 'message_id': 9},
       source: 'chat'))!;

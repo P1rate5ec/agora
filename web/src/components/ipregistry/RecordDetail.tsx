@@ -14,6 +14,7 @@ import { formatDay } from "@/lib/format";
 import { ContributorFields, LicencePicker, PersonTag, VisibilityFields, seenProblem, toContributors, type Named, type Seen } from "./fields";
 import { TrailView } from "./TrailView";
 import { licenceName } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 export function VersionList({ versions }: { versions: { version: number; at: string; note: string }[] }) {
   return <ul className={s.timeline}>{[...versions].reverse().map((v) => <li key={v.version}><strong>Version {v.version}</strong> <span className={s.meta}>{formatDay(v.at)}</span>{v.note && <p className="small flush">{v.note}</p>}</li>)}</ul>;
@@ -95,6 +96,7 @@ export function RecordDetail({ r, settings, onChange }: { r: IpRecord; settings:
         </section>)}
       <section className="card stack" aria-label="About this record">
         {r.description && <p className={s.text}>{r.description}</p>}
+        <div><ReportContent surface="ipregistry:record" id={r.id} what="this record" mine={r.is_owner} /></div>
         <dl className="kv">
           <div><dt>Kind</dt><dd>{ITEM_LABEL[r.kind]}</dd></div>
           <div><dt>Registered by</dt><dd>{r.is_owner ? "You" : r.owner_name}</dd></div>

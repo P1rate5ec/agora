@@ -229,6 +229,7 @@ def test_an_untouched_match_expires(client, db, people):
     ok(sign(client, mid, builder))
     assert matches.expire(db) == {"expired": 0}
     assert matches.expire(db, utcnow() + timedelta(days=31)) == {"expired": 1}
+    db.commit()  # as the worker does after a job; the requests below read in their own transaction
     m = ok(client.get(f"{P}/matches/{mid}", headers=auth(owner)))
     assert m["status"] == "expired" and not m["builder_signed"]
     assert sign(client, mid, owner).status_code == 409
@@ -358,7 +359,7 @@ def test_deleting_an_account_midway(client, db, people, who):
     mid = ok(interest(client, iid, builder))["id"]
     gone, left = (owner, builder) if who == "owner" else (builder, owner)
     api.delete_user_data(db, gone.id)
-    db.flush()
+    db.commit()  # the requests below read in their own transaction
     db.expire_all()
     m = db.get(IdeaMatch, mid)
     assert m is None or m.status not in ("invited", "proposed", "accepted")

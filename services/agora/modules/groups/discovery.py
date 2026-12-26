@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core
-from agora.core.errors import BadRequest, NotFound
+from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.models import Group
 
 from . import origin, states
@@ -42,6 +42,16 @@ def set_visibility(group: Group, visibility: str) -> None:
         raise BadRequest("this kind of group cannot be public")
     meta = {k: v for k, v in (group.meta or {}).items() if k not in ("discoverable", "listed")}
     group.meta = {**meta, "visibility": visibility}
+
+
+def refuse_twin(db: Session, group: Group, name: str) -> None:
+    """Two public groups may not carry the same name, or names that look the same: the second would pass for the first."""
+    from agora.modules.profile.api import name_skeleton
+
+    key = name_skeleton(name)
+    for other in db.scalars(select(Group).where(Group.id != group.id, Group.status == "open")):
+        if is_public(other) and name_skeleton(other.name) == key:
+            raise Conflict("a public group already has this name, or one that looks the same: choose another name")
 
 
 def _blocked(db: Session, viewer_id: str) -> set[str]:

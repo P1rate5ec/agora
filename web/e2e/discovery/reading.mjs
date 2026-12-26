@@ -3,7 +3,7 @@ const ABSTRACT = "We ask how drought changes the way soil fungi move carbon betw
   + "made-up meadow we follow carbon from leaves into fungal threads and neighbouring roots over six weeks. Transfer fell by "
   + "half under drought, mostly because the threads stopped growing.";
 
-export default {
+const flows = {
   async "Cold Read"(h) {
     const [ada, dee, fay] = [await h.member("ada"), await h.member("dee"), await h.member("fay")];
     const title = `Fungal carbon under drought ${h.seed.tag}`;
@@ -113,5 +113,17 @@ export default {
       await h.go(bea, bea.url().replace(h.WEB, ""));
       await h.see(bea, /join the video call/i);
     });
+    await h.step("host cancels it; the member no longer sees it and is told", async () => {
+      await h.click(ada, /^cancel it$/i);
+      await h.click(ada, /^cancel the meeting$/i);
+      await h.gone(ada, /join the video call/i);
+      await h.go(bea, bea.url().replace(h.WEB, ""));
+      await h.see(bea, /no meeting planned yet/i);
+      await h.gone(bea, /join the video call/i);
+      await h.go(bea, "/notifications");
+      await h.see(bea, /cancel/i);
+    });
   },
 };
+
+export default flows;

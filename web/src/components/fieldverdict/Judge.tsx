@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api/http";
 import { EmptyState } from "@/components/ui";
 import { ActionItem, ActionSheet, Chips, ErrorState, Skeleton } from "@/components/kit";
 import { fieldName, plural } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 const SKIPS: [SkipReason, string][] = [["cannot_judge", "I cannot judge this one"], ["unclear", "The question is unclear"], ["identifies_someone", "It names or gives away a person"]];
 type State = { kind: "loading" } | { kind: "pair"; pair: MatchUp } | { kind: "none" } | { kind: "limit" } | { kind: "error"; message: string };
@@ -30,6 +31,7 @@ function Pair({ pair, busy, moved, onVote, onSkip }: { pair: MatchUp; busy: bool
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onVote("B")}>B is better</button>
       </div>
       <div><button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setSkipping(true)}>Skip or report</button></div>
+      <div><ReportContent surface="fieldverdict:question" id={pair.question_id} what="this question and its answers" /></div>
       <ActionSheet open={skipping} onClose={() => setSkipping(false)} title="Why skip it?">
         {SKIPS.map(([r, label]) => <ActionItem key={r} onClick={() => { setSkipping(false); onSkip(r); }}>{label}</ActionItem>)}
       </ActionSheet>

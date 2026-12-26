@@ -1,6 +1,7 @@
 """AI rooms ask every owner, per room; runs are saved turn by turn; people are chosen by name."""
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 
 import pytest
@@ -156,11 +157,20 @@ def test_after_commit_path(client, db, trio, fake_llm, monkeypatch):
     """Not inline: the route answers "running", the work runs after its commit, and polling shows the result."""
     monkeypatch.setattr(background, "INLINE", False)
     a, b, _c = trio
+
+    def result(path):  # on Postgres the work is on the pool's own thread: ask again until it is there, as the app does
+        for _ in range(200):
+            out = client.get(path, headers=auth(a)).json()
+            if out["status"] != "running":
+                break
+            time.sleep(0.05)
+        return out
+
     r = client.post("/v1/agents/prescreen", json={"other_user_id": b.id}, headers=auth(a)).json()
     assert r["status"] == "running" and r["turns"] == []
-    done = client.get(f"/v1/agents/prescreen/{r['id']}", headers=auth(a)).json()
+    done = result(f"/v1/agents/prescreen/{r['id']}")
     assert done["status"] == "done" and len(done["turns"]) == 4
     gid = _create(client, a, b, max_rounds=1)["group_id"]
     client.post(f"/v1/agents/rooms/{gid}/accept", headers=auth(b))
     assert client.post(f"/v1/agents/rooms/{gid}/run", json={}, headers=auth(a)).json()["status"] == "running"
-    assert client.get(f"/v1/agents/rooms/{gid}", headers=auth(a)).json()["status"] == "done"
+    assert result(f"/v1/agents/rooms/{gid}")["status"] == "done"

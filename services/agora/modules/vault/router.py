@@ -14,7 +14,6 @@ from agora.core.auth import (
     get_principal,
     is_recent_auth,
     reauth_detail,
-    require_admin,
     require_human,
     require_member_human,
 )
@@ -22,6 +21,7 @@ from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.fieldlimits import BLOB, ID
+from agora.modules.staffaudit.api import admin_human
 
 from . import keys, sealing, service, stats, wire
 from .models import VaultEntry, VaultKey, VaultShare
@@ -32,7 +32,7 @@ DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[Principal, Depends(get_principal)]
 Human = Annotated[Principal, Depends(require_human)]
 Member = Annotated[Principal, Depends(require_member_human)]
-Admin = Annotated[Principal, Depends(require_admin)]
+Admin = Annotated[Principal, Depends(admin_human)]
 ENTRIES_PATH = "/v1/vault/entries"
 
 

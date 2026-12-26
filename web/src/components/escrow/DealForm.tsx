@@ -7,7 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { SegmentedControl, Select } from "@/components/kit";
 import { PersonPicker, type Picked } from "./PersonPicker";
 import { TermsFields } from "./TermsFields";
-import { blankTerms, problemsOf, toApi } from "./terms";
+import { blankTerms, problemsOf, toApi } from "./termsDraft";
 import "@/styles/escrow.css";
 
 export function DealForm({ onCreated, onCancel }: { onCreated: (d: Deal) => void; onCancel: () => void }) {

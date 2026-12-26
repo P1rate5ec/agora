@@ -11,7 +11,8 @@ from .models import CRAssignment, CRSubmission, CRVolunteer
 
 MAX_OPEN_INVITES = 3
 SPARE_OPENS = 2  # an abstract is seen by at most this many people more than the readings it asked for
-ACTIVE = ("invited", "opened", "answered")
+ACTIVE = ("invited", "withheld", "opened", "answered")
+WAITING = ("invited", "withheld")  # for the author
 
 
 def one_at_a_time(db: Session, what: str) -> None:
@@ -33,7 +34,7 @@ def shut(db: Session, sub: CRSubmission) -> None:
     """Ask no more readers: invitations nobody opened end too. Whoever is reading right now may still answer."""
     sub.status = "closed"
     db.flush()
-    db.execute(update(CRAssignment).where(CRAssignment.submission_id == sub.id, CRAssignment.status == "invited")
+    db.execute(update(CRAssignment).where(CRAssignment.submission_id == sub.id, CRAssignment.status.in_(WAITING))
                .values(status="expired").execution_options(synchronize_session="fetch"))
 
 
@@ -80,7 +81,7 @@ def match_readers(db: Session, submission_id: str) -> int:
     if need > 0 and seen >= max_opens(sub):  # readers who left without answering saw it too: no more strangers
         shut(db, sub)
         return 0
-    need = min(need, max_opens(sub) - seen - sum(1 for _, st in rows if st == "invited"))
+    need = min(need, max_opens(sub) - seen - sum(1 for _, st in rows if st in WAITING))
     if need <= 0:
         return 0
     one_at_a_time(db, "match")  # MAX_OPEN_INVITES counts a reader's invitations over all submissions
@@ -107,12 +108,15 @@ def match_readers(db: Session, submission_id: str) -> int:
             if not theirs or (sub.target == "outside_field" and theirs & author_fields) or (
                     sub.target == "field" and sub.target_field.lower() not in theirs):
                 continue
-        if not mod.may_reach(db, author, uid) or _coauthors(db, author, author_coauthors, uid):
+        # The author sees how many were invited, never who: a volunteer they blocked must not change that number.
+        if not mod.may_deliver(db, author, uid) or _coauthors(db, author, author_coauthors, uid):
             continue
-        a = CRAssignment(submission_id=sub.id, author_id=author, reader_id=uid)
+        withheld = author in mod.blocked_by(db, uid)
+        a = CRAssignment(submission_id=sub.id, author_id=author, reader_id=uid, status="withheld" if withheld else "invited")
         db.add(a)
         db.flush()
-        notify(db, uid, "coldread.invited", "A stranger would like a 60-second cold read",
-               "You will see an unpublished abstract once, for 60 seconds, in confidence.", {"assignment_id": a.id})
+        if not withheld:
+            notify(db, uid, "coldread.invited", "A stranger would like a 60-second cold read",
+                   "You will see an unpublished abstract once, for 60 seconds, in confidence.", {"assignment_id": a.id})
         n += 1
     return n

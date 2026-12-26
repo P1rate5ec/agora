@@ -81,6 +81,21 @@ class Evidence(Base, IdMixin, TimestampMixin):
     extended: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class Removed(Base, IdMixin, TimestampMixin):
+    """Content staff took down (content.py). `sealed` is the encrypted text for putting it back after an appeal: "" when
+    the feature keeps its own text, once it was put back, and after `expires_at`."""
+
+    __tablename__ = "moderation_removed"
+
+    target_kind: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[str] = mapped_column(String(128), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    report_id: Mapped[str] = mapped_column(String(64), index=True)
+    sealed: Mapped[str] = mapped_column(Text, default="")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Appeal(Base, IdMixin, TimestampMixin):
     __tablename__ = "moderation_appeals"
     __table_args__ = (UniqueConstraint("action_id", name="uq_moderation_appeal_action"),)
