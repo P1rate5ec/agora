@@ -31,6 +31,7 @@ PLATFORMS = ("ios", "android", "web")
 # "email" (at once, only for notices.EMAIL_KINDS) has no fixed default: `default_flags()` reads the operator's setting.
 DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False, "email": False}
 MAX_ATTEMPTS = 6
+QUIET_UNREAD = 3
 BACKOFF_BASE_SECONDS = 30
 PAUSE_CHOICES = {"1h": timedelta(hours=1), "8h": timedelta(hours=8), "24h": timedelta(hours=24), "forever": None}
 PAUSED_FOREVER = datetime(9999, 1, 1, tzinfo=UTC)  # "until I turn them back on"
@@ -176,11 +177,13 @@ KEPT_WHILE_PAUSED = ("moderation.", "support.")
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
             source: str = "agora", ref: str | None = None, now: datetime | None = None,
-            immediate: bool = False) -> NotificationItem | None:
+            immediate: bool = False, quiet: bool = False) -> NotificationItem | None:
     """Store (if in-app is on) and enqueue push (if push is on). Returns the stored item, if any.
 
     Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
-    `immediate` (the member's own test notification) ignores both too."""
+    `immediate` (the member's own test notification) ignores both too. `quiet` (core.release_resume: a module that was
+    switched on after a pause catches up): in the list only, no push, no e-mail; after the first QUIET_UNREAD of that
+    module the rest are stored as read, so nothing is lost and nobody finds a badge of forty."""
     now = now or utcnow()
     if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
         log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
@@ -197,6 +200,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if flags["in_app"]:
         item = NotificationItem(user_id=user_id, kind=kind[:64], title=title[:300], body=body or "",
                                 data=data or {}, source=source, ref=ref, created_at=now)
+        if quiet and not mail.is_security(kind) and _unread_of_module(db, user_id, kind, now) >= QUIET_UNREAD:
+            item.read_at = now
         try:  # (user_id, ref) is unique: a concurrent creator of the same reference wins, this one is a replay
             with db.begin_nested():
                 db.add(item)
@@ -208,6 +213,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if held:
         return item  # a moderation notice or support reply: kept in-app for after the release or the age check
     urgent = immediate or mail.is_security(kind)
+    if quiet and not urgent:
+        return item
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
         if actor := sendcheck.subject_id(kind, data):  # re-checked at send time; never sent to the push service
@@ -220,6 +227,13 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     elif kind in notices.EMAIL_KINDS:
         notices.record(db, prefs, kind, item, data, now)
     return item
+
+
+def _unread_of_module(db: Session, user_id: str, kind: str, now: datetime) -> int:
+    module = hidden.owner(kind)
+    return 0 if module is None else db.scalar(select(func.count()).select_from(NotificationItem).where(
+        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None),
+        NotificationItem.created_at > now - timedelta(days=1), hidden.module_clause(NotificationItem.kind, module))) or 0
 
 
 def encode_cursor(item: NotificationItem) -> str:

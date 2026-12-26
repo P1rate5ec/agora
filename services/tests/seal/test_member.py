@@ -225,3 +225,18 @@ def test_export_lists_seals_that_name_me(client, db, lab):
     _seal(client, o, {"type": "all_of", "approvers": [a.id]})
     out = str(api.export_user_data(db, a.id))
     assert "approver" in out and "private" not in out and "salt" not in out.replace("salted", "")
+
+
+def test_a_pause_of_the_feature_is_not_the_owners_silence(client, db, lab):
+    """Warned a day before seals were switched off for 120 days: switching on again must not open it at once."""
+    o, a, _b, _x = lab
+    sid = _seal(client, o, {"type": "inactivity", "inactive_days": 14, "recipients": [a.id]})["seal_id"]
+    row = db.get(Seal, sid)
+    row.release_policy = {**row.release_policy, "last_check_in": _soon(days=-130), "warned_at": _soon(days=-121)}
+    db.commit()
+    api.on_switched_on(db, utcnow() - timedelta(days=120), utcnow())
+    assert member.run_due(db) == 0
+    db.commit()
+    assert client.get(f"/v1/seal/{sid}", headers=auth(o)).json()["released"] is False
+    assert _kinds(db, o) == []  # a full new period; the next warning comes in its time, by every channel
+    assert db.get(Seal, sid).release_policy["warned_at"] is None

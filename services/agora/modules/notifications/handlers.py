@@ -34,7 +34,8 @@ FEED_TITLES = {"follow": "New follower", "follow_request": "New follow request",
 
 @subscribe("notify")
 def on_notify(db: Session, p: dict[str, Any]) -> None:
-    service.deliver(db, p["user_id"], p["kind"], p["title"], p.get("body", ""), p.get("data") or {})
+    service.deliver(db, p["user_id"], p["kind"], p["title"], p.get("body", ""), p.get("data") or {},
+                    quiet=bool(p.get("quiet")))
 
 
 @subscribe("chat.message")

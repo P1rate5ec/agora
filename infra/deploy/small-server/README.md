@@ -115,6 +115,21 @@ Rate limits and sign-in budgets count per visitor address, so every service must
   proxies only. `infra/caddy/test/visitor-test.sh` checks both modes, with visitors who send false headers.
 - In the Cloudflare dashboard leave "Remove visitor IP headers" and "Pseudo IPv4: Overwrite headers" off.
 
+## Switching a feature on or off
+
+Everything beyond the launch core is installed but off. `feature.sh` switches one at a time, in about a minute:
+
+```sh
+sudo infra/deploy/small-server/feature.sh list               # every feature and what it still needs
+sudo infra/deploy/small-server/feature.sh status vault       # the full check for one
+sudo infra/deploy/small-server/feature.sh on vault           # staff and invited testers; "on vault ga" = everybody
+sudo infra/deploy/small-server/feature.sh off vault          # takes it back; nothing is deleted
+```
+
+It refuses when something is missing, and puts the settings back by itself when Agora is not healthy afterwards. The
+settings from before the last switch are kept in `/var/lib/agora-rollback/feature`. The weekly routine: `docs/RELEASE.md`.
+Video calls are not on this server, so features that are a call (Over My Shoulder) stay blocked here.
+
 ## Backups
 
 Every night (02:10) `backup.sh` stores, encrypted: the four databases (Agora, sign-in, chat, feed), uploaded photos and

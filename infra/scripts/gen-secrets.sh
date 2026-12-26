@@ -65,7 +65,17 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     echo "still empty in infra/.env: ${line%%=*} (to fill it, set it to CHANGE_ME and run this again)"
   fi
 done <.env.example
-# Per-service env files (infra/env/*.env.example -> *.env): same CHANGE_ME replacement, existing files are kept.
+# Per-service env files (infra/env/*.env.example -> *.env): same CHANGE_ME replacement, existing files are kept. A name
+# that is in several files gets ONE value: the worker reads what the API stored under that key.
+shared() {  # shared <name>: the value another env file has already
+  local f v
+  for f in env/*.env; do
+    [[ -f "$f" ]] || continue
+    v="$(sed -n "s/^$1=//p" "$f" | tail -n 1)"
+    if [[ -n "$v" && "$v" != CHANGE_ME ]]; then printf '%s' "$v"; return 0; fi
+  done
+  return 1
+}
 for ex in env/*.env.example; do
   [[ -e "$ex" ]] || continue
   f="${ex%.example}"
@@ -73,7 +83,7 @@ for ex in env/*.env.example; do
   chmod 600 "$f"
   tmp="$(mktemp .env.XXXXXX)"
   while IFS= read -r line || [[ -n "$line" ]]; do
-    if [[ "$line" == *=CHANGE_ME ]]; then line="${line%%=*}=$(rand 24)"; fi
+    if [[ "$line" == *=CHANGE_ME ]]; then line="${line%%=*}=$(shared "${line%%=*}" || rand 24)"; fi
     printf '%s\n' "$line" >>"$tmp"
   done <"$f"
   mv "$tmp" "$f"; tmp=""; chmod 600 "$f"

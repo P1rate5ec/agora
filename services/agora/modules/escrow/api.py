@@ -1,6 +1,8 @@
 """Functions other modules may call. Agora never holds or moves funds itself (see README)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -214,3 +216,25 @@ def delete_user_data(db: Session, user_id: str) -> None:
     from . import departure
 
     departure.leave(db, user_id)
+
+
+def on_switched_on(db: Session, off_since: datetime, now: datetime) -> None:
+    """Nobody could deliver, answer or approve while escrow was off: every running time-out moves by that time, so no
+    step is paid out or refunded by a silence the switch caused (core/release_resume.py)."""
+    from . import rules
+    from .models import EscrowDeal, EscrowMilestone
+
+    away = now - off_since
+    if away.total_seconds() <= 0:
+        return
+    q = select(EscrowMilestone).join(EscrowDeal, EscrowDeal.id == EscrowMilestone.deal_id).where(
+        EscrowDeal.state.in_(("funded", "in_progress", "disputed")), EscrowMilestone.state.in_(("pending", "delivered")))
+    for ms in db.scalars(q):
+        ev = dict(ms.evidence or {})
+        key = "deadline_extra_seconds" if ms.state == "pending" else "review_extra_seconds"
+        ev[key] = int(ev.get(key) or 0) + int(away.total_seconds())
+        changes_due = rules._aware(ev.get("changes_due"))
+        if changes_due is not None:
+            ev["changes_due"] = (changes_due + away).isoformat()
+        ms.evidence = ev
+    db.flush()

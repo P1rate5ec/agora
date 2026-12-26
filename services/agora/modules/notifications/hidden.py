@@ -77,5 +77,14 @@ def visible_clause(column: Any) -> Any:
     return or_(not_(or_(*conds)), *keep)
 
 
+def module_clause(column: Any, module: str) -> Any:
+    """SQL condition: the kind belongs to `module` (same rule as `owner`)."""
+    mine = [column == module, column.like(_esc(module + ".") + "%", escape="\\"),
+            *(column.like(_esc(p) + "%", escape="\\") for p, m in PREFIX_ALIASES.items() if m == module),
+            column.in_([k for k, m in KIND_ALIASES.items() if m == module])]
+    others = [k for k, m in KIND_ALIASES.items() if m != module]
+    return or_(*mine) & column.not_in(others) & not_(column.like(_esc(NEVER_HIDDEN_PREFIX) + "%", escape="\\"))
+
+
 def _esc(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import member, service, timestamping
+from . import member, policy, service, timestamping
 from .crypto import KeyUnavailable
 from .models import Seal, SealPerson
 from .service import COMMIT_SALTED, salted_commitment
@@ -124,6 +125,17 @@ def delete_user_data(db: Session, user_id: str) -> int:
     return n
 
 
+def on_switched_on(db: Session, off_since: datetime, now: datetime) -> None:
+    """Nobody could check in while seals were off, and the first notices after a pause are quiet (in the app only). So
+    the switch counts as a check-in: every check-in rule starts a full new period, and its next warning goes out as
+    usual. Date rules and approvals are not touched (core/release_resume.py)."""
+    for s in db.execute(select(Seal).where(Seal.released_at.is_(None), Seal.owner_id != "deleted")).scalars().all():
+        pol = s.release_policy or {}
+        if pol.get("type") == "inactivity":
+            s.release_policy = {**pol, "last_check_in": policy.iso(now), "warned_at": None}
+    db.flush()
+
+
 __all__ = [
     "COMMIT_SALTED",
     "KeyUnavailable",
@@ -132,6 +144,7 @@ __all__ = [
     "export_user_data",
     "get_seal",
     "is_released",
+    "on_switched_on",
     "owner_payload",
     "proof_bundle",
     "release_payload",

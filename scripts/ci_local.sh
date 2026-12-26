@@ -367,6 +367,7 @@ job_edge() {
 job_server_scripts() {
   "$ROOT/infra/deploy/small-server/test/rollback-test.sh" || return 1
   "$ROOT/infra/deploy/small-server/test/mail-test.sh" || return 1
+  "$ROOT/infra/deploy/small-server/test/feature-test.sh" || return 1
   "$PY/pytest" -o addopts= -p no:cacheprovider -q --rootdir "$ROOT/infra/workspace-installs" \
     "$ROOT/infra/workspace-installs/tests"
 }
