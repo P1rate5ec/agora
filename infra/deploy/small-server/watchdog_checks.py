@@ -3,6 +3,7 @@ numbers, container and job names only: never a log line, an address of a member 
 it runs on the server's own Python, outside the containers it watches."""
 from __future__ import annotations
 
+import fcntl
 import http.client
 import os
 import shutil
@@ -156,11 +157,15 @@ def container_checks(ps_output: str) -> Result:
     return {"containers": (not bad, ", ".join(sorted(bad)) if bad else f"{seen} running")}
 
 
-def update_running(base: Path = ROLLBACK, locks: str = "/proc/locks") -> bool:
-    """update.sh or feature.sh holds its lock. Read, not tried: trying it could make one that starts just now give up."""
+def update_running(base: Path = ROLLBACK) -> bool:
+    """update.sh or feature.sh holds its lock. Asked by taking it for a moment, shared (/proc/locks does not list a lock
+    whose taker, the `flock` command, has ended when the machine is itself a container)."""
     try:
-        inode = (base / "lock").stat().st_ino
-        return any("FLOCK" in line and f":{inode} " in line and "->" not in line for line in Path(locks).read_text().splitlines())
+        with (base / "lock").open() as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
+        return True
     except OSError:
         return False
 

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -183,24 +185,25 @@ def test_quiet_while_an_update_runs_but_not_for_ever(tmp_path):
     assert watchdog.load_state(f)["checks"]["chat"]["bad"] == 1  # what it knew is kept
 
 
+@pytest.mark.skipif(not shutil.which("flock"), reason="Linux only, like the server")
 def test_a_running_update_and_one_cut_off(tmp_path):
     lock, step = tmp_path / "lock", tmp_path / "last" / "step"
-    assert not checks.update_running(tmp_path, str(tmp_path / "none")) and checks.update_check(tmp_path) == {}
+    assert not checks.update_running(tmp_path) and checks.update_check(tmp_path) == {}
     lock.touch()
     step.parent.mkdir()
     step.write_text("started\n")
-    locks = tmp_path / "locks"
-    locks.write_text(f"1: FLOCK  ADVISORY  WRITE 4242 fe:00:{lock.stat().st_ino} 0 EOF\n")
-    assert checks.update_running(tmp_path, str(locks))
-    locks.write_text("1: FLOCK  ADVISORY  WRITE 4242 fe:00:1 0 EOF\n")
-    assert not checks.update_running(tmp_path, str(locks))
+    with lock.open("w") as held:
+        # As update.sh does it: a command that ends takes the lock on a file the script keeps open.
+        subprocess.run(["flock", "-n", str(held.fileno())], pass_fds=[held.fileno()], check=True)
+        assert checks.update_running(tmp_path) and checks.update_check(tmp_path)["update"][0] is True
+    assert not checks.update_running(tmp_path)
     assert checks.update_check(tmp_path)["update"][0] is False
     step.write_text("done\n")
     assert checks.update_check(tmp_path)["update"][0] is True
 
 
 def test_disk_is_counted_like_df(tmp_path, monkeypatch):
-    # 100 GB, 40 used, 5 of them reserved for root, 45 free for others: df says 48%
+    # 100 GB, 40 used, 5 of them reserved for root, 45 free for others: 47% (df rounds up)
     from types import SimpleNamespace
 
     monkeypatch.setattr(checks.shutil, "disk_usage", lambda p: SimpleNamespace(total=100, used=40, free=45))
