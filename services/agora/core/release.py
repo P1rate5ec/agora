@@ -51,16 +51,19 @@ BLOCKERS_FILE = Path(__file__).resolve().parent.parent / "release_blockers.md"
 # Events whose subscribers run even in an `off` module: account lifecycle (ban, deactivation, deletion) must reach
 # every table, or a member's data in a switched-off module would survive their deletion or ban.
 ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated"})
-# Protective subscribers (revoke access) that run even when their module is off ("module.handlers:qualname").
+# Protective subscribers (revoke access, finish an erasure) that run even when their module is off ("module.handlers:qualname").
 ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
+    "agora.modules.score.handlers:on_ground_wiped",  # the sealed room is gone: an unsigned sheet goes with it
 })
 # Protective jobs that run even when their module is off: what must be wiped, cut off or deleted by a promised time.
 # Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then).
 ALWAYS_JOBS = frozenset({
     "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
+    "referee.expire_due", "referee.destroy_pending_keys",  # both sides' secrets, and the keys that open them
     "tally.purge_expired",  # raw answers of questions that are over
+    "travelinganalysis.expire_due", "travelinganalysis.sweep_code",  # code sent for review, rows nobody released
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
