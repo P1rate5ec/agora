@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.events import subscribe
 from agora.core.models import User
 
-from . import service
+from . import batching, sendcheck, service
 
 log = logging.getLogger("agora.notifications")
 
@@ -46,14 +46,15 @@ def on_chat_message(db: Session, p: dict[str, Any]) -> None:
     if sender and (u := db.get(User, sender)):
         name = u.display_name
     for rid in dict.fromkeys(p.get("recipient_user_ids") or []):
-        if rid == sender or (sender and _blocked(db, rid, sender)):
+        if rid == sender or (sender and (_blocked(db, rid, sender) or sendcheck.muted(db, rid, sender))):
             continue
         ref = f"chat:{p['message_id']}" if p.get("message_id") else None
         # Audit N12: a reference, never the text: the app shows the message from the chat engine after unlock.
+        data = {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} \
+            | {k: p[k] for k in ("conversation_id", "channel_id") if p.get(k)} | {"sender_id": sender}
+        place = batching.place_of("chat.message", data)
         service.deliver(db, rid, "chat.message", f"New message from {name}" if name else "New message",
-                        "", {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p}
-                        | {k: p[k] for k in ("conversation_id", "channel_id") if p.get(k)} | {"sender_id": sender},
-                        source="chat", ref=ref)
+                        "", data | ({batching.NAME: name} if place else {}), source="chat", ref=ref, place=place)
 
 
 @subscribe("feed.notification")
@@ -63,7 +64,7 @@ def on_feed_notification(db: Session, p: dict[str, Any]) -> None:
     if not uid:
         return
     actor = p.get("from_user_id") or p.get("actor_user_id")
-    if actor and _blocked(db, uid, actor):
+    if actor and (_blocked(db, uid, actor) or sendcheck.muted(db, uid, str(actor))):
         return
     typ = str(p.get("type") or "other")
     if typ not in FEED_TITLES:
@@ -71,8 +72,9 @@ def on_feed_notification(db: Session, p: dict[str, Any]) -> None:
     ref = f"feed:{p['id']}" if p.get("id") else None
     # Audit N12 (least data): a neutral title and a reference, never post text (nor a title taken from the payload).
     # The app opens the post from the feed (status_id / url) after unlock.
-    service.deliver(db, uid, f"feed.{typ}", FEED_TITLES[typ], "",
-                    {k: p[k] for k in ("status_id", "url", "id") if k in p}, source="feed", ref=ref)
+    data = {k: p[k] for k in ("status_id", "url", "id") if k in p}
+    service.deliver(db, uid, f"feed.{typ}", FEED_TITLES[typ], "", data, source="feed", ref=ref,
+                    place=batching.place_of(f"feed.{typ}", data))
 
 
 @subscribe("user.deleted")

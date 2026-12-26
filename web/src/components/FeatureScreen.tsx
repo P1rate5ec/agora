@@ -1,6 +1,7 @@
 "use client";
 import { Select } from "@/components/kit/Select";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { probePath, type Feature, type Section } from "@/lib/features";
 import { fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
 import { groups } from "@/lib/api";
@@ -182,7 +183,7 @@ export function ItemSections({ sections, id, label }: { sections: Section[]; id:
 }
 
 export function FeatureScreen({ feature }: { feature: Feature }) {
-  const [groupId, setGroupId] = useState("");
+  const [groupId, setGroupId] = useState(useSearchParams()?.get("group") ?? "");  // a notification names its group
   const flagProbe = useApi(
     () => {
       const probe = feature.flagged ? probePath(feature) : undefined;

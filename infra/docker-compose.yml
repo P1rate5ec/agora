@@ -113,6 +113,12 @@ x-agora-bridges: &agora-bridges
   # E-mail a member at once about a connect request, an acceptance, a group invitation or decision or an interview, when
   # they never chose: on | off (default off; the member's own choice always wins).
   AGORA_NOTIFY_EMAIL_DEFAULT: ${AGORA_NOTIFY_EMAIL_DEFAULT:-off}
+  # Who sends Agora's e-mail and their postal address: shown under every notice and digest (anti-spam law). Empty = the
+  # line is left out, and staff see "sender_identity": false in mail-health.
+  AGORA_MAIL_SENDER_NAME: ${AGORA_MAIL_SENDER_NAME:-}
+  AGORA_MAIL_SENDER_ADDRESS: ${AGORA_MAIL_SENDER_ADDRESS:-}
+  # Shared secret of the mail provider's bounce and complaint webhook (POST /v1/notifications/mail-events). Empty = off.
+  AGORA_MAIL_EVENTS_SECRET: ${AGORA_MAIL_EVENTS_SECRET:-}
   # Staff addresses that are told (counts and links only) when reports, appeals, tickets or privacy requests wait.
   # Comma-separated; empty = staff are told in the app only.
   AGORA_STAFF_ALERT_EMAILS: ${AGORA_STAFF_ALERT_EMAILS:-}

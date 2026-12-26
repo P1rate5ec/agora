@@ -28,9 +28,6 @@ SCOPES = {  # byoagent's scopes, said about the agent; one that is missing here 
     "search.read": "search public groups, posts and papers for its owner",
     "questions.read": "read the question forum, from people who share with AI",
     "requests.read": "see its owner's open connect requests and who they are with",
-    "search.read": "search public groups, posts and papers for its owner",
-    "questions.read": "read forum questions and answers of people who share with AI",
-    "requests.read": "see its owner's open connect requests",
 }
 
 

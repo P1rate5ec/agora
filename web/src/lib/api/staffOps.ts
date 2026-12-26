@@ -24,6 +24,10 @@ export interface SafetyChecks { since: string; scope: string; total: number; che
 export interface MailHealth {
   relay: "smtp" | "none" | "fake"; ok: boolean; retrying: number; oldest_retrying_at: string | null; failed_7d: number;
   last_error: string; last_error_at: string | null;
+  /** Is a sender name and postal address set (shown under every notice and digest)? */
+  sender_identity?: boolean;
+  /** Addresses Agora stopped writing to (bounced, or reported as spam). */
+  suppressed?: number;
 }
 export interface ChatSafety { status: "ok" | "open" | "unreachable" | "not_applicable"; ok: boolean; problems: string[]; warnings: string[]; applied: string[]; last_worker_state?: string | null }
 export type SwitchName = "agents" | "execution" | "exports" | "payments" | "agent_grants" | "signups";

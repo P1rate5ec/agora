@@ -39,6 +39,7 @@ export function notifyprefsMock(method: string, path: string, body: unknown, _me
       return ok(db.prefs);
     }
   }
+  if (method === "POST" && path === "/notifications/mail-retry") return ok({ problem: null });
   if (method === "POST" && path === "/notifications/test") return ok({ devices: st.subscriptions.length, sent: st.subscriptions.length ? 1 : 0 });
   if (method === "GET" && path === "/notifications/webpush/public-key") return ok({ public_key: "BMockKeyForTests", configured: true });
   if (path === "/notifications/webpush/subscriptions") {

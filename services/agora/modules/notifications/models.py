@@ -1,5 +1,5 @@
 """Tables: notifications_items, notifications_preferences, notifications_devices, notifications_outbox,
-notifications_email_outbox, notifications_email_notices."""
+notifications_email_outbox, notifications_email_notices, notifications_mail_suppressions."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -46,6 +46,7 @@ class NotificationPreference(Base, IdMixin, TimestampMixin):
     paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     email_include_body: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     email_opt_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # one-click unsubscribe
+    digest_every: Mapped[str] = mapped_column(String(8), default="daily", server_default="daily")  # daily | weekly
     digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notice_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # notices.py throttle
     list_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # last opened the list
@@ -70,7 +71,7 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
     item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     message: Mapped[dict] = mapped_column(JSONType, default=dict)  # minimal push payload
     remaining: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # device ids still to try
-    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices | skipped | dropped
+    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices | skipped | dropped | merged
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -107,3 +108,14 @@ class EmailNotice(Base, IdMixin):
     item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None: in-app is off for the kind
     actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class MailSuppression(Base, IdMixin):
+    """An address Agora stopped writing to (suppression.py), kept as a keyed hash: neither the address nor the member."""
+
+    __tablename__ = "notifications_mail_suppressions"
+    __table_args__ = (UniqueConstraint("address_hash", name="uq_notifications_mail_suppressions_address_hash"),)
+
+    address_hash: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(12))  # bounce | complaint
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

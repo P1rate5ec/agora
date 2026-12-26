@@ -86,7 +86,7 @@ def _tell_admins(db: Session) -> None:
     for uid in db.execute(select(User.id).where(User.is_admin.is_(True), User.is_agent.is_(False),
                                                 User.status == "active")).scalars().all():
         notify(db, uid, "payments.ledger_check_failed", "The daily check of the payment books found a problem",
-               "Open the payments page for staff to see which records do not add up.", {"link": "/staff/payments"})
+               "Open the payments page for staff to see which records do not add up.", {"link": "/feature-queues?tab=payments"})
 
 
 def run(db: Session) -> dict:

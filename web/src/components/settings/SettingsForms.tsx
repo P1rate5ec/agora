@@ -4,6 +4,8 @@ import { SwitchRow } from "@/components/kit/Controls";
 import { agents, notifications, profile } from "@/lib/api";
 import type { AiSettings } from "@/lib/api/agents";
 import type { ChannelFlags, NotificationPrefs } from "@/lib/api/notifications";
+import { CATEGORIES, switches } from "@/lib/api/notifTable";
+import { FEATURES } from "@/lib/features";
 import type { Profile, ProfileField } from "@/lib/api/profile";
 import { useApi } from "@/lib/useApi";
 import { currentLang, isMessageKey, useT, type MessageKey } from "@/lib/i18n";
@@ -99,25 +101,22 @@ function AiSection({ initial }: { initial: AiSettings }) {
   );
 }
 
-/** Kinds most members get (notifications are sent with these kinds; others appear once saved). Labels: settings.notif.kind.<kind>. */
-const COMMON_KINDS = [
-  "connect_request", "request_accepted", "chat.message", "feed.mention", "feed.follow", "group_invite",
-  "group_join_request", "group_join_approved", "group_interview", "group_interview_decision", "escrow_funded", "escrow_delivered",
-];
-/** Kinds that belong to a feature module: listed only while that module is on for the member. */
-const KIND_MODULE: Record<string, string> = { escrow_funded: "escrow", escrow_delivered: "escrow" };
-/** Features with one row for all their notifications: the server applies a choice saved for "agents" to every "agents.*". */
-export const FEATURE_KINDS = ["agents", "byoagent", "bots", "signedskills", "ftlabs", "humanhand", "overmyshoulder", "outsideear", "securemsg", "anomaly", "handover"];
-for (const m of FEATURE_KINDS) KIND_MODULE[m] = m;
-/** Never named outside the app (services notifications/pushprivacy.py PRIVATE_MODULES). */
-const PRIVATE_KINDS = ["outsideear", "securemsg", "anomaly", "handover"];
+/** Features that cannot be switched off (release channel "core"): their switches do not wait for the feature list. */
+const ALWAYS_ON = new Set(["requests", "chat", "groups", "feed", "questions", "matching", "governance", "reputation", "support", "moderation", "staffaudit"]);
 const CHANNELS = ["in_app", "push", "email", "email_digest"] as const;
 
 const NEW_FIT = "matching.new_fit";
+/** The label of a switch: its own words, else the name of the feature it belongs to. */
+export function switchLabel(key: string, t: (k: MessageKey) => string): string | null {
+  const own = `settings.notif.kind.${key}`;
+  return isMessageKey(own) ? t(own) : FEATURES.find((f) => f.module === key)?.label ?? null;
+}
 
-/** `newFit`: the server offers the notice about new people who fit (its kind is not listed otherwise). */
-export function NotifSection({ initial, enabled, newFit = false }: {
-  initial: NotificationPrefs; enabled: (module: string) => boolean; newFit?: boolean;
+/** One row per switch of the table of kinds, grouped by category: only features that are on for the member, staff rows only
+ * for staff. The server applies a choice saved for "agents" to every "agents.*".
+ * `newFit`: the server offers the notice about new people who fit (its kind is not listed otherwise). */
+export function NotifSection({ initial, enabled, newFit = false, staff = false }: {
+  initial: NotificationPrefs; enabled: (module: string) => boolean; newFit?: boolean; staff?: boolean;
 }) {
   const t = useT();
   const [kinds, setKinds] = useState(initial.kinds);
@@ -142,27 +141,31 @@ export function NotifSection({ initial, enabled, newFit = false }: {
     }
   }
   const setFlag = (k: string, ch: keyof ChannelFlags, v: boolean) => void apply({ ...kinds, [k]: { ...kinds[k], [ch]: v } }, includeBody);
-  const label = (k: string) => t(`settings.notif.kind.${k}` as MessageKey);
+  const label = (k: string) => switchLabel(k, t) ?? t("notif.kind.other");
   const summary = (k: string) => {
     const on = channels(k).filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
     return on.length ? on.join(" · ") : t("settings.notif.off");
   };
-  const common = [...COMMON_KINDS, ...(newFit ? [NEW_FIT] : []), ...FEATURE_KINDS];
-  const list = [...common, ...Object.keys(kinds).filter((k) => !common.includes(k) && k !== NEW_FIT)]
-    // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
-    .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
-    .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k]));
+  const listed = switches().filter((s) => s.category !== "staff" || staff)
+    .filter((s) => (s.key === NEW_FIT ? newFit : ALWAYS_ON.has(s.module) || enabled(s.module)));
+  const groups = CATEGORIES.map((c) => ({ c, rows: listed.filter((s) => s.category === c) })).filter((g) => g.rows.length);
+  const isPrivate = !!open && listed.some((s) => s.key === open && s.private);
   return (
     <section id="notifications" className="card stack" aria-labelledby="notif-h">
       <h2 id="notif-h" className="gh"><Glyph k="bell" />{t("settings.notif.kinds")}</h2>
       <p className="small muted">{t("settings.notif.defaults")}</p>
-      <div className="st-inrows" role="list" aria-label={t("settings.notif.kinds")}>
-        {list.map((k) => (
-          <div role="listitem" key={k}>
-            <SettingsRow title={label(k)} summary={summary(k)} expanded={open === k} onClick={() => setOpen(k)} />
+      {groups.map(({ c, rows }) => (
+        <div key={c}>
+          <h3 className="st-sub" id={`notif-cat-${c}`}>{t(`settings.notif.cat.${c}`)}</h3>
+          <div className="st-inrows" role="list" aria-labelledby={`notif-cat-${c}`}>
+            {rows.map(({ key: k }) => (
+              <div role="listitem" key={k}>
+                <SettingsRow title={label(k)} summary={summary(k)} expanded={open === k} onClick={() => setOpen(k)} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
       <div className="st-block">
         <Switch id="notif-body" checked={includeBody} onChange={(v) => void apply(kinds, v)} hint={t("settings.notif.previews.hint")}>
           {t("settings.notif.previews")}
@@ -171,7 +174,7 @@ export function NotifSection({ initial, enabled, newFit = false }: {
       <BottomSheet open={open !== null} onClose={() => setOpen(null)} title={open ? label(open) : ""} width={440}>
         {open && (
           <div className="st-switches">
-            {PRIVATE_KINDS.includes(open) && <p className="small muted flush">{t("settings.notif.private")}</p>}
+            {isPrivate && <p className="small muted flush">{t("settings.notif.private")}</p>}
             {channels(open).map((ch) => (
               <SwitchRow key={ch} id={`notif-${open}-${ch}`} label={t(`settings.notif.ch.${ch}.full`)} checked={flag(open, ch)}
                 hint={ch !== "email" ? undefined : t(initial.email_opt_out ? "settings.notif.ch.email.optedOut" : "settings.notif.ch.email.hint")}

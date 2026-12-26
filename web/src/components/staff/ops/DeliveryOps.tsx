@@ -39,7 +39,13 @@ function MailState({ d }: { d: MailHealth }) {
   if (d.relay === "none") {
     return <p role="alert" className="alert alert-error flush">No mail server is set, so Agora cannot e-mail anyone. Waiting e-mail is kept for up to three days{d.retrying > 0 && ` (${d.retrying} waiting)`}. Follow the mail section of the runbook.</p>;
   }
-  if (d.ok) return <p className="flush">{d.relay === "fake" ? "This is a test server: e-mail is recorded, not sent." : "E-mail is leaving Agora. Nothing is waiting for a retry."}</p>;
+  const notes = (!!d.suppressed || d.sender_identity === false) && (
+    <StaffRows label="Notes about e-mail">
+      {!!d.suppressed && <StaffRow title={`${d.suppressed} ${d.suppressed === 1 ? "address gets" : "addresses get"} no more mail`} meta="They bounced or a mail was reported as spam. The member sees it in Settings." />}
+      {d.sender_identity === false && <StaffRow title="No sender name and postal address set" meta="Anti-spam law asks for both under every notice and digest: AGORA_MAIL_SENDER_NAME and AGORA_MAIL_SENDER_ADDRESS." />}
+    </StaffRows>
+  );
+  if (d.ok) return <><p className="flush">{d.relay === "fake" ? "This is a test server: e-mail is recorded, not sent." : "E-mail is leaving Agora. Nothing is waiting for a retry."}</p>{notes}</>;
   return (
     <>
       <p role="alert" className="alert alert-warning flush">Some e-mail did not go out.</p>
@@ -48,6 +54,7 @@ function MailState({ d }: { d: MailHealth }) {
         {d.failed_7d > 0 && <StaffRow title={`${d.failed_7d} given up in the last 7 days`} meta="These are not tried again." />}
         {d.last_error && <StaffRow title={<>Last error: <code>{d.last_error}</code></>} meta={d.last_error_at && timeAgo(d.last_error_at)} />}
       </StaffRows>
+      {notes}
     </>
   );
 }

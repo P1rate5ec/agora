@@ -6,21 +6,16 @@ it was on are left out of the list, the unread count and the e-mail digest until
 deleted (the member's export still has them)."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import not_, or_
 
-# A kind belongs to module `m` when it is `m` itself or starts with `m.`. Kinds named otherwise are listed here, by
-# exact kind and by prefix (a test scans the source so that a new kind cannot be left without an owner).
-KIND_ALIASES = {
-    "group.ai_policy": "agents", "chat_safety": "bridge", "system.test": "notifications",
-    "connect_request": "requests", "request_accepted": "requests", "interview_rating_due": "requests",
-    "group_interview": "requests", "group_interview_decision": "requests",
-    "group_invite": "groups", "group_join_approved": "groups", "group_join_request": "groups",
-    "group_link_joined": "groups",
-}
-PREFIX_ALIASES = {"assist.": "assists", "escrow_": "escrow", "club_session_": "paperrooms"}
-ALIASES = PREFIX_ALIASES  # older name
+from . import kinds
+
+# A kind belongs to module `m` when it is `m` itself or starts with `m.`. Kinds named otherwise (`escrow_funded`,
+# `group_invite`) are found through the declared table (kinds.py), by exact kind and by prefix.
+KIND_ALIASES, PREFIX_ALIASES = kinds.aliases()
 NEVER_HIDDEN_PREFIX = "security."  # notices about the member's own account security reach them whatever is off
 
 
@@ -58,10 +53,14 @@ def kind_hidden(kind: str) -> bool:
     return bool(off) and owner(kind) in off
 
 
-def visible_clause(column: Any) -> Any:
+def visible_clause(column: Any, usable: Iterable[str] | None = None) -> Any:
     """SQL condition: the kind belongs to no switched-off module (True when every module is running). Same rule as
-    `owner`: the module name exactly or followed by a dot, the exact and prefix aliases; security notices always."""
+    `owner`: the module name exactly or followed by a dot, the exact and prefix aliases; security notices always.
+    `usable`: the modules this member may open now; a module still in testing that they are not (or no longer) part of
+    is left out too, because its pages answer "not found" to them."""
     off = _off()
+    if usable is not None:
+        off |= set(_modules()) - set(usable)
     conds: list[Any] = []
     for name in sorted(off):
         conds.append(column == name)
