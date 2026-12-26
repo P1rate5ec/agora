@@ -40,11 +40,19 @@ def upgrade() -> None:
     # Documents approved before this change were visible to their group: keep them so.
     op.execute("UPDATE handover_interviews SET filed_text = draft, filed_by_ai = draft_by_ai, filed_version = 0, "
                "filed_at = updated_at WHERE status = 'approved'")
+    # Two unfinished handovers of one person for one group (a double click): the one furthest on stays open.
+    op.execute("""UPDATE handover_interviews SET status = 'declined' WHERE id IN (SELECT id FROM (SELECT id, row_number()
+        OVER (PARTITION BY group_id, leaver_id ORDER BY CASE status WHEN 'review' THEN 0 ELSE 1 END, updated_at DESC, id)
+        AS n FROM handover_interviews WHERE status IN ('open', 'review')) d WHERE n > 1)""")
     op.create_index("uq_handover_interviews_unfinished", "handover_interviews", ["group_id", "leaver_id"],
                     unique=True, postgresql_where=_UNFINISHED, sqlite_where=_UNFINISHED)
     with op.batch_alter_table("handover_projects") as t:
         t.add_column(_false("on_board"))
         t.add_column(sa.Column("rights_confirmed_at", sa.DateTime(timezone=True), nullable=True))
+    op.execute("""DELETE FROM handover_matches WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (
+        PARTITION BY project_id, user_id ORDER BY CASE status WHEN 'agreed' THEN 0 WHEN 'terms_proposed' THEN 1
+        WHEN 'interested' THEN 2 WHEN 'offered' THEN 3 ELSE 4 END, created_at, id) AS n FROM handover_matches) d
+        WHERE n > 1)""")
     with op.batch_alter_table("handover_matches") as t:
         t.add_column(sa.Column("terms_version", sa.Integer(), server_default=sa.text("0"), nullable=False))
         t.create_unique_constraint("uq_handover_matches_person", ["project_id", "user_id"])

@@ -32,6 +32,10 @@ def upgrade() -> None:
         b.add_column(sa.Column("match_after", sa.DateTime(timezone=True), nullable=True))
     # Embeddings made before the member could choose are dropped: from now on they are opt-in.
     op.execute("UPDATE anomaly_entries SET vector = NULL")
+    # One row per pair from now on: of any double keep an introduction first, then the oldest.
+    op.execute("""DELETE FROM anomaly_matches WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (
+        PARTITION BY entry_a, entry_b ORDER BY CASE status WHEN 'introduced' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+        created_at, id) AS n FROM anomaly_matches) d WHERE n > 1)""")
     with op.batch_alter_table("anomaly_matches") as b:
         b.add_column(sa.Column("same", agora.core.db.JSONType(), server_default=sa.text("'[]'"), nullable=False))
         b.add_column(sa.Column("names_a", sa.Boolean(), server_default=sa.false(), nullable=False))
