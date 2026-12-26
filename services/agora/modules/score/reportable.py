@@ -6,7 +6,7 @@ from agora.modules.moderation.api import Surface
 from .models import ScoreProposal
 
 SURFACES = [
-    Surface("proposal", "Score proposal", ScoreProposal, text=("title", "metrics"), wipe=("title",), author="proposed_by",
+    Surface("proposal", "Score proposal", ScoreProposal, text=("title", "metrics"), wipe=("title",), stays={"metrics": "names of the measures, needed to work out the score"}, author="proposed_by",
             other={"sheet_schema": "names of columns made from the metrics", "approvals": "ids", "manifests": "numbers", "files": "fingerprints",
                    "sheet": "numbers"}),
 ]

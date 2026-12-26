@@ -7,7 +7,7 @@ from .models import Agent, Prescreen, Room
 
 SURFACES = [
     Surface("agent", "AI agent", Agent, text=("name",), author="owner_user_id", by="user_id"),
-    Surface("room", "AI room", Room, text=("question", "summary", "turns"), other={"error": "Agora's own words"}),
+    Surface("room", "AI room", Room, by="group_id", text=("question", "summary", "turns"), other={"error": "Agora's own words"}),
     Surface("prescreen", "AI pre-meeting", Prescreen, text=("turns", "report_a", "report_b"), author="user_a",
             wipe=("turns", "report_a", "report_b"), other={"error": "Agora's own words"}),
 ]

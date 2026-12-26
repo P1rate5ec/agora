@@ -16,7 +16,7 @@ def _depositor(db: Session, row: Any) -> str | None:
 
 
 SURFACES = [
-    Surface("deposit", "Deposit", IwvDeposit, text=("title", "trigger"), wipe=("title",), author="company_id",
+    Surface("deposit", "Deposit", IwvDeposit, text=("title", "trigger"), wipe=("title", "trigger.evidence"), author="company_id",
             other={"ciphertext": "encrypted", "ciphertext_location": "where the encrypted copy is", "owner_envelope": "encrypted",
                    "notices": "Agora's own log", "history": "Agora's own log"}),
     Surface("version", "Note on a deposit version", IwvVersion, text=("note",), author=_depositor,

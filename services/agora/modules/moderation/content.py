@@ -62,7 +62,10 @@ class Surface:
     aliases: tuple[str, ...] = ()  # older target ids: "<alias>:<row id>"
     anonymous: bool | Callable[[Any], bool] = False
     read: Callable[[Session, Any], dict[str, Any]] | None = None  # name -> text, when `text` is encrypted or elsewhere
-    wipe: tuple[str, ...] | None = None  # columns to clear; default: `text`, apart from dictionaries (name those)
+    # Columns to clear; default: `text`, apart from dictionaries (name those). "column.key": only the texts under that key.
+    wipe: tuple[str, ...] | None = None
+    stays: dict[str, str] = field(default_factory=dict)  # columns of `text` that a removal leaves, and why
+    blank: str = ""  # what stands there after a removal instead of MARK
     hide: Callable[[Session, Any, str], None] | None = None  # (db, row, reason): the module's own way, keeps the text
     keep: tuple[str, ...] = ()  # columns `hide` changes: put back as they were
     unhide: Callable[[Session, Any], None] | None = None  # when putting `keep` back is not enough
@@ -240,10 +243,6 @@ def hides_author(db: Session, rep: Report) -> bool:
 
 
 # ---- taking down and putting back
-def _column(s: Surface, attr: str) -> str:
-    return getattr(s.model, attr).property.columns[0].name
-
-
 def _cleared(s: Surface, attr: str, value: Any) -> Any:
     if isinstance(value, list):
         return []
@@ -253,8 +252,28 @@ def _cleared(s: Surface, attr: str, value: Any) -> Any:
         return value
     if any(attr.endswith(a) or attr.startswith(a) for a in _ADDRESS):
         return ""
-    size = getattr(s.model.__table__.c[_column(s, attr)].type, "length", None)
-    return MARK[:size] if size else MARK
+    column = s.model.__mapper__.column_attrs.get(attr)  # None: a key inside a dictionary
+    size = getattr(column.columns[0].type, "length", None) if column is not None else None
+    return (s.blank or MARK)[:size]
+
+
+def _cleared_under(s: Surface, attr: str, key: str, value: Any) -> Any:
+    """The same value, with only what stands under `key` cleared, at any depth."""
+    if isinstance(value, dict):
+        return {k: _cleared(s, key, v) if k == key else _cleared_under(s, attr, key, v) for k, v in value.items()}
+    return [_cleared_under(s, attr, key, v) for v in value] if isinstance(value, list) else value
+
+
+def _after_removal(s: Surface, attr: str, value: Any) -> Any:
+    """What the column holds once the content is taken down."""
+    names = s.wipe if s.wipe is not None else s.text
+    if attr in names:
+        return value if isinstance(value, dict) and s.wipe is None else _cleared(s, attr, value)
+    for name in names:
+        column, _, key = name.partition(".")
+        if column == attr and key:
+            value = _cleared_under(s, attr, key, value)
+    return value
 
 
 def _held(db: Session, rep: Report) -> Removed | None:
@@ -290,11 +309,9 @@ def take_down(db: Session, rep: Report, reason: str = "") -> bool:
         kept = {c: getattr(row, c) for c in s.keep}
         s.hide(db, row, reason)
     else:
-        for attr in s.wipe if s.wipe is not None else s.text:
+        for attr in dict.fromkeys(n.partition(".")[0] for n in (s.wipe if s.wipe is not None else s.text)):
             value = getattr(row, attr)
-            if isinstance(value, dict) and s.wipe is None:
-                continue
-            new = _cleared(s, attr, value)
+            new = _after_removal(s, attr, value)
             if new != value:
                 kept[attr] = value
                 setattr(row, attr, new)
@@ -319,7 +336,7 @@ def put_back(db: Session, rep: Report) -> bool:
     if s.unhide is not None:
         s.unhide(db, row)
     for attr, value in (json.loads(open_secret(held.sealed) or "{}") if held.sealed else {}).items():
-        if s.hide is not None or getattr(row, attr) == _cleared(s, attr, value):  # keep what the author wrote since
+        if s.hide is not None or getattr(row, attr) == _after_removal(s, attr, value):  # keep what the author wrote since
             setattr(row, attr, value)
     if s.after is not None:
         s.after(db, row)

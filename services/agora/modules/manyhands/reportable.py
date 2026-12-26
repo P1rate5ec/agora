@@ -23,7 +23,7 @@ SURFACES = [
                    "authorship_rule": "from a fixed list"}),
     Surface("lab", "Lab in a study", MHLab, text=("lab_name", "signed_name", "dropped_reason", "ethics_ref"), author="rep_user_id",
             within=("study", "study_id")),
-    Surface("submission", "Data sent to a study", MHSubmission, text=("deviations", "rows"), wipe=("deviations",), author=_rep,
+    Surface("submission", "Data sent to a study", MHSubmission, text=("deviations", "rows"), wipe=("deviations",), stays={"rows": "the data, in the columns the labs agreed on"}, author=_rep,
             within=("study", "study_id")),
 ]
 NOT_SHOWN = {

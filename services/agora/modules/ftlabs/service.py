@@ -13,6 +13,7 @@ from agora.core.auth import Principal
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.groups import get_group, require_group_admin, require_member
 from agora.core.models import User
+from agora.modules.moderation import api as moderation
 
 from . import basemodels, exams, training
 from .common import (
@@ -23,6 +24,7 @@ from .common import (
     is_group_admin,
     is_staff,
     jobs_of,
+    lab_team,
     lock,
     places_taken,
     record,
@@ -112,6 +114,9 @@ def request(db: Session, p: Principal, lab_id: str, group_id: str, goal: str, ba
         Engagement.group_id == group_id, Engagement.status.in_(OPEN))).scalar_one()
     if open_now >= MAX_OPEN_PER_GROUP:
         raise Conflict(f"This group already has {MAX_OPEN_PER_GROUP} open requests with the labs.")
+    team = lab_team(db, lab_id)
+    if team and team <= moderation.blocked_ids(db, p.user_id):
+        raise Forbidden("This lab cannot take a request from you. Choose another lab, or let somebody else in your group ask.")
     e = Engagement(lab_id=lab_id, group_id=group_id, requested_by=p.user_id, goal=goal.strip()[:4000],
                    base_model=base_model.strip()[:200], training_location=training_location)
     db.add(e)

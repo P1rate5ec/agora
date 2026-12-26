@@ -37,7 +37,7 @@ SURFACES = [
             fixed="Both sides signed this test, so it stays. Take the record down, or act on the account.", other={"signed_by": "ids"},
             within=("record", "dispute_id")),
     Surface("result", "Result in Settle It", SIResult, text=("observations", "evidence_url", "answers"),
-            wipe=("observations", "evidence_url"), author="lab_user_id",
+            wipe=("observations", "evidence_url", "answers.reason"), author="lab_user_id",
             within=("record", "dispute_id"),
             other={"outcome": "one of the test's agreed outcomes"}),
     Surface("response", "Response in Settle It", SIResponse, text=("text",), author="user_id",

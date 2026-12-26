@@ -21,6 +21,7 @@ SURFACES = [
     Surface("contribution", "Co-op contribution", CMContribution, text=("name", "descriptor", "note"),
             wipe=("name", "descriptor", "note"), author="submitted_by"),
     Surface("decision", "Co-op decision", CMDecision, text=("title", "payload", "outcome"), wipe=("title", "outcome"),
+            stays={"payload": "what the groups vote on: changing it would change the vote"},
             author="proposer_id", other={"voters": "ids", "units": "numbers", "result": "numbers"}),
     Surface("round", "Training round note", CMRound, text=("note",), author="reported_by",
             other={"location": "where it ran", "weights": "numbers", "changes": "ids and reasons from a fixed list"}),

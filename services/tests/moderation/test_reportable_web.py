@@ -21,6 +21,21 @@ def test_the_web_list_is_current():
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == now, "run it with UPDATE_FIXTURES=1 and place a ReportContent"
 
 
+def test_a_screen_sends_the_id_the_server_looks_up():
+    """`by` is the column a report's id is looked up in. A screen that has only a member's or a group's id for something
+    (a profile, an AI room) needs a surface that is looked up by it; every other one is reported by its own id."""
+    seen = 0
+    for path in (ROOT / "web/src").rglob("*.tsx"):
+        if "__tests__" in path.parts:
+            continue
+        for ref, agent, given in re.findall(r"""surface[=:] ?"([a-z]+:[a-z_]+)",?( agent)? id[=:] ?\{?([^,}\s]+)""", path.read_text(encoding="utf-8")):
+            s, seen = content.surfaces()[ref], seen + 1
+            name = re.sub(r"([A-Z])", lambda m: "_" + m.group().lower(), re.split(r"[.?]+", given)[-1])  # userId -> user_id
+            own = {"id", f"{s.key}_id"}
+            assert name in (own if s.by == "id" else {s.by}), f"{path.name} reports {ref} by {given}; the server looks it up by {s.by}"
+    assert seen > 80
+
+
 def test_every_features_own_report_reaches_something_staff_can_open():
     """A module that files a report itself names a surface (or an alias of one), so staff can read it and take it down."""
     known = {*content.surfaces(), *(a for s in content.surfaces().values() for a in s.aliases), "outsideear_report"}

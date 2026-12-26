@@ -628,6 +628,7 @@ export const fr: Record<MessageKey, string> = {
   "settings.notif.kind.escrow": "Ententes",
   "settings.notif.kind.payments": "Portefeuille et paiements",
   "settings.notif.kind.reputation": "Réputation et prix",
+  "settings.notif.kind.surveys": "Sondages",
   "settings.notif.kind.support": "Réponses du soutien",
   "settings.notif.kind.moderation": "Décisions de modération à votre sujet",
   "settings.notif.kind.staffaudit": "Équipe : travail en attente",

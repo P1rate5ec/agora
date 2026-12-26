@@ -40,11 +40,8 @@ describe("table of notification kinds", () => {
   });
 
   it("every switch has a name, never its raw key", () => {
-    for (const s of switches()) {
-      const label = switchLabel(s.key, (k) => en[k]);
-      expect(label, s.key).toBeTruthy();
-      expect(label).not.toBe(s.key);
-    }
+    const nameless = switches().map((s) => s.key).filter((k) => { const label = switchLabel(k, (m) => en[m]); return !label || label === k; });
+    expect(nameless).toEqual([]);
   });
 
   it("the server's answer wins, also when it is none", () => {

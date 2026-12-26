@@ -626,6 +626,7 @@ export const en = {
   "settings.notif.kind.escrow": "Deals",
   "settings.notif.kind.payments": "Wallet and payments",
   "settings.notif.kind.reputation": "Reputation and awards",
+  "settings.notif.kind.surveys": "Polls and surveys",
   "settings.notif.kind.support": "Answers from support",
   "settings.notif.kind.moderation": "Moderation decisions about you",
   "settings.notif.kind.staffaudit": "Staff: work that waits",

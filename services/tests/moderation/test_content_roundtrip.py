@@ -15,7 +15,7 @@ from agora.modules.moderation.models import Removed, Report
 WORDS = "words of a member"
 
 
-def _fill(model, text: tuple[str, ...], owner: str):
+def _fill(model, text: tuple[str, ...], owner: str, wipe: tuple[str, ...] = ()):
     """A row with every required column set and WORDS in the reported ones."""
     values = {}
     for attr in model.__mapper__.column_attrs:
@@ -26,7 +26,8 @@ def _fill(model, text: tuple[str, ...], owner: str):
             continue
         if isinstance(kind, JSON):
             default = col.default.arg(None) if col.default is not None and callable(col.default.arg) else []
-            values[attr.key] = {"note": WORDS} if isinstance(default, dict) else [WORDS]
+            inside = {k: WORDS for name in wipe for c, _, k in [name.partition(".")] if c == attr.key and k}
+            values[attr.key] = ({"one": inside} if inside else {"note": WORDS}) if isinstance(default, dict) or model.__name__ == "SSVersion" else [inside or WORDS]
         elif isinstance(kind, Boolean):
             values[attr.key] = False
         elif isinstance(kind, (Integer, Float)):
@@ -57,7 +58,7 @@ def test_read_take_down_and_put_back(ref, db, make_user):
     if s.model is User:
         row = author
     else:
-        row = _fill(s.model, s.text, author.id)
+        row = _fill(s.model, s.text, author.id, s.wipe or ())
         db.add(row)
         db.flush()
     kind = content.KIND
@@ -75,7 +76,7 @@ def test_read_take_down_and_put_back(ref, db, make_user):
     db.flush()
     assert _snapshot(row) != before, "taking it down changed nothing"
     if s.hide is None:
-        left = " ".join(t["text"] for t in content.words(db, s, row))
+        left = " ".join(t["text"] for t in content.words(db, s, row) if t["name"].replace(" ", "_") not in s.stays)
         assert WORDS not in left, left
     held = db.query(Removed).one()
     assert WORDS not in (held.sealed or "")

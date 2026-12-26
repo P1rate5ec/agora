@@ -14,6 +14,7 @@ from agora.core.errors import Conflict, Forbidden, NotFound
 from agora.core.groups import is_member, member_ids, membership
 from agora.core.models import GroupMember, User
 from agora.core.notify import notify
+from agora.modules.moderation import api as moderation
 
 from .models import Engagement, HistoryEntry, Lab, LabStaff, TrainingJob
 
@@ -138,11 +139,17 @@ def tell_group(db: Session, e: Engagement, step: str, title: str, body: str = ""
     _tell(db, e, group_admins(db, e.group_id) | asked, step, title, body, skip)
 
 
+def lab_team(db: Session, lab_id: str) -> set[str]:
+    """The lab's experts, else whoever opened the lab."""
+    team = set(db.scalars(select(LabStaff.user_id).where(LabStaff.lab_id == lab_id)))
+    lab = None if team else db.get(Lab, lab_id)
+    return team or ({lab.created_by} if lab and lab.created_by != "deleted" else set())
+
+
 def tell_staff(db: Session, e: Engagement, step: str, title: str, body: str = "", skip: str | None = None) -> None:
     """The experts working on it, else the lab's whole team, else whoever opened the lab."""
-    team = set(db.scalars(select(LabStaff.user_id).where(LabStaff.lab_id == e.lab_id)))
+    team = lab_team(db, e.lab_id)
     to = (set(e.staff_ids or []) & team) or team
-    if not to:
-        lab = db.get(Lab, e.lab_id)
-        to = {lab.created_by} if lab and lab.created_by != "deleted" else set()
+    if skip:  # nobody hears from a person they blocked, or who blocked them
+        to = to - moderation.blocked_ids(db, skip)
     _tell(db, e, to, step, title, body, skip)

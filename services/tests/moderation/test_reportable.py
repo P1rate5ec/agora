@@ -72,7 +72,7 @@ def test_exceptions_are_about_real_tables_of_that_module_and_not_also_reported()
 def test_a_surface_is_complete(ref):
     s = content.surfaces()[ref]
     columns = set(s.model.__mapper__.attrs.keys())
-    for name in (*s.text, *s.other, *(s.wipe or ()), *s.keep, s.by):
+    for name in (*s.text, *s.other, *(w.split(".")[0] for w in s.wipe or ()), *s.keep, s.by, *s.stays):
         assert name in columns, name
     if isinstance(s.author, str):
         assert s.author in columns
@@ -82,6 +82,9 @@ def test_a_surface_is_complete(ref):
     if s.wipe is None and s.hide is None and not s.fixed:
         dicts = [c for c in s.text if isinstance(getattr(s.model, c).type, TypeDecorator) and _is_dict(s.model, c)]
         assert not dicts, f"say in `wipe` what happens to {dicts}"
+    if s.wipe is not None:  # nothing is left standing by oversight
+        left = set(s.text) - {w.split(".")[0] for w in s.wipe}
+        assert left == set(s.stays), f"clear these columns too, or say in `stays` why they stay: {left ^ set(s.stays)}"
     if s.hide is not None and not s.final:
         assert s.keep or s.unhide, "say how it is put back"
 
