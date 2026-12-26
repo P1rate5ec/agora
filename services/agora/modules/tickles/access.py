@@ -18,7 +18,9 @@ def check_text(*texts: str) -> None:
         if text:
             allowed, reasons = mod.check_text(text)  # a broken filter is an error, never "allowed"
             if not allowed:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def blocked(db: Session, a: str, b: str) -> bool:

@@ -79,7 +79,9 @@ def lock(db: Session, escalation_id: str) -> Escalation:
 def _check_text(text: str) -> None:
     ok, reasons = moderation.check_text(text)
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def _candidates(db: Session, esc: Escalation, status: str | None = None) -> list[Candidate]:

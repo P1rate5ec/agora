@@ -229,7 +229,7 @@ def read_one(item_id: str, p: Principal = CURRENT, db: Session = DB):
 def _relay_secret_ok(authorization: str | None, x_secret: str | None) -> bool:
     secret = os.environ.get("AGORA_ZULIP_RELAY_SECRET", "")
     if not secret:
-        raise HTTPException(503, "zulip relay is not configured")
+        raise HTTPException(503, "the push relay is not set up")
     supplied = [x_secret or ""]
     if authorization and authorization.lower().startswith("basic "):
         try:  # Zulip servers authenticate to a bouncer with HTTP basic auth "<server uuid>:<api key>"

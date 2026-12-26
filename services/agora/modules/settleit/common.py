@@ -90,7 +90,9 @@ def check_text(*texts: str) -> None:
         if text:
             allowed, reasons = mod.check_text(text)
             if not allowed:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def touch(d: SIDispute, now: datetime | None = None) -> None:

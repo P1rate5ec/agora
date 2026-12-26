@@ -65,7 +65,9 @@ def clean_text(*texts: str) -> None:
         if t:
             ok, why = mod.check_text(t)
             if not ok:
-                raise BadRequest("text not allowed: " + ", ".join(why))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(why))
 
 
 def coarse_text(*texts: str) -> None:

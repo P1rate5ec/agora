@@ -213,7 +213,9 @@ def _check_words(text: str) -> str:
 
     ok, reasons = mod.check_text(text)
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
     return text
 
 

@@ -53,7 +53,9 @@ def _checked(pkg: dict[str, Any]) -> dict[str, Any]:
     for text in (content["name"], content["description"], content["changes"], content["instructions"]):
         allowed, reasons = mod.check_text(text) if text else (True, [])
         if not allowed:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
+            from agora.modules.moderation.api import plain_reasons
+
+            raise BadRequest("text not allowed: " + plain_reasons(reasons))
     return content
 
 

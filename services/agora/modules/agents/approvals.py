@@ -121,7 +121,9 @@ def screen_text(text: str) -> None:
 
     allowed, reasons = moderation_api.check_text(text)
     if not allowed:
-        raise BadRequest("this text is not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("this text is not allowed: " + plain_reasons(reasons))
 
 
 def reject(db: Session, owner_id: str, approval_id: str) -> Approval:
@@ -239,7 +241,7 @@ def execute(db: Session, owner_id: str, approval_id: str) -> Approval:
     require_not_paused(db)
     appr = consume(db, owner_id, approval_id)
     if not appr.params_hash or hash_of(appr) != appr.params_hash or target_of(appr.action, appr.payload) != appr.target_id:
-        raise Conflict("approved parameters changed; nothing was executed")
+        raise Conflict("what you approved has changed since, so nothing was done: look at it again")
     reauthorize(db, appr)
     _act(db, appr)
     return appr
