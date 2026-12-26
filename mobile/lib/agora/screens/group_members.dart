@@ -6,6 +6,7 @@ import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'profile.dart';
 
 /// The server's short reasons for a refused change to a member, said plainly.
@@ -52,7 +53,9 @@ class MemberTile extends StatelessWidget {
     return ListTile(
       leading: MemberAvatar(userId: m.isAgent ? null : m.userId, name: m.displayName),
       title: Text(m.displayName.isEmpty ? 'Member' : m.displayName),
-      subtitle: m.isAgent ? const Text('AI agent') : m.role == 'admin' || m.role == 'owner' ? const Text('Admin') : null,
+      subtitle: m.isAgent ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('AI agent'),
+          ReportContent('agents:agent', m.userId, 'this AI agent')])
+        : m.role == 'admin' || m.role == 'owner' ? const Text('Admin') : null,
       trailing: trailing,
       onTap: m.isAgent ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ProfileScreen(userId: m.userId))));

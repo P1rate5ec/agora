@@ -7,6 +7,7 @@ import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'assist_form.dart';
 import 'assists_client.dart';
 
@@ -175,6 +176,7 @@ class _ReceivedState extends State<_Received> {
           v ? 'Now on your profile.' : 'Hidden from your profile.', widget.reload)),
       Align(alignment: AlignmentDirectional.centerStart,
         child: TextButton(onPressed: () => checkSeal(context, a.id), child: const Text('Check the seal'))),
+      ReportContent('assists:assist', a.id, 'this thank-you'),
     ]);
   }
 }
@@ -229,5 +231,6 @@ class ShownAssistsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 4)),
             ReadText('${a['text'] ?? ''}'),
             if (a['link'] != null) ReadText('${a['link']}'),
+            ReportContent('assists:assist', a['id'] as String?, 'this thank-you'),
           ])])));
 }

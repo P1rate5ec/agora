@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'files.dart';
 import 'models.dart';
@@ -137,6 +138,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
           'End for everyone?', 'Reason (the others see it)', 'End for everyone', (r) => api.endAgreement(id, r),
           'Agreement ended'))]),
       ]),
+      padded(ReportContent('ledger:agreement', id, 'this agreement')),
       padded(small(context, str(a['disclaimer']))),
     ];
   }

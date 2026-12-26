@@ -6,6 +6,7 @@ import '../features/feature_parts.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 
 typedef _Rows = ({List<DeadEnd> items, String me});
 
@@ -61,6 +62,7 @@ class _DeadEndsScreenState extends State<DeadEndsScreen> {
     Tags([for (final m in e.methods) Tag(m)], label: 'Methods'),
     Quiet([if (mine) 'Yours', e.isPublic ? 'Public' : mine ? 'Only your connections' : 'From a connection',
       agoWords(e.createdAt)].join(' · ')),
+    ReportContent('feed:dead_end', e.id, 'this note', mine: mine),
     if (mine) Buttons([
       OutlinedButton(onPressed: () => _write(e), child: Text('Change', semanticsLabel: 'Change ${e.title}')),
       TextButton(onPressed: () async {

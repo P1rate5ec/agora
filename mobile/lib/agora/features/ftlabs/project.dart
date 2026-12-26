@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'client.dart';
 import 'decide.dart';
@@ -86,6 +87,7 @@ class FtProjectScreen extends StatelessWidget {
         ]),
         // Ending with a reason for the group is the lab's job, on the website.
         if (e.can.end && !(e.can.isStaff && !e.can.isGroupAdmin)) _End(e: e, ft: ft, reload: reload),
+        ReportContent('ftlabs:engagement', e.id, 'the request and the plan'),
         const Hint('Plans, data files, notes and training are handled on the website.'),
       ]);
   }

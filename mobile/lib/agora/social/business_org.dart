@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api/business_api.dart';
 import 'business_home.dart';
 import 'widgets.dart';
@@ -92,6 +93,7 @@ class _BriefBoxState extends State<BriefBox> with Busy<BriefBox> {
           await widget.reload();
         }, child: Text(b.orgName ?? 'Organisation')),
       ]),
+      ReportContent('business:brief', b.id, 'this brief', mine: b.yours),
     ]);
   }
 }

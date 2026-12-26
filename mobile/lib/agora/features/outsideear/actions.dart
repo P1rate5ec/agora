@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'client.dart';
 import 'words.dart';
@@ -66,6 +67,7 @@ class _ThanksSectionState extends State<ThanksSection> with Busy {
         if (c.asker && p == 'asked') const Hint('You offered it for their profile. Nothing is shown to anyone unless your adviser agrees.'),
         if (p == 'done') Hint(c.asker ? 'Your adviser agreed. You each know who the other is now.'
           : 'It is among the thank-yous you received, where you choose if your profile shows it.'),
+        ReportContent('outsideear:thanks', c.thanksId, 'this thank-you', mine: c.asker),
         Problem(problem),
       ]);
     }

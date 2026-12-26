@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'ai_client.dart';
 import 'ai_common.dart';
 import 'prescreen_screen.dart' show Poll;
@@ -91,6 +92,8 @@ class _BodyState extends State<_Body> with AiBusy {
       const SectionTitle('Conversation'),
       if (r.turns.isEmpty) const HelpText('Nothing has been said yet.'),
       for (final t in r.turns) AiText(t.text, label: 'AI · ${t.agent} · round ${t.round}'),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: ReportContent('agents:room', r.id,
+        'this room and what the assistants said', mine: r.createdByMe)),
     ]);
   }
 }

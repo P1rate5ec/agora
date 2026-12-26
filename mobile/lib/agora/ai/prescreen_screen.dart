@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'ai_client.dart';
 import 'ai_common.dart';
 
@@ -94,6 +95,8 @@ class PrescreenScreen extends StatelessWidget {
             AiText(p.report!),
           ],
           for (final t in p.turns) AiText(t.text, label: t.mine ? 'AI · Your assistant' : 'AI · Their assistant'),
+          if (p.report != null || p.turns.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: ReportContent('agents:prescreen', p.id, 'what the assistants said')),
         ])))));
 }
 

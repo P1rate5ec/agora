@@ -6,6 +6,7 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'models.dart';
 import 'record.dart';
@@ -119,6 +120,7 @@ class ChangeCard extends StatelessWidget {
         ] else if (c['proposed_by'] == meId)
           OutlinedButton(onPressed: () => refuse('Taken back'), child: const Text('Take it back')),
       ]),
+      ReportContent('ipregistry:change', id, 'this proposal', mine: c['proposed_by'] == meId),
     ]);
   }
 }

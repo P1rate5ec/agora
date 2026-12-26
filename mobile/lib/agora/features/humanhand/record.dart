@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'add.dart';
 import 'client.dart';
@@ -60,6 +61,7 @@ class HumanRecordScreen extends StatelessWidget {
                 onPressed: () => confirm('Remove this entry about ${c.name}?', 'Remove',
                   () => hh.removeContribution(r.id, c.id), leave: losesAccess(c), danger: true),
                 child: Text('Remove', semanticsLabel: 'Remove the entry about ${c.name}'))]),
+              ReportContent('humanhand:entry', c.id, 'this entry', mine: c.isMe || c.addedByMe),
             ],
             if (!r.sealed && r.canEdit) Buttons([FilledButton(
               onPressed: () => push(context, AddContributionScreen(record: r), reload),
@@ -67,12 +69,13 @@ class HumanRecordScreen extends StatelessWidget {
           ]),
           Section(title: 'How AI was used', children: [
             if (r.aiUses.isEmpty) const Para('No AI use declared.'),
-            for (final a in r.aiUses) ActionRow(
+            for (final a in r.aiUses) ...[ActionRow(
               title: Text(a.tool),
               subtitle: Text(a.tasks.isEmpty ? 'tasks not listed' : a.tasks.join(', ')),
               actions: [if (!r.sealed && r.canEdit) TextButton(
                 onPressed: () => confirm('Remove ${a.tool}?', 'Remove', () => hh.removeAiUse(r.id, a.id), danger: true),
                 child: Text('Remove', semanticsLabel: 'Remove ${a.tool}'))]),
+              ReportContent('humanhand:ai_use', a.id, 'this entry', mine: r.isCreator)],
             if (!r.sealed && r.canEdit) AiUseForm(key: const ValueKey('ai'), record: r, hh: hh, reload: reload),
           ]),
           if (!r.sealed && r.canEdit) Section(title: 'Seal the record', children: [
@@ -97,6 +100,7 @@ class HumanRecordScreen extends StatelessWidget {
                 run: () async => next = await hh.amend(r.id));
               if (done && context.mounted) await push(context, HumanRecordScreen(id: next!), reload);
             }, child: const Text('Make a corrected version'))]),
+          ReportContent('humanhand:record', r.id, 'this record', mine: r.isCreator),
           const Hint(caution),
         ];
       });

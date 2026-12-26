@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'check_proof.dart';
 import 'files.dart';
@@ -76,6 +77,7 @@ class SealScreen extends StatelessWidget {
         ]),
         if (mine && !boolean(x['code_kept']) && blinded && !stored)
           small(context, 'The proof from Agora has no secret code in it. Use the file you saved when sealing.'),
+        ReportContent('seal:seal', sealId, 'this seal', mine: mine),
       ]),
       if (approvers.isNotEmpty) Panel(title: 'Approvals', children: [
         for (final p in approvers) ...[

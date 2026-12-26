@@ -7,6 +7,7 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api/business_api.dart';
 import 'business_home.dart';
 import 'business_org.dart';
@@ -76,6 +77,7 @@ class _MyBusinessTabState extends State<MyBusinessTab> {
               'Mute ${i.org}?', 'Mute', () => api.mute(i.slug!, true),
               body: 'No more intro requests from them. They are not told.'), child: Text('Mute ${i.org}')),
           ]),
+          ReportContent('business:intro', i.id, 'this intro request'),
         ]),
         const Heading('Your raised hands'),
         if (me.hands.isEmpty) const Muted('You have not raised your hand on any brief.'),

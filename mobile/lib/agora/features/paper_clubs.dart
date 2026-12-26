@@ -4,6 +4,7 @@ import '../screens/requests.dart' show openJitsi;
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'feature_forms.dart';
 import 'feature_parts.dart';
 import 'paper_rooms.dart' show PaperFields;
@@ -59,6 +60,7 @@ class ClubScreen extends StatelessWidget {
             if (!c.running) Notice(c.archived ? 'This group is archived. You can read, but nothing can change.'
               : 'This club has ended.'),
             Buttons([OutlinedButton(onPressed: () => openGroupChat(context, c.groupId), child: const Text('Open the chat'))]),
+            ReportContent('paperrooms:club', c.id, 'this club’s name', mine: c.isOrganiser),
           ]),
           const SectionTitle('Meetings'),
           if (coming.isEmpty) HelpText(!c.running ? 'No meetings planned.'
@@ -118,6 +120,7 @@ class ClubScreen extends StatelessWidget {
                   }
                 }),
               ]),
+              ReportContent('paperrooms:paper', q.id, 'this paper', mine: q.by == 'You'),
             ]),
           if (c.running) ...[
             Padding(padding: const EdgeInsets.all(12), child: OutlinedButton(child: const Text('Suggest a paper'),

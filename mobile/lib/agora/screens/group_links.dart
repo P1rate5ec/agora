@@ -8,6 +8,7 @@ import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'groups.dart';
 import 'support.dart' show agoraWebUrl, webPage;
 
@@ -269,6 +270,7 @@ class _JoinByLinkScreenState extends State<JoinByLinkScreen> {
         FilledButton(key: const Key('join-go'), onPressed: _busy ? null : () => _join(p),
           child: Text(_token == null ? 'Ask to join' : 'Join ${p.name}')),
       ],
+      if (!member) ReportContent('groups:group', p.groupId, p.name),
     ];
   }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'models.dart';
 import 'registry_forms.dart' show FormScreen;
@@ -107,6 +108,7 @@ class _Entry extends StatelessWidget {
           }
         }),
       ]),
+      ReportContent('ledger:contribution', id, 'this entry', mine: mine),
     ]);
   }
 }

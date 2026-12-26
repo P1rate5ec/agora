@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services.dart';
 import '../../widgets/agora_glyph.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'client.dart';
 import 'project.dart';
@@ -46,6 +47,7 @@ class FtLabsScreen extends StatelessWidget {
                 : '${lab.freePlaces} of ${lab.capacity} places free'),
               Buttons([FilledButton(onPressed: () => push(context, FtRequestScreen(lab: lab, options: options), reload),
                 child: Text('Ask this lab', semanticsLabel: 'Ask ${lab.name}'))]),
+              ReportContent('ftlabs:lab', lab.id, 'this lab'),
             ],
           ]),
           if (data.isNotEmpty) Section(title: 'My data', children: [

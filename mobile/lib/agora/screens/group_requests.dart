@@ -6,6 +6,7 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'profile.dart';
 import 'requests.dart' show openJitsi;
 
@@ -103,6 +104,7 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
                   'Interview opened. ${r.displayName} was invited to a private chat with the group.', reload,
                   problem: interviewProblem),
                 child: Text('Interview first', semanticsLabel: 'Interview ${r.displayName} first')),
+              if (r.note.isNotEmpty) ReportContent('groups:join_note', r.id, 'this note'),
             ]),
         ]);
       }));

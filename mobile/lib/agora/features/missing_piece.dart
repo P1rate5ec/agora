@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'feature_parts.dart';
 import 'missing_piece_api.dart';
 import 'missing_piece_post.dart';
@@ -137,6 +138,7 @@ class _Teams extends StatelessWidget {
               if (!a.yes) BusyButton("I'm interested", look: ButtonLook.filled, onPressed: () => interested(a, true, reload)),
               BusyButton(a.yes ? 'No longer interested' : 'Not for me', onPressed: () => interested(a, false, reload)),
             ]),
+            ReportContent('missingpiece:ask', a.id, 'this message'),
           ]),
           if (sent.isNotEmpty) const SectionTitle('People you asked'),
           for (final a in sent) Panel(title: a.title, children: [

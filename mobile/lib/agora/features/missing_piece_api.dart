@@ -34,14 +34,16 @@ class PieceRequest {
 /// Someone who offered to help.
 class PieceHelper {
   const PieceHelper({required this.userId, required this.name, required this.note, required this.why,
-    required this.source, required this.referredBy, required this.connection});
+    required this.source, required this.referredBy, required this.connection,
+    this.replyId});
 
   factory PieceHelper.fromJson(Json j) => PieceHelper(userId: str(j['user_id']),
     name: str(j['display_name'], 'A member'), note: str(j['note']), why: j['why'] is String ? str(j['why']) : '',
-    source: str(j['source']), referredBy: strOrNull(j['referred_by_name']), connection: str(j['connection'], 'none'));
+    source: str(j['source']), referredBy: strOrNull(j['referred_by_name']), connection: str(j['connection'], 'none'),
+    replyId: strOrNull(j['reply_id']));
 
   final String userId, name, note, why, source, connection;
-  final String? referredBy;
+  final String? referredBy, replyId;
 }
 
 class PingSettings {

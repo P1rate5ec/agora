@@ -7,6 +7,7 @@ import '../screens/requests.dart' show RequestsPage;
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'feature_forms.dart';
 import 'feature_parts.dart';
 import 'missing_piece_api.dart';
@@ -108,6 +109,7 @@ class PieceRequestScreen extends StatelessWidget {
               if (r.description.isEmpty) const Quiet('No details were added.') else ReadText(r.description),
               Tags([for (final s in r.skills) Tag(s)], label: 'Skills needed'),
               Facts([('In return', [for (final o in r.offers) ?pieceOffers[o]].join(', '))]),
+              ReportContent('missingpiece:request', r.id, 'this request', mine: r.mine),
             ]),
             if (r.mine) ..._author(context, r, helpers, reload) else ..._helper(context, r, reload),
           ]);
@@ -200,6 +202,7 @@ class _HelperPanel extends StatelessWidget {
         'referral' => 'Suggested by ${h.referredBy ?? 'someone we asked'}',
         _ => h.why}),
       Words(h.note),
+      if (h.note.isNotEmpty) ReportContent('missingpiece:reply', h.replyId, 'this note'),
       Buttons([
         switch (h.connection) {
           'connected' => FilledButton(child: const Text('Open the chat'), onPressed: () => act(context, () async {

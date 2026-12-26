@@ -7,6 +7,7 @@ import '../features/feature_parts.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'group_rules.dart';
 
 /// Disputes this member is part of, for one group. A dispute goes to the group's vote first, then to a neutral
@@ -75,6 +76,7 @@ class DisputeScreen extends StatelessWidget {
               Tags([Tag(d.statusWords, strong: true)]),
               Words(d.statement),
               Facts([('About', d.about), ('Between', d.parties.map(name).join(', ')), ('Outcome', d.outcome)]),
+              ReportContent('governance:dispute', d.id, 'what is written in this dispute'),
               if (d.status == 'group_vote' && d.groupId != null) Buttons([OutlinedButton(
                 onPressed: () => openScreen<void>(context,
                   GroupRulesScreen(groupId: d.groupId!, initialTab: GroupRulesScreen.votesTab)),

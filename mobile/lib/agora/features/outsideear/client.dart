@@ -91,13 +91,14 @@ class EarConversation {
       topics = str(j['topics']), situation = str(j['situation']), open = j['status'] == 'open',
       endsOn = str(j['ends_on']), erasedOn = strOrNull(j['erased_on']),
       thanksText = j['thanks'] == null ? null : str(obj(j['thanks'])['text']),
+      thanksId = strOrNull(obj(j['thanks'])['id']),
       thanksProfile = str(obj(j['thanks'])['profile'], 'none'), framing = str(j['framing']),
       crisis = str(j['crisis']), messages = [for (final m in objList(j['messages'])) EarMessage.fromJson(m)];
 
   final String id, topics, situation, endsOn, thanksProfile, framing, crisis;
   final EarFace you, other;
   final bool open;
-  final String? erasedOn, thanksText;
+  final String? erasedOn, thanksText, thanksId;
   final List<EarMessage> messages;
 
   bool get asker => you.role == 'requester';

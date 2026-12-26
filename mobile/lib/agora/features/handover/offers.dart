@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../screens/profile.dart';
 import '../../services.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'client.dart';
 
@@ -48,6 +49,7 @@ class HandoverOffersScreen extends StatelessWidget {
                   run: () => ho.offerToFinish(l.id));
                 if (done) await reload();
               }, child: const Text('Offer to finish it'))]),
+              ReportContent('handover:project', l.id, 'this project'),
             ],
           ]),
         ];
@@ -119,6 +121,7 @@ class _OfferState extends State<_Offer> with Busy {
           onPressed: () => _ask('Withdraw your interest?', 'Yes, withdraw', () => widget.ho.interest(o.id, false)),
           child: const Text('Step back')),
       ]),
+      ReportContent('handover:agreement', o.id, 'this offer'),
       Problem(problem),
     ]);
   }

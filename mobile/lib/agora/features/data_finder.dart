@@ -5,6 +5,7 @@ import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'data_finder_api.dart';
 import 'feature_forms.dart';
 import 'feature_parts.dart';
@@ -221,6 +222,7 @@ class _Inbox extends StatelessWidget {
             if (r.chatGroupId != null) FilledButton(onPressed: () => openGroupChat(context, r.chatGroupId!),
               child: const Text('Open the conversation')),
           ]),
+          if (r.message.isNotEmpty) ReportContent('datafinder:request', r.id, 'this request'),
         ]);
       });
   }

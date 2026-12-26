@@ -5,6 +5,7 @@ import '../../services.dart';
 import '../../widgets/errors.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/report_content.dart';
 import '../private/common.dart';
 import 'client.dart';
 
@@ -64,6 +65,7 @@ class _DocumentsState extends State<_Documents> {
               if (done && mounted) _reload();
             }, child: const Text('Remove')),
           ]),
+          ReportContent('handover:document', d.id, 'this document'),
         ]),
       ]),
     ]);

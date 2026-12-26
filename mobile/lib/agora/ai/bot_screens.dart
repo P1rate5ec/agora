@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'ai_client.dart';
 import 'ai_common.dart';
 
@@ -37,6 +38,7 @@ class BotAbout extends StatelessWidget {
         if (b.help.isEmpty) Para(b.commands.join(', ')),
       ],
       if (b.handle.isNotEmpty) HelpText('Write @${b.handle} in the group chat to talk to it.'),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: ReportContent('bots:bot', b.id, 'this bot')),
     ]);
   }
 }

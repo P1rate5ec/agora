@@ -4,6 +4,7 @@ import '../screens/group_detail.dart' show GroupDetailScreen;
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'feature_forms.dart';
 import 'feature_parts.dart';
 import 'paper_rooms_api.dart';
@@ -91,6 +92,8 @@ class PaperRoomScreen extends StatelessWidget {
         RoomAudience(network: r.network, onChanged: (v) async {
           if (await act(context, () => api.setAudience(r.id, network: v), done: 'Saved.')) await reload();
         })]),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: ReportContent('paperrooms:room', r.id, 'this room and its summary')),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Align(
         alignment: AlignmentDirectional.centerStart, child: TextButton(child: const Text('Leave the room'),
           onPressed: () async {

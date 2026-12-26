@@ -9,6 +9,7 @@ import '../features/feature_parts.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'group_disputes.dart';
 
 /// A group's rules and votes: what it agreed on, what is being decided, and disputes in the group. The web has the same
@@ -104,20 +105,23 @@ class _ChooseRulesState extends State<_ChooseRules> {
   }
 }
 
+typedef _VotesData = (List<Proposal> votes, Map<String, String> names, String me);
+
 class _Votes extends StatelessWidget {
   const _Votes(this.groupId);
 
   final String groupId;
 
-  Future<(List<Proposal>, Map<String, String>)> _load(AgoraServices s) async {
-    final (votes, members) = await (s.agora.governance.proposals(groupId), s.agora.groupMembers(groupId)).wait;
-    return (votes, namesOf(members));
+  Future<_VotesData> _load(AgoraServices s) async {
+    final (votes, members, me) =
+      await (s.agora.governance.proposals(groupId), s.agora.groupMembers(groupId), s.agora.me()).wait;
+    return (votes, namesOf(members), me.userId);
   }
 
   @override
-  Widget build(BuildContext context) => AgoraLoader<(List<Proposal>, Map<String, String>)>(
+  Widget build(BuildContext context) => AgoraLoader<_VotesData>(
     load: () => _load(AgoraScope.of(context)), builder: (context, d, reload) {
-      final (votes, names) = d;
+      final (votes, names, me) = d;
       return ListView(padding: const EdgeInsets.only(top: 6, bottom: 32), children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 6), child: FilledButton(key: const Key('new-vote'),
           onPressed: () async {
@@ -125,17 +129,19 @@ class _Votes extends StatelessWidget {
           }, child: const Text('Ask the group to decide'))),
         if (votes.isEmpty) const EmptyNote(title: 'No votes yet',
           text: 'One member, one vote; people only. Nobody sees how a vote stands before it ends.'),
-        for (final p in votes) ProposalPanel(proposal: p, proposer: names[p.proposerId], onVoted: reload),
+        for (final p in votes) ProposalPanel(proposal: p, proposer: names[p.proposerId], mine: p.proposerId == me,
+          onVoted: reload),
       ]);
     });
 }
 
 /// One vote: what it is about, the three choices while it is open, and the result after.
 class ProposalPanel extends StatelessWidget {
-  const ProposalPanel({super.key, required this.proposal, required this.onVoted, this.proposer});
+  const ProposalPanel({super.key, required this.proposal, required this.onVoted, this.proposer, this.mine = false});
 
   final Proposal proposal;
   final String? proposer;
+  final bool mine;
   final Future<void> Function() onVoted;
 
   static const _choices = {'yes': 'Yes', 'no': 'No', 'abstain': 'Abstain'};
@@ -163,6 +169,7 @@ class ProposalPanel extends StatelessWidget {
       else if (p.open) Buttons([for (final MapEntry(key: id, value: name) in _choices.entries)
         OutlinedButton(key: Key('vote-$id-${p.id}'), onPressed: () => _vote(context, id),
           child: Text(name, semanticsLabel: 'Vote $name on: ${p.title}'))]),
+      ReportContent('governance:proposal', p.id, 'this proposal', mine: mine),
     ]);
   }
 }

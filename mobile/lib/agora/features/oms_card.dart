@@ -9,6 +9,7 @@ import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import '../widgets/safety_menu.dart';
 import 'features_client.dart';
 
@@ -131,6 +132,8 @@ class HelpCard extends StatelessWidget {
         const SizedBox(height: 4),
         Text(helpStatus(r), style: Theme.of(context).textTheme.bodySmall),
         if (r.urgency == 'high') const Text('Urgent'),
+        // Before accepting there is no menu for the person: what they wrote can still be reported.
+        if (r.role == 'pinged') ReportContent('overmyshoulder:request', r.id, 'this request'),
         if (live) CheckboxListTile(contentPadding: EdgeInsets.zero, value: r.recordingConsent,
           controlAffinity: ListTileControlAffinity.leading,
           title: const Text('I agree to recording (needs both of you)'),

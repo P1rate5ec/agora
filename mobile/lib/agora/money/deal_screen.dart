@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'deal_arbiter.dart';
 import 'deal_dispute.dart';
 import 'deal_part.dart';
@@ -90,6 +91,9 @@ class _DealPage extends StatelessWidget {
             child: Text(deal.state == 'draft' ? 'Discard the draft' : 'Cancel the deal'))])]),
           if (data.receipts == null || data.receipts!.isNotEmpty) ReceiptsPart(deal, data.receipts),
           HistoryPart(deal, data.history),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: ReportContent.any([
+            ReportPart('escrow:deal', deal.id, 'the agreement'),
+            for (final m in deal.steps) ReportPart('escrow:milestone', m.id, 'step ${m.position + 1}')])),
           if (deal.notice.isNotEmpty) HelpText(deal.notice),
         ];
       }));

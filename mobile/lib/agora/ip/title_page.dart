@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'clean_title.dart';
 import 'files.dart';
@@ -168,6 +169,11 @@ class TitleScreen extends StatelessWidget {
         if (canDelete) ButtonRow([OutlinedButton(key: const Key('title-delete'), child: const Text('Delete this title'),
           onPressed: () => confirm('Delete it for good?', 'Delete', () => api.deleteTitle(titleId), danger: true, leave: true))]),
       ]),
+      padded(ReportContent.any([
+        ReportPart('ipregistry:title', titleId, 'this title', mine: isOwner),
+        ReportPart('ipregistry:terms', strOrNull(terms?['id']), 'its terms', mine: isOwner),
+        for (final e in sources) ReportPart('ipregistry:source', str(e['id']), 'a source it was built from', mine: isOwner),
+      ])),
       padded(small(context, str(t['statement']))),
     ];
   }

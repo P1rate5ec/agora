@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api.dart';
 import 'files.dart';
 import 'models.dart';
@@ -97,6 +98,7 @@ class RecordScreen extends StatelessWidget {
         canExport: boolean(r['can_export']), onExport: () => act(context, () async {
           await ipFiles.shareJson(fileName(title, '-timeline.json'), await api.exportTrail(recordId));
         })),
+      padded(ReportContent('ipregistry:record', recordId, 'this record', mine: mine)),
       if (mine) Panel(title: 'Delete this record', children: [
         small(context, "The page goes for everyone. The bare fingerprint stays in Agora's log, without your name. Share "
           'the record first if you may need it.'),

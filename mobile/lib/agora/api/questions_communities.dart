@@ -39,12 +39,12 @@ class CommunityEdit {
 /// A community (`a/<slug>`, Agora's subreddit). Briefs carry only slug and name; `GET /communities`
 /// adds the card fields; `GET /communities/{slug}` adds rules, created_at, banned and (admins) admins.
 class QuestionCommunity {
-  const QuestionCommunity({required this.slug, required this.name, this.description = '',
+  const QuestionCommunity({this.id, required this.slug, required this.name, this.description = '',
     this.fields = const [], this.status = 'approved', this.members = 0, this.questions = 0,
     this.joined = false, this.role, this.fromProfile = false, this.reviewNote, this.rules = '',
     this.createdAt, this.banned = false, this.admins = const [], this.pendingEdit});
 
-  factory QuestionCommunity.fromJson(Json j) => QuestionCommunity(
+  factory QuestionCommunity.fromJson(Json j) => QuestionCommunity(id: strOrNull(j['id']),
     slug: str(j['slug']), name: str(j['name'], str(j['slug'])),
     description: str(j['description']), fields: strList(j['fields']),
     status: str(j['status'], 'approved'), members: integer(j['members']),
@@ -55,6 +55,8 @@ class QuestionCommunity {
     admins: [for (final a in objList(j['admins'])) CommunityAdmin.fromJson(a)],
     pendingEdit: CommunityEdit.fromJson(j['pending_edit']));
 
+  /// Null in lists of an older server; only reporting needs it.
+  final String? id;
   final String slug;
   final String name;
   final String description;
@@ -86,7 +88,7 @@ class QuestionCommunity {
   bool get approved => status == 'approved';
   bool get isAdmin => role != null;
 
-  QuestionCommunity copyWith({bool? joined, int? members}) => QuestionCommunity(slug: slug, name: name,
+  QuestionCommunity copyWith({bool? joined, int? members}) => QuestionCommunity(id: id, slug: slug, name: name,
     description: description, fields: fields, status: status, members: members ?? this.members,
     questions: questions, joined: joined ?? this.joined, role: role, fromProfile: fromProfile,
     reviewNote: reviewNote, rules: rules, createdAt: createdAt, banned: banned, admins: admins,

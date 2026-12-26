@@ -132,7 +132,7 @@ const reportReasonLabels = {
 };
 
 /// Report target kinds accepted by ReportIn.
-const reportKinds = {'user', 'chat_message', 'feed_status', 'profile', 'group', 'agent', 'other'};
+const reportKinds = {'user', 'chat_message', 'feed_status', 'profile', 'group', 'agent', 'question', 'question_post', 'content', 'other'};
 
 /// `GET|PUT /v1/agents/settings` (the parts the phone edits).
 class AgentSettings {

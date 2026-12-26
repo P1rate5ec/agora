@@ -5,6 +5,7 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'deal_screen.dart';
 import 'idea_screen.dart';
 import 'idea_terms.dart';
@@ -63,7 +64,7 @@ class _MatchPage extends StatelessWidget {
           if (m.status != 'signed' && (m.idea?.teaser ?? '').isNotEmpty)
             MoneySection(title: 'The teaser', children: [Text(m.idea!.teaser)]),
           if (m.pitch.isNotEmpty) MoneySection(title: m.owner ? 'What the builder would bring' : 'What you offered',
-            children: [QuoteText(m.pitch)]),
+            children: [QuoteText(m.pitch), ReportContent('ideamarket:pitch', m.id, 'this offer', mine: !m.owner)]),
           if (m.isOpen || m.status == 'signed') _terms(context, part),
           if (m.status == 'accepted' || m.status == 'signed') _agreement(context, part),
           if (m.status == 'signed') _Overlap(part),

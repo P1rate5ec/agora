@@ -4,6 +4,7 @@ import '../api/questions.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'questions_community_manage.dart';
 import 'questions_widgets.dart';
 import '../theme.dart';
@@ -111,6 +112,7 @@ class _CommunityHeaderState extends State<CommunityHeader> {
           'You can read ${c.label} but its admins have stopped you asking, answering and voting here.',
           style: muted)),
         if (c.rules.trim().isNotEmpty) CommunityRules(community: c),
+        ReportContent('questions:community', c.id, 'this community', mine: c.isAdmin),
       ]));
   }
 }

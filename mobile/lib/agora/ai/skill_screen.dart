@@ -4,6 +4,7 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import '../widgets/safety_menu.dart';
 import 'ai_client.dart';
 import 'ai_common.dart';
@@ -58,6 +59,8 @@ class SkillScreen extends StatelessWidget {
             const SectionTitle('Tests'),
             for (final t in s.tests) ListTile(title: Text(t.name), subtitle: Text(t.input)),
           ],
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: ReportContent('signedskills:version', s.id, 'this skill', mine: s.mine)),
           if (!s.mine && s.authorId.isNotEmpty) Buttons([
             TextButton(onPressed: () => reportContent(context, kind: 'user', targetId: s.authorId,
               targetUserId: s.authorId), child: Text('Report ${s.authorName}')),

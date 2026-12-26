@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/launch_features.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import '../widgets/report_content.dart';
 import 'api/settleit_api.dart';
 import 'settle_claims.dart';
 import 'settle_list.dart';
@@ -36,6 +37,7 @@ class DisputeScreen extends StatelessWidget {
           if (d.status != 'invited') TestSection(dispute: d, reload: reload),
           if (d.status != 'invited') ClaimsSection(dispute: d, reload: reload),
           const SizedBox(height: 12),
+          ReportContent('settleit:record', d.id, 'this record'),
           if (d.note.isNotEmpty) Muted(d.note),
         ])))));
 }
