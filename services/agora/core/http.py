@@ -48,6 +48,7 @@ SECURITY_HEADERS = {
 }
 # Explicit upload routes that may exceed the default body limit (method POST/PUT, regex on the path).
 UPLOAD_PATH_PATTERNS = (
+    re.compile(r"^/v1/(feed/media|avatars/me/photo)$"),  # photos: these routes take up to 8 MB themselves
     re.compile(r"^/v1/publishing/manuscripts/[^/]+/figures$"),
     re.compile(r"^/v1/travelinganalysis/packages/[^/]+/archive$"),
     re.compile(r"^/v1/travelinganalysis/datasets/[^/]+/files$"),

@@ -44,7 +44,7 @@ def authorize_agent_spend(db: Session, esc: Escalation) -> bool:
     mapper = getattr(passport, "agent_id_for_user", None)
     try:
         agent_id = (mapper(db, esc.agent_id) if mapper else None) or esc.agent_id
-        res = fn(db, agent_id, esc.price_minor, "secondopinion", esc.claimed_by)
+        res = fn(db, agent_id, esc.price_minor, "secondopinion", esc.claimed_by, currency=esc.currency)
     except Exception:
         log.exception("passport.authorize_spend failed")
         return False

@@ -9,7 +9,7 @@ created date only) and the member's sessions through the admin REST API, and sta
 application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHANGES-security.md`.
 
 ## Settings (read in `keycloak.py`, not core config)
-`AGORA_KEYCLOAK_ADMIN_URL` (server base, e.g. `http://keycloak:8080`; unset = `FakeKeycloakAdmin`),
+`AGORA_KEYCLOAK_ADMIN_URL` (server base, e.g. `http://keycloak:8080`; unset = `FakeKeycloakAdmin`, and in production every call fails and is retried),
 `AGORA_KEYCLOAK_ADMIN_REALM` (default `agora`), `AGORA_KEYCLOAK_ADMIN_CLIENT_ID` (default `agora-security`),
 `AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET`. `AGORA_SECURITY_WEB_CLIENT_ID` (default `agora-web`) and `AGORA_WEB_URL`
 (via `core.meetings.web_url`) build setup links; the issuer is `AGORA_OIDC_ISSUER`.

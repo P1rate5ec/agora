@@ -55,7 +55,7 @@ class DecideIn(BaseModel):
 class DealIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     amount_minor: int = Field(gt=0, le=1_000_000_00)
-    currency: str = Field("USD", pattern=r"^[A-Za-z]{3}$")
+    currency: str = Field("USD", max_length=3, pattern=r"^[A-Za-z]{3}$")
 
 
 @router.get("/config")

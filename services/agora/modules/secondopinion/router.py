@@ -77,7 +77,7 @@ class ReportIn(BaseModel):
 class ExpertIn(BaseModel):
     fields: list[Annotated[str, StringConstraints(max_length=100)]] = Field(min_length=1, max_length=10)
     price_minor: int = Field(default=0, ge=0, le=100_000_00)
-    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
+    currency: str = Field(default="USD", max_length=3, pattern=r"^[A-Za-z]{3}$")
     available: bool = True
     availability_note: str = Field(default="", max_length=300)
     institution: str = Field(default="", max_length=300)

@@ -34,6 +34,9 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     engine = make_engine(get_settings().database_url)  # also probes/creates pgvector
     with engine.connect() as conn:
+        if engine.dialect.name == "sqlite":  # tests and local dev only: do not wait for the disk after every statement
+            conn.exec_driver_sql("PRAGMA synchronous=OFF")
+            conn.commit()
         context.configure(connection=conn, target_metadata=target_metadata, compare_type=True,
                           include_object=include_object)
         with context.begin_transaction():

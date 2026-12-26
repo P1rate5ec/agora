@@ -109,7 +109,7 @@ $KC update clients/$CID/default-client-scopes/$SID -r $R
 `manage-users` is needed to end sessions (`DELETE /admin/realms/agora/sessions/{id}`, `POST /users/{id}/logout`); it
 is broad, so keep the secret only in the API's env. API env: `AGORA_KEYCLOAK_ADMIN_URL=http://keycloak:8080`,
 `AGORA_KEYCLOAK_ADMIN_REALM=agora`, `AGORA_KEYCLOAK_ADMIN_CLIENT_ID=agora-security`,
-`AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET=<same secret>`. Unset URL = the API uses its in-memory fake.
+`AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET=<same secret>`. Unset URL = the API uses its in-memory fake in development; in production every call fails (and is retried).
 
 ## 6. Check
 

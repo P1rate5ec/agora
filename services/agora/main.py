@@ -73,7 +73,17 @@ async def lifespan(app: FastAPI):
     if not init_db():
         log.info("schema is managed by Alembic (create_all off; AGORA_DB_CREATE_ALL=1 enables it for local dev)")
     chat_safety_gate("api")
+    build_routes(app)
     yield
+
+
+def build_routes(app: FastAPI) -> None:
+    """FastAPI builds the route tables of included routers on the first request: seconds of work for all modules, on the
+    event loop, while the first member (and the health check) waits. Done here instead, before the app takes requests."""
+    from fastapi.routing import iter_route_contexts
+
+    for _ in iter_route_contexts(app.routes):
+        pass
 
 
 def chat_safety_gate(role: str) -> None:
