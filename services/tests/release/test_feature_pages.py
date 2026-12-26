@@ -56,6 +56,12 @@ def test_page_has_every_heading_with_content(module: str) -> None:
     assert 3 <= section(text, "Member questions").count("**") / 2 <= 5
 
 
+def built(name: str, joint: str, code: str) -> bool:
+    """A name the code builds from a prefix and a quoted tail, such as f"humanhand.{kind}" with "named"."""
+    cuts = [i + 1 for i, c in enumerate(name) if c == joint]
+    return any(re.search(rf"""f["']{re.escape(name[:i])}\{{""", code) and f'"{name[i:]}"' in code for i in cuts)
+
+
 def test_every_setting_named_exists() -> None:
     known = set(re.findall(r"AGORA_[A-Z0-9_]+", source())) | {"AGORA_" + f.upper() for f in Settings.model_fields}
     unknown = []
@@ -67,7 +73,7 @@ def test_every_setting_named_exists() -> None:
             elif name.endswith("*"):
                 ok = any(k.startswith(name[:-1]) for k in known)
             else:
-                ok = name in known
+                ok = name in known or built(name, "_", source())
             if not ok:
                 unknown.append(f"{page}: {name}")
     assert unknown == []
@@ -135,7 +141,7 @@ def test_every_log_line_and_kind_to_watch_exists_in_the_code() -> None:
             if span.endswith(".*"):
                 ok = span[:-1] in text_of_code
             else:
-                ok = span in text_of_code
+                ok = span in text_of_code or built(span, ".", text_of_code)
             if not ok:
                 missing.append(f"{page}: {span}")
     assert missing == []
