@@ -34,6 +34,23 @@ describe("design-QA mock state switch (?mockState=error|slow|empty)", () => {
     expect((await http.get<{ items: unknown[] }>("/matching/suggestions")).items.length).toBeGreaterThan(0);
   });
 
+  it("shows the other forms an API failure takes", async () => {
+    setMockMode(true);
+    for (const [state, status] of [["denied", 403], ["gone", 404], ["limit", 429], ["offline", 0]] as const) {
+      at(`?mockState=${state}`);
+      await expect(http.get("/matching/suggestions")).rejects.toMatchObject({ status });
+    }
+  });
+
+  it("stress answers with 1,000 rows of awkward names, each with its own id", async () => {
+    setMockMode(true);
+    at("?mockState=stress");
+    const { items } = await http.get<{ items: { user_id: string; display_name: string }[] }>("/matching/suggestions");
+    expect(items).toHaveLength(1000);
+    expect(new Set(items.map((s) => s.user_id)).size).toBe(1000);
+    expect(items.some((s) => /[\u0600-\u06FF]/.test(s.display_name))).toBe(true);
+  });
+
   it("cannot be switched on outside mock mode", () => {
     setMockMode(false);
     at("?mockState=error");

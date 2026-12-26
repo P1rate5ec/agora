@@ -85,7 +85,7 @@ import { ledgerMock, resetLedger } from "./ledger";
 import { ipregistryMock, resetIpregistry } from "./ipregistry";
 import { cleantitleMock, resetCleantitle } from "./cleantitle";
 import { resetSeals, sealsMock } from "./seals";
-import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
+import { QA_ERRORS, QA_SLOW_MS, emptied, qaApplies, qaState, stressed } from "./qaState";
 
 /** The fixture world; `?mock=new` and `?mock=firstday` (see ./onboarding) start as a brand-new member and survive reloads. */
 function initDb(): Fixtures {
@@ -474,15 +474,17 @@ function updateMe(body: unknown) {
 
 export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot = false): Promise<T> {
   const { ApiError, reportApiError } = await import("../http");
-  // Design QA (?mockState=error|slow|empty, mock mode only; see ./qaState).
+  // Design QA (?mockState=..., mock mode only; see ./qaState).
   const qa = !boot && qaApplies(method, path) ? qaState() : "off";
   if (qa === "slow") await new Promise((r) => setTimeout(r, QA_SLOW_MS));
-  if (qa === "error") {
-    const e = new ApiError(503, "Agora is not reachable right now. Try again in a moment.");
+  const fails = QA_ERRORS[qa];
+  if (fails) {
+    const e = new ApiError(fails.status, fails.message);
     reportApiError(e, method);
     throw e;
   }
   if (qa === "empty") return emptied(await answer<T>(method, path, body, query));
+  if (qa === "stress") return stressed(await answer<T>(method, path, body, query));
   return answer<T>(method, path, body, query);
 }
 

@@ -10,7 +10,7 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `Skeleton` | Loading placeholder, announced once. Variants `line`, `avatar`, `row`, `post`, `card`, `field`. | `<Skeleton variant="post" count={3} />` |
 | `SkeletonGroup`, `SkeletonShape` | Build a custom placeholder. | `<SkeletonGroup><SkeletonShape variant="avatar" width={56} height={56} /></SkeletonGroup>` |
 | `BottomSheet` (`Dialog`) | Sheet from the bottom on phones, centred dialog above 680px. Focus trap, Escape, backdrop tap, drag-down, scroll lock, focus return, enter and exit motion (the last content stays while it leaves). | `<BottomSheet open={o} onClose={() => setO(false)} title="Connect" footer={<button className="btn btn-primary">Send</button>}>…</BottomSheet>` |
-| `ActionSheet`, `ActionList`, `ActionItem`, `ActionNote` | Sheet/menu rows (52px, kanji, `danger`, `href` or `onClick`, `pressed`); `radio` list = single choice with a check mark. | `<ActionSheet open={o} onClose={c} title="This post"><ActionItem glyph="report" onClick={r}>Report</ActionItem></ActionSheet>` |
+| `ActionSheet`, `ActionList`, `ActionItem`, `ActionNote` | Sheet/menu rows (52px, icon, `danger`, `href` or `onClick`, `pressed`); `radio` list = single choice with a check mark. | `<ActionSheet open={o} onClose={c} title="This post"><ActionItem glyph="report" onClick={r}>Report</ActionItem></ActionSheet>` |
 | `toast`, `useToast`, `dismissToast` | Snackbar from anywhere (the shell mounts `<Toaster/>`). Tones `info`/`success`/`warning`/`error`; one action; `onClose` runs once when it leaves for any reason but its action (send deferred calls then). | `toast("Saved")`, `toast.undo("Post hidden", restore)`, `toast({ message, action, onClose: commit })` |
 | `Toaster`, `clearToasts` | The live region (already in AppShell); mount it yourself in tests, `clearToasts()` in `afterEach`. | `render(<Toaster />)` |
 | `PullToRefresh` | Touch pull-down at the top of the page; spins until the promise settles. Keep a refresh button for mouse/keyboard. | `<PullToRefresh onRefresh={state.reload}>{list}</PullToRefresh>` |
@@ -35,7 +35,7 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `Switch`, `SwitchRow` | On/off that applies at once (settings): real `<input type=checkbox role=switch>` (`.kit-switch`). `SwitchRow{label, hint}` is the full-width row with the label and hint wired by id. Keep checkboxes for consent and multi-select. | `<SwitchRow label="Use quiet hours" hint="…" checked={on} onChange={(e) => set(e.target.checked)} />` |
 | `SegmentedControl` | 2 to 4 exclusive choices shown at once; `role="radiogroup"`, arrow keys. `options=[{value,label,name?}]`, `label`, `size` `sm`/`md`. | `<SegmentedControl label="Theme" value={t} onChange={setT} options={THEMES} />` |
 | `Chips`, `useEdgeFade` | Sentence-case filter chips (S2): `aria-pressed` buttons in a `role=group`, one row that scrolls sideways with edge fades. `items=[{id,label,count?,disabled?}]`, `value`, `onChange`, `label`, `trailing`. `useEdgeFade()` gives any scroller the same fades. | `<Chips label="Sort" items={SORTS} value={s} onChange={setS} />` |
-| `Page`, `SectionHeading`, `CardTitle` | Layout (S3, S10). `Page{width: feed|form|wide, rail?}` when the route default is wrong. `SectionHeading{glyph?, as?, action?, id?}` = 11px uppercase label with kanji (`.kit-section-h`; `.gh` and `.section-h` headings look the same). `CardTitle{as?}` = the one sentence-case 20px title a card may have (`.kit-card-title`). | `<SectionHeading glyph="search" action={<Link href="/discover">See all</Link>}>Suggestions</SectionHeading>` |
+| `Page`, `SectionHeading`, `CardTitle` | Layout (S3, S10). `Page{width: feed|form|wide, rail?}` when the route default is wrong. `SectionHeading{glyph?, as?, action?, id?}` = 11px uppercase label with icon (`.kit-section-h`; `.gh` and `.section-h` headings look the same). `CardTitle{as?}` = the one sentence-case 20px title a card may have (`.kit-card-title`). | `<SectionHeading glyph="search" action={<Link href="/discover">See all</Link>}>Suggestions</SectionHeading>` |
 | `RouteSkeleton` | Route-shaped loading placeholder (posts, rows, cards, fields, profile head) chosen from the pathname; every `loading.tsx` and the shell boot use it (S17). | `export default function Loading() { return <RouteSkeleton />; }` |
 
 CSS helpers (no component): `.press` (scale on `:active`; `.btn`, `.kit-icon-btn`, `a.card`, nav items already have it),
@@ -88,7 +88,8 @@ sheet's top edge (`data-over-sheet="above"`, `--toast-bottom`) or, if there is n
 
 ## Mock QA switch
 
-Mock mode only (`NEXT_PUBLIC_API_MOCK=1`): add `?mockState=error`, `slow` or `empty` to any URL to see every screen's
+Mock mode only (`NEXT_PUBLIC_API_MOCK=1`): add `?mockState=error` (also `denied`, `gone`, `limit`, `offline`), `slow`,
+`empty` or `stress` (very long and non-Latin text, lists of 1,000) to any URL to see every screen's
 ErrorState, Skeleton (3 s) or EmptyState; `?mockState=off` clears it. Kept per tab in sessionStorage; the shell's own
 requests are exempt. See `src/lib/api/mock/qaState.ts`.
 
@@ -98,4 +99,4 @@ requests are exempt. See `src/lib/api/mock/qaState.ts`.
 `<select>` / `<input type=time>`; member text with an ISO date or week, an enum key (`foo.bar`), `humans_only` or
 "mock" (except the MOCK DATA tag; "e.g." and e-mail/URL words are allowed); primary tabs more than 24px below the phone
 top bar; a photo avatar beside an initials tile; content starting below y=180 at 1280.
-`src/lib/__tests__/glyphs.test.tsx` keeps one kanji per meaning across nav, actions and settings sections.
+`src/lib/__tests__/glyphs.test.tsx` keeps one icon per meaning across nav, actions and settings sections.
