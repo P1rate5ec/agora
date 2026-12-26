@@ -31,5 +31,10 @@ as_before() {  # everything is as snapshot left it
   check "  settings from before" test "$(sha256sum $R/infra/.env | cut -d' ' -f1)" = "$(cat "$W/env")"
   check "  healthy" healthy 18
 }
+told() { wc -l 2>/dev/null <"$W/messages" >"$W/told" || echo 0 >"$W/told"; }   # remember which messages the watchdog has sent by now
+not_told() { [ "$(tail -n +$(($(cat "$W/told") + 1)) "$W/messages" 2>/dev/null | tee "$W/new-messages" | wc -l)" = 0 ] || { cat "$W/new-messages"; return 1; }; }
+release() {  # the version the API and the website say they are
+  echo "$($DC exec -T api printenv AGORA_RELEASE_SHA | tr -d '\r') $($DC exec -T web grep -rhoE "$(git -C $R rev-parse --short=12 HEAD)" .next/static 2>/dev/null | head -1 | tr -d '\r')"
+}
 step_now() { cat "$ROLL/step" 2>/dev/null; }
 wait_step() { local i; for i in $(seq 900); do [ "$(step_now)" = "$1" ] && return 0; sleep 1; done; return 1; }

@@ -69,13 +69,14 @@ run() {
     cut-by-restart) step cut good; restart; step restarted ;;
     reboot) step snapshot; restart; step reboot-check ;;
     loses-members|bad-migration) step broken "$1" ;;
+    fresh-install) step wipe; step install ;;   # this version from nothing
     practice-restore) step wipe; step restore --drill; step wipe ;;
     *) step "$1" ;;
   esac
 }
 docker inspect "$N" >/dev/null 2>&1 && scripts   # a server from an earlier run (DRILL_KEEP): today's steps
-steps=("$@"); [ $# -gt 0 ] || steps=(server build prepare install seed update mcp loses-members bad-migration cut-by-kill cut-by-restart
-  reboot tunnel full-disk-update full-disk backup practice-restore restore memory smoke)
+steps=("$@"); [ $# -gt 0 ] || steps=(server build prepare install seed update watch feature mcp loses-members bad-migration cut-by-kill cut-by-restart
+  reboot tunnel full-disk-update full-disk backup practice-restore restore memory smoke fresh-install)
 for s in "${steps[@]}"; do run "$s"; done
 echo; printf '%s\n' ${results[@]+"${results[@]}"}
 if [ "${#failed[@]}" = 0 ]; then echo "SERVER DRILL PASSED"; else echo "SERVER DRILL FAILED: ${failed[*]}"; exit 1; fi

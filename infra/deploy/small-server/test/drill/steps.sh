@@ -17,7 +17,9 @@ prepare)  # the code (old version), a stand-in for the tunnel, a bucket outside 
   # /etc/hosts is made anew by Docker at every start of the pretend server
   printf '[Service]\nType=oneshot\nExecStart=/bin/sh -c "grep -q %s /etc/hosts || echo 127.0.0.1 %s >>/etc/hosts"\n[Install]\nWantedBy=multi-user.target\n' \
     "$D" "$(for h in app api id chat social media; do printf '%s ' $P$h.$D; done)" >/etc/systemd/system/drill-hosts.service
-  systemctl daemon-reload; systemctl enable cloudflared drill-hosts 2>/dev/null; systemctl restart cloudflared drill-hosts
+  # Where the watchdog's messages and pings arrive.
+  printf '[Service]\nExecStart=/usr/bin/python3 %s/inbox.py %s\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' "$(dirname "$V")" "$W" >/etc/systemd/system/drill-inbox.service
+  systemctl daemon-reload; systemctl enable cloudflared drill-hosts drill-inbox 2>/dev/null; systemctl restart cloudflared drill-hosts drill-inbox
   docker run -d --restart unless-stopped --name bucket -p 127.0.0.1:9900:9000 -e MINIO_ROOT_USER=drill -e MINIO_ROOT_PASSWORD=drill-secret-1 \
     -e MINIO_DEFAULT_BUCKETS=agora-backups "$(grep -oE 'bitnamilegacy/minio:[^ ]+' $SM/compose.small.yml)" >/dev/null
   age-keygen -o /srv/recovery.key 2>/dev/null; docker tag agora/api:old agora/api:small; docker tag agora/web:old agora/web:small ;;
@@ -26,12 +28,13 @@ install)
   cd $R; cp infra/.env.example infra/.env; chmod 600 infra/.env
   { echo "BACKUP_AGE_RECIPIENTS=$(grep -oE 'age1[0-9a-z]+' /srv/recovery.key | head -1)"; echo BACKUP_S3_ENDPOINT=http://127.0.0.1:9900
     echo BACKUP_S3_BUCKET=agora-backups; echo BACKUP_S3_ACCESS_KEY_ID=drill; echo BACKUP_S3_SECRET_ACCESS_KEY=drill-secret-1
-    echo HEALTH_PING_URL=http://127.0.0.1:9900/minio/health/live; } >>infra/.env
+    echo "BACKUP_S3_PREFIX=agora-$(date +%s)"   # a second install does not know the first one's password
+    echo WATCH_WEBHOOK_URL=http://127.0.0.1:9911/message; echo WATCH_PING_URL=http://127.0.0.1:9911/ping; } >>infra/.env
   start=$SECONDS; AGORA_INGRESS=tunnel AGORA_HOST_PREFIX=$P $SM/install.sh $D >$W/install.log 2>&1; rc=$?
   check "install.sh ends well ($((SECONDS - start)) s)" test $rc = 0; [ $rc = 0 ] || tail -40 $W/install.log
   check "healthy, backup included" healthy 6; cat $W/health
   check "nightly backup on" systemctl is-active agora-small-backup.timer
-  check "regular health check on, and it runs" sh -c 'systemctl is-active agora-health.timer && systemctl start agora-health.service'
+  check "watchdog on, finds nothing wrong" sh -c "systemctl is-active agora-watchdog.timer && $SM/watchdog.py status"
   cp /etc/agora/recovery-sheet.env /srv/sheet.env
   check "only loopback ports" sh -c '! docker ps --format "{{.Ports}}" | tr , "\n" | grep -e "->" | grep -v " *127\.0\.0\.1:"' ;;
 
@@ -46,7 +49,7 @@ seed)  # a few rows in every table, and a lot of members, messages, posts and ph
   counts >$W/seeded; grep ^sum: $W/seeded; echo "tables with rows: $(grep -v ^sum: $W/seeded | grep -vc ' 0$') of $(grep -vc ^sum: $W/seeded)" ;;
 
 update)  # the old version to the new one
-  $V new; snapshot; start=$SECONDS; $SM/update.sh >$W/update.log 2>&1; rc=$?
+  $V new; snapshot; told; start=$SECONDS; $SM/update.sh >$W/update.log 2>&1; rc=$?
   check "update.sh ends well ($((SECONDS - start)) s)" test $rc = 0; tail -n 25 $W/update.log
   counts >$W/after
   check "what members wrote is all there" same $W/before $W/after; cat $W/rows
@@ -55,16 +58,18 @@ update)  # the old version to the new one
   check "no secret left out" sh -c "! grep -E '=CHANGE_ME' $R/infra/.env && grep -qE '^AGORA_OUTSIDEEAR_KEY=.{40}' $R/infra/.env && grep -qE '^AGORA_SKILL_SIGNING_KEY=.{40}' $R/infra/.env"
   check "old settings kept" sh -c "grep -E '^[A-Z_]*(PASSWORD|SECRETS_KEY|SECRET_KEY)=' $ROLL/settings/infra/.env | grep -vxFf $R/infra/.env | wc -l | grep -qx 0"
   check "healthy" healthy 12; cat $W/health
+  check "no alarm because of the update" not_told
+  check "the website and the API know which version this is" test "$(release)" = "$(git -C $R rev-parse --short=12 HEAD) $(git -C $R rev-parse --short=12 HEAD)"
   check "recovery timer off again" sh -c '! systemctl is-active agora-update-recover.timer' ;;
 
 broken)  # broken <kind>: a version that must not stay
-  $V "$2"; snapshot; start=$SECONDS; rm -f $W/gone
+  $V "$2"; snapshot; told; start=$SECONDS; rm -f $W/gone
   (while sleep 1; do [ "$(q agora-db agora "select count(*) from users" 2>/dev/null)" != 0 ] || { touch $W/gone; break; }; done) & watch=$!
   $SM/update.sh >$W/update.log 2>&1; rc=$?; kill $watch 2>/dev/null
   [ "$2" != loses-members ] || check "the new version really had deleted every member" test -e $W/gone
   check "$2: update.sh says it failed ($((SECONDS - start)) s)" test $rc = 1
   check "  and that it went back" grep -q "The version from before is running" $W/update.log; tail -n 12 $W/update.log
-  as_before ;;
+  as_before; check "  no alarm because of the update" not_told ;;
 
 cut)  # cut <kind>: start an update and leave it when the new version has begun to run on the data
   $V "$2"; snapshot; setsid $SM/update.sh >$W/update.log 2>&1 </dev/null & echo $! >$W/pid
@@ -108,6 +113,26 @@ tunnel)
   check "tunnel down: health.sh fails and names it" sh -c "! $SM/health.sh >$W/health; grep -q 'FAIL  tunnel' $W/health"
   check "  the services themselves are well" $SM/health.sh --services
   systemctl start cloudflared; sleep 2; check "tunnel back: healthy without a restart" healthy 3 ;;
+watch)  # the owner is told once when something breaks and once when it works again
+  systemctl stop agora-watchdog.timer; look() { systemctl start agora-watchdog.service; }
+  look; look; told; pings="$(wc -l <$W/pings)"
+  check "test message" sh -c "$SM/watchdog.py test && tail -n 1 $W/messages | grep -q 'can reach you'"; told
+  $DC stop web >/dev/null 2>&1; look; check "one bad look: silent" not_told
+  look; look; check "website stopped: one message" sh -c "tail -n +$(($(cat $W/told) + 1)) $W/messages | grep -c '^== ' | grep -qx 1"
+  tail -n +$(($(cat $W/told) + 1)) $W/messages; told
+  $DC start web >/dev/null 2>&1; sleep 20; look; look; look; check "back again: one message" sh -c "tail -n +$(($(cat $W/told) + 1)) $W/messages | grep '^== ' | grep -qx '== Agora: recovered'"
+  check "pings all the time" test "$(wc -l <$W/pings)" -ge $((pings + 6)); systemctl start agora-watchdog.timer
+  check "as a systemd unit it has what it needs" sh -c 'journalctl -u agora-watchdog -n 30 --no-pager -o cat | grep -q "^ok    backups"' ;;
+feature)  # one feature on for the testers, on for everybody, off again; and one that cannot go on
+  F="${2:-vault}"; told; snapshot; route() { curl -s -m 20 -o /dev/null -w '%{http_code}' "https://${P}api.$D/v1/features" ; curl -s -m 20 "https://${P}api.$D/v1/features" | grep -c "\"$F\"" ; }
+  check "off at first" sh -c "$SM/feature.sh status $F | grep -q \"is on 'off'\""
+  $SM/feature.sh keys $F
+  check "$F on for testers" $SM/feature.sh on $F; tail -n 3 $W/check.out; check "  a visitor does not see it" test "$(route)" = 2000
+  check "$F on for everybody" $SM/feature.sh on $F ga; check "  a visitor sees it" test "$(route)" = 2001
+  check "$F off" $SM/feature.sh off $F; check "  a visitor does not see it" test "$(route)" = 2000
+  check "video calls cannot go on here, and that changes nothing" sh -c "! $SM/feature.sh on overmyshoulder"
+  counts >$W/after; check "nothing lost" same $W/before $W/after; cat $W/rows
+  check "healthy" healthy 6; check "no alarm because of the switch" not_told ;;
 mcp)  # "Connect your AI" through the tunnel, with the feature on
   for f in api worker; do echo AGORA_FEATURE_BYOAGENT=ga >>$R/infra/env/$f.env; echo AGORA_FEATURE_AGENTS=ga >>$R/infra/env/$f.env; done
   $DC up -d api worker >/dev/null 2>&1; healthy 12 >/dev/null
