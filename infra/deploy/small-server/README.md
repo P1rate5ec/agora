@@ -50,8 +50,8 @@ sudo cat /etc/agora/recovery-sheet.env                 # into your password mana
 | A setting in `infra/.env` changed | `sudo infra/deploy/small-server/install.sh example.com` |
 
 One tool per job: `health.sh` looks and prints, `watchdog.py` tells you (every 2 minutes, by itself), `update.sh`,
-`feature.sh` and `backup.sh` change something and judge the result with `health.sh`. While one of them works, the watchdog
-stays quiet.
+`feature.sh` change something and judge the result with `health.sh`. While one of these two works, the watchdog stays quiet
+(`install.sh` on a running server can cause one alarm and one "recovered").
 
 ## Install
 
