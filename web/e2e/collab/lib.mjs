@@ -86,6 +86,9 @@ export async function start(name) {
   return { member, step, finish };
 }
 
+/** False only in scripts/feature_alone.sh, for a module that is not open there: its steps are not part of the walk. */
+export const isOn = (module) => process.env.AGORA_ALONE !== "1" || (process.env.AGORA_FEATURES_ENABLED ?? "").split(",").includes(module);
+
 /** No sideways scrolling. */
 export async function fits(page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

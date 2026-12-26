@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { setMockFeatures } from "@/lib/api/mock/features";
 import { resetMock } from "@/lib/api/mock/router";
 import { setMockMode } from "@/lib/api/http";
 import { paperrooms } from "@/lib/api/paperrooms";
@@ -17,7 +18,7 @@ import { RoomPage } from "../RoomPage";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }), usePathname: () => "/paper-rooms", useSearchParams: () => new URLSearchParams() }));
 
-beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); });
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ paperrooms: "ga", agents: "ga" }); push.mockReset(); });
 
 describe("finding a paper and opening a room", () => {
   it("shows what was found and opens a private room by default", async () => {
@@ -32,6 +33,19 @@ describe("finding a paper and opening a room", () => {
     await user.click(screen.getByRole("button", { name: "Open a room" }));
     expect(spy).toHaveBeenCalledWith({ identifier: "https://doi.org/10.1234/x", audience: "mine", ai_summary: true });
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/paper-rooms\/pr_/)));
+  });
+
+  it("offers no AI summary while AI is switched off on Agora", async () => {
+    setMockFeatures({ paperrooms: "ga" });
+    const user = userEvent.setup();
+    render(<OpenRoom />);
+    await user.type(screen.getByLabelText(/Link to the paper/), "https://doi.org/10.1234/x");
+    await user.click(screen.getByRole("button", { name: "Find" }));
+    expect(await screen.findByText(/A paper about 10.1234\/x/)).toBeInTheDocument();
+    expect(screen.queryByText("AI summary")).toBeNull();
+    const spy = vi.spyOn(paperrooms, "create");
+    await user.click(screen.getByRole("button", { name: "Open a room" }));
+    expect(spy).toHaveBeenCalledWith({ identifier: "https://doi.org/10.1234/x", audience: "mine", ai_summary: false });
   });
 
   it("offers to type a paper nobody can find, and says plainly what it could not read", async () => {

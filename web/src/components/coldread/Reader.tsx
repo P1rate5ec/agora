@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { coldread, type AnswerKey, type Answers, type Read } from "@/lib/api/coldread";
 import { useAction } from "@/lib/useAction";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { ConfirmButton } from "@/components/Confirm";
 import { ReportReasonForm } from "@/components/ReportReasonForm";
 import "@/styles/desks.css";
@@ -85,6 +86,7 @@ function AnswerForm({ read, headRef, onDone }: { read: Read; headRef: React.RefO
   const id = read.assignment_id;
   const [a, setA] = useState<Answers>(() => loadDraft(id));
   const [thanks, setThanks] = useState(false);
+  const noThanks = useFeatureOff("assists");
   const act = useAction();
   const set = (k: AnswerKey, v: string) => {
     const next = { ...a, [k]: v };
@@ -108,8 +110,8 @@ function AnswerForm({ read, headRef, onDone }: { read: Read; headRef: React.RefO
           <textarea id={`cr-${k}`} rows={2} required minLength={3} maxLength={2000} value={a[k]} onChange={(e) => set(k, e.target.value)} />
         </div>
       ))}
-      <label className="check"><input type="checkbox" checked={thanks} onChange={(e) => setThanks(e.target.checked)} />
-        <span>The author may thank me by name<br /><span className="small muted">Only if my reading helps. Without this they never learn who I am.</span></span></label>
+      {!noThanks && <label className="check"><input type="checkbox" checked={thanks} onChange={(e) => setThanks(e.target.checked)} />
+        <span>The author may thank me by name<br /><span className="small muted">Only if my reading helps. Without this they never learn who I am.</span></span></label>}
       {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
       <div><button type="submit" className="btn btn-primary" disabled={act.busy}>{act.busy ? "Sending…" : "Send to the author"}</button></div>
     </form>

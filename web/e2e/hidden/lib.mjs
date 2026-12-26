@@ -14,6 +14,9 @@ export const RUN = Date.now().toString(36).slice(-4);
 export const results = [];
 export const members = [];
 
+/** False only in scripts/feature_alone.sh, for a module that is not open there: its steps are not part of the walk. */
+export const isOn = (module) => env.AGORA_ALONE !== "1" || (env.AGORA_FEATURES_ENABLED ?? "").split(",").includes(module);
+
 export function check(ok, message) {
   if (!ok) throw new Error(message);
 }

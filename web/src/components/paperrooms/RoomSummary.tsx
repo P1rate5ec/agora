@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { paperrooms, type Room } from "@/lib/api/paperrooms";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { AiLabel } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { SectionHeading } from "@/components/kit";
@@ -18,9 +19,10 @@ export function RoomSummary({ room, onChange }: { room: Room; onChange: () => vo
   const act = useAct();
   const [writing, setWriting] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const noAi = useFeatureOff("agents");
   const own = room.member_summary;
   const mayWrite = !room.archived && (!own || own.mine || room.is_host);
-  const canAsk = !room.archived && (room.paper.details !== "member" || room.paper.can_edit) && Boolean(room.paper.abstract);
+  const canAsk = !noAi && !room.archived && (room.paper.details !== "member" || room.paper.can_edit) && Boolean(room.paper.abstract);
   const run = (fn: () => Promise<unknown>, done?: string) => act.run(fn, done).then((yes) => { if (yes) onChange(); return yes; });
   const hide = (hidden: boolean) => void run(() => paperrooms.hideSummary(room.id, hidden));
   const ai = room.summary && (
@@ -33,7 +35,7 @@ export function RoomSummary({ room, onChange }: { room: Room; onChange: () => vo
     <section className="stack" aria-labelledby="sum-h">
       <SectionHeading id="sum-h" glyph="discourse">Summary</SectionHeading>
       {own && !writing && <div><p className="pr-text">{own.text}</p><p className="small muted">{own.mine ? "Written by you" : `Written by ${own.by}`}</p></div>}
-      {!room.summary && !own && <p className="muted">{NO_SUMMARY[room.summary_state]}</p>}
+      {!room.summary && !own && <p className="muted">{noAi ? "Nobody has written a summary yet." : NO_SUMMARY[room.summary_state]}</p>}
       {room.summary && (own ? (
         <><button type="button" className="btn btn-sm btn-ghost pr-flush" aria-expanded={showAi} onClick={() => setShowAi(!showAi)}>{showAi ? "Hide the AI summary" : "Show the AI summary"}</button>{showAi && ai}</>
       ) : room.summary_hidden ? <p className="muted">You hid the AI summary. <button type="button" className="btn btn-sm btn-ghost" onClick={() => hide(false)}>Show it</button></p> : ai)}

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AnswerText } from "@/components/frontdesk/AnswerText";
 import { authorsOf } from "@/components/frontdesk/words";
 import { PublicPage } from "@/components/help/PublicPage";
+import { readBriefly } from "@/lib/briefly";
 import { envConfig } from "@/lib/config";
 import { deskOwner, MOCK_DESK, publicDeskPath, type PublicDesk } from "@/lib/api/frontdesk";
 import { indexingOn } from "@/lib/seo";
@@ -20,10 +21,7 @@ async function load(slug: string): Promise<PublicDesk | null> {
     NEXT_PUBLIC_API_MOCK: process.env.NEXT_PUBLIC_API_MOCK,
   });
   if (cfg.mock) return slug === MOCK_DESK.slug ? MOCK_DESK : null;
-  const res = await fetch(`${cfg.apiUrl}/v1${publicDeskPath(slug)}`, { next: { revalidate: FRESH_SECONDS } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`desk page: ${res.status}`);  // the error page offers a retry; "not found" would be untrue
-  return (await res.json()) as PublicDesk;
+  return readBriefly<PublicDesk>(`${cfg.apiUrl}/v1${publicDeskPath(slug)}`, FRESH_SECONDS); // an outage throws: "not found" would be untrue
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

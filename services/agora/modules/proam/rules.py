@@ -32,6 +32,8 @@ EQUIPMENT_KINDS = ("telescope", "microscope", "3d_printer", "sdr", "weather_stat
                    "audio_recorder", "other")
 REQUEST_KINDS = ("observation", "build", "data_collection", "field_recording")
 CREDIT_TYPES = ("acknowledgement", "co_authorship", "assists", "paid")
+#: The module that gives each kind of credit; while it is off, that credit cannot be promised.
+CREDIT_NEEDS = {"co_authorship": "ledger", "assists": "assists", "paid": "escrow"}
 CURRENCIES = ("USD", "EUR", "GBP")  # what the sandbox escrow accepts for a card deal
 FIELD_TYPES = ("number", "integer", "string", "boolean", "enum")
 FIELD_NAME = re.compile(r"[^\W\d_](?:[\w ().%/°-]){0,59}")

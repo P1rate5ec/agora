@@ -167,6 +167,11 @@ Registry-specific checks for the review:
 - **Contact paths.** Features that let one member reach another (securemsg, paper rooms, AI rooms, interviews) must
   pass the teen-safety review of third-pass N2 before labs leaves staff-only data.
 - **Money.** Never promoted through this process alone; `AGORA_PAYMENTS_ACTIVATED` needs the payment gate.
+- **Alone.** Run `scripts/feature_alone.sh <module>` on the commit you release: the launch core plus only this module
+  and what it `requires`, on the real API and a production build. It must print PASS (exit code 0).
+- **Second switch.** Some modules stay shut until a setting of their own is on as well (`AGORA_FLAG_...`; the script
+  prints `also needs ...`). Without it All tools and search list the feature, but its screens say it is not
+  available: set both in the same deploy.
 
 How: change the module's `channel` in `release_manifest.json` in a reviewed commit (or, for a temporary labs test,
 `AGORA_FEATURE_<MODULE>=labs` on the environment), deploy, confirm in `GET /v1/admin/release`, and record the owner,

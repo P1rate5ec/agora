@@ -3,8 +3,13 @@ import { useState, type FormEvent } from "react";
 import { Select } from "@/components/kit/Select";
 import { groups as groupsApi } from "@/lib/api/groups";
 import { CREDITS, EQUIPMENT, FIELD_KINDS, KINDS, fieldOrder, proam, type DataField, type ProamRequestView, type RequestInput } from "@/lib/api/proam";
+import { isEnabled } from "@/lib/release";
 import { useApi } from "@/lib/useApi";
+import { useFeatures } from "@/lib/useFeatures";
 import { Field, Problem, endOfDay, useAction, words } from "./common";
+
+/** The feature that gives each kind of credit: while it is off, that credit cannot be promised. */
+const CREDIT_NEEDS: Record<string, string> = { co_authorship: "ledger", assists: "assists", paid: "escrow" };
 
 interface Row { key: number; name: string; type: string; unit: string; min: string; max: string; values: string; optional: boolean }
 let seq = 0;
@@ -64,6 +69,8 @@ export function RequestBuilder({ editing, onSaved, onCancel }: { editing?: Proam
   const [group, setGroup] = useState(editing?.credit_group_id ?? "");
   const [currency, setCurrency] = useState(editing?.currency ?? "USD");
   const [equipment, setEquipment] = useState<string[]>(editing?.required_equipment ?? []);
+  const features = useFeatures().data;
+  const credits = Object.entries(CREDITS).filter(([value]) => value === editing?.credit_type || !CREDIT_NEEDS[value] || isEnabled(features, CREDIT_NEEDS[value]));
   const myGroups = useApi(() => groupsApi.mine(), []);
   const act = useAction();
   const day = editing?.deadline ? editing.deadline.slice(0, 10) : "";
@@ -113,7 +120,7 @@ export function RequestBuilder({ editing, onSaved, onCancel }: { editing?: Proam
         <Field id="rb-takers" label="How many people"><input id="rb-takers" name="takers" type="number" min={1} max={20} defaultValue={editing?.max_takers ?? 3} /></Field>
       </div>
       <Field id="rb-credit" label="What they get" hint="You are promising this to everyone whose work you accept.">
-        <Select id="rb-credit" value={credit} onChange={setCredit} options={Object.entries(CREDITS).map(([value, label]) => ({ value, label }))} />
+        <Select id="rb-credit" value={credit} onChange={setCredit} options={credits.map(([value, label]) => ({ value, label }))} />
       </Field>
       {credit === "co_authorship" && (
         <Field id="rb-group" label="Your group that records the credit" hint="A helper must join this group before the credit can be written to its ledger.">

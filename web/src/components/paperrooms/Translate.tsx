@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { paperrooms, type Translation } from "@/lib/api/paperrooms";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { AiLabel } from "@/components/ui";
 import { Said } from "./parts";
 import { useAct } from "./useAct";
@@ -9,6 +10,8 @@ import { useAct } from "./useAct";
 export function Translate({ suggestion = "" }: { suggestion?: string }) {
   const act = useAct();
   const [out, setOut] = useState<Translation | null>(null);
+  const noAi = useFeatureOff("agents");
+  if (noAi) return null;
   return (
     <details>
       <summary>Translate a passage</summary>

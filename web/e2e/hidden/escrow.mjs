@@ -1,7 +1,7 @@
 // escrow: a card deal from draft to payout with a round of changes, a dispute the arbiter divides, and a deal a group
 // pays from its wallet after a vote. The card partner is the code's stand-in; this file sends its signed "paid" message.
 import { createHmac } from "node:crypto";
-import { API, apiAs, check, choose, download, fits, helper, open, outsiderSees, pickPerson, press, sees, settle, sheet, step, text, voteYes } from "./lib.mjs";
+import { API, apiAs, check, choose, download, fits, helper, isOn, open, outsiderSees, pickPerson, press, sees, settle, sheet, step, text, voteYes } from "./lib.mjs";
 import { topUp } from "./payments.mjs";
 
 /** What the card partner sends when the buyer has paid (dev and test only: the stand-in's fixed secret). */
@@ -125,7 +125,7 @@ export default async function escrow({ ada, bea, dana, cyrus, oskar, group }) {
     await go(bea, st.two);
     await sees(bea, "$120.00");
   });
-  await step("escrow: ada's group is the buyer, votes, pays from its wallet; the work is accepted", async () => {
+  if (isOn("payments")) await step("escrow: ada's group is the buyer, votes, pays from its wallet; the work is accepted", async () => {
     await topUp(ada, "100.00", `/payments?group=${group.id}`);
     const before = await balance(ada, group.id);
     st.three = await draft(ada, { title: "Group sensor calibration", seller: "Oskar Flint", group: "Quill soil lab", steps: [["", "80.00"]] });
@@ -151,7 +151,7 @@ export default async function escrow({ ada, bea, dana, cyrus, oskar, group }) {
   await step("escrow: the list shows finished deals, and each side's own", async () => {
     await open(ada, "/escrow");
     await ada.page.getByText(/^Finished \(\d/).click();
-    for (const t of ["Re-analysis of core A7", "Gene count table B2", "Group sensor calibration"]) await sees(ada, t);
+    for (const t of ["Re-analysis of core A7", "Gene count table B2", ...(isOn("payments") ? ["Group sensor calibration"] : [])]) await sees(ada, t);
   });
   await step("escrow: an outsider sees no deal", async () => {
     await outsiderSees(oskar, ["/escrow", `/escrow/${st.one}`, `/escrow/${st.two}`], ["Re-analysis of core A7", "Gene count table B2", "standard errors"], [`/escrow/deals/${st.one}`, `/escrow/deals/${st.two}`]);

@@ -34,7 +34,8 @@ OPEN_PROFILE = {f: "public" for f in ("bio", "fields", "methods", "topics")}
 SHOWS_ALL = ("cy", "eve")
 CONNECTED = [("ada", "bea"), ("ada", "cy"), ("bea", "cy"), ("ada", "eve")]
 AGEABLE = ("users", "raceradar_fingerprints", "nearmiss_reports", "labrefs_invites", "labrefs_threads",
-           "vault_recovery_requests")
+           "vault_recovery_requests", "anomaly_entries", "outsideear_requests", "outsideear_offers",
+           "outsideear_conversations", "outsideear_messages")
 
 
 def orcid_id(n: int) -> str:

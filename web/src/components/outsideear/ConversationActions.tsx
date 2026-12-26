@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { outsideear, type EarConversation } from "@/lib/api/outsideear";
 import { REPORT_REASONS, errText } from "@/lib/outsideear/words";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { ConfirmButton } from "@/components/Confirm";
 import { Select } from "@/components/kit";
 
@@ -33,6 +34,7 @@ export function ThanksBox({ c, onChange }: { c: EarConversation; onChange: () =>
   const [text, setText] = useState("");
   const [profile, setProfile] = useState(false);
   const [ack, setAck] = useState(false);
+  const noThanks = useFeatureOff("assists");
   const adviser = c.you.role === "adviser";
   if (c.thanks) {
     const p = c.thanks.profile;
@@ -72,7 +74,7 @@ export function ThanksBox({ c, onChange }: { c: EarConversation; onChange: () =>
           <textarea id="oe-thanks" rows={3} maxLength={1000} required value={text} onChange={(e) => setText(e.target.value)} />
           <span className="hint">Only your adviser sees it, under your name here. You can send one.</span>
         </div>
-        <label className="check"><input type="checkbox" checked={profile} onChange={(e) => { setProfile(e.target.checked); setAck(false); }} /> Also offer it for their Agora profile</label>
+        {!noThanks && <label className="check"><input type="checkbox" checked={profile} onChange={(e) => { setProfile(e.target.checked); setAck(false); }} /> Also offer it for their Agora profile</label>}
         {profile && (
           <div className="alert alert-warning stack">
             <p><strong>This gives up your anonymity.</strong> If your adviser agrees, they see your real name, and so can everyone who sees the thank-you on their profile, including people you kept out. It cannot be undone.</p>

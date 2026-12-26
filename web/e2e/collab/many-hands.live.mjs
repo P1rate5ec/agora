@@ -1,7 +1,7 @@
 // Live walk of Many Hands through the real screens and API: propose, freeze, invite, three labs sign, typed rows and a
 // CSV, sealed data, release, pooled numbers, authorship, draft paper; then a lab dropping out and a cancelled study.
 // Needs AGORA_LIVE_WEB_URL / AGORA_LIVE_API_URL; u_ada (g_ada), u_bea, u_cy, u_eli with their lab groups.
-import { RUN, PHONE, start, fits } from "./lib.mjs";
+import { RUN, PHONE, start, fits, isOn } from "./lib.mjs";
 
 const { member, step, finish } = await start("many-hands");
 const [ada, bea, cy, eli] = [await member("u_ada"), await member("u_bea"), await member("u_cy"), await member("u_eli", PHONE)];
@@ -194,7 +194,7 @@ await step("pooled numbers match the hand calculation; authors in the agreed ord
   if (authors.join("|") !== want.join("|")) throw new Error(`authors ${authors}`);
   await ada.page.screenshot({ path: "/tmp/shots/walk/mh-results.png", fullPage: true });
 });
-await step("publishing hand-off shows the draft paper", async () => {
+if (isOn("publishing")) await step("publishing hand-off shows the draft paper", async () => {
   const problems = ada.page.getByText("Some follow-ups did not work:");
   if (await problems.count()) console.log("     " + (await problems.locator("xpath=..").locator("xpath=..").innerText()).replace(/\n/g, " "));
   await ada.page.getByRole("link", { name: "Open Publishing" }).click();

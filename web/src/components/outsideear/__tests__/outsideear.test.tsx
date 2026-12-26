@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
+import { setMockFeatures } from "@/lib/api/mock/features";
 import { resetMock } from "@/lib/api/mock/router";
 import { emptyOutsideEar } from "@/lib/api/mock/outsideear";
 import { outsideear } from "@/lib/api/outsideear";
@@ -13,7 +14,7 @@ import { OutsideEarQueue } from "@/components/staff/queues/OutsideEarQueue";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), useParams: () => ({ id: "ec_1" }), usePathname: () => "/outside-ear", useSearchParams: () => new URLSearchParams() }));
 
-beforeEach(() => { setMockMode(true); resetMock(); push.mockClear(); });
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ outsideear: "ga", assists: "ga" }); push.mockClear(); });
 afterEach(() => { setMockMode(null); vi.restoreAllMocks(); });
 
 const SAFE = "They want to take my first authorship away and I do not know what to say.";
