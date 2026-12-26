@@ -17,8 +17,9 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from agora.core.errors import BadRequest, Conflict
+from agora.core.errors import BadRequest, Conflict, Forbidden
 
+from . import people
 from .common import seal, vault
 from .models import IwvAgent, IwvDeposit, IwvHandover
 
@@ -177,16 +178,29 @@ def protect(db: Session, d: IwvDeposit, by: str, agents: list[str], k: int, p: P
     db.flush()
 
 
-def open_server_key(db: Session, d: IwvDeposit) -> bytes | None:
-    """Open the sealed key; the caller has checked that k agents approved. Deposits made before 2026-12-25 named the
-    agents on the seal itself, so each named approver is recorded there."""
+def _may_open(db: Session, d: IwvDeposit, by: str, approved: set[str]) -> bool:
+    """Before the release: only one of the k agents who approved, with the challenge window over. After it: only
+    someone the deposit is released to."""
+    if d.state == "releasable":
+        return by in approved and len(approved) >= max(d.k, 1)
+    return d.state == "released" and any(b.user_id == by for b in people.recipients_of(db, d))
+
+
+def open_server_key(db: Session, d: IwvDeposit, by: str) -> bytes | None:
+    """Open the sealed key for `by`. The state, the k approvals and the caller are checked here, whatever the caller
+    checked before. Deposits made before 2026-12-25 named the agents on the seal itself: only those who really
+    approved are recorded there."""
     s = seal().get_seal(db, d.key_seal_id) if d.key_seal_id else None
     if s is None:
         return None
+    approved = {a.user_id for a in people.agents_of(db, d.id) if a.approved_at is not None}
+    if not _may_open(db, d, by, approved):
+        raise Forbidden("this deposit is not released to you")
     for who in (s.get("release_policy") or {}).get("approvers") or []:
         if seal().is_released(db, d.key_seal_id):
             break
-        seal().approve_release(db, d.key_seal_id, who)
+        if who == seal_owner(d) or who in approved:
+            seal().approve_release(db, d.key_seal_id, who)
     return seal().release_payload(db, d.key_seal_id)
 
 

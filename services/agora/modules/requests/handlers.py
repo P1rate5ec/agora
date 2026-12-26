@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from agora.core import sideeffects
 from agora.core.events import subscribe
 
-from . import intro, service
+from . import group_interviews, intro, service
 
 
 @subscribe("user.deleted")
@@ -22,6 +22,13 @@ def on_blocked(db: Session, payload: dict[str, Any]) -> None:
     a, b = payload.get("blocker_id"), payload.get("blocked_id")
     if a and b:
         service.purge_pair(db, a, b)
+
+
+@subscribe("group.member_joined")
+def on_group_member_joined(db: Session, payload: dict[str, Any]) -> None:
+    gid, uid = payload.get("group_id"), payload.get("user_id")
+    if gid and uid:
+        group_interviews.on_room_joined(db, gid, uid)
 
 
 @sideeffects.handler(service.INTRO_DM)

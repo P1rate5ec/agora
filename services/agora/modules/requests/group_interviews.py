@@ -11,7 +11,7 @@ from agora.core.ids import new_id, utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from .models import FitRating, Interview
+from .models import FitRating, Interview, InterviewParticipant
 from .service import _add_participants, _blocked, _jitsi_url, _name, rating_delay
 
 
@@ -42,6 +42,7 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     asked to join (pending join request) is added; anyone else gets an invite they must accept. Younger members of
     the group are invited, never added. An unsolicited invite needs `may_reach` between the admin and the newcomer.
     With a younger newcomer, other members are only invited and only if they may reach the newcomer.
+    An invited person becomes a participant when they accept (`on_room_joined`), never before.
     One open interview per newcomer and group: asking again returns the open one (never a second chat channel), or
     says it is already open when another admin started it and this one is not in it."""
     groups.require_group_admin(db, group_id, admin_id)
@@ -87,7 +88,7 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     jitsi = _jitsi_url(iv_id)
     groups.post_to_group(db, ig.id, f"Welcome. This is a private interview channel.\nVideo call (Jitsi): {jitsi}", topic="interview")
     iv = Interview(id=iv_id, kind="group", group_id=group_id, interview_group_id=ig.id, newcomer_id=newcomer_id, jitsi_url=jitsi,
-                   conversation_id=ig.zulip_channel_id, participant_ids=list(dict.fromkeys([*members, newcomer_id])),
+                   conversation_id=ig.zulip_channel_id, participant_ids=list(dict.fromkeys(added)),
                    rate_due_at=utcnow() + rating_delay())
     db.add(iv)
     _add_participants(db, iv)
@@ -95,6 +96,17 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     for uid in added:
         notify(db, uid, "group_interview", "Group interview opened", "A private interview channel is ready.", {"interview_id": iv.id})
     return iv
+
+
+def on_room_joined(db: Session, interview_group_id: str, user_id: str) -> None:
+    """Someone invited to an interview room accepted: only now do they take part in it (list, video link, rating)."""
+    iv = db.execute(select(Interview).where(Interview.interview_group_id == interview_group_id, Interview.kind == "group")
+                    .with_for_update()).scalar_one_or_none()
+    if iv is None or user_id in (iv.participant_ids or []):
+        return
+    iv.participant_ids = [*(iv.participant_ids or []), user_id]
+    db.add(InterviewParticipant(interview_id=iv.id, user_id=user_id))
+    db.flush()
 
 
 def open_interview(db: Session, group_id: str, newcomer_id: str) -> Interview | None:

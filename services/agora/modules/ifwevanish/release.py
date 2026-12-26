@@ -163,7 +163,7 @@ def approve_release(db: Session, deposit_id: str, agent_id: str, shares: list[Sh
         record(d, "agent_approved", agent_id)
     db.flush()
     if d.state == "releasable":
-        _release_if_due(db, d, recipients)
+        _release_if_due(db, d, recipients, agent_id)
     return d
 
 
@@ -189,7 +189,7 @@ def _hand_over(db: Session, d: IwvDeposit, agent_id: str, shares: list[Share], r
             tell(db, d, [rid], "A sealed deposit is ready for you", kind="ifwevanish.released")
 
 
-def _release_if_due(db: Session, d: IwvDeposit, recipients: set[str]) -> None:
+def _release_if_due(db: Session, d: IwvDeposit, recipients: set[str], by: str) -> None:
     if d.mode == "threshold":
         ready = {r for r in recipients if len(_pieces_ready(db, d, r)) >= d.k}
         if not ready:
@@ -197,7 +197,7 @@ def _release_if_due(db: Session, d: IwvDeposit, recipients: set[str]) -> None:
     else:
         if sum(1 for a in people.agents_of(db, d.id) if a.approved_at) < d.k:
             return
-        if material.open_server_key(db, d) is None:
+        if material.open_server_key(db, d, by) is None:
             raise Conflict("the sealed key could not be opened")
         ready = recipients
     d.state, d.released_at = "released", utcnow()
@@ -244,7 +244,7 @@ def key_for(db: Session, deposit_id: str, user_id: str) -> dict:
         if len(pieces) < d.k:
             return out
     else:
-        key = material.open_server_key(db, d)
+        key = material.open_server_key(db, d, user_id)
         if key is None:
             raise Conflict("key not released")
         out["key_b64"] = base64.b64encode(key).decode()
