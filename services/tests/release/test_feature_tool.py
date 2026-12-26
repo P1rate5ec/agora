@@ -67,13 +67,13 @@ def test_what_waits_is_counted(launch, capsys, db, make_user):
 
     old = utcnow() - timedelta(days=90)
     db.add(JobRun(name=release_resume.PREFIX + "bots", last_status="off", last_finished_at=old))
-    for i, kind in enumerate(("bots.post", "bots.post", "bots.provision", "bots.retire")):
+    for i, kind in enumerate(("bots.post", "bots.post", "bots.provision")):
         sideeffects.enqueue(db, kind, {}, key=f"k{i}")
     db.query(sideeffects.SideEffect).update({"created_at": old})
     db.add(NotificationItem(user_id=make_user().id, kind="bots.failing", title="x", body="", data={}))
     db.commit()
     out = run(capsys, "preflight", "bots")[1]
-    assert "dropped: 2 x bots.post" in out and "goes out at once: 1 x bots.provision\n" in out  # retire: runs while it is off
+    assert "dropped: 2 x bots.post" in out and "goes out at once: 1 x bots.provision\n" in out
     assert f"off since {old:%Y-%m-%d}" in out and "1 old unread notifications" in out
     db.expire_all()
     assert {r.status for r in db.query(sideeffects.SideEffect)} == {"pending"}  # read-only

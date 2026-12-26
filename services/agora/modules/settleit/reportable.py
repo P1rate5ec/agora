@@ -28,7 +28,7 @@ def _words(db: Session, d: Any) -> dict[str, Any]:
 
 
 SURFACES = [
-    Surface("record", "Settle It record", SIDispute, text=("topic", "escrow_note"), read=_words, author="party_a_id", shared=True,
+    Surface("record", "Settle It record", SIDispute, text=("topic", "escrow_note"), read=_words, author="party_a_id",
             aliases=("settleit",), hide=_unpublish, keep=("publish_blocked", "publish_consent"), settle=_stays,
             other={"source_ref": "a reference", "lab_approved_by": "ids", "publish_consent": "ids"}),
     Surface("claim", "Claim in Settle It", SIClaim, text=("claim", "would_change_mind", "prediction"), author="user_id",

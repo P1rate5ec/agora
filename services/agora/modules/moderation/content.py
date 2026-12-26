@@ -68,7 +68,6 @@ class Surface:
     unhide: Callable[[Session, Any], None] | None = None  # when putting `keep` back is not enough
     final: bool = False  # `hide` cannot be undone; the author has to add it again
     fixed: str = ""  # part of a signed or legal record: why it cannot be taken down (staff act on the account)
-    shared: bool = False  # several people wrote in it, so the one named as its author may report it as well (is_shared)
     settle: Callable[[Session, Any], None] | None = None  # staff decided it stays: end the module's own hold
     after: Callable[[Session, Any], None] | None = None  # once cleared or put back (mirrors, search indexes)
     other: dict[str, str] = field(default_factory=dict)  # columns with text that need no report, and why
@@ -176,8 +175,9 @@ def bind(db: Session, kind: str, target_id: str) -> str | None:
 
 
 def is_shared(db: Session, kind: str, target_id: str) -> bool:
-    found = find(db, kind, target_id)
-    return found is not None and found[0].shared
+    """A whole with parts that others may have written (`within`): the one named as its author can report it as well."""
+    found = find(db, kind, target_id) if kind in (KIND, "other") else None
+    return found is not None and any(s.within is not None and s.within[0] == found[0].ref for s in surfaces().values())
 
 
 def label(kind: str, target_id: str) -> str:
