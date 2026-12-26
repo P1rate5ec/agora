@@ -23,6 +23,7 @@ from tests.pg.upgrade_rows import DOUBLES, ROWS, SHA
 URL = os.environ.get("AGORA_TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL.startswith("postgresql"), reason="needs Postgres")
 RELEASED = "b8c1e5f7a2d4"  # head of the released schema; move it up after a release and refresh upgrade_rows.py
+MERGED = "c4d7e2a9b153"  # head of the main branch before the combined work: a server may stand there too
 NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 FILLER = 2  # plain rows per table
 # Left wider on purpose by its downgrade: shrinking it would break stored rules.
@@ -116,7 +117,7 @@ def _new_uniques(old: sa.MetaData) -> list[tuple[str, tuple[str, ...], bool]]:
                    if t in old.tables and (t, cols) not in before and set(cols) <= set(old.tables[t].columns.keys())})
 
 
-def _seed(url: str) -> tuple[dict[str, int], set[str]]:
+def _seed(url: str, rows: list[tuple[str, dict[str, Any]]]) -> tuple[dict[str, int], set[str]]:
     """Row counts per table, and the tables that got (or whose rows hold) doubles."""
     engine = sa.create_engine(url)
     with engine.begin() as conn:
@@ -126,7 +127,7 @@ def _seed(url: str) -> tuple[dict[str, int], set[str]]:
                 continue
             for n in range(FILLER):
                 _insert(conn, t, f"{n}", {})
-        for name, values in ROWS:
+        for name, values in rows:
             _insert(conn, meta.tables[name], values.get("id", "real"), values)
         rules = _new_uniques(meta)
         partial = {(t, cols) for t, cols, where in rules if where}
@@ -224,7 +225,7 @@ def _check_meaning(conn: sa.Connection) -> None:
 def test_upgrade_with_rows_everywhere_and_back(url: str) -> None:
     _run(url, "upgrade", RELEASED)
     released = _shape(url)
-    before, doubled = _seed(url)
+    before, doubled = _seed(url, ROWS)
     _run(url, "upgrade", "head")
     _run(url, "check")
     head = _shape(url)
@@ -257,3 +258,22 @@ def test_upgrade_with_rows_everywhere_and_back(url: str) -> None:
     _run(url, "upgrade", "head")
     _run(url, "check")
     assert _shape(url) == head
+
+
+def test_upgrade_from_the_main_branch_with_rows(url: str) -> None:
+    """The same with plain rows and doubles only: the hand-written rows have the shape of the older schema."""
+    _run(url, "upgrade", MERGED)
+    released = _shape(url)
+    before, doubled = _seed(url, [])
+    _run(url, "upgrade", "head")
+    _run(url, "check")
+    engine = sa.create_engine(url)
+    with engine.connect() as conn:
+        after = _counts(conn, _reflect(conn))
+    engine.dispose()
+    for t, n in before.items():
+        assert t in ORPHANS | {"alembic_version"} or FILLER <= after[t] <= n and (after[t] == n or t in doubled), (t, n, after[t])
+    _run(url, "downgrade", MERGED)
+    back = _shape(url)
+    diff = {k: (released.get(k), back.get(k)) for k in released.keys() | back.keys() if released.get(k) != back.get(k)}
+    assert set(diff) <= KEPT_WIDE, json.dumps({k: str(v) for k, v in diff.items()}, indent=1)

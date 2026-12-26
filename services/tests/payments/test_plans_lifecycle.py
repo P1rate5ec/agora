@@ -71,6 +71,7 @@ def test_single_payer_gone_plan_can_be_cancelled(client, db, lab):
     groups.remove_member(db, g.id, b.id)
     db.commit()
     assert splits.open_period(db, plan, THIS) == 0
+    db.commit()  # opening the month locks the plan until its job commits (Postgres)
     assert call(client, "DELETE", f"/plans/{plan.id}", a).json() == {"status": "deactivated"}
     row = call(client, "GET", f"/groups/{g.id}/plans", a).json()[0]
     assert row["status"] == "cancelled" and row["next_charge_date"] is None

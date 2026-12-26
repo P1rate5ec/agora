@@ -67,9 +67,9 @@ def test_answers_arriving_together_each_get_their_own_place(db, make_user, monke
 
 
 def test_reports_together_are_all_counted(db, make_user):
-    people = [make_user(f"m{i}").id for i in range(N)]
-    g = groups.create_group(db, "Dreamers", people[0], people[1:])
-    t = tickles.create_tickle(db, people[0], g.id, "What if", "", "hypothetical", "private")
+    author, *people = [make_user(f"m{i}").id for i in range(N + 1)]  # nobody reports their own
+    g = groups.create_group(db, "Dreamers", author, people)
+    t = tickles.create_tickle(db, author, g.id, "What if", "", "hypothetical", "private")
     tid = t.id
     db.commit()
     out = _race(lambda s, i: moderate.report(s, people[i], "tickle", tid, "spam", ""))

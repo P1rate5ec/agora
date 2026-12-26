@@ -123,13 +123,14 @@ def test_loan_decisions_happen_once(client, db, make_user, monkeypatch):
 
     ids = [r for r in _race(lambda s, i: loans.request_loan(s, app, who, "aims_page", "").id) if isinstance(r, str)]
     assert len(ids) == 1
-    env = proto.wrap_key(k, bpub)
+    # one envelope per try: the very same approval sent again is answered like the first (a lost reply), not refused
+    envs = [proto.wrap_key(k, bpub) for _ in range(20)]
 
     def decide(s, i):
         loan = loans.locked(s, ids[0])
         if i % 2:
             return loans.decline(s, loan) or "declined"
-        return loans.approve(s, loan, env, 24, keys.fingerprint(bpub), False, None) and "approved"
+        return loans.approve(s, loan, envs[i], 24, keys.fingerprint(bpub), False, None) and "approved"
 
     out = _race(decide)
     assert len([r for r in out if isinstance(r, str)]) == 1, out
