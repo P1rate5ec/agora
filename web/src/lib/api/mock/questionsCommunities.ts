@@ -47,7 +47,7 @@ function card(c: MC, me: string, counts: Map<string, number>): CommunityCard {
   return out;
 }
 function fullOf(c: MC, me: string, counts: Map<string, number>): CommunityFull {
-  const out: CommunityFull = { ...card(c, me, counts), rules: c.rules, created_at: new Date(c.created).toISOString(), banned: isBanned(c, me) };
+  const out: CommunityFull = { ...card(c, me, counts), id: `com_${c.slug}`, rules: c.rules, created_at: new Date(c.created).toISOString(), banned: isBanned(c, me) };
   if (out.role && c.pending) out.pending_edit = { ...c.pending };
   if (out.role) out.admins = [...c.admins.entries()].map(([k, r]) => ({ user_id: who(k, me), role: r, display_name: k === ME ? "You" : NAMES[k] ?? "Member" }));
   return out;

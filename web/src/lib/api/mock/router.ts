@@ -5,30 +5,39 @@ import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
 import { assistsMock, resetAssists } from "./assists";
+import { overmyshoulderMock, resetOvermyshoulder } from "./overmyshoulder";
 import { notifyprefsMock, resetNotifyprefs } from "./notifyprefs";
 import { privacyMock, resetPrivacy } from "./privacy";
 import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
-import { resetWave3, wave3Mock } from "./wave3";
+import { ideaMarketMock, resetIdeaMarket } from "./ideamarket";
+import { lookThenPayMock, resetLookThenPay } from "./lookthenpay";
+import { resetSettleit, settleitMock } from "./settleit";
+import { resetTickles, ticklesMock } from "./tickles";
 import { passportMock, resetPassport } from "./passport";
 import { resetRulebooks, rulebooksMock } from "./rulebooks";
+import { resetSignedSkills, signedskillsMock } from "./signedskills";
 import { launchMock } from "./launch";
 import { ifwevanishMock, resetIfwevanish } from "./ifwevanish";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
+import { resetStaffSafety, staffSafetyMock } from "./staffsafety";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { resetWorkspaces, workspacesMock } from "./workspaces";
+import { ftlabsMock, resetFtlabs } from "./ftlabs";
+import { anomalyMock, resetAnomaly } from "./anomaly";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { manyhandsMock, resetManyhands } from "./manyhands";
+import { handoverMock, resetHandover } from "./handover";
+import { agentsMock, resetAgents } from "./agents";
+import { botsMock, resetBots } from "./bots";
 import { resetSurveys, surveysMock } from "./surveys";
-import { resetTally, tallyMock } from "./tally";
-import { coopmodelMock, resetCoopmodel } from "./coopmodel";
-import { favorloopsMock, resetFavorloops } from "./favorloops";
-import { proamMock, resetProam } from "./proam";
-import { neutralgroundMock, resetNeutralground } from "./neutralground";
+import { paymentsMock, resetPayments } from "./payments";
+import { resetSecuremsg, securemsgMock, setSecuremsgPeople } from "./securemsg";
+import { humanhandMock, resetHumanhand } from "./humanhand";
 import { publishingMock, resetPublishing } from "./publishing";
 import { houseExamMock, resetHouseExam } from "./houseExam";
 import { fieldVerdictMock, resetFieldVerdict } from "./fieldVerdict";
@@ -37,7 +46,20 @@ import { outsideTestersMock, resetOutsideTesters } from "./outsidetesters";
 import { resetRosetta, rosettaMock } from "./rosetta";
 import { makingofMock, resetMakingof } from "./makingof";
 import { folkloreMock, resetFolklore } from "./folklore";
-import { resetSecuremsg, securemsgMock } from "./securemsg";
+import { missingpieceMock, resetMissingpiece } from "./missingpiece";
+import { pilotmatchMock, resetPilotmatch } from "./pilotmatch";
+import { paperroomsMock, resetPaperrooms } from "./paperrooms";
+import { labrefsMock, resetLabrefs } from "./labrefs";
+import { grantshelfMock, resetGrantshelf } from "./grantshelf";
+import { resetSecondOpinion, secondOpinionMock } from "./secondopinion";
+import { datafinderMock, resetDatafinder } from "./datafinder";
+import { raceradarMock, resetRaceradar } from "./raceradar";
+import { nearmissMock, resetNearmiss } from "./nearmiss";
+import { resetTally, tallyMock } from "./tally";
+import { coopmodelMock, resetCoopmodel } from "./coopmodel";
+import { favorloopsMock, resetFavorloops } from "./favorloops";
+import { proamMock, resetProam } from "./proam";
+import { neutralgroundMock, resetNeutralground } from "./neutralground";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
@@ -46,26 +68,34 @@ import { questionsMock, resetQuestions } from "./questions";
 import { refereeMock, resetReferee } from "./referee";
 import { resetScore, scoreMock } from "./score";
 import { resetTraveling, travelingMock } from "./traveling";
+import { frontdeskMock, resetFrontdesk } from "./frontdesk";
+import { coldreadMock, resetColdread } from "./coldread";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
 import { admit, doorCheck, doorMock, resetDoor, withDoor } from "./door";
 import { resetSafety, safetyMock } from "./safety";
+import { outsideEarMock, resetOutsideEar } from "./outsideear";
 import { mockAdmin, mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
+import { ledgerMock, resetLedger } from "./ledger";
+import { ipregistryMock, resetIpregistry } from "./ipregistry";
+import { cleantitleMock, resetCleantitle } from "./cleantitle";
+import { resetSeals, sealsMock } from "./seals";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
-/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+/** The fixture world; `?mock=new` and `?mock=firstday` (see ./onboarding) start as a brand-new member and survive reloads. */
 function initDb(): Fixtures {
   if (!ob.newMemberScenario()) return makeFixtures();
-  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+  return ob.loadSaved<Fixtures>() ?? (ob.firstDayScenario() ? ob.asFirstDay(makeFixtures()) : ob.asNewMember(makeFixtures()));
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
-  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "",
+    action: "remove_content", reason: "harassment", label: "Post", created_at: new Date(Date.now() - 72_000_000).toISOString(), needs_other: false },
 ];
 let staffAppeals = freshAppeals();
 let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
@@ -82,27 +112,31 @@ export function resetMock(): void {
   matchChoice = { recognised: true, shown: true };
   resetGeneric();
   resetAssists();
+  resetOvermyshoulder();
   resetFeedSocial();
   resetNotifyprefs();
   resetPrivacy();
   resetVault();
   resetVaultBackup();
   resetEscrow();
-  resetWave3();
+  resetIdeaMarket();
+  resetLookThenPay();
+  resetSettleit();
+  resetTickles();
+  resetSignedSkills();
   resetPassport();
   resetRulebooks();
   resetStaffops();
+  resetStaffSafety();
   resetStaffqueues();
   resetWorkspaces();
+  resetFtlabs();
   resetFeedlink();
+  resetAnomaly();
   resetBusiness();
   resetManyhands();
+  resetHandover();
   resetSurveys();
-  resetTally();
-  resetCoopmodel();
-  resetFavorloops();
-  resetProam();
-  resetNeutralground();
   resetPublishing();
   resetHouseExam();
   resetFieldVerdict();
@@ -111,6 +145,21 @@ export function resetMock(): void {
   resetRosetta();
   resetMakingof();
   resetFolklore();
+  resetMissingpiece(); resetPilotmatch();
+  resetPaperrooms(); resetLabrefs();
+  resetGrantshelf();
+  resetSecondOpinion();
+  resetDatafinder();
+  resetRaceradar();
+  resetNearmiss();
+  resetTally();
+  resetCoopmodel();
+  resetFavorloops();
+  resetProam();
+  resetNeutralground();
+  setSecuremsgPeople({ names: (u) => db.profiles[u]?.display_name ?? u, people: (m) => (m === me() ? db.connections : null) });
+  resetHumanhand();
+  resetPayments();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -118,6 +167,8 @@ export function resetMock(): void {
   resetSupport();
   resetWaitlist();
   resetDoor();
+  resetAgents();
+  resetBots();
   resetSafety();
   resetFeatures();
   resetChat();
@@ -126,6 +177,13 @@ export function resetMock(): void {
   resetReferee();
   resetScore();
   resetTraveling();
+  resetFrontdesk();
+  resetColdread();
+  resetOutsideEar();
+  resetSeals();
+  resetLedger();
+  resetIpregistry();
+  resetCleantitle();
   idn.resetIdentity();
   resetIfwevanish();
 }
@@ -248,13 +306,17 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
     if (db.blocks.includes(b.to_user_id)) throw new MockError(403, "blocked");
-    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note,
-      proposed_time: null, status: "pending", created_at: new Date().toISOString() };
+    // The server's waiting period: asking again after a no, or after taking the request back.
+    if (db.requests.some((r) => r.from_user_id === me() && r.to_user_id === b.to_user_id && ["declined", "withdrawn"].includes(r.status)))
+      throw new MockError(429, "You can ask again on 4 January 2027.");
+    const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note, proposed_time: (b as { proposed_time?: string }).proposed_time ?? null,
+      status: "pending", created_at: new Date().toISOString() };
     db.requests = [...db.requests, r];
     return r;
   }],
   ["GET", /^\/requests\/connections$/, (_m, _b, q) => (q.detail ? db.connections.map((id) => ({
     user_id: id, display_name: db.profiles[id]?.display_name ?? id, conversation_id: "dm:12,31,99" })) : db.connections)],
+  ["DELETE", /^\/requests\/connections\/([^/]+)$/, ([id]) => { db.connections = db.connections.filter((x) => x !== id); return null; }],
   ["POST", /^\/requests\/([^/]+)\/(accept|decline|withdraw)$/, ([id, action]) => {
     const r = db.requests.find((x) => x.id === id) ?? notFound();
     r.status = action === "accept" ? "accepted" : action === "decline" ? "declined" : "withdrawn";
@@ -355,7 +417,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/notifications\/([^/]+)\/read$/, ([id]) => {
     db.notifications = db.notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
-    return { ok: true };
+    return db.notifications.find((n) => n.id === id) ?? { ok: true };
   }],
   ["GET", /^\/notifications\/preferences$/, () => db.prefs],
   ["PUT", /^\/notifications\/preferences$/, (_m, body) => {
@@ -392,13 +454,10 @@ const routes: [string, RegExp, Handler][] = [
     g.ai_policy = b.ai_policy;
     return g;
   }],
-  ["GET", /^\/bots\/groups\/([^/]+)$/, ([id]) => db.bots[id!] ?? []],
   ["POST", /^\/bots\/([^/]+)\/dm$/, ([id]) => {
     const bot = Object.values(db.bots).flat().find((b) => b.id === id) ?? notFound();
     return { conversation_id: "dm:1,2,3", bot, created: false };
   }],
-  ["GET", /^\/agents\/settings$/, () => db.ai],
-  ["PUT", /^\/agents\/settings$/, (_m, body) => (db.ai = { ...db.ai, ...(body as object) })],
 ];
 
 function notFound(): never {
@@ -428,6 +487,20 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
   if (qa === "empty") return emptied(await answer<T>(method, path, body, query));
   return answer<T>(method, path, body, query);
 }
+
+/** One mock per module, asked in this order; each answers only its own paths (src/lib/__tests__/client-routes.test.ts). */
+export const featureMocks = [
+  launchMock, staffSafetyMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock,
+  blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock,
+  staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock,
+  businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock,
+  supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock,
+  coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock,
+  nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock,
+  assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock,
+  overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock,
+  cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock,
+];
 
 async function answer<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const { ApiError, reportApiError } = await import("../http");
@@ -473,12 +546,17 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, tallyMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock]) {
-    const r = special(method, path, body, me(), query ?? {});
+  for (const special of featureMocks) {
+    const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
-      if (r.status) throw new ApiError(r.status, r.error ?? "Error");
+      if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);
       return structuredClone(r.out) as T;
     }
+  }
+  const ai = agentsMock(method, path, body, query ?? {}, db.groups);
+  if (ai.hit) {
+    if (ai.status) throw new ApiError(ai.status, ai.error ?? "Error");
+    return structuredClone(ai.out) as T;
   }
   const g = genericMock(method, path, body, me());
   if (g.hit) return structuredClone(g.out) as T;

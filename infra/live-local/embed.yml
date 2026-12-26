@@ -1,0 +1,54 @@
+# Overlay for scripts/live_embed.sh: chats inside Agora on real engines, behind the PRODUCTION edge files, on
+# https://{app,api,chat,id}.agora.test with Caddy's own throwaway certificates. The session cookies only reach the frame when
+# app, chat and sign-in share one registrable domain over https, which *.localhost names do not.
+services:
+  keycloak:
+    environment:
+      AGORA_DOMAIN: agora.test
+      KC_HOSTNAME: https://id.agora.test
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+
+  zulip:
+    environment:
+      SETTING_EXTERNAL_HOST: chat.agora.test
+      SETTING_SOCIAL_AUTH_OIDC_AUTHORIZATION_URL: https://id.agora.test/realms/agora/protocol/openid-connect/auth
+      SETTING_SOCIAL_AUTH_OIDC_ID_TOKEN_ISSUER: https://id.agora.test/realms/agora
+
+  # Same files and settings as engine-edge in infra/docker-compose.yml (without the feed engine's).
+  engine-edge:
+    image: nginx:alpine
+    environment:
+      AGORA_CADDY_IP: ${LIVE_EMBED_NET:-172.29.78}.10
+      NGINX_ENVSUBST_FILTER: "^AGORA_"
+      AGORA_CHAT_EMBED: ${LIVE_LOCAL_CHAT_EMBED:-0}
+      AGORA_APP_ORIGIN: ${LIVE_LOCAL_APP_ORIGIN:-https://app.agora.test}
+    volumes:
+      - ../engine-brand/edge/production.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../branding/edge/zulip-brand.conf:/etc/nginx/agora/zulip-brand.conf:ro
+      - ../engine-brand/edge/chat-engine.conf:/etc/nginx/agora/chat-engine.conf:ro
+      - ../engine-brand/edge/feed-engine.conf:/etc/nginx/agora/feed-engine.conf:ro
+      - ../engine-brand/edge/embed.conf.template:/etc/nginx/templates/embed.conf.template:ro
+      - ../engine-brand/edge/identity.conf.template:/etc/nginx/templates/identity.conf.template:ro
+      - ../engine-brand/edge/05-agora-edge-net.envsh:/docker-entrypoint.d/05-agora-edge-net.envsh:ro
+      - ../engine-brand/identity:/srv/agora-identity:ro
+      - ../branding/dist-chat:/srv/agora-brand:ro
+      - ../branding/assets:/srv/agora-brand-assets:ro
+      - ../engine-brand/static:/srv/agora-engine:ro
+
+  caddy:
+    image: caddy:2
+    environment:
+      DOMAIN: agora.test
+      AGORA_HOST_PREFIX: ""
+      ACME_EMAIL: ops@agora-test.example
+      MINIO_MASTODON_BUCKET: feed
+    ports: ["127.0.0.1:${LIVE_EMBED_HTTPS_PORT:-58443}:443"]
+    extra_hosts: ["web:host-gateway"]
+    # infra/caddy/Caddyfile with its own certificates and this run's web port (written by scripts/live_embed.sh)
+    volumes: ["${LIVE_EMBED_STATE:-/tmp/agora-embed}/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    networks: {default: {ipv4_address: "${LIVE_EMBED_NET:-172.29.78}.10"}}
+
+networks:
+  default:
+    ipam: {config: [{subnet: "${LIVE_EMBED_NET:-172.29.78}.0/24", ip_range: "${LIVE_EMBED_NET:-172.29.78}.128/25"}]}

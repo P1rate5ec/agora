@@ -1,24 +1,37 @@
-/// Typed clients for the phone-first locked features, matched to
-/// `services/agora/modules/{overmyshoulder,secondopinion,missingpiece,matching,assists,frontdesk,coldread,vault}/router.py`
-/// as read on 2026-12-05. Workspaces and payments are view-only on mobile
-/// (purchases happen on the web by design), so no payment calls live here.
+/// Typed clients for the tools that are switched on in waves. The larger tools have their own client file
+/// (`*_api.dart`), reached from here; the small ones are matched to
+/// `services/agora/modules/{overmyshoulder,matching,assists,vault}/router.py` as read on 2026-12-05.
+/// Workspaces and payments are view-only on mobile (purchases happen on the web by design), so no payment calls live here.
 library;
 
 import '../api/json_http.dart';
+import 'cold_read_api.dart';
+import 'data_finder_api.dart';
+import 'front_desk_api.dart';
+import 'missing_piece_api.dart';
+import 'paper_rooms_api.dart';
+import 'second_opinion_api.dart';
+import '../vault/vault_api.dart';
 
 // ---------------------------------------------------------------- models
 
-/// Over My Shoulder help request (`overmyshoulder/api.py request_view`).
+/// Over My Shoulder help request (`overmyshoulder/views.py detail_view`).
 class HelpRequest {
   const HelpRequest({required this.id, this.state = '', this.instrument = '', this.problem = '',
-    this.urgency = 'normal', this.youAreHelper = false, this.pingStatus, this.notices = const []});
+    this.urgency = 'normal', this.youAreHelper = false, this.pingStatus, this.notices = const [],
+    this.role = '', this.requesterId, this.helperId, this.requesterName, this.helperName, this.rated = false,
+    this.cameraAck = false, this.recordingConsent = false});
 
   factory HelpRequest.fromJson(Json j) => HelpRequest(
     id: str(j['id']), state: str(j['state']), instrument: str(j['instrument']),
     problem: str(j['problem']), urgency: str(j['urgency'], 'normal'),
     youAreHelper: boolean(j['you_are_helper']), pingStatus: strOrNull(j['ping_status']),
     notices: j['notices'] is List ? strList(j['notices'])
-      : [for (final v in obj(j['notices']).values) '$v']);
+      : [for (final v in obj(j['notices']).values) '$v'],
+    role: str(j['role']), requesterId: strOrNull(j['requester_id']), helperId: strOrNull(j['helper_id']),
+    requesterName: strOrNull(j['requester_name']), helperName: strOrNull(j['helper_name']),
+    rated: boolean(j['rated']), cameraAck: boolean(j['my_camera_ack']),
+    recordingConsent: boolean(j['my_recording_consent']));
 
   final String id;
   final String state;
@@ -28,6 +41,54 @@ class HelpRequest {
   final bool youAreHelper;
   final String? pingStatus;
   final List<String> notices;
+
+  /// `requester`, `helper` or `pinged`.
+  final String role;
+  final String? requesterId;
+  final String? helperId;
+  final String? requesterName;
+  final String? helperName;
+  final bool rated;
+  final bool cameraAck;
+  final bool recordingConsent;
+}
+
+/// My helper profile (`overmyshoulder/views.py helper_view`).
+class HelperProfile {
+  const HelperProfile({this.skills = '', this.languages = const ['en'], this.timezone = 'UTC',
+    this.windows = const [], this.active = true, this.onCall = false, this.onCallUntil, this.sessions = 0});
+
+  factory HelperProfile.fromJson(Json j) => HelperProfile(
+    skills: str(j['skills_text']).isNotEmpty ? str(j['skills_text'])
+      : strList(j['instruments']).map((t) => t.replaceAll('-', ' ')).join(', '),
+    languages: strList(j['languages']), timezone: str(j['timezone'], 'UTC'),
+    windows: j['windows'] is List ? [for (final w in j['windows'] as List) HelpHours.fromJson(obj(w))] : const [],
+    active: boolean(j['active']), onCall: boolean(j['on_call']), onCallUntil: strOrNull(j['on_call_until']),
+    sessions: j['sessions'] is int ? j['sessions'] as int : 0);
+
+  final String skills;
+  final List<String> languages;
+  final String timezone;
+  final List<HelpHours> windows;
+  final bool active;
+  final bool onCall;
+  final String? onCallUntil;
+  final int sessions;
+}
+
+/// Usual hours when a helper may be asked; days 0 is Monday, times "HH:MM" in the helper's time zone.
+class HelpHours {
+  const HelpHours({required this.days, required this.start, required this.end});
+
+  factory HelpHours.fromJson(Json j) => HelpHours(
+    days: j['days'] is List ? [for (final d in j['days'] as List) if (d is int) d] : const [],
+    start: str(j['start']), end: str(j['end']));
+
+  final List<int> days;
+  final String start;
+  final String end;
+
+  Json toJson() => {'days': days, 'start': start, 'end': end};
 }
 
 /// `GET /overmyshoulder/requests/{id}/session` (jitsi.py room_for).
@@ -42,24 +103,6 @@ class VideoSession {
   final String room;
   final String cameraHint;
   final bool recordingAllowed;
-}
-
-/// Missing Piece inbox row (`missingpiece/service.py inbox`).
-class MissingPiecePing {
-  const MissingPiecePing({required this.requestId, required this.title, this.description = '',
-    this.skills = const [], this.why = '', this.myStatus = ''});
-
-  factory MissingPiecePing.fromJson(Json j) => MissingPiecePing(
-    requestId: str(j['id']), title: str(j['title']), description: str(j['description']),
-    skills: strList(j['skills']), why: j['why'] is String ? j['why'] as String : '',
-    myStatus: str(j['my_status']));
-
-  final String requestId;
-  final String title;
-  final String description;
-  final List<String> skills;
-  final String why;
-  final String myStatus;
 }
 
 /// `GET /matching/collision/current`.
@@ -94,91 +137,6 @@ class AssistSummary {
   final Map<String, int> byKind;
 }
 
-/// Front Desk question as staff see it (`frontdesk/queue.py staff_question_view`).
-class DeskQuestion {
-  const DeskQuestion({required this.id, required this.text, this.status = '', this.answer});
-
-  factory DeskQuestion.fromJson(Json j) => DeskQuestion(id: str(j['id']), text: str(j['text']),
-    status: str(j['status']), answer: strOrNull(j['answer']));
-
-  final String id;
-  final String text;
-  final String status;
-  final String? answer;
-
-  /// Questions waiting for the author (queue.author_answer accepts these).
-  bool get waitingForAuthor => status == 'escalated' || status == 'dismissed';
-}
-
-class Desk {
-  const Desk({required this.id, this.title = '', this.waiting = 0});
-
-  factory Desk.fromJson(Json j) => Desk(id: str(j['id']),
-    title: str(j['title'] ?? j['name'] ?? j['slug']), waiting: integer(j['waiting']));
-
-  final String id;
-  final String title;
-  final int waiting;
-}
-
-/// Cold Read opened for reading (`coldread/service.py open_read`).
-class ColdReadOpen {
-  const ColdReadOpen({required this.assignmentId, this.title = '', this.text = '',
-    this.windowSeconds = 60, this.notice = ''});
-
-  factory ColdReadOpen.fromJson(Json j) => ColdReadOpen(assignmentId: str(j['assignment_id']),
-    title: str(j['title']), text: str(j['text']),
-    windowSeconds: j['window_seconds'] == null ? 60 : integer(j['window_seconds']),
-    notice: str(j['notice']));
-
-  final String assignmentId;
-  final String title;
-  final String text;
-  final int windowSeconds;
-  final String notice;
-}
-
-/// Second Opinion inbox row (teaser until claimed).
-class SecondOpinionItem {
-  const SecondOpinionItem({required this.id, this.state = '', this.teaser = '', this.question,
-    this.confidential = true});
-
-  factory SecondOpinionItem.fromJson(Json j) => SecondOpinionItem(id: str(j['id']),
-    state: str(j['state']), teaser: str(j['teaser']), question: strOrNull(j['question']),
-    confidential: j['confidential'] != false);
-
-  final String id;
-  final String state;
-  final String teaser;
-  final String? question;
-  final bool confidential;
-}
-
-/// Vault entry without content (`vault/service.py entry_dict`).
-class VaultEntry {
-  const VaultEntry({required this.id, this.kind = 'idea', this.sha256 = '', this.commitAlg = 'sha256', this.timestamp,
-    this.encryptedMeta, this.ciphertext, this.nonce, this.ownerWrappedKey});
-
-  factory VaultEntry.fromJson(Json j) => VaultEntry(id: str(j['id']), kind: str(j['kind'], 'idea'),
-    sha256: str(j['sha256']), commitAlg: str(j['commit_alg'], 'sha256'), timestamp: strOrNull(j['timestamp']),
-    encryptedMeta: j['encrypted_meta'] is Map ? obj(j['encrypted_meta']) : null,
-    ciphertext: strOrNull(j['ciphertext']), nonce: strOrNull(j['nonce']),
-    ownerWrappedKey: j['owner_wrapped_key'] is Map ? obj(j['owner_wrapped_key']) : null);
-
-  final String id;
-  final String kind;
-  /// The content commitment (field name kept from the API); see [commitAlg].
-  final String sha256;
-
-  /// `hmac-sha256-salted/v2`, or `sha256` for entries from older app versions.
-  final String commitAlg;
-  final String? timestamp;
-  final Json? encryptedMeta;
-  final String? ciphertext;
-  final String? nonce;
-  final Json? ownerWrappedKey;
-}
-
 // ---------------------------------------------------------------- client
 
 class FeaturesClient {
@@ -186,6 +144,13 @@ class FeaturesClient {
 
   final JsonHttp http;
   static const _v = '/v1';
+
+  late final missingPiece = MissingPieceApi(http);
+  late final secondOpinion = SecondOpinionApi(http);
+  late final frontDesk = FrontDeskApi(http);
+  late final coldRead = ColdReadApi(http);
+  late final paperRooms = PaperRoomsApi(http);
+  late final dataFinder = DataFinderApi(http);
 
   // Which features are on (GET /v1/features) lives in launch_features.dart (LaunchFeatures), the one client.
 
@@ -205,33 +170,38 @@ class FeaturesClient {
   Future<void> setOnCall(int minutes) =>
     http.post('$_v/overmyshoulder/helper/on-call', body: {'minutes': minutes});
 
-  Future<VideoSession> acceptHelp(String id) async =>
-    VideoSession.fromJson(obj(obj(await http.post('$_v/overmyshoulder/requests/$id/accept'))['session']));
-
-  Future<void> declineHelp(String id) => http.post('$_v/overmyshoulder/requests/$id/decline');
+  /// The helper has read the on-camera notice; the call link is fetched separately with [helpSession].
+  Future<void> acceptHelp(String id) =>
+    http.post('$_v/overmyshoulder/requests/$id/accept', body: {'camera_notice': true});
 
   Future<VideoSession> helpSession(String id) async =>
     VideoSession.fromJson(obj(await http.get('$_v/overmyshoulder/requests/$id/session')));
 
-  // Second Opinion
-  Future<String> askSecondOpinion(String question, {String contextKind = 'other',
-      String? contextId, String? groupId}) async =>
-    str(obj(await http.post('$_v/secondopinion/escalations', body: {
-      'question': question, 'context_kind': contextKind,
-      'context_id': ?contextId, 'group_id': ?groupId}))['id']);
-
-  Future<List<SecondOpinionItem>> secondOpinionInbox() async =>
-    [for (final r in objList(await http.get('$_v/secondopinion/inbox'))) SecondOpinionItem.fromJson(r)];
-
-  // Missing Piece
-  Future<List<MissingPiecePing>> missingPieceInbox() async =>
-    [for (final r in objList(await http.get('$_v/missingpiece/inbox'))) MissingPiecePing.fromJson(r)];
-
-  /// [response] is `help` or `decline`.
-  Future<String> respondMissingPiece(String requestId, String response, {String note = ''}) async =>
-    str(obj(await http.post('$_v/missingpiece/requests/$requestId/respond',
-      body: {'response': response, 'note': note}))['status']);
-
+  Future<List<HelpRequest>> helpedRequests() async =>
+    [for (final r in objList(await http.get('$_v/overmyshoulder/helped'))) HelpRequest.fromJson(r)];
+  /// null when the member is not a helper.
+  Future<HelperProfile?> helperProfile() async {
+    try {
+      return HelperProfile.fromJson(obj(await http.get('$_v/overmyshoulder/helper')));
+    } on AgoraApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+  Future<void> saveHelper(HelperProfile p) => http.put('$_v/overmyshoulder/helper', body: {
+    'skills_text': p.skills, 'languages': p.languages, 'timezone': p.timezone,
+    'windows': [for (final w in p.windows) w.toJson()], 'active': p.active});
+  Future<void> removeHelper() => http.delete('$_v/overmyshoulder/helper');
+  /// `decline`, `leave`, `camera-notice`, `complete`, `no-show` or `cancel`.
+  Future<void> helpAction(String id, String action) => http.post('$_v/overmyshoulder/requests/$id/$action');
+  Future<void> helpRecording(String id, bool consent) =>
+    http.post('$_v/overmyshoulder/requests/$id/recording-consent', body: {'consent': consent});
+  /// Returns the thank-you outcome: `sent`, `unavailable`, `failed` or null.
+  Future<String?> rateHelp(String id, {required int stars, bool thank = false}) async =>
+    strOrNull(obj(await http.post('$_v/overmyshoulder/requests/$id/rate',
+      body: {'stars': stars, 'give_assist': thank}))['thanks']);
+  Future<void> reportHelp(String id, String reason, String details) =>
+    http.post('$_v/overmyshoulder/requests/$id/report', body: {'reason': reason, 'details': details});
   // Collision of the Week
   Future<Collision> collision() async =>
     Collision.fromJson(obj(await http.get('$_v/matching/collision/current')));
@@ -243,45 +213,6 @@ class FeaturesClient {
   Future<AssistSummary> assistsFor(String userId) async =>
     AssistSummary.fromJson(obj(await http.get('$_v/assists/user/${Uri.encodeComponent(userId)}')));
 
-  // Front Desk (author answers from the phone)
-  Future<List<Desk>> myDesks() async =>
-    [for (final d in objList(await http.get('$_v/frontdesk/desks/mine'))) Desk.fromJson(d)];
-
-  Future<List<DeskQuestion>> deskQuestions(String deskId, {String? status}) async =>
-    [for (final q in objList(await http.get('$_v/frontdesk/desks/$deskId/questions',
-      query: {'status': status}))) DeskQuestion.fromJson(q)];
-
-  Future<void> answerDeskQuestion(String deskId, String qid, String text,
-      {bool saveAsNote = false, bool publish = false}) =>
-    http.post('$_v/frontdesk/desks/$deskId/questions/$qid/answer',
-      body: {'text': text, 'save_as_note': saveAsNote, 'publish': publish});
-
-  // Cold Read
-  Future<List<Json>> coldReadInvitations() async => objList(await http.get('$_v/coldread/invitations'));
-
-  Future<ColdReadOpen> openColdRead(String assignmentId) async =>
-    ColdReadOpen.fromJson(obj(await http.post('$_v/coldread/reads/$assignmentId/open',
-      body: {'ack_confidentiality': true})));
-
-  Future<void> answerColdRead(String assignmentId, {required String about,
-      required String found, required String matters, required String confused}) =>
-    http.post('$_v/coldread/reads/$assignmentId/answer',
-      body: {'about': about, 'found': found, 'matters': matters, 'confused': confused});
-
-  // Idea Vault (ciphertext only; see vault/vault_crypto.dart)
-  /// `PUT /vault/keys/me`. Replacing an existing key needs [expectedFingerprint]
-  /// (the fingerprint of the key being replaced; 409 `key_exists` otherwise,
-  /// with `current_fingerprint`) and a recent sign-in (401 `reauth_required`).
-  Future<void> putVaultKey(String publicKeyB64, {String? expectedFingerprint}) =>
-    http.put('$_v/vault/keys/me', body: {'public_key': publicKeyB64,
-      'expected_fingerprint': ?expectedFingerprint});
-
-  Future<VaultEntry> createVaultEntry(Map<String, Object?> body) async =>
-    VaultEntry.fromJson(obj(await http.post('$_v/vault/entries', body: body)));
-
-  Future<List<VaultEntry>> vaultEntries() async =>
-    [for (final e in objList(await http.get('$_v/vault/entries'))) VaultEntry.fromJson(e)];
-
-  Future<VaultEntry> vaultEntry(String id) async =>
-    VaultEntry.fromJson(obj(await http.get('$_v/vault/entries/$id')));
+  // Idea Vault (ciphertext only; see vault/vault_api.dart)
+  late final VaultClient vault = VaultClient(http);
 }

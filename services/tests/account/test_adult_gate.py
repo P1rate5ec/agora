@@ -54,7 +54,7 @@ def gate_client():
         get_settings.cache_clear()
 
 
-FLAGS = ["IDEAMARKET", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS", "IFWEVANISH", "COOPMODEL",
+FLAGS = ["IDEAMARKET", "CLEANTITLE", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS", "IFWEVANISH", "COOPMODEL",
          "OUTSIDE_TESTERS"]
 
 # Adult-only: money, deals, contracts.

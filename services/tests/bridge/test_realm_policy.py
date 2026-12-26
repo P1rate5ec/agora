@@ -61,7 +61,9 @@ def test_ensure_applies_once_and_is_idempotent():
     assert res.status == "ok" and "direct_message_initiator_group" in res.applied
     admins = next(g["id"] for g in chat.realm_groups if g["name"] == "role:administrators")
     sent = chat.called("update_realm")[0][0][0]
-    assert sent["direct_message_permission_group"] == {"new": admins} and sent["invite_required"] is True
+    members = next(g["id"] for g in chat.realm_groups if g["name"] == "role:members")
+    assert sent["direct_message_initiator_group"] == {"new": admins} and sent["invite_required"] is True
+    assert sent["direct_message_permission_group"] == {"new": members}  # members can reply; only Agora starts a DM
     assert "create_multiuse_invite_group" not in sent  # already safe: not touched
     again = rp.ensure(chat)
     assert again.status == "ok" and again.applied == [] and len(chat.called("update_realm")) == 1
@@ -75,6 +77,32 @@ def test_group_values_safe_only_for_admin_owner_nobody_and_admin_members():
     assert not rp.value_is_safe({"direct_members": [41], "direct_subgroups": [3]}, safe_groups, safe_users)
     assert not rp.value_is_safe({"direct_members": [], "direct_subgroups": [6]}, safe_groups, safe_users)
     assert not rp.value_is_safe(None, safe_groups, safe_users) and not rp.value_is_safe(True, safe_groups, safe_users)
+
+
+@pytest.mark.parametrize("earlier", [3, {"direct_members": [], "direct_subgroups": [3]}, 7, 8, None,
+                                     {"direct_members": [41], "direct_subgroups": [6]}])
+def test_replies_are_switched_on_for_an_organization_set_up_earlier(earlier):
+    chat = FakeChatBridge()
+    rp.ensure(chat)
+    chat.realm["direct_message_permission_group"] = earlier
+    assert rp.check(chat).problems == ["direct_message_permission_group"]
+    res = rp.ensure(chat)
+    assert res.status == "ok" and res.applied == ["direct_message_permission_group"]
+    assert chat.realm["direct_message_initiator_group"] == 3  # starting one stays with Agora
+
+
+def test_members_never_become_a_safe_value_for_starting_a_dm():
+    chat = FakeChatBridge()
+    rp.ensure(chat)
+    chat.realm["direct_message_initiator_group"] = 6
+    assert rp.check(chat).problems == ["direct_message_initiator_group"]
+
+
+def test_members_group_as_an_anonymous_group_is_fine():
+    chat = FakeChatBridge()
+    rp.ensure(chat)
+    chat.realm["direct_message_permission_group"] = {"direct_members": [], "direct_subgroups": [6]}
+    assert rp.check(chat).status == "ok"
 
 
 def test_bridge_bot_not_admin_is_a_warning():
@@ -131,7 +159,7 @@ def test_job_reapplies_drift_and_notifies_admins(db, engine, make_user):
     admin, _member = make_user("Admin", is_admin=True), make_user("Member")
     assert rp.job(db) == "reapplied"  # first run on a fresh engine counts as drift
     engine.fake.realm["direct_message_permission_group"] = 7  # an upgrade reset it to "everyone"
-    assert rp.job(db) == "reapplied" and engine.fake.realm["direct_message_permission_group"] == 3
+    assert rp.job(db) == "reapplied" and engine.fake.realm["direct_message_permission_group"] == 6
     assert rp.job(db) == "ok"
     notes = list(db.execute(select(NotificationItem).where(NotificationItem.kind == "chat_safety")).scalars())
     assert {n.user_id for n in notes} == {admin.id} and len(notes) == 2

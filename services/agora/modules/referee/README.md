@@ -58,7 +58,7 @@ Chosen by `AGORA_REFEREE_RUNNER` = `ground` | `local` | `hosted` | `auto` (defau
   configured). No network.
 - **`hosted`** (`InProcessLLMRunner`): sends both secrets to the configured LLM in the API process. Auto only when
   `AGORA_ANTHROPIC_API_KEY` is set **and** `AGORA_REFEREE_ZERO_RETENTION=1` (a human confirmed zero-data-retention
-  terms); with no key it is the in-memory FakeLLM (dev/tests; nothing leaves). It cannot run in the sealed container
+  terms; the AI gateway also needs its own confirmation, `AGORA_LLM_ZERO_RETENTION=1`, docs/RUNBOOK.md "Before AI is switched on"); with no key it is the in-memory FakeLLM (dev/tests; nothing leaves). It cannot run in the sealed container
   (no network there). Secrets go in the user message between markers, never in the system prompt.
 
 **The matcher** answers only overlap/similarity questions ("Do the two projects overlap?", "Are the datasets

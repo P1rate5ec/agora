@@ -5,6 +5,56 @@ operating model"; Phase 2 items 7 and 10) and the third-pass audit finding N3. T
 is the core loop only; every other feature stays in the code, switched off on the server and hidden, and is turned
 on in waves.
 
+## One feature a week
+
+On the small server (as `sudo`; the scripts are in `infra/deploy/small-server/`). Nothing here needs a new version of
+the code: every feature is already installed, switched off.
+
+1. **Choose.** `feature.sh list` shows every feature and the first thing it still needs. `feature.sh status <feature>`
+   shows everything: what blocks, what will be missing because another feature is off, which jobs start, what waits.
+2. **Prepare.** Solve each line that says BLOCKS. Random keys: `feature.sh keys <feature>`, then `backup.sh run`.
+   Another feature first ("needs seal"): switch that one on first, on the same channel or wider. Its own switch
+   (`AGORA_FLAG_...`) waits for a decision, often a lawyer's; once that is taken add `--own-switch` in step 3.
+3. **Labs.** `feature.sh on <feature>`: staff and invited testers only. It checks, changes the settings, restarts the API
+   and the worker (about a minute), checks that Agora is healthy and that the API says so, and puts everything back by
+   itself if not. Use the feature for a few days with two accounts, on the phone and on the web.
+4. **Everybody.** `feature.sh on <feature> ga`. The check is stricter now: a stand-in instead of a real service (AI,
+   training computer, ...) blocks. Look at support and at the worker's log the same evening.
+5. **Trouble?** `feature.sh off <feature>`, about a minute. Nothing is deleted. Features that need it go off with it (the
+   command names them). Fix it, and switch it on again next week.
+6. **Write it down** in "Promotion records" below, and put the channel into `release_manifest.json` with the next version.
+
+Elsewhere (test server, Kubernetes, a laptop) the same tool prints the lines to set by hand, inside the api container:
+`python -m agora.ops.feature list | preflight <feature> --channel labs | plan <feature> --channel labs | rollback <feature>`.
+It only reads. Put `AGORA_FEATURE_<MODULE>` where **both** the API and the worker read it.
+
+### Switching on after a pause
+
+A feature that was off for months still has its rows: deadlines passed, reminders fell due, outbound work waits. The
+worker notices (it keeps a row `release:<module>` in `core_job_runs`) and prepares the module before any of its jobs run
+(`services/agora/core/release_resume.py`):
+
+- Waiting outbound work older than 24 hours is dropped when it would speak, run or buy something (a bot's post, an AI
+  answer, a new server), and kept when it takes something away, repairs or is owed (wipes, removals, money). Which is
+  which: `late_side_effects` in the manifest; a test fails for a kind without a decision. Waiting **money** blocks
+  the check until each row is settled by hand.
+- The first run of each of its jobs, and every run in the first 10 minutes, is quiet: things expire and close as they
+  should, members find it in their list, nobody gets a push or an e-mail. At most three per member and feature are unread.
+- Its old unread notifications come back as read.
+- If the preparation fails, the module's jobs and outbound work wait and the worker tries again at its next pass.
+
+A module can add `api.on_switched_on(db, off_since, now)` (move deadlines nobody could keep; seals, If We Vanish and
+escrow do, so no silence during the pause opens, releases, pays or refunds anything) and
+`api.on_late_side_effect(db, kind, payload)` (put its own row right when waiting work is dropped).
+`tests/release/test_backlog.py` proves it for every module with data its own tests leave behind, moved back four months.
+
+### The manifest
+
+One entry per module in `release_manifest.json`; an unknown key is refused. `channel`, `disposition`, `money`,
+`providers`, `requires` as below, and facts the code cannot tell: `flag` (the module's main switch), `env` (settings it
+cannot work without), `env_not_off` (switches that must not be 0), `late_side_effects`. Everything else the check says is
+read from the code: jobs, handlers, notifications, other modules used, smaller switches, AI use, start checks.
+
 ## The model
 
 Every package in `services/agora/modules/` has one entry in `services/agora/release_manifest.json`
@@ -32,7 +82,8 @@ activation gate in Kimi's plan (C1-C5 and H11 closed, legal/provider/security si
 Governance does not offer or accept `escrow_fund` votes while escrow is off.
 
 A module whose `requires` entry is off is off too (vault requires seal; the Neutral Ground users require
-neutralground; lookthenpay requires escrow and neutralground).
+neutralground; lookthenpay requires escrow and neutralground; byoagent requires agents, so opening byoagent to a cohort
+takes `agents` on the same channel or a wider one).
 
 ## How it is enforced (server side)
 
@@ -42,16 +93,30 @@ neutralground; lookthenpay requires escrow and neutralground).
   then learns nothing, not even that the feature exists; clients learn what they may use from `GET /v1/features`.
   A test walks every route of every `off` module (`tests/release/test_enforcement.py`).
   For `labs`/`alpha`/`beta` modules the caller is identified like `get_principal` (same token rules); routes that
-  need no sign-in (webhooks, public pages) therefore answer 404 until the module is `ga`.
+  need no sign-in (webhooks, public pages) therefore answer 404 until the module is `ga`, with one exception:
+  "Connect your AI" (`byoagent`). While it is labs/alpha/beta, its sign-in discovery, OAuth client routes and agent
+  cards (`OPEN_ROUTES`) are open, because an AI app calls them before any member is known, and its MCP and A2A calls
+  (`AGENT_ROUTES`) are open to agents whose **owner** is in the cohort. The consent screen is an ordinary member route,
+  so only cohort members can connect an AI. An agent token does not carry its owner's Keycloak roles: put the owner in
+  a cohort by id (`AGORA_RELEASE_COHORT_*`, `AGORA_FEATURE_COHORT_BYOAGENT` or the manifest); admin accounts marked in
+  the database also count. While the module is `off`, all of these are 404 like everything else.
 - **Event handlers** (`core/events.publish`): subscribers in an `off` module are skipped (counted in
   `release.handler_skips`). Exceptions: account lifecycle events (`user.deleted`, `user.banned`, `user.unbanned`,
-  `user.deactivated`, `user.reactivated`) reach every module, so deletion and bans cover data in switched-off
-  modules; and two protective `group.member_left` handlers (byoagent grant revocation, workspaces device expiry).
+  `user.deactivated`, `user.reactivated`, `account.deletion_scheduled`) reach every module, so deletion and bans cover
+  data in switched-off modules; and the protective handlers in `release.ALWAYS_HANDLERS`: two on `group.member_left`
+  (byoagent grant revocation, workspaces device expiry) and one on `group.ai_policy_changed` (agents records since when
+  a group allows AI).
   Account erasure calls `user.deleted` handlers directly and is unaffected.
 - **Periodic jobs** (`agora/worker.py`): jobs of `off` modules are reported `disabled` and never claimed. The worker
-  also leaves them out of its start check.
+  also leaves them out of its start check. Exceptions: the retention jobs in `release.ALWAYS_JOBS` (`agents`,
+  `byoagent`, `outsideear`, `securemsg`: `.purge_expired`) run whatever the channel, so a text with a stated lifetime is
+  deleted on time after its feature is switched off. A listed job may only delete or expire its own module's rows; a
+  name whose module has no such job is ignored.
+- **Keys** (`core/modulekeys.py`): in production the API and the worker refuse to start while a running module lacks its
+  own key: `outsideear` needs `AGORA_OUTSIDEEAR_KEY`, `signedskills` needs `AGORA_SKILL_SIGNING_KEY`. Set them before
+  changing the channel (docs/RUNBOOK.md). Modules that are off need none.
 - **Side effects** (`core/sideeffects.py`): rows whose handler belongs to an `off` module are **held** (pending, no
-  attempt counted, retried every 10 minutes, `last_error = "held: module off"`), never run and never dead-lettered.
+  attempt counted, retried every 10 minutes, `last_error = "held: module off"`), never run and never dead-lettered while it is off (when it comes back: "Switching on after a pause").
   An escrow payout queued before a kill therefore does not leave; the money inventory lists held money rows.
 - **Cross-module calls** (`release_gate.guard_api`): public functions of a non-core module's `api.py` raise
   `FeatureUnavailable` (403, `{"code": "feature_unavailable", "feature": "<m>"}`) while that module is off. The
@@ -122,6 +187,9 @@ Kimi's promotion requirements ask for owners, a cohort and a review date. Module
 
 ## Promoting a feature (one wave)
 
+Read the feature's page first: [docs/features](features/README.md) says what it needs, what starts running,
+what to watch and how to switch it off.
+
 Order of waves from Kimi's plan: R1 Missing Piece (unpaid, targeted), R2 cross-field introductions, R3 Front Desk,
 R4 Paper Rooms, R5 Vault (with seal), R6 free Second Opinion; paid answers, escrow, IP/title, compute/workspaces and
 publishing are "later gated" and never promoted by this process alone.
@@ -134,7 +202,8 @@ Before each step (`off` -> `labs` -> `alpha` -> `beta` -> `ga`), Kimi's promotio
 4. Automated correctness tests plus real staging/provider evidence where applicable (provider mode `real` in the
    manifest for anything beyond labs; a fake provider is labs-only).
 5. Privacy, minor-safety, abuse, accessibility and threat-model review appropriate to the feature.
-6. Dashboards for activation, successful outcome, errors, latency, cost, complaints and opt-outs.
+6. Dashboards for activation, successful outcome, errors, latency, cost, complaints and opt-outs. All but cost: the
+   staff "Health" tab (Operations) shows them for the first week after each channel change, small numbers as ranges.
 7. Support documentation, data-export/deletion behaviour, backup/restore impact and rollback procedure.
 8. A timeboxed review with an explicit continue, revise, hold or retire decision.
 
@@ -148,11 +217,15 @@ Registry-specific checks for the review:
 - **Contact paths.** Features that let one member reach another (securemsg, paper rooms, AI rooms, interviews) must
   pass the teen-safety review of third-pass N2 before labs leaves staff-only data.
 - **Money.** Never promoted through this process alone; `AGORA_PAYMENTS_ACTIVATED` needs the payment gate.
+- **Alone.** Run `scripts/feature_alone.sh <module>` on the commit you release: the launch core plus only this module
+  and what it `requires`, on the real API and a production build. It must print PASS (exit code 0).
+- **Second switch.** Some modules stay shut until a setting of their own is on as well (`AGORA_FLAG_...`; the script
+  prints `also needs ...`). Without it All tools and search list the feature, but its screens say it is not
+  available: set both in the same deploy.
 
-How: change the module's `channel` in `release_manifest.json` in a reviewed commit (or, for a temporary labs test,
-`AGORA_FEATURE_<MODULE>=labs` on the environment), deploy, confirm in `GET /v1/admin/release`, and record the owner,
-cohort and review date in the commit message. Rollback: set it back to `off` and restart; data stays, held side
-effects wait, nothing is deleted.
+How: "One feature a week" at the top (`AGORA_FEATURE_<MODULE>` on the server), confirm in `GET /v1/admin/release`, then
+change the module's `channel` in `release_manifest.json` in a reviewed commit and record the owner, cohort and review date
+in its message. Rollback: `off` and restart; data stays, held side effects wait, nothing is deleted.
 
 ## Money state inventory (Phase 0 item 5)
 

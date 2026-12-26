@@ -1,5 +1,6 @@
 "use client";
 // Join previews (Kimi M10): what a signed invite link or a public group's page shows before joining.
+import { ReportContent } from "@/components/ReportContent";
 import Link from "next/link";
 import { useState } from "react";
 import { groups, type GroupCard, type LinkPreview } from "@/lib/api/groups";
@@ -101,6 +102,7 @@ export function JoinByLink({ token }: { token: string }) {
           <div className="row">
             <button type="button" className="btn btn-primary" onClick={join} disabled={busy}>{busy ? "Joining…" : `Join ${group.name}`}</button>
             <Link className="btn" href="/chats">Not now</Link>
+            <ReportContent surface="groups:group" id={group.id} what="this group" />
           </div>
         </>
       )}
@@ -132,12 +134,13 @@ export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk
         {card.my_state === "member" ? (
           <Link className="btn btn-sm" href={`/chats/${encodeURIComponent(card.id)}`} aria-label={`Open ${card.name}`}>Open</Link>
         ) : card.my_state === "none" ? (
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => onAsk(card.id)} aria-label={`Ask to join ${card.name}`}>Ask to join</button>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onAsk(card.id)} aria-label={`Ask to join ${card.name}`}>Ask to join</button>
         ) : card.my_state === "invited" ? (
           <Link className="btn btn-sm" href="/chats" aria-label={`See your invitation to ${card.name}`}>See your invitation</Link>
         ) : (
           <p className="gcard-note">{STATE_HELP[card.my_state]}</p>
         )}
+        {card.my_state !== "member" && <ReportContent surface="groups:group" id={card.id} what={card.name} />}
       </div>
     </article>
   );

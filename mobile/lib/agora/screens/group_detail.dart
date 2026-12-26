@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
+import '../ai/group_ai.dart';
 import '../api/mvp_models.dart';
-import '../features/features_hub.dart' show askSecondOpinion;
+import '../features/second_opinion.dart' show askSecondOpinion;
 import '../features/launch_features.dart';
+import '../ip/ip.dart' show ipGroupTile;
 import '../services.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
@@ -17,7 +19,7 @@ import 'group_members.dart';
 import 'group_share.dart';
 import 'support.dart' show agoraWebUrl, webPage;
 
-typedef _Data = ({AgoraGroup group, List<GroupMember> members, List<GroupBot> bots});
+typedef _Data = ({AgoraGroup group, List<GroupMember> members});
 
 /// A group's page: its chat, members, what a member can do, and Manage for admins.
 class GroupDetailScreen extends StatelessWidget {
@@ -32,15 +34,7 @@ class GroupDetailScreen extends StatelessWidget {
   Future<_Data> _load(AgoraServices s) async {
     final g = await s.agora.group(groupId);
     final members = await s.agora.groupMembers(groupId);
-    List<GroupBot> bots = const [];
-    if (s.launchFeatures.isOn(Feature.bots)) {
-      try {
-        bots = await s.agora.groupBots(groupId);
-      } on Exception {
-        bots = const [];
-      }
-    }
-    return (group: g, members: members, bots: bots);
+    return (group: g, members: members);
   }
 
   Future<void> _leave(BuildContext context, AgoraGroup g) async {
@@ -114,6 +108,7 @@ class GroupDetailScreen extends StatelessWidget {
           await Clipboard.setData(ClipboardData(text: '$link'));
           if (context.mounted) showAgoraSnack(context, 'Group link copied');
         }),
+      if (on.isOn('ledger')) ipGroupTile(context, g.id),
       // AI is not mentioned at all while AI agents are switched off (as on the web).
       if (on.isOn(Feature.agents)) ...[
         ListTile(leading: const AgoraGlyph('rule'), title: const Text('AI policy'),
@@ -121,7 +116,8 @@ class GroupDetailScreen extends StatelessWidget {
           trailing: g.isAdmin ? const Icon(Icons.edit_outlined) : null,
           onTap: !g.isAdmin ? null : () => chooseAiPolicy(context, g, reload)),
         ListTile(leading: const AgoraGlyph('help'), title: const Text('Group assistant'),
-          subtitle: const Text('Ask a question or get a summary. Answers are labelled AI.'),
+          subtitle: Text(g.aiPolicy == 'humans_only' ? 'Off: this group is for humans only.'
+            : 'Ask a question or get a summary. Answers are labelled AI.'),
           enabled: g.aiPolicy != 'humans_only',
           onTap: () => go(GroupAssistantScreen(groupId: g.id, groupName: g.name))),
       ],
@@ -139,30 +135,11 @@ class GroupDetailScreen extends StatelessWidget {
             builder: (_) => GroupMembersScreen(groupId: g.id, canManage: g.isAdmin)));
           await reload();
         }),
-      if (on.isOn(Feature.bots)) ..._bots(context, d.bots),
+      if (on.isOn(Feature.bots)) ...[const Divider(), GroupBotsPart(groupId: g.id, admin: g.isAdmin)],
+      if (on.isOn(Feature.byoagent)) GroupAgentsPart(groupId: g.id, admin: g.isAdmin),
       const Divider(),
       ListTile(key: const Key('leave-group'), leading: const AgoraGlyph('withdraw'), title: const Text('Leave group'),
         onTap: () => _leave(context, g)),
-    ];
-  }
-
-  List<Widget> _bots(BuildContext context, List<GroupBot> bots) {
-    final s = AgoraScope.of(context);
-    return [
-      const Divider(),
-      SectionTitle('Bots (${bots.length})'),
-      for (final b in bots) ActionRow(leading: const AgoraGlyph('machine'), title: Text(b.name),
-        subtitle: Text([b.label, if (b.commands.isNotEmpty) b.commands.join(', ')].join('\n')),
-        actions: [TextButton(
-          onPressed: () async {
-            try {
-              s.push.openChat(await s.agora.openBotDm(b.id));
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e, doing: 'open that chat');
-            }
-          },
-          child: Text('Message', semanticsLabel: 'Message ${b.name}'))]),
-      if (bots.isEmpty) const ListTile(title: Text('No bots installed. Admins add bots on the web.')),
     ];
   }
 }

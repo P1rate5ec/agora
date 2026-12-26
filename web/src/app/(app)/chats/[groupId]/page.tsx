@@ -1,10 +1,9 @@
 "use client";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { bots, groups } from "@/lib/api";
+import { groups } from "@/lib/api";
 import { useQuery } from "@/lib/useApi";
-import { StatusTag } from "@/components/ui";
-import { ActionItem, ActionSheet, Avatar, EmptyState, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape,
+import { ActionItem, ActionSheet, Avatar, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape,
   useTopBarBack, useTopBarTitle } from "@/components/kit";
 import { GroupMembers } from "@/components/groups/GroupMembers";
 import { copyGroupLink, LeaveGroupSheet } from "@/components/groups/GroupActions";
@@ -12,18 +11,21 @@ import { ShareUpdateSheet } from "@/components/groups/GroupShare";
 import { AI_POLICY_CHIP, AiPolicyBadge, members as memberCount } from "@/components/groups/InboxRows";
 import { AiConsentPrompt } from "@/components/groups/GroupAi";
 import { channelUrl } from "@/lib/chatLinks";
+import { ChatLink } from "@/components/chat/ChatLink";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
-import { BotDmButton } from "@/components/BotDmButton";
+import { GroupBots } from "@/components/bots/GroupBots";
+import { GroupAiPanel } from "@/components/agents/GroupAiPanel";
 import { MoreIcon } from "@/components/ChatList";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
 import "@/styles/chats.css";
+import { ReportContent } from "@/components/ReportContent";
 
-/** A group (B4): header, one "Open chat" button with an overflow menu, About, Members (five, then a sheet) and Bots.
- * Everything administrative lives behind "Manage group" (/chats/<id>/manage). The chat itself is a separate,
- * Agora-themed web app: "Open chat" opens the group's channel there in a new tab. */
+/** A group (B4): header, one "Open chat" button with an overflow menu, About, Members (five, then a sheet), the AI assistant and Bots.
+ * Everything administrative lives behind "Manage group" (/chats/<id>/manage). "Open chat" opens the group's channel
+ * (ChatLink: inside Agora, or in a new tab where that is switched off). */
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const g = useQuery(["groups", groupId], () => groups.get(groupId));
@@ -67,9 +69,7 @@ export default function GroupPage() {
 
       <div className="gprimary">
         {group.chat_channel_id ? (
-          <a className="btn btn-primary gopen" href={channelUrl(group.chat_channel_id)} target="_blank" rel="noreferrer">
-            Open chat<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+          <ChatLink className="btn btn-primary gopen" url={channelUrl(group.chat_channel_id)}>Open chat</ChatLink>
         ) : (
           <button type="button" className="btn btn-primary gopen" disabled aria-describedby="gchat-state">Open chat</button>
         )}
@@ -101,35 +101,10 @@ export default function GroupPage() {
           <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></div></WhenEnabled>
         </section>
       )}
+      <div><ReportContent surface="groups:group" id={group.id} what="this group's name or description" mine={admin} /></div>
       <GroupMembers state={members} groupId={group.id} canManage={admin} onChange={() => g.reload()} />
-      <WhenEnabled module="bots"><BotsSection groupId={group.id} /></WhenEnabled>
+      <WhenEnabled module="agents"><GroupAiPanel group={group} consentShown /></WhenEnabled>
+      <WhenEnabled module="bots"><GroupBots groupId={group.id} admin={admin} /></WhenEnabled>
     </>
-  );
-}
-
-/** Bots installed in the group (the bots module; mounted only while it is on). */
-function BotsSection({ groupId }: { groupId: string }) {
-  const bs = useQuery(["bots", groupId], () => bots.forGroup(groupId));
-  return (
-    <section className="gsection" aria-labelledby="bots-h">
-      <SectionHeading id="bots-h" glyph="auto">Bots</SectionHeading>
-      {bs.error ? <ErrorState compact message={bs.error} onRetry={bs.reload} />
-        : bs.loading || !bs.data ? <Skeleton variant="row" count={2} />
-          : bs.data.length === 0 ? <EmptyState compact glyph="auto" title="No bots in this group" />
-            : (
-              <ul className="mlist">
-                {bs.data.map((b) => (
-                  <li key={b.id} className="mrow gbot">
-                    <Avatar name="" kind="agent" size="md" />
-                    <div className="gbot-main">
-                      <strong>{b.name}</strong> <span className="tag">{b.label}</span>
-                      <p className="small muted flush">{b.description}</p>
-                    </div>
-                    {b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}
-                  </li>
-                ))}
-              </ul>
-            )}
-    </section>
   );
 }

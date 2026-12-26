@@ -18,6 +18,7 @@ from agora.core.models import User
 
 from .models import Profile
 from .schemas import OnboardingIn, ProfileIn
+from .stages import STAGES
 
 log = logging.getLogger("agora.profile")
 
@@ -45,7 +46,8 @@ OPTIONAL_STEPS = {"links"}
 
 @lru_cache
 def taxonomy() -> dict[str, list[str]]:
-    return json.loads((Path(__file__).parent / "data" / "taxonomy.json").read_text())
+    data = json.loads((Path(__file__).parent / "data" / "taxonomy.json").read_text())
+    return data | {"career_stages": list(STAGES)}
 
 
 def search_taxonomy(kind: str, q: str = "", limit: int = 30) -> list[str]:
@@ -172,7 +174,9 @@ def _screen(text: str) -> None:
     except Exception:  # noqa: BLE001 - moderation module may not exist yet
         return
     if not allowed:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def apply(db: Session, user_id: str, data: ProfileIn) -> Profile:
@@ -180,6 +184,10 @@ def apply(db: Session, user_id: str, data: ProfileIn) -> Profile:
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
     if not str(changes.get("display_name", "x")).strip():
         changes.pop("display_name")  # a blank name never replaces the member's name (review 736d350 #8)
+    if changes.get("display_name") and changes["display_name"] != row.display_name:
+        from agora.modules.moderation.api import check_name
+
+        changes["display_name"] = check_name(changes["display_name"])
     if "bio" in changes or "open_questions" in changes:
         _screen(" ".join([changes.get("bio", "")] + changes.get("open_questions", [])))
     vis = changes.pop("visibility", None)

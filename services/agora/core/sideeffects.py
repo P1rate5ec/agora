@@ -103,6 +103,13 @@ def registered_kinds() -> list[str]:
     return sorted(_handlers)
 
 
+def kinds_of(module: str) -> list[str]:
+    """The kinds whose handler belongs to this module."""
+    from . import release
+
+    return sorted(k for k, fn in _handlers.items() if release.module_of(fn) == module)
+
+
 def is_isolated(kind: str) -> bool:
     """True for kinds registered `isolated=True` (money side effects): public, so staff tools need no privates."""
     return kind in _isolated
@@ -349,6 +356,15 @@ def _on_commit(session: Session) -> None:
     ids = session.info.pop(_PENDING, None)
     if ids:
         _run_after_commit(session, ids)
+
+
+def commit_first(db: Session) -> None:
+    """Commit now, and leave this request's side effects for the next commit (the one after the answer), so a member
+    never waits for a chat server or a bot. A crash in between loses nothing: the rows are saved, the worker runs them."""
+    ids = db.info.pop(_PENDING, None)
+    db.commit()
+    if ids:
+        db.info[_PENDING] = ids
 
 
 @sa_event.listens_for(Session, "after_soft_rollback")

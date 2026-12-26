@@ -1,92 +1,66 @@
-# ipregistry: sealed records of who made what and when (Trail / Title / Terms)
+# ipregistry: who made what, when, and on which terms (Trail / Title / Terms)
 
-Spec: "Escrow, IP registry and governance" > IP registry. Any idea, dataset, code release or result can get a
-sealed, timestamped record: title, description, kind, content hash (a hash-only seal via `seal.api.seal_hash`),
-license, contributors with roles (linked to the contribution ledger by id), and visibility.
+A member registers a file or an idea; the file never leaves their device, only its SHA-256 does. The fingerprint is
+sealed (`seal.api`), so the record shows that this exact content existed at that time and who claimed it.
+**It records claims. It never decides who owns something**: `statement` travels with every answer and export.
 
-**Every response and export carries `statement`:** "This record is evidence of who made what and when (a content
-fingerprint with a timestamp). It is not a patent, not an official copyright registration, and not legal advice."
+- **Records** (`service.py`, always on with the module): one page per item. Kinds `idea | dataset | code | result`.
+- **Titles** (`titles.py`, behind `AGORA_FLAG_IP_TITLES=1`): a page with owner shares that the listed people co-sign.
+  Kinds `dataset | model | code | analysis`.
+- **Terms** (`terms.py`, `licensing.py`): one-tap licences. Attaching again makes a new version; terms stay with the
+  item when a share moves. The texts are templates and summaries, not legal advice.
+- **Trail** (`trail.py`): seals, ledger lines, vault timestamps and page events of one item in time order.
 
-- kinds: `idea | dataset | code | result`
-- licenses: `CC-BY-4.0` (alias `CC-BY`), `CC0-1.0` (alias `CC0`), `MIT`, `Apache-2.0`, `custom` (needs `license_text`)
-- visibility: `private` (owner + listed contributors), `group` (members of `group_id`; owner must be a member),
-  `public` (any signed-in user)
-- contributors: `[{"user_id"?, "name", "roles": [...], "ledger_contribution_ids": [...]}]` (CRediT role names suggested)
-- ledger link: set `ledger_subject_kind`/`ledger_subject_id`; responses with `include_ledger` call
-  `ledger.api.contributions_for(db, kind, id)` lazily (filtered to the listed `ledger_contribution_ids` when any)
-  and return `[]` if the ledger is unavailable.
+## Rules
+- **Visibility** `private | group | public`. Public means any signed-in member. Going public answers 409 with the
+  warning text unless `acknowledge_disclosure` is `true` (no answer is not a yes): publishing can end patent rights in many
+  countries, and hiding the page later does not undo it. The same yes is needed for new words on something that is already
+  public (title, description, custom terms) and from every other owner who agrees to publish (`/changes/{id}/agree`).
+- **The timeline cannot be backdated.** A ledger line stands at the moment Agora wrote it down; the day its author stated is
+  only `ref.stated_date`. A source the viewer may not open is not named in the history. Outsiders see the terms in force, not older ones.
+- **Being listed is a claim, not a fact.** Contributors and owners with an account get asked; until they confirm, only
+  the people on the page see their name (state `waiting`). People without an account are `named`. Anyone can take
+  their own name off (`/leave`). Banned or blocking people cannot be listed.
+- **Changes that touch others wait for them** (`changes.py`): transfers need the receiver; new owner shares, new terms
+  and going public need every other owner who co-signed. One no declines; a change made on an old page is `outdated`.
+  Shares are basis points that always total 10,000. Transfers are 18+.
+- **Versions**: a new file adds a version with its own seal. On a title it clears the co-signatures.
+- **Disputes**: people on the title dispute it (status `disputed`, via `governance.api`), and only they or the outcome
+  close it. Outsiders of a public title send an objection, which informs the people on it and changes no status.
+- **Outsiders of a public page** never see group, seal, deal, dispute, vault, consent or evidence references, the
+  group's ledger lines, unconfirmed names, or the fingerprint of an *idea* (it may be guessable).
+- **Foreign ids are not permissions**: cited vault entries must be the creator's own, and ledger lines appear only to
+  viewers in the ledger's group.
+- A title others rely on (co-signed, transferred, built upon, disputed) cannot be deleted.
 
-## Routes (under /v1)
-- `POST /ipregistry/records` (human) {kind, title, description, sha256, license, license_text?, contributors,
-  visibility, group_id?, ledger_subject_kind?, ledger_subject_id?}
-- `GET /ipregistry/records` own records
-- `GET /ipregistry/records/{id}` if visible (else 404), includes ledger contributions
-- `PATCH /ipregistry/records/{id}/visibility` (owner, human) {visibility, group_id?}
-- `GET /ipregistry/records/{id}/export` owner or listed contributor: attorney bundle
-  `{format: "agora-ip-record/v1", statement, purpose, record, proof (seal proof bundle), how_to_verify}`
-- `GET /ipregistry/public?limit=` public records
-- `GET /ipregistry/groups/{group_id}` group/public records of a group (members only)
+## Routes (/v1/ipregistry)
+`GET /settings` what is switched on, kinds, licences, warning and statement texts.
+Records: `POST|GET /records`, `GET /records/shared`, `GET /public?q&kind&license&limit&offset`, `GET /groups/{id}`,
+`GET|PATCH|DELETE /records/{id}`, `POST /records/{id}/versions|confirm|leave`, `PATCH /records/{id}/visibility`,
+`GET /records/{id}/export` (owner and contributors: record, proof, earlier proofs).
+Titles (flag): `GET /licences`, `POST|GET /titles`, `GET /titles/public?q&kind&limit&offset`, `GET /groups/{id}/titles`,
+`GET|PATCH|DELETE /titles/{id}`, `POST /titles/{id}/versions|cosign|leave|dispute|dispute/withdraw|objections`,
+`POST /titles/{id}/derived-from`, `DELETE /titles/{id}/derived-from/{edge_id}`, `GET|POST /titles/{id}/terms`,
+`POST /titles/{id}/transfers` (adult), `POST /titles/{id}/owners`, `GET /titles/{id}/changes|history`, `GET /changes`,
+`POST /changes/{id}/agree {acknowledge_disclosure?}` (adult), `POST /changes/{id}/refuse`, `GET /items/{id}/trail`, `GET /items/{id}/trail/export`.
 
-## api.py
-- `register(db, owner_id, kind, title, sha256_hex, license, contributors, meta=None) -> dict`
-  (`meta` may carry description, visibility, group_id, license_text, ledger_subject_kind, ledger_subject_id;
-  raises ValueError / PermissionError)
-- `get_record(db, record_id, viewer_id=None) -> dict | None` (visibility enforced)
-- `records_for_hash(db, sha256_hex, viewer_id=None) -> list[dict]`
-- `export_bundle(db, record_id) -> dict | None` (no access check: caller checks)
-- `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
-- `STATEMENT`
+## api.py (works without the title flag)
+`register`, `get_record` (also takes a title id and answers in the same shape, `is_title`), `records_for_hash`,
+`export_bundle`, `create_title`, `get_title`, `cosign_title`, `dispute_title`, `add_derived_from`, `provenance`,
+`attach_terms`, `active_terms`, `record_transfer(db, item_id, from_owner, to_owner, deal_id, terms_id, share_bps=None)` (escrow, once a
+deal completes; `share_bps` moves exactly that part of the giver's share, None the whole share, and shares always add up to
+100%; repeated calls for one deal do nothing; a plain record is marked as licensed to the buyer; refused
+while disputed), `terms_conflicts`, `trail_for`, `export_trail`, `licence_properties`, `normalize_use`,
+`export_user_data`, `delete_user_data`; constants `STATEMENT`, `TITLE_STATEMENT`, `LICENCE_CATALOGUE`.
+Unknown ids and bad input raise `ValueError`, missing rights `PermissionError`.
 
-## Events
-Publishes `ipregistry.registered` {record_id, owner_id, kind, visibility, seal_id}. Consumes `user.deleted`:
-deletes the user's own records (the bare seal hash stays in the seal log), and in other records replaces the
-user with "(deleted account)" so the contribution role remains truthful.
+## Tables and events
+`ipregistry_records|titles|edges|terms|events` plus `ipregistry_people` (who is listed where, for fast lists),
+`ipregistry_versions` and `ipregistry_changes`.
+Publishes `ipregistry.registered`, `ipregistry.title_created`, `ipregistry.transferred`. Consumes `user.deleted` (own
+records go; elsewhere the person becomes "(deleted account)" and shares stay truthful) and
+`governance.dispute_resolved`.
 
-## Wave 2: Trail, Title, Terms (docs/spec/locked-ideas.md, The IP system)
-The IP system records claims and evidence and attaches licences. **It never decides who owns something.** Title
-pages carry `statement`: records claims, does not settle ownership, not a patent or official copyright
-registration, not legal advice, cannot override a university's, employer's or funder's rights.
-Routes are behind `AGORA_FLAG_IP_TITLES=1` (off by default: legal review); the `api.py` functions always work.
-
-- **Title** (`ipregistry_titles`): one page per `dataset | model | code | analysis`: fingerprint (hash-only seal),
-  owners `[{user_id|None, name, share_bps, basis, role}]` summing to exactly 10000 bps, `ownership_basis`,
-  `contributor_ids`, provenance (`derived_from` edges to other Titles or external sources with licence, evidence,
-  consent_ref), status `asserted` (shown "asserted, not confirmed") until every listed human owner and contributor
-  co-signs -> `confirmed`; `disputed` via `governance.api.open_dispute`; transfer history. With `group_id` and no
-  owners, defaults come from the group's active rulebook (`rulebooks.api.default_owners`).
-- **Terms** (`ipregistry_terms`): catalogue `CC-BY-4.0, CC-BY-NC-4.0, CC0-1.0, MIT, Apache-2.0, research-only,
-  commercial-field (needs field_of_use), custom (needs text; properties unknown unless declared)` with properties
-  commercial / derivatives / share_alike / attribution / research_only / field_of_use / expires_on. Attach or replace
-  with versioning (one active); each version is hashed together with the item fingerprint and sealed. Terms travel
-  through transfers.
-- **Trail**: `trail_for` merges seals, ledger entries (`ledger.api.contributions_for` on meta `ledger_subject_id`),
-  vault timestamps (`vault.api.entry_seal_id` for meta `vault_entry_ids`; never content) and registry events, sorted
-  by time; `export_trail` adds seal proof bundles.
-- **Foreign ids are not permissions**: `vault_entry_ids` must all be the creator's own vault entries
-  (`vault.api.entry_owner_id`; a view-only share does not count). Otherwise creating the Title or record is refused
-  (403, same message for unknown and foreign ids) and the trail skips any stored entry the creator does not own.
-  Ledger entries appear (trail and a record's `ledger_contributions`) only for groups the item's creator belongs to.
-
-Title routes (under /v1/ipregistry, flag on): `GET /licences`; `POST /titles` {item_kind, title, sha256, owners?,
-group_id?, contributor_ids, ownership_basis, ledger_subject_id?, vault_entry_ids, visibility} (human);
-`GET /titles/{id}` (creator, owners, contributors, group members, or public); `POST /titles/{id}/cosign` (listed
-person); `POST /titles/{id}/dispute` {statement}; `POST /titles/{id}/derived-from` (owner) {parent_title_id |
-external, licence, evidence, consent_ref}; `POST /titles/{id}/terms` (owner) {licence_key, field_of_use?,
-expires_on?, custom_text?, declared?}; `GET /titles/{id}/history`; `GET /items/{id}/trail`; `GET /items/{id}/trail/export`.
-
-New api.py: `create_title(db, created_by, item_kind, title, sha256_hex, owners=None, group_id=None, meta=None)`,
-`get_title(db, item_id, viewer_id=None)`, `cosign_title(db, item_id, user_id)`, `dispute_title(db, item_id, user_id,
-statement)`, `add_derived_from(db, item_id, actor_id, parent_item_id=None, external=None, licence=None, evidence=None,
-consent_ref=None)`, `provenance(db, item_id)`, `attach_terms(db, item_id, actor_id, licence_key, field_of_use=None,
-expires_on=None, custom_text=None, declared=None)`, `active_terms(db, item_id)`, `record_transfer(db, item_id,
-from_owner, to_owner, deal_id, terms_id) -> dict` (escrow calls it on completion: from_owner's whole share moves),
-`terms_conflicts(parent_terms, intended_use) -> list[str]` (codes: missing_licence, unknown_properties, expired,
-research_only, non_commercial, field_of_use, no_derivatives, share_alike, attribution), `trail_for(db, item_id)`,
-`export_trail(db, item_id)`, `licence_properties(key, field_of_use=None, expires_on=None)`, `normalize_use(use)`,
-`LICENCE_CATALOGUE`, `TITLE_STATEMENT`. ValueError on bad input / unknown title.
-Events added: `ipregistry.title_created`, `ipregistry.transferred`. `user.deleted`: the person is anonymised in
-titles ("(deleted account)" keeps their share truthful), event actor ids cleared.
-
-## Stubbed / not done
-No research-office extra signature for institutional titles yet, no partial-share transfers, no signing of the export by the server, no DOI minting, no search beyond list/hash lookup. Legal wording needs
-review (docs/NEEDS_HUMAN.md).
+## Not done
+No extra signature for universities or employers, no DOI, no filing of any kind. Exports carry the seal service's
+signature on the proof, not on the page text.

@@ -95,6 +95,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester);
     expect(find.byKey(const Key('profile-reminder')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('terms-later')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('terms-later')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profile-reminder')), findsOneWidget);

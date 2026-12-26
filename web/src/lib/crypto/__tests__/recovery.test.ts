@@ -4,7 +4,7 @@ import { combine, defaultThreshold, gfInv, gfMul, split } from "../shamir";
 import {
   combineShares, decryptBackup, encryptBackup, formatRecoveryKey, generateRecoveryKey, identityFromBundle, keyCheck,
   loadTempIdentity, makeShareEnvelopes, newTempIdentity, parseRecoveryKey, readSharePayload, revealIdentity, rewrapShare,
-  safetyCode, clearTempIdentity, type RecoveryBundle,
+  saveTempIdentity,  safetyCode, clearTempIdentity, type RecoveryBundle,
 } from "../recovery";
 import { exportIdentity, generateIdentity, importIdentityRaw, unwrapKey, wrapKey, type Envelope } from "@/lib/vault/crypto";
 
@@ -92,12 +92,26 @@ describe("trusted contacts", () => {
     await expect(rewrapShare(v.share_envelope as Envelope, contact, temp.publicKeyB64, "u_mallory")).rejects.toThrow(/someone else/);
   });
 
+  it("still recovers when one contact sends a false share", async () => {
+    const key = generateRecoveryKey();
+    const people = await Promise.all([1, 2, 3].map(() => generateIdentity()));
+    const envs = await makeShareEnvelopes(key, "u_ada", 2, people.map((p, i) => ({ id: `c${i}`, publicKeyB64: p.publicKeyB64 })));
+    const temp = await generateIdentity();
+    const good = await Promise.all([0, 1].map((i) => rewrapShare(envs[i]!.envelope, people[i]!, temp.publicKeyB64, "u_ada")));
+    const [lie] = await makeShareEnvelopes(generateRecoveryKey(), "u_ada", 2, [temp, temp, temp].map((p, i) => ({ id: `x${i}`, publicKeyB64: p.publicKeyB64 })));
+    const check = await keyCheck(key);
+    expect(Array.from(await combineShares([lie!.envelope, ...good], temp, ["u_ada"], check))).toEqual(Array.from(key));
+    await expect(combineShares([lie!.envelope, good[1]!], temp, "u_ada", check)).rejects.toThrow(/do not fit/);
+  });
+
   it("splits to contacts, re-wraps to a temporary key and recombines", async () => {
     const key = generateRecoveryKey();
     const contacts = await Promise.all([0, 1, 2, 3, 4].map(() => generateIdentity()));
     const envs = await makeShareEnvelopes(key, "u_ada", 3, contacts.map((c, i) => ({ id: `u_c${i}`, publicKeyB64: c.publicKeyB64 })));
     expect(JSON.stringify(envs)).not.toContain(toHex(key));
-    const temp = await newTempIdentity("u_ada");
+    const temp = await newTempIdentity();
+    expect(await loadTempIdentity("u_ada")).toBeNull(); // not kept before the request exists
+    await saveTempIdentity("u_ada", temp);
     expect(temp.privateKey.extractable).toBe(false);
     const stored = await loadTempIdentity("u_ada");
     expect(stored?.publicKeyB64).toBe(temp.publicKeyB64);

@@ -10,6 +10,7 @@ import { ErrorLine, PeoplePicker, SendForm, useAct } from "@/components/trust/pa
 import css from "@/components/trust/trust.module.css";
 import { LEFT_OUT } from "./NewProgramme";
 import { ENROLLMENT, evidenceLine } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 export function Testers({ programme: p }: { programme: ProgrammeDetail }) {
   const state = useApi(() => outsideTesters.enrollments(p.id), [p.id]);
@@ -27,6 +28,7 @@ export function Testers({ programme: p }: { programme: ProgrammeDetail }) {
                   <span className={css.title}>{name}</span>
                   <span className={css.sub}>{ENROLLMENT[e.status] ?? e.status}{e.note && `: ${e.note}`}</span>
                   {e.evidence.length > 0 && <ul className="small" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{e.evidence.map((x) => <EvidenceItem key={x} e={x} />)}</ul>}
+                  <div><ReportContent surface="outsidetesters:application" id={e.id} what="this application" /></div>
                   <div className="row" style={{ marginTop: 8 }}>
                     {e.status === "pending" && <>
                       <button type="button" className="btn btn-sm btn-primary" disabled={act.busy} aria-label={`Let ${name} test`} onClick={() => void vet(e, true)}>Let them test</button>

@@ -1,0 +1,52 @@
+{
+ "content": {
+  "name": "\u00dcbersicht \u007f \"x\"",
+  "description": "line\nbreak\ttab \\ / \b\f\r",
+  "changes": "",
+  "instructions": "\u6570\u636e \ud83d\ude00 \u2028 \u00e9",
+  "tools": [
+   {
+    "b": 1,
+    "a": null,
+    "\ud83d\ude00": true,
+    "\uffee": false,
+    "A": [
+     0,
+     -5,
+     9007199254740991
+    ]
+   }
+  ],
+  "tests": [
+   {
+    "name": "t",
+    "input": "q",
+    "expect": {
+     "contains": [
+      "\u00e9"
+     ],
+     "max_chars": 10
+    }
+   }
+  ],
+  "version": 3,
+  "skill_id": "s1"
+ },
+ "canonical": "{\"changes\":\"\",\"description\":\"line\\nbreak\\ttab \\\\ / \\b\\f\\r\",\"instructions\":\"\\u6570\\u636e \\ud83d\\ude00 \\u2028 \\u00e9\",\"name\":\"\\u00dcbersicht \\u007f \\\"x\\\"\",\"skill_id\":\"s1\",\"tests\":[{\"expect\":{\"contains\":[\"\\u00e9\"],\"max_chars\":10},\"input\":\"q\",\"name\":\"t\"}],\"tools\":[{\"A\":[0,-5,9007199254740991],\"a\":null,\"b\":1,\"\\uffee\":false,\"\\ud83d\\ude00\":true}],\"version\":3}",
+ "sha256": "5b6c4eb27025e12cce33dfe324e086c3e7a8403297fe54ca9412af62c6b77571",
+ "public_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+ "key_id": "56475aa75463474c",
+ "statement": {
+  "role": "author",
+  "skill_id": "s1",
+  "name": "\u00dcbersicht \u007f \"x\"",
+  "version": 3,
+  "author_id": "u1",
+  "signer_id": "u1",
+  "sha256": "5b6c4eb27025e12cce33dfe324e086c3e7a8403297fe54ca9412af62c6b77571"
+ },
+ "message_b64": "YWdvcmEtc2tpbGwtc2lnbmF0dXJlL3YyCnsiYXV0aG9yX2lkIjoidTEiLCJuYW1lIjoiXHUwMGRjYmVyc2ljaHQgXHUwMDdmIFwieFwiIiwicm9sZSI6ImF1dGhvciIsInNoYTI1NiI6IjViNmM0ZWIyNzAyNWUxMmNjZTMzZGZlMzI0ZTA4NmMzZTdhODQwMzI5N2ZlNTRjYTk0MTJhZjYyYzZiNzc1NzEiLCJzaWduZXJfaWQiOiJ1MSIsInNraWxsX2lkIjoiczEiLCJ2ZXJzaW9uIjozfQ==",
+ "signature": "449Ck+l/6fCEg0u/H2MGd2pic1X0MuFStC1xmyOIqxS+9NkzHRAR5PJX/Vseykq47T8tvcwn1AkUqhWV1teeAg==",
+ "key_proof_message_b64": "YWdvcmEtc2tpbGwta2V5L3YyCnsicHVibGljX2tleSI6IkE2RUh2L1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmc9IiwidXNlcl9pZCI6InUxIn0=",
+ "revocations_domain": "agora-skill-revocations/v2\n"
+}

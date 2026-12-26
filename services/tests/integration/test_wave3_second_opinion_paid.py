@@ -10,6 +10,7 @@ import pytest
 
 from tests.conftest import auth
 
+ORCID = "0000-0002-1825-0097"
 Q = "Why does my CRISPR knockout in HEK293 cells show no phenotype after puromycin selection?"
 WORKS = [{"external_id": f"W{i}", "doi": f"10.1/c{i}", "title": f"CRISPR knockout screens in HEK293 cells, part {i}",
           "abstract": "CRISPR genome editing knockout screens with puromycin selection in HEK293 cells.",
@@ -25,7 +26,7 @@ def _world(monkeypatch):
     monkeypatch.setenv("AGORA_FLAG_SECONDOPINION_PAID", "1")
     providers.set_providers()
     compliance.set_config()
-    fake = FakeClient(works={"A1003": WORKS})
+    fake = FakeClient(works={ORCID: WORKS})
     set_client("openalex", fake)
     set_client("orcid", fake)
     yield
@@ -33,9 +34,11 @@ def _world(monkeypatch):
     providers.set_providers()
 
 
-def _expert(client, user, price: int) -> None:
+def _expert(client, db, user, price: int) -> None:
     h = auth(user)
-    r = client.post("/v1/integrations/openalex/connect", headers=h, json={"consent": True, "account_id": "A1003"})
+    user.orcid = ORCID  # signed in with ORCID: the imported works are verified, which is what makes an expert
+    db.commit()
+    r = client.post("/v1/integrations/openalex/connect", headers=h, json={"consent": True, "account_id": ORCID})
     assert r.status_code in (200, 201), r.text
     assert client.post("/v1/integrations/openalex/sync", headers=h, json={}).json()["count"] == 3
     r = client.put("/v1/secondopinion/expert", headers=h, json={"fields": ["CRISPR genome editing"], "price_minor": price})
@@ -48,7 +51,7 @@ def test_paid_second_opinion_end_to_end(client, db, make_user):
 
     alice, expert, eve = make_user("Alice"), make_user("Dr Expert"), make_user("Eve")
     ha, hx, he = auth(alice), auth(expert), auth(eve)
-    _expert(client, expert, price=3_000)
+    _expert(client, db, expert, price=3_000)
     creds = client.get(f"/v1/secondopinion/experts/{expert.id}", headers=ha).json()
     assert creds["is_registered_expert"] and creds["fields"] == ["CRISPR genome editing"]
 
@@ -106,9 +109,9 @@ def test_paid_second_opinion_end_to_end(client, db, make_user):
     assert deal["state"] == "closed" and deal["outcome"] == "released"
 
 
-def test_blocked_expert_is_not_asked_and_not_visible(client, make_user):
+def test_blocked_expert_is_not_asked_and_not_visible(client, db, make_user):
     alice, expert = make_user("Alice"), make_user("Dr Expert")
-    _expert(client, expert, price=3_000)
+    _expert(client, db, expert, price=3_000)
     assert client.post(f"/v1/moderation/blocks/{alice.id}", headers=auth(expert)).status_code == 201
     assert client.get(f"/v1/secondopinion/experts/{expert.id}", headers=auth(alice)).status_code == 404
     r = client.post("/v1/secondopinion/escalations", headers=auth(alice), json={"question": Q, "max_price_minor": 3_000})

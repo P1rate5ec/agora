@@ -1,10 +1,10 @@
 // The staff screens in the MOCK walks: their routes (one per tab), and the two browser settings that switch every
 // feature with a staff queue on and show the admin parts (web/src/lib/api/mock/features.ts; read in mock mode only).
-export const QUEUES = ["business", "surveys", "frontdesk", "folklore", "favorloops", "proam", "payments", "workspaces", "agents",
+export const QUEUES = ["business", "surveys", "frontdesk", "folklore", "favorloops", "proam", "payments", "workspaces", "agents", "outsideear",
   "signedskills", "publishing", "ftlabs", "fieldverdict", "raceradar", "escrow"];
 export const STAFF_ROUTES = [
   "/moderation?tab=member", ...["accounts", "delivery", "safety", "alarms", "access", "launch"].map((t) => `/operations?tab=${t}`), "/escrow-staff",
-  ...QUEUES.slice(0, 13).map((t) => `/feature-queues?tab=${t}`), "/feature-queues?tab=jobs",
+  ...QUEUES.slice(0, 14).map((t) => `/feature-queues?tab=${t}`), "/feature-queues?tab=jobs",
 ];
 /** The ones the responsive and accessibility gate walks at every width (one of each kind of staff screen; all of
  * STAFF_ROUTES: AGORA_VIEWPORT_ROUTES). */

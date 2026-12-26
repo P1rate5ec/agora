@@ -5,7 +5,8 @@ from fastapi import HTTPException
 
 from agora.core import groups
 from agora.core.ids import utcnow
-from agora.modules.coldread import ai, service
+from agora.modules.coldread import ai, reading, service
+from agora.modules.coldread.models import CRAssignment
 from tests.conftest import auth
 
 ABS = ("We measured protein folding rates in crowded cytoplasm-like solutions using stopped-flow fluorescence and found "
@@ -30,36 +31,36 @@ def test_matching_excludes_group_and_author(db, world):
     out = service.submit(db, author.id, ABS, "t")
     assert out["seal_id"] and out["abstract_hash"]
     assert out["invited"] == 2
-    invited = {a.reader_id for a in db.query(service.CRAssignment).all()}
+    invited = {a.reader_id for a in db.query(CRAssignment).all()}
     assert friend.id not in invited and author.id not in invited
 
 
 def test_window_once_and_answer_rules(db, world):
     author, _r, _ = world
     service.submit(db, author.id, ABS)
-    a = db.query(service.CRAssignment).first()
+    a = db.query(CRAssignment).first()
     rid = a.reader_id
     with pytest.raises(HTTPException):
-        service.open_read(db, a.id, rid, False)
-    r = service.open_read(db, a.id, rid, True)
+        reading.open_read(db, a.id, rid, False)
+    r = reading.open_read(db, a.id, rid, True)
     assert r["text"] == ABS
     with pytest.raises(HTTPException):  # never re-served
-        service.open_read(db, a.id, rid, True)
+        reading.open_read(db, a.id, rid, True)
     with pytest.raises(HTTPException) as e:  # window still open
-        service.answer(db, a.id, rid, ANS)
+        reading.answer(db, a.id, rid, ANS)
     assert e.value.status_code == 403
     later = utcnow() + timedelta(seconds=61)
-    service.answer(db, a.id, rid, ANS, now=later)
+    reading.answer(db, a.id, rid, ANS, now=later)
     with pytest.raises(HTTPException):
-        service.answer(db, a.id, rid, ANS, now=later)
+        reading.answer(db, a.id, rid, ANS, now=later)
 
 
 def test_author_view_assist_and_compare(db, world):
     author, _r, _ = world
     service.submit(db, author.id, ABS)
-    a = db.query(service.CRAssignment).first()
-    service.open_read(db, a.id, a.reader_id, True)
-    service.answer(db, a.id, a.reader_id, ANS, now=utcnow() + timedelta(seconds=90))
+    a = db.query(CRAssignment).first()
+    reading.open_read(db, a.id, a.reader_id, True)
+    reading.answer(db, a.id, a.reader_id, ANS, now=utcnow() + timedelta(seconds=90), thanks_ok=True)
     v = service.author_view(db, a.submission_id, author.id)
     assert v["readings"][0]["label"] == "Reader 1" and "reader_id" not in str(v["readings"][0])
     assert ai.compare(db, a.submission_id, author.id)["by"] == "heuristic"
@@ -77,7 +78,7 @@ def test_routes_ownership(client, db, world, make_user):
     assert r.status_code == 200, r.text
     sid = r.json()["id"]
     assert client.get(f"/v1/coldread/submissions/{sid}", headers=auth(stranger)).status_code == 404
-    a = db.query(service.CRAssignment).first()
+    a = db.query(CRAssignment).first()
     other = next(u for u in readers if u.id != a.reader_id)
     assert client.post(f"/v1/coldread/reads/{a.id}/open", json={"ack_confidentiality": True}, headers=auth(other)).status_code == 404
     reader = next(u for u in readers if u.id == a.reader_id)
@@ -86,7 +87,7 @@ def test_routes_ownership(client, db, world, make_user):
     # review #19: after a reload the opened read comes back with its questions (never the text again)
     assert client.post(f"/v1/coldread/reads/{a.id}/open", json={"ack_confidentiality": True}, headers=auth(reader)).status_code == 200
     inv = next(i for i in client.get("/v1/coldread/invitations", headers=auth(reader)).json() if i["assignment_id"] == a.id)
-    assert inv["status"] == "opened" and set(inv["questions"]) == set(service.QUESTIONS) and "text" not in inv
+    assert inv["status"] == "opened" and set(inv["questions"]) == set(reading.QUESTIONS) and "text" not in inv
     assert inv["answer_deadline"]
 
 

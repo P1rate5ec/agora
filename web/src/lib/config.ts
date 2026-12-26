@@ -18,6 +18,11 @@ export interface PublicConfig {
    * equal to the API's AGORA_MIN_AGE. Only the Terms and Privacy pages state it; elsewhere it only hides wording
    * about younger members. */
   minAge: number;
+  /** Open conversations inside Agora (NEXT_PUBLIC_CHAT_EMBED=1) instead of in a new tab. The chat server's edge must
+   * allow it as well: one setting, AGORA_CHAT_EMBED, drives both (infra/docker-compose.yml). */
+  chatEmbed: boolean;
+  /** Which build this is (NEXT_PUBLIC_AGORA_RELEASE: a commit or version), sent with error counts; "" = not said. */
+  release: string;
 }
 
 declare global {
@@ -49,6 +54,8 @@ export function envConfig(env: Record<string, string | undefined> = {
   NEXT_PUBLIC_MASTODON_URL: process.env.NEXT_PUBLIC_MASTODON_URL,
   NEXT_PUBLIC_ORCID_SIGNIN: process.env.NEXT_PUBLIC_ORCID_SIGNIN,
   NEXT_PUBLIC_AGORA_MIN_AGE: process.env.NEXT_PUBLIC_AGORA_MIN_AGE,
+  NEXT_PUBLIC_CHAT_EMBED: process.env.NEXT_PUBLIC_CHAT_EMBED,
+  NEXT_PUBLIC_AGORA_RELEASE: process.env.NEXT_PUBLIC_AGORA_RELEASE,
 }): PublicConfig {
   return {
     apiUrl: trim(env.NEXT_PUBLIC_API_URL || "http://localhost:8000"),
@@ -61,6 +68,8 @@ export function envConfig(env: Record<string, string | undefined> = {
     socialUrl: trim(env.NEXT_PUBLIC_SOCIAL_URL || env.NEXT_PUBLIC_MASTODON_URL || "http://localhost:3001"),
     orcidSignin: flag(env.NEXT_PUBLIC_ORCID_SIGNIN),
     minAge: parseMinAge(env.NEXT_PUBLIC_AGORA_MIN_AGE),
+    chatEmbed: flag(env.NEXT_PUBLIC_CHAT_EMBED),
+    release: (env.NEXT_PUBLIC_AGORA_RELEASE ?? "").replace(/[^A-Za-z0-9._+-]/g, "").slice(0, 40),
   };
 }
 
@@ -80,6 +89,8 @@ export const config: PublicConfig = {
   get socialUrl() { return current().socialUrl; },
   get orcidSignin() { return current().orcidSignin; },
   get minAge() { return current().minAge; },
+  get chatEmbed() { return current().chatEmbed; },
+  get release() { return current().release; },
 };
 
 /** Does Agora currently admit members under 18? (Drives wording about younger members, never shows an age.) */

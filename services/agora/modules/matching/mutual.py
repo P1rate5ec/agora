@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import db as coredb
 
-from . import coauthor_index
+from . import coauthor_index, textsim
 from .models import Fingerprint
 
 MUTUAL_ENV = "AGORA_MATCHING_MUTUAL"
@@ -67,14 +67,16 @@ def _rank_scores(values: dict[str, float]) -> dict[str, float]:
     return {uid: 1.0 - i / len(order) for i, uid in enumerate(order)}
 
 
-def _nearest_ids(db: Session, vector: list[float], not_id: str) -> list[str]:
-    """Ids of the K_NEAREST members nearest to `vector`, best first. On Postgres with pgvector only the ids are
+def _nearest_ids(db: Session, person: Fingerprint) -> list[str]:
+    """Ids of the K_NEAREST members nearest to `person`, best first. On Postgres with pgvector only the ids are
     read (the rows and their vectors are not needed here); elsewhere `agora.core.db.nearest` does the work."""
     if db.get_bind().dialect.name == "postgresql" and coredb.PGVECTOR:
-        dist = Fingerprint.vector.op("<=>", return_type=Float())(list(map(float, vector)))
+        dist = Fingerprint.vector.op("<=>", return_type=Float())(list(map(float, person.vector or [])))
         return list(db.execute(select(Fingerprint.user_id).where(
-            Fingerprint.vector.is_not(None), Fingerprint.user_id != not_id).order_by(dist).limit(K_NEAREST)).scalars())
-    near = coredb.nearest(db, Fingerprint, Fingerprint.vector, vector, k=K_NEAREST, where=[Fingerprint.user_id != not_id])
+            Fingerprint.vector.is_not(None), Fingerprint.index_version == person.index_version,
+            Fingerprint.user_id != person.user_id).order_by(dist).limit(K_NEAREST)).scalars())
+    near = textsim.nearest(db, person.vector or [], k=K_NEAREST, version=person.index_version,
+                           where=[Fingerprint.user_id != person.user_id])
     return [row.user_id for row, _ in near]
 
 
@@ -86,6 +88,7 @@ def _nearest_ids_by_index(db: Session, user_ids: list[str]) -> dict[str, list[st
     rows = db.execute(text(
         f"SELECT h.user_id, near.ids FROM matching_fingerprints h, LATERAL (SELECT array_agg(x.user_id) AS ids FROM ("
         f"SELECT f.user_id FROM matching_fingerprints f WHERE f.vector IS NOT NULL "
+        f"AND f.index_version = h.index_version "
         f"ORDER BY f.vector::halfvec({dim}) <=> h.vector::halfvec({dim}) LIMIT {K_NEAREST + 1}) x) near "
         f"WHERE h.user_id = ANY(:ids) AND h.vector IS NOT NULL"), {"ids": user_ids})
     return {uid: [i for i in ids or [] if i != uid][:K_NEAREST] for uid, ids in rows}
@@ -101,7 +104,7 @@ def text_view(db: Session, viewer_id: str, others: dict[str, Fingerprint]) -> di
     for uid, fp in others.items():
         if not fp.vector:
             continue
-        ids = _nearest_ids(db, fp.vector, uid) if batch is None else batch.get(uid, [])
+        ids = _nearest_ids(db, fp) if batch is None else batch.get(uid, [])
         if viewer_id in ids:
             out[uid] = 1.0 - ids.index(viewer_id) / K_NEAREST
     return out

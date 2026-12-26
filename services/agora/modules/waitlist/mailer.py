@@ -24,6 +24,7 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 from typing import Any
 
+from agora.mailhtml import add_html
 from agora.smtp import (  # noqa: F401 - the names the jobs use
     HandOff,
     MaybeSent,
@@ -100,8 +101,7 @@ class SmtpSender(Sender):
         msg["Message-ID"] = make_msgid(domain=self.envelope_from.rsplit("@", 1)[-1] or "localhost")
         for k, v in mail.headers.items():
             msg[k] = v
-        msg.set_content(mail.text)
-        return msg
+        return add_html(msg, mail.text)
 
     def send(self, mail: Mail, hand_off: HandOff | None = None) -> None:
         Relay(self.host, self.port, self.user, self.password, self.timeout, self.smtp_factory,

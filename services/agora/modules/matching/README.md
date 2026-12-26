@@ -15,24 +15,41 @@ and worker after a change).
 | Word matching stays the text signal | the offline word embedder unless `AGORA_EMBEDDING_MODEL` is set | |
 | Members can opt out of being recognised by co-authors | `recognition.py` | `AGORA_MATCHING_RECOGNITION=off` |
 
-Off by default: `_MUTUAL`, `_VECTOR_INDEX`, `_EXPOSURE_CAP`, `_QUESTIONS`, `_NEW_FIT`. INDEX_VERSION 5 rebuilds every fingerprint
-after the upgrade (`matching.reindex_stale`, 200 every 10 minutes), because co-authors now come from every verified work.
+Off by default: `_MUTUAL`, `_VECTOR_INDEX`, `_EXPOSURE_CAP`, `_QUESTIONS`, `_NEW_FIT`. Fingerprints
+made by an older version, or with another embedding model, are rebuilt after the upgrade (`textsim.py`, next section).
 
 ## Fingerprint (`fingerprint.py`, table `matching_fingerprints`)
-Built from `profile.api.profile_text` (private fields already left out by profile) plus title/abstract of up to
-30 works from `integrations.api.works_for`, embedded with `agora.core.embeddings.embed_one` (`EmbeddingType` column).
+Built from the bio, fields, methods, topics and open questions of `profile.api.matchable_profile` (private fields already
+left out; no field names, and no goals, languages or career stage: those are rules, not research) plus title/abstract of
+up to 30 works from `integrations.api.works_for`, embedded with `agora.core.embeddings.embed_one` (`EmbeddingType` column).
 Structured labels stored alongside: `fields` (profile fields + OpenAlex topic `field`s), `topics` (profile topics +
-OpenAlex topic names), `methods`, `keywords` (top tokens), `coauthors` (work `coauthor_keys` minus the member's own keys:
+OpenAlex topic names), `methods`, `keywords` (top words, never the character pairs of scripts without spaces), `coauthors` (work `coauthor_keys` minus the member's own keys:
 `integrations.api.own_author_keys` + sign-in ORCID iD, and for works carrying none of those the keys on every one of them,
 see `fingerprint.own_keys`), `needs` (tokens of open questions), `goals`, `languages`, `career_stage`. Agents,
 banned/deleted and unknown users get no fingerprint. Rebuilt on `profile.updated`, `integrations.synced`,
 `integrations.removed`, on first suggestions request, and via `api.refresh_fingerprint`.
 
+**Private imports** (`deps.private_works`: the member's library, typed DOIs) count for the member's own matching only.
+They go into `own_vector` (public text plus their titles and abstracts), which ranks who that member is shown
+(suggestions, `api.fingerprint_vector` for their For you). `vector`, which is what everyone else is compared with, and
+every label leave them out.
+
+**What may be compared (`textsim.py`).** Word rules for every script are in `agora.core.embeddings`.
+- `Fingerprint.index_version` holds `textsim.index_version()`: INDEX_VERSION plus a short hash of the active embedder and
+  its word rules. Every text query and every pair compares rows of one version only, so an upgrade or a change of
+  `AGORA_EMBEDDING_MODEL` never mixes two kinds of vector. A member's own stale row is rebuilt when they open
+  suggestions (`fingerprint.current`), the others by the job `matching.reindex_stale` (200 a minute); until then they are
+  left out of text matching and people search. The api and the worker must run with the same embedding settings.
+- Fewer than `MIN_WORDS` (3) different words: no vector, similarity 0, not suggested by text; the empty list says what to
+  fill in. A pair whose text similarity rounds to 0 and that shares nothing nameable gets the line
+  `ranking.NOTHING_SHARED`, never "Similar research profile". A search without a word in it finds nobody.
+- Words of different languages do not match each other with the word embedder; a multilingual model would be needed.
+
 **Unverified works rule (H1):** a work with `unverified` not exactly `False` (identity claims, typed DOIs, every source
 other than ORCID/OpenAlex with the signed-in iD; `deps.works_for` fails closed on a missing flag) feeds the member's
 VECTOR only, so a newcomer with a claim still gets suggestions. It never contributes `coauthors` (no "you share N
 co-authors", no co-author score feature), `topics`, `fields` or `keywords`, which reach other members as statements of fact
-(why lines, cards, Collision bridges). INDEX_VERSION 4 rebuilt older fingerprints (`reindex_stale`).
+(why lines, cards, Collision bridges). 
 
 ## Ranking (`ranking.py`)
 Candidates: `agora.core.db.nearest` over fingerprints, then hard rules: not self, not blocked either way
@@ -241,8 +258,8 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 For the anonymous staff Launch figures only (`staffaudit/README.md`): `suggestion_times(db)`: member ids, counts and times, never content.
 
 - `refresh_fingerprint(db, user_id) -> None`
-- `fingerprint_vector(db, user_id) -> list[float] | None`
-- `similarity(db, a, b) -> float` (cosine, 0.0 if either missing)
+- `fingerprint_vector(db, user_id) -> list[float] | None` (the member's own, private imports included: rank only their own lists with it)
+- `similarity(db, a, b) -> float` (cosine; 0.0 also means unknown: a fingerprint is missing, too thin or not rebuilt yet)
 - `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only, never
   members who turned "appear in search" off, and nobody when that setting cannot be read;
   callers must still apply their own block checks for the asker)
@@ -277,10 +294,12 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
 - `why`, `shared_methods`, `shared_topics`, `fields`, `cross_field`, Collision bridge lines (stored and shown) name only
   what `profile.api.visible_profile(other, viewer)` shows; unknown visibility names nothing (fail closed).
 - Re-indexed on every `profile.updated` (visibility changes included). `index_version` + job `matching.reindex_stale`
-  (every 10 min, 200 rows) rebuild rows made before this change.
+  rebuild rows made before this change.
 
 ## Measuring match quality
-The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Matching quality has not been measured on real data yet.
+The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Its results so far are in
+`docs/matching-redesign.md`: publication records only, no members' ratings yet. `python -m agora.modules.matching.evaluation
+multilingual` checks the word rules on invented short profiles in nine languages.
 
 ## Lists in batches
 Suggestions load the per-pair rules once per request (`service.PairRules`: blocks either way, open requests via

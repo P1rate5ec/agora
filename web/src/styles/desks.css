@@ -1,0 +1,22 @@
+/* Front Desk (fd-) and Cold Read (cr-). Tokens only; everything else comes from globals.css and the kit. */
+.fd-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.fd-answer { gap: var(--space-2); border-left: 2px solid var(--line-2); padding-left: var(--space-3); }
+.fd-sources { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+/* The one thing nobody may get wrong here: who sees a note. Colour, icon and words all say it. */
+.fd-note { border-left: 4px solid var(--line-3); }
+.fd-note.is-quotable { border-left-color: var(--orange); }
+.fd-who { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.is-quotable .fd-who { color: var(--orange); }
+.fd-choice { display: grid; gap: var(--space-2); border: 0; padding: 0; }
+.fd-choice legend { padding: 0 0 var(--space-2); }
+.fd-mine { border-top: 1px solid var(--line-1); padding-top: var(--space-4); }
+.fd-choice label { display: flex; gap: var(--space-3); align-items: flex-start; min-height: 44px; padding: var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius); cursor: pointer; }
+.fd-choice label:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.fd-choice input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.cr-paper { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-size: 18px; line-height: 1.6; }
+.cr-clock { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; }
+.cr-terms { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+@media print { .cr-paper { display: none; } }
+.desk-page { gap: var(--space-5); }
+.desk-page h1 { overflow-wrap: anywhere; }
+.desk-page h3 { font-size: 17px; }

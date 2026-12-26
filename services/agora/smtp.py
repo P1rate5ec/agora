@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import smtplib
 import ssl
 from collections.abc import Callable
@@ -32,13 +33,21 @@ DEFAULT_PORT = 587
 HandOff = Callable[[], bool]
 
 
+_ENHANCED = re.compile(r"[245]\.\d{1,3}\.\d{1,3}\b")
+# "This mailbox does not exist" and "this mailbox is disabled": about the address, not about us or the message. A bare
+# 550 is not enough: relays use it for "you may not send here" too, and a wrong setting must not write off everybody.
+_NO_MAILBOX = ("5.1.1", "5.1.6", "5.1.10", "5.2.1")
+
+
 class MailNotConfigured(RuntimeError):
     """Production has no mail relay configured: nothing can be sent, and nothing may be counted as sent."""
 
 
 class SendError(RuntimeError):
-    def __init__(self, code: int | None = None, stage: str = "") -> None:
+    def __init__(self, code: int | None = None, stage: str = "", reply: Any = b"") -> None:
         self.code, self.stage = code, stage
+        found = _ENHANCED.match(reply.decode("ascii", "replace") if isinstance(reply, bytes) else str(reply))
+        self.enhanced = found.group() if found else ""  # "5.1.1" (RFC 3463): the class of refusal, never its text
         super().__init__(f"{stage or 'send'}: {code if code is not None else 'no reply'}")
 
 
@@ -53,6 +62,10 @@ class NotSentToRecipient(NotSent):
 
 class Refused(SendError):
     """Permanently refused (5xx) for this recipient or message; nothing was delivered."""
+
+
+def no_such_mailbox(exc: BaseException) -> bool:
+    return isinstance(exc, Refused) and exc.stage == "recipient" and exc.enhanced in _NO_MAILBOX
 
 
 class MaybeSent(SendError):
@@ -79,8 +92,19 @@ def relay_settings() -> RelaySettings:
                          env.get("AGORA_SMTP_PASSWORD", ""), env.get("AGORA_SMTP_FROM", "").strip())
 
 
-def _refusal(code: int, stage: str) -> SendError:
-    return Refused(code, stage) if 500 <= code < 600 else NotSent(code, stage)
+def sender_identity() -> str:
+    """Who sends Agora's e-mail and their postal address, for the footer of every commercial message (CASL s. 6(2)):
+    AGORA_MAIL_SENDER_NAME and AGORA_MAIL_SENDER_ADDRESS, else the pair the waitlist already uses. "" = not set."""
+    env = os.environ
+    for prefix in ("AGORA_MAIL_SENDER", "AGORA_WAITLIST_SENDER"):
+        name, address = (" ".join(env.get(f"{prefix}_{part}", "").split()) for part in ("NAME", "ADDRESS"))
+        if name and address:
+            return f"{name}, {address}"
+    return ""
+
+
+def _refusal(code: int, stage: str, reply: Any = b"") -> SendError:
+    return Refused(code, stage, reply) if 500 <= code < 600 else NotSent(code, stage)
 
 
 def close(conn: Any) -> None:
@@ -140,10 +164,10 @@ class Relay:
             code, _ = conn.mail(envelope_from)
             if code != 250:
                 raise NotSent(code, "sender")  # our configuration, not the recipient: try again later
-            code, _ = conn.rcpt(to)
+            code, reply = conn.rcpt(to)
             if code not in (250, 251):
                 raise NotSentToRecipient(code, "recipient") if 400 <= code < 500 and code != 421 \
-                    else _refusal(code, "recipient")  # 421: the relay itself is closing
+                    else _refusal(code, "recipient", reply)  # 421: the relay itself is closing
             if hand_off is not None and not hand_off():
                 raise NotSent(stage="hand-off")
         except SendError:

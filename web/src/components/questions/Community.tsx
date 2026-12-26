@@ -8,6 +8,7 @@ import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { BottomSheet, ErrorState, pop, Skeleton, SkeletonGroup, SkeletonShape, toast } from "@/components/kit";
 import { Body, errText } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 export const members = (n?: number) => `${(n ?? 0).toLocaleString()} member${n === 1 ? "" : "s"}`;
 
@@ -37,7 +38,7 @@ export function JoinButton({ slug, joined, count, onCount, small, name }: {
     }
   }
   return (
-    <button ref={ref} type="button" className={`btn${small ? " btn-sm" : ""}${on ? " q-joined" : " btn-primary"}`} disabled={busy}
+    <button ref={ref} type="button" className={`btn${small ? " btn-sm" : ""}${on ? " q-joined" : small ? "" : " btn-primary"}`} disabled={busy}
       aria-pressed={on} aria-label={name ? `${on ? "Joined" : "Join"} ${name}` : undefined} onClick={toggle}>
       {on ? "Joined" : "Join"}
     </button>
@@ -73,6 +74,7 @@ export function CommunityHeader({ slug }: { slug: string }) {
         {x.rules && <button type="button" className="q-linkbtn" aria-haspopup="dialog" onClick={() => setRules(true)}>Community rules</button>}
         {x.role && <Link href={`/questions/communities/${encodeURIComponent(x.slug)}`} className="q-linkbtn">Manage · you are {x.role === "owner" ? "the owner" : "an admin"}</Link>}
       </div>
+      <div><ReportContent surface="questions:community" id={x.id} what="this community" /></div>
       {x.banned && <p className="small alert alert-warning">The community&apos;s admins banned you from posting here. You can still read it.</p>}
       {x.review_note && x.status !== "approved" && <p className="small muted">Note from Agora staff: {x.review_note}</p>}
       <BottomSheet open={rules} onClose={() => setRules(false)} title={`Rules of ${communityLabel(x.slug)}`}

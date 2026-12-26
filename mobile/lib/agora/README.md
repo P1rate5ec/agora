@@ -3,7 +3,7 @@
 One Flutter app for iPhone and Android: Zulip's Flutter app (forked, see `../../UPSTREAM.md`) plus Agora screens.
 All Agora code lives here and in `test/agora/`; upstream files are touched only as listed in `UPSTREAM.md`.
 
-Status (2026-12-23): compiles, `flutter analyze` clean, all tests in `test/agora` pass
+Status (2026-12-25): compiles, `flutter analyze` clean, all tests in `test/agora` pass
 (Flutter `main` at the commit pinned in `pubspec.yaml`). Never run on a device or simulator, and never pointed
 at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
@@ -12,7 +12,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | Path | What |
 |---|---|
 | `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check, then the profile steps while the server says `needs_onboarding`, then the shell; Finish and "I'll finish this later" always lead into the app) |
-| `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts Zulip's unmodified `ZulipApp`; tabs are kept alive in an `IndexedStack` |
+| `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts `ZulipApp` without a bottom bar of its own; tabs are kept alive in an `IndexedStack` |
 | `config.dart` | `AgoraConfig.fromEnvironment()` from `--dart-define`s |
 | `theme.dart` | `AgoraBrand`: name and placeholder palette (no store ids or icons changed) |
 | `auth/token_provider.dart` | `TokenProvider`, `DevTokenProvider`, `KeycloakTokenProvider` (refresh grant + code exchange) |
@@ -23,12 +23,16 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `services.dart` | `AgoraServices` (clients) and the `AgoraScope` inherited widget |
 | `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart` (starts from the saved profile, sends only changes) with `age_step.dart` and `invite_step.dart` (invite, closed door and terms, sent with the date of birth), `match_questions.dart`, `recognition.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
-| `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
+| `chat/` | `open_chat.dart` (open one exact chat), `chat_host.dart` (what the chat screens ask of Agora: title, report, block, About), `chat_people.dart` (which member is the person in a chat) |
+| `push/` | `PushService` (device registration, taps -> tab); `push/README.md`: the two notification paths, the values a build needs and the server settings |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
-| `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `features_hub.dart` (Tools screen: Collision card, Over My Shoulder, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
-| `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
+| `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `oms_screen.dart`/`oms_card.dart`/`oms_helper_screen.dart` (Over My Shoulder: pings, requests, session actions, rating, helper hours, history), `features_hub.dart` (Tools screen: Collision card, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
+| `features/` | `features_client.dart` (overmyshoulder, matching/collision, assists, vault, and the way to the six clients below), `features_hub.dart` (Tools screen, Collision card, Over My Shoulder, AssistsBadge), one `*_api.dart` and its screens for each larger tool (see "The larger tools"), `feature_parts.dart` and `feature_forms.dart` (paged list, panels, tags, form pages they share), `vault_screen.dart` |
+| `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed, earlier keys and a recovery request's temporary key in secure storage), `vault_key_file.dart` (backup file shared with the web), `vault_recovery.dart` (recovery key, trusted contacts), `vault_content.dart` (notes, files, proof files), `vault_api.dart`, and the screens in `screens/` |
+| `securemsg/` | Secure messages (module `securemsg`, behind its launch switch): `openpgp/` (keys, messages and signatures), the client logic, and `ui/` (screens). See "Secure messages" below |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
+| `social/` | Tickles, Settle It, Surveys & polls, Startups & business, each shown only when the server lists the module: see `social/README.md` |
 
 ## Tabs (spec: "How the apps deliver it as one experience")
 
@@ -37,7 +41,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | Home | Our `/v1/feed` for everything (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); not connected: `POST /v1/account/feed/link` | `HomeFeedScreen`, `PostThreadScreen`, `ComposePostScreen` |
 | Discover | Our API: suggestion cards (swipe right = save, left = skip, Connect = request with a note, "why you match", shared methods/topics, cross-field badge); Requests sub-tab (accept/decline/withdraw) | `DiscoverScreen`, `RequestsScreen` |
 | Questions | Our `/v1/questions` (`api/questions.dart`, `AgoraClient.questions`): list (search, scope, sort Hot/New/Top/Controversial/Unanswered with time window; community rail from `GET /questions/communities`: own approved ones first, then popular; picking one filters with `c=` and shows its header: name, `a/<slug>`, description, members, Join/Leave, "You are an admin" note with the ban list, expandable rules; `a/<slug>` and rank flair on cards), "Request a community" form (address, name, description, rules, up to 3 fields; Agora staff review every community before it goes live; own pending/rejected requests with staff's note), question page (votes, follow, accepted answer pinned, nested replies that collapse by header or thread line, comment sort, answer/reply boxes, edit/delete/report; with `can.moderate` a community admin menu on the question and each post: Remove/Restore with reason, "Ban from a/<slug>"; only the post id is sent, so anonymous writers stay anonymous), ask form (optional community from joined/run ones with its rules, fields, tags, similar questions while typing). Admins get Manage (`questions_community_manage.dart`); staff approval is web-only. Launch core: not gated by launch features. Pushes `questions.*` open this tab | `QuestionsScreen`, `QuestionDetailScreen`, `AskQuestionScreen`, `RequestCommunityScreen`, `CommunityHeader`, `CommunityBansScreen` (`screens/questions*.dart`) |
-| Chats | Zulip API, via Zulip's own UI | `ZulipApp` (upstream) |
+| Chats | Zulip API, via Zulip's own UI: Inbox, Channels and Direct messages as tabs on top; Search, Combined feed and Menu in the app bar. Hold a message to report it or block its sender | `ZulipApp` (upstream) in `AgoraChatHost` |
 | Notifications | Our `GET /v1/notifications` (server-merged); if it has no Mastodon rows, Mastodon's `GET /api/v1/notifications` is merged client-side | `NotificationsScreen` |
 | Profile | Our API: own profile view/edit; other people's profiles with Block and Report | `ProfileScreen`, `EditProfileScreen` |
 
@@ -72,11 +76,9 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - wave 2: `DELETE /requests/connections/{id}`; `GET|PUT /notifications/preferences`, `DELETE /notifications/devices?token=`;
   `GET /groups/{id}/members`, `PUT /groups/{id}/ai-policy`; `GET /bots/groups/{id}`; `POST /agents/groups/{id}/ask`
   (summarise = text `summarize`), `GET|PUT /agents/settings`; `GET /moderation/policy`, `GET /moderation/blocks`;
-  `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`,
-  `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `secondopinion`: `POST /escalations`, `GET /inbox`;
-  `missingpiece`: `GET /inbox`, `POST /requests/{id}/respond`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
-  `assists`: `GET /user/{id}`; `frontdesk`: `GET /desks/mine`, `GET /desks/{id}/questions`, `POST /desks/{id}/questions/{qid}/answer`;
-  `coldread`: `GET /invitations`, `POST /reads/{id}/open|answer`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
+  `overmyshoulder`: `POST /requests`, `GET /requests/mine`, `GET /pings`, `POST /helper/on-call`, helper profile, `/helped`, per-request actions,
+  `POST /requests/{id}/accept|decline`, `GET /requests/{id}/session`; `matching`: `GET /collision/current`, `POST /collision/opt-in|opt-out`;
+  `assists`: `GET /user/{id}`; `vault`: everything in `vault/vault_api.dart` (keys, entries, shares, proofs, recovery)
 
 ## Added 2026-12-19 (launch core the phone lacked)
 
@@ -156,13 +158,24 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
 - Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
-- Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
-  creates a new key and cannot read older entries). Needs external security review.
-- Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
-- Workspaces and payments: view-only notice only (purchases on the web by design).
+- Vault: notes and files, sharing with a safety-number check, opening what others share (watermark, no copy), proof files,
+  one key per member (brought to another device with the key backup file or recovery), recovery key and trusted contacts.
+  A date in a proof file counts only when Agora's record confirms it. Needs external security review.
+- Workspaces: a notice only (opened on the web).
+- `money/`: Wallet (`/v1/payments`), Deals (`/v1/escrow`), Look Then Pay (`/v1/lookthenpay`) and Idea Market
+  (`/v1/ideamarket`). Each screen sits in a `FeatureGate` and shows only while `GET /v1/features` lists its module.
+  Store rules: nothing here starts, funds or completes a payment, and no text about paying is a link; that is said in
+  plain words (`OnTheWebsite`) and guarded by `test/agora/money/every_screen_test.dart`. Also on the web only: writing or
+  changing deal terms, listing or handing over a file, payout accounts, Bitcoin keys and signing. Signatures carry the
+  fingerprint of the text on the screen. Files of a deal stay on the phone (only SHA-256 is sent); a bought file is
+  decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
+- Shared by `money/`, `ip/` and `social/`: empty and switched-off states come from `widgets/empty_note.dart`. The API
+  client sends `X-Agora-Client` on every request. Copies the file picker makes are deleted after use (`ip/files.dart`).
+  `test/agora/walk_openapi_test.dart` checks every call of the three folders against the API description; a new client
+  method must be listed there.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
-- Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).
+- Store ids are placeholders (see `../../UPSTREAM.md`). App icons and the launch image: `python3 tools/agora-icons.py`.
 - Icons: Agora-owned screens use `widgets/agora_glyph.dart` (Material icons named in `glyphs.dart`, generated from
   `infra/branding/glyphs.json`).
 
@@ -180,6 +193,86 @@ from a version before the marker) the member is recorded as owner and nothing is
 unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
 same member came back; a different member is signed out at once and the pending replacement is dropped.
 
+## The larger tools (2026-12-25)
+Each is hidden until `GET /v1/features` lists its module. The routes are in the client file, matched to the module's router.
+
+| Tool | Files (`features/`) | On the phone | Website only (said on the screen) |
+|---|---|---|---|
+| Missing Piece | `missing_piece*.dart` | post, my requests with helpers (connect, add to a group, close with who helped), inbox, open board, ping settings, team invites | sharing calls and starting teams, replications |
+| Second Opinion | `second_opinion*.dart` | ask, follow, accept/refuse/helpful/cancel/report, take and answer, expert profile | |
+| Front Desk | `front_desk*.dart` | open a desk, invitations, queue (drafts, approve, answer, publish, set aside), away mode, what I asked | notes, AI settings, helpers, closing a desk; asking on a public page |
+| Cold Read | `cold_read*.dart` | invitations, the 60 seconds, results, handing in, volunteering | |
+| Paper Rooms | `paper_room*.dart`, `paper_clubs.dart` | open, join, leave, summary, audience; clubs with meetings, votes, suggestions | starting a club and its settings, reading map, translation |
+| Who Has This Data | `data_finder*.dart` | search, ask, my requests, a group's decisions | listing datasets, deals |
+
+- Cold Read: the time left always comes from the server (`GET /reads/{id}` after a restart or on return to the app), the
+  text is dropped at zero, covered while the app is not in front, and never stored. Half-written answers are kept in the
+  secure store for a day (`ColdReadDrafts`).
+- Notifications of these tools open the item itself (`links.dart`, `_toolLink`); while the module is off they say so.
+- `WebNote` shows a link only when the build has `AGORA_WEB_URL`.
+
+Secure messages, when set up here: the sign-out question also offers "Also delete my secure messages from this phone",
+ticked. Then the device is taken off the account (best effort) and its key and file are deleted, also without a
+connection. Unticked, the sealed file and its key stay for the same member. Deleting the account and another member
+signing in always delete them.
+
+## AI features (`ai/`)
+
+Screens for the modules that are off at launch; each shows only when `GET /v1/features` lists its module, and a
+screen reached another way says "This is not available yet." and asks the server for nothing. Reached from Tools,
+Settings > AI features, a group's page and notifications (`links.dart`).
+
+| Module | Screens | Stays on the web |
+|---|---|---|
+| `agents` | `approvals_screen.dart` (built-in and connected-AI drafts as one list: full text, edit, approve after a question, reject), `my_ai_screen.dart` + `my_ai_assistant.dart` (on/off, switches, briefs, drafts, suggestions, usage, log), `prescreen_screen.dart`, `rooms_screen.dart`, `room_screen.dart`, the group assistant (`screens/group_assistant.dart`) | budgets (staff) |
+| `byoagent` | `connected_ai_screen.dart` (Agora link to copy and steps; connecting starts in the AI app, consent opens the web), `connected_app_screens.dart` (permissions, groups, activity); members' AI apps on a group's page | consent, access keys |
+| `bots` | bots on a group's page (`group_ai.dart`), `bot_screens.dart` (what it sees, share my messages, admin add / settings / remove) | making your own bot, staff review |
+| `signedskills` | `skills_screen.dart` (browse, installed, mine), `skill_screen.dart` (install) | writing, signing, endorsing, checking signatures |
+
+`test/agora/ai/server_shapes.json` holds answers captured from the real routers (ids renamed); the screens are
+tested against them.
+
+## Phone screens for features that are still off (`features/<name>/`)
+
+Each shows only while the server lists its module in `GET /v1/features`; typed client in `client.dart`, shared layout
+and private text fields (no autocorrect, suggestions or keyboard learning) in `features/private/`. Tests:
+`test/agora/private/` (against saved answers of the real routers; accessibility in dark and light, twice text size at
+320 and 430 px).
+
+| Feature | On the phone | On the website only |
+|---|---|---|
+| Outside Ear | safety and crisis text first, ask with the identifying-detail check, status, adviser setup and offers, conversation for both sides, close, report, thank | - |
+| Anomaly Drawer | list, guided entry, edit, delete, matches, the two consent steps | entries whose words stay on the device (the phone can rename them and switch comparing) |
+| Handover | ask or start, interview with autosave, review, edit and file, filed documents, stalled projects, offers and open board | recording the finished hand-over of a project |
+| Human Hand Record | my records, start one, add what people did and how AI was used, confirm or dispute, seal, correct, share exports | file fingerprints as evidence, checking a record file |
+| Fine-tuning labs | labs, my projects, request, status, agree to a plan, accept or ask for changes, withdraw my data | plans, data, notes, training, hand-over recording, exam results; all staff work |
+
+## Secure messages
+
+`securemsg/` is the phone's client for `services/agora/modules/securemsg` (format `agora-pgp/v2`), with the same rules as
+the web client (`web/src/lib/securemsg`): keys pinned on this phone, sending stopped until the member decides about a
+changed key or a new group member, mail from unknown keys kept aside unopened, devices approved from another device,
+replay protection, strict format, padding, and mail confirmed to the server only after it is stored.
+**Not reviewed by outside cryptographers.** The app says so before setting up.
+
+- `openpgp/`: Agora's own strict reader and writer of the OpenPGP packets it needs (RFC 9580). X25519, Ed25519, HKDF and
+  AES-GCM come from `cryptography`; AES, RSA and the NIST curves from `pointycastle`. Neither has AES-OCB or AES key wrap,
+  so `ocb.dart` (based on Dart PG, licence shown in the app) and `key_wrap.dart` compose them from Pointy Castle's AES;
+  both are checked against the vectors of RFC 7253 and RFC 3394. The phone always makes v6 Curve25519 keys. It can write
+  to v4 and v6 keys with RSA (3072 bits or more), NIST curves or Curve25519; not Curve448.
+- `vault.dart`: one database file per member in the app's private folder. Every record is sealed on its own with a random
+  key from the keychain (this device only, not in phone backups). No passphrase to type: the phone's own lock guards it.
+- `backup.dart`: the web client's backup file, both ways. Backups with a key brought from another OpenPGP program, or of
+  the post-quantum preview, open on the web only.
+- `ui/`: covered in the app switcher; the keyboard is asked not to learn from what is typed.
+- Not on the phone: bringing your own PGP key, exporting the key alone, the post-quantum preview, an unlock with face,
+  fingerprint or passcode of its own, and blocking screenshots.
+
+Interoperability is recorded: `test/agora/fixtures/securemsg_web.json` is written by the web client and opened by
+`interop_test.dart`; `securemsg_phone.json` is written by the phone's code and opened by the web client's
+`phone.test.ts`. Both files' headers say how to write them again. `live_test.dart` runs the whole flow against a
+development server (`AGORA_SECUREMSG_LIVE=http://localhost:<port>`; skipped otherwise).
+
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
 Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.
@@ -187,3 +280,16 @@ It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledMo
 server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
 (Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
 is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.
+
+## Seals, IP registry, Clean Title, contribution ledger (`ip/`)
+
+Off until `GET /v1/features` lists `seal`, `ipregistry`, `cleantitle` or `ledger`; every screen is behind `IpGate`.
+Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
+
+- Files and text are hashed (and blinded) on the phone as on the web (`ip/proof.dart`); test vectors are in
+  `test/agora/fixtures/seal_*.json`. Content is only sent when the member turns on "Keep the content with Agora".
+- Members choose people and items by name; no screen asks for an id or a fingerprint.
+- Anything that would become public shows the patent warning with a box to tick.
+- Attaching a Clean Title report to a deal and the printable seal certificate are web only.
+- Tests: `ip_screens_test.dart` (states, guidelines, 320 px at 200%), `ip_flows_test.dart`, `ip_api_test.dart`
+  (requests against the web's OpenAPI fixture), `ip_proof_test.dart`.

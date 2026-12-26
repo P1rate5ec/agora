@@ -1,8 +1,7 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
 import { http } from "./http";
-import { FEATURES } from "../features";
-import { chatsHref } from "../chatLinks";
 import { safeAppPath } from "../auth/returnTo";
+import { tableLink } from "./notifTable";
 
 export interface Notification {
   id: string;
@@ -11,6 +10,10 @@ export interface Notification {
   title: string;
   body: string;
   data: Record<string, unknown>;
+  /** The page it opens for this member, null when there is none. Absent on an older API. */
+  link?: string | null;
+  /** One of the categories of the table of kinds. */
+  category?: string;
   read: boolean;
   created_at: string;
   /** Who did it, only for kinds where naming a human is the point (connect request, accepted, group invite, chat
@@ -35,73 +38,14 @@ export interface NotificationPrefs {
   paused_indefinitely?: boolean;
   email_include_body?: boolean;
   email_opt_out?: boolean;
+  digest_every?: "daily" | "weekly";
 }
 
-const e = encodeURIComponent;
-const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-/** Kinds without a module prefix (core flows) -> page. */
-const PLAIN: Record<string, string> = {
-  connect_request: "/requests", request_accepted: "/requests", interview_rating_due: "/requests",
-  group_interview: "/requests", group_interview_decision: "/requests", group_invite: "/chats",
-  group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/chats",
-  club_session_scheduled: "/chats", blindvalidation: "/blind-validation", outsidetesters: "/outside-testers", ifwevanish: "/if-we-vanish",
-};
-/** Module prefixes whose screen is not the registry entry of the same module. */
-const CUSTOM: Record<string, string> = {
-  escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
-  requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation", makingof: "/making-of",
-};
-
-/** Publishing: a reviewer's own invitation, the editor desk, a journal, or the manuscript (on the tab it is about). */
-function publishingLink(kind: string, d: Record<string, unknown>): string {
-  const [invitation, journal, paper, manuscript] = [str(d.invitation_id), str(d.journal_id), str(d.submission_id), str(d.manuscript_id)];
-  if (invitation) return `/publishing/reviews/${e(invitation)}`;
-  if (journal) return `/publishing/journals/${e(journal)}${paper ? `/papers/${e(paper)}` : ""}`;
-  if (!manuscript || kind === "publishing.draft_deleted" || kind === "publishing.author_removed") return "/publishing";
-  const tab = kind === "publishing.review_submitted" ? "?tab=reviews" : kind === "publishing.author_left" ? "?tab=authors" : paper ? "?tab=journal" : "";
-  return `/publishing/${e(manuscript)}${tab}`;
-}
-/** Module prefixes whose notifications open one item: its id in `data`, and the page it opens under. */
-const ITEM: Record<string, { id: string; path: string }> = {
-  referee: { id: "session_id", path: "/forgetful-referee" },
-  score: { id: "proposal_id", path: "/score" },
-  travelinganalysis: { id: "package_id", path: "/traveling-analysis" },
-};
-
-/** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
- * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
+/** Where a notification leads. The API answers with a page this member can open, or null (its feature is off, or there is
+ * nothing to open). Without an answer (an older API) the table of kinds decides. */
 export function notificationLink(n: Notification): string | null {
-  const d = n.data ?? {};
-  const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
-  if (explicit) return explicit;
-  const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
-  const deal = str(d.deal_id);
-  if (deal) return `/escrow/${e(deal)}`;
-  // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).
-  const conversation = n.source === "chat" ? str(d.conversation_id) ?? str(d.channel_id) : null;
-  if (conversation) return chatsHref(conversation);
-  const group = str(d.group_id);
-  if (group && (n.source === "chat" || prefix === "groups" || n.kind.startsWith("group_") || n.kind.startsWith("club_"))) {
-    return `/chats/${e(group)}`;
-  }
-  if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
-  if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
-  if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
-  if (n.kind === "blindvalidation" && str(d.study_id)) return `/blind-validation/${e(str(d.study_id)!)}`;
-  if (n.kind === "outsidetesters" && str(d.programme_id)) return `/outside-testers/${e(str(d.programme_id)!)}`;
-  if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
-  if (prefix === "publishing") return publishingLink(n.kind, d);
-  const item = ITEM[prefix];
-  if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;
-  if (prefix === "makingof" && str(d.story_id)) return `/making-of/${e(str(d.story_id)!)}`;
-  if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
-  if (n.source === "feed") return "/home";
-  if (n.source === "chat") return "/chats";
-  if (PLAIN[n.kind]) return PLAIN[n.kind]!;
-  if (CUSTOM[prefix]) return CUSTOM[prefix]!;
-  const f = prefix ? FEATURES.find((x) => x.module === prefix) : undefined;
-  return f ? `/${f.slug}` : null;
+  if (n.link !== undefined) return safeAppPath(n.link);
+  return tableLink(n.kind, n.data ?? {});
 }
 
 export const notifications = {
@@ -111,7 +55,7 @@ export const notifications = {
   page: (before?: string | null) =>
     http.get<{ items: Notification[]; unread_count: number; next_before?: string | null }>("/notifications", { before: before ?? undefined }),
   unreadCount: async () => (await http.get<{ unread_count: number }>("/notifications/unread-count")).unread_count,
-  markRead: (id: string) => http.post<unknown>(`/notifications/${encodeURIComponent(id)}/read`),
+  markRead: (id: string) => http.post<Notification>(`/notifications/${encodeURIComponent(id)}/read`),
   markAllRead: () => http.post<unknown>("/notifications/read-all"),
   prefs: () => http.get<NotificationPrefs>("/notifications/preferences"),
   setPrefs: (p: Partial<Pick<NotificationPrefs, "kinds" | "quiet_start" | "quiet_end" | "timezone" | "push_include_body" | "language">>) =>

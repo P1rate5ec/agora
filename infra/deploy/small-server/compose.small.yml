@@ -1,0 +1,99 @@
+# Small-server overlay: all of Agora's launch core on ONE 2-CPU / 8 GB machine. Used with infra/docker-compose.yml
+# through ./dc (never by hand), which adds compose.tunnel.yml when AGORA_INGRESS=tunnel.
+# Runs: database (+vector search), cache, migration, API, worker, website, sign-in service (Keycloak) and its edge,
+# chat engine (+ its database, cache, queue, memcached), feed engine (web, streaming, sidekiq, database, cache),
+# media storage (MinIO), Caddy and a mail catcher.
+# NOT here: video calls (Jitsi needs public UDP 10000 and about 1.5 GB more), the self-hosted embedding model
+# (word matching instead; about 1 GB more), the money test rails and the analysis sandbox.
+# Every service has a memory cap; they add up to 7.0 GiB. Measured use is in README.md.
+services:
+  agora-db:
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60"]
+  agora-redis:
+    mem_limit: 64m
+  # Prebuilt images (agora-images.tar.gz, install.sh loads them); built from source when missing.
+  migrate:
+    image: agora/api:${AGORA_IMAGE_TAG:-small}
+    mem_limit: 512m
+  api:
+    image: agora/api:${AGORA_IMAGE_TAG:-small}
+    mem_limit: 640m
+    environment:
+      AGORA_VIDEO_CALLS: "0"  # no video service on this server (see the top): no call links
+    # Keeps the per-member keys (AGORA_KEY_DIR=/app/.cache/agora-keys) across restarts and updates.
+    volumes: [agora-keys:/app/.cache]
+  worker:
+    image: agora/api:${AGORA_IMAGE_TAG:-small}
+    mem_limit: 448m
+    environment:
+      AGORA_WORKER_THREADS: "2"
+      AGORA_VIDEO_CALLS: "0"
+    volumes: [agora-keys:/app/.cache]
+  web:
+    image: agora/web:${AGORA_IMAGE_TAG:-small}
+    mem_limit: 320m
+  keycloak:
+    mem_limit: 768m
+    environment:
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=15"
+  zulip-db:
+    mem_limit: 384m
+  zulip-memcached:
+    mem_limit: 96m
+  zulip-rabbitmq:
+    mem_limit: 256m
+  zulip-redis:
+    mem_limit: 64m
+  zulip:
+    mem_limit: 2g   # measured 1.40-1.42 GiB idle and under use (2026-12-25)
+    environment:
+      # STARTTLS: off for the on-server mail catcher (plain SMTP), else on unless port 465 (install.sh sets it).
+      SETTING_EMAIL_USE_TLS: ${AGORA_ZULIP_EMAIL_USE_TLS:-True}
+  mastodon-db:
+    mem_limit: 384m
+  mastodon-redis:
+    mem_limit: 96m
+  mastodon-web:
+    mem_limit: 768m
+    environment:
+      WEB_CONCURRENCY: "1"
+      MAX_THREADS: "5"
+  mastodon-streaming:
+    mem_limit: 128m
+  mastodon-sidekiq:
+    mem_limit: 512m
+    environment:
+      DB_POOL: "5"
+  # quay.io/minio/minio tags are no longer public: Bitnami's legacy build of the same server (as the test server).
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
+    mem_limit: 256m
+    command: !reset []
+    environment:
+      MINIO_SKIP_CLIENT: "yes"
+      MINIO_CONSOLE_PORT_NUMBER: "9001"
+    volumes: !override
+      - minio-data:/bitnami/minio/data
+  engine-edge:
+    mem_limit: 64m
+  caddy:
+    mem_limit: 128m
+    volumes: !override
+      - ./deploy/small-server/Caddyfile.small:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      AGORA_OPS_ALLOW_IP: ${AGORA_OPS_ALLOW_IP:-127.0.0.1}
+  # Catches every e-mail (password reset, verification): nothing leaves the server. UI on the host's 127.0.0.1:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: unless-stopped
+    profiles: [proxy]
+    mem_limit: 64m
+    environment: {MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1", MP_MAX_MESSAGES: "2000"}
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [app]
+
+volumes:
+  agora-keys:

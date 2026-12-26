@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { ConfirmButton } from "@/components/Confirm";
@@ -13,6 +14,10 @@ import { TicketThread } from "./TicketThread";
 export function SupportTicketsSection() {
   const list = useApi(() => support.mine());
   const [open, setOpen] = useState<Ticket | null>(null);
+  const asked = useSearchParams()?.get("ticket") ?? null;
+  useEffect(() => {  // a notification about an answer opens that conversation
+    if (asked) support.get(asked).then(setOpen, () => undefined);
+  }, [asked]);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function show(id: string) {

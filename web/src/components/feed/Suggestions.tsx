@@ -61,7 +61,7 @@ function FollowButton({ userId, name, following }: { userId: string; name: strin
     }
   }
   return (
-    <button type="button" className={`btn btn-sm home-sugg-btn${on ? " is-on" : " btn-primary"}`} aria-pressed={on} disabled={busy}
+    <button type="button" className={`btn btn-sm home-sugg-btn${on ? " is-on" : ""}`} aria-pressed={on} disabled={busy}
       aria-label={on ? t("home.unfollowNamed", { name }) : t("home.followNamed", { name })} onClick={() => void toggle()}>
       {on ? t("home.followingBtn") : t("home.followBtn")}
     </button>

@@ -2,8 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState, ErrorState, Select, Skeleton, TabPanel, Tabs } from "@/components/kit";
-import { ApiProblem } from "@/components/wave3/NotEnabled";
-import { notEnabled } from "@/lib/api/wave3";
+import { ApiProblem, notEnabled } from "@/components/NotEnabled";
 import { useApi } from "@/lib/useApi";
 import { AskForm } from "./AskForm";
 import { tally, type MyGroup, type Question } from "./client";

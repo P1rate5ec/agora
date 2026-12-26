@@ -4,6 +4,9 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 
 ## Routes
 - `POST /` {to_user_id, note, proposed_time?}: refused if self, agent target, blocked either way (moderation.api, lazy), already connected, duplicate pending (either direction), note rejected by `check_text`, or daily cap (429).
+- Waiting period (`waiting.py`): after a declined request the same sender waits 30 days (`AGORA_REQUESTS_DECLINE_COOLDOWN_DAYS`; each further decline doubles it, at most a year), after their own withdrawal 7 days (`AGORA_REQUESTS_WITHDRAW_COOLDOWN_DAYS`). The refusal is 429 "You can ask again on <date>." and nothing more. It is one-way (the person who declined may reach out at any time), an accepted connection clears it, blocks are checked first, and an unasked group interview invitation follows the same rule.
+- Video (`video.py`): with `AGORA_VIDEO_CALLS=0` (a server without a video service) no call link is posted or returned and the call page finds no meeting.
+- The intro chat shows `proposed_time` as a plain UTC date and time.
 - `GET /incoming?folder=inbox|filtered` (default inbox; items carry `folder`), `GET /outgoing`: pending requests. The sender never learns the folder.
 - `POST /` also runs `moderation.api.can_request` (lazily, `gate.py`) after the duplicate checks: refusals are 403 with a neutral message ("This member only accepts requests from people they share a group with." for both the younger-member rule and a `groups` preference, so it never hints at age); filtered requests are stored with `folder="filtered"` and send no notification. New column `folder` (migration 31726e50a1c8).
 - `POST /{id}/accept|decline` (recipient only), `POST /{id}/withdraw` (sender only). Others get 404.
@@ -36,4 +39,4 @@ Consumes `user.deleted` {user_id} and `moderation.blocked` {blocker_id, blocked_
 `AGORA_REQUESTS_DAILY_CAP` (default 20), `AGORA_REQUESTS_RATING_DELAY_HOURS` (default 24).
 
 ## Stubbed / not done
-Nothing schedules `due_ratings` yet. `user.deleted` handler also deletes ratings the user gave or received.
+`user.deleted` handler also deletes ratings the user gave or received.

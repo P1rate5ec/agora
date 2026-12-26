@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # One live browser walk (web/e2e/mvp.live.mjs) against REAL Keycloak, chat and feed engines and the Agora API, all in
   # throwaway containers on the runner (scripts/live_local.sh + scripts/live_web.sh). Test-only data and passwords;
@@ -16,6 +20,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -47,3 +53,24 @@ jobs:
           name: e2e-live-shots
           path: /tmp/agora-ci/live-shots
           retention-days: 14
+
+  # New advisories appear without any push here, and an accepted one can reach its expiry date on a quiet day.
+  audits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+      - name: pip-audit
+        run: scripts/ci_local.sh pip-audit
+      - name: npm audit
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high

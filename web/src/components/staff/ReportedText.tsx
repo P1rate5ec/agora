@@ -6,7 +6,6 @@ import { staffOps, type ForumKind } from "@/lib/api/staffOps";
 import { Id, StaffAction, useStaffList } from "./staffKit";
 
 const KIND: Record<string, ForumKind> = { question: "question", question_post: "post" };
-export const isForumReport = (kind: string): boolean => kind in KIND;
 
 export function ReportedText({ reportKind, targetId }: { reportKind: string; targetId: string }) {
   const [open, setOpen] = useState(false);

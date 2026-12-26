@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
+import '../career_stages.dart';
 import '../features/features_hub.dart' show AssistsBadge;
 import '../features/launch_features.dart';
 import '../services.dart';
@@ -78,7 +79,7 @@ class ProfileDetails extends StatelessWidget {
         const SizedBox(width: 16),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(p.displayName.isEmpty ? 'Unnamed researcher' : p.displayName, style: t.headlineSmall),
-          if (p.careerStage != null) Text(p.careerStage!, style: t.bodyMedium),
+          if (p.careerStage != null) Text(careerStageLabel(p.careerStage!), style: t.bodyMedium),
         ])),
       ]),
       if (p.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.bio)),

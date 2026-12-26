@@ -42,6 +42,8 @@ export interface Author {
   /** Rank flair from Radiants (reputation). Never on anonymous posts. */
   flair?: { label?: string; tier?: string } | null;
 }
+/** The viewer is already unnamed on a thread: they asked it anonymously, or posted in it that way. */
+export type AnonStanding = "asker" | "replied" | null | undefined;
 export interface Community { slug: string; name: string }
 export interface QuestionBrief {
   id: string; title: string; excerpt: string; fields: string[];
@@ -62,6 +64,8 @@ export interface Post {
   replies: Post[];
 }
 export interface QuestionFull extends QuestionBrief {
+  /** How a new post by the viewer goes out unless they change it. Older servers omit it. */
+  reply_anonymous?: AnonStanding;
   body: string; accepted_post_id: string | null; comment_sort: CommentSort; answers: Post[]; replies: Post[];
   can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean; save?: boolean; moderate?: boolean };
   /** Set by POST /{id}/posts: the new post's id (to scroll to it). */
@@ -77,6 +81,7 @@ export interface CommunityCard {
  * text stays until they accept it. Only the community's admins (and staff) see it. */
 export interface PendingCommunityEdit { name?: string; description?: string; rules?: string; at?: string; by?: string }
 export interface CommunityFull extends CommunityCard {
+  id: string;
   rules: string; created_at: string | null; banned: boolean;
   /** Admins only: text changes waiting for staff review. */
   pending_edit?: PendingCommunityEdit | null;
@@ -99,9 +104,15 @@ export interface StaffCommunity {
 }
 /** The staff queue filters: the four statuses plus "edits" (approved communities with a text change waiting). */
 export type StaffQueue = CommunityStatus | "edits";
-/** Same rule as the server: 3 to 40 lower-case letters, digits or single hyphens, not starting or ending with one. */
-export const COMMUNITY_SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
-export const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/** Like the server: 3 to 40 letters or digits of any alphabet with single hyphens between them (2 are enough in
+ * Chinese, Japanese and Korean). The server has the last word (one alphabet per word, no look-alikes). */
+export const COMMUNITY_SLUG =
+  /^(?:(?=.{3,40}$)[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd}-]*[\p{L}\p{M}\p{Nd}]|[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]{2})$/u;
+/** Lower case, accents off Latin and Greek letters, other alphabets kept, everything else a hyphen. */
+export const fieldSlug = (v: string) => v.normalize("NFKC").toLowerCase().normalize("NFD")
+  .replace(/([\p{sc=Latin}\p{sc=Greek}])\p{M}+/gu, "$1").normalize("NFC").replace(/ß/g, "ss")
+  .replace(/[^\p{L}\p{M}\p{Nd}]+/gu, "-").replace(/^-+|-+$/g, "");
+export const slugify = (v: string) => fieldSlug(v).slice(0, 40).replace(/-+$/, "");
 export interface Similar { id: string; title: string; answer_count: number; answered: boolean }
 export interface AskBody {
   title: string; body: string; fields: string[]; tags: string[]; audience: Audience; group_id?: string | null;

@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from agora.core.llm import LLMError
 from agora.core.models import User
 
 from . import links, search
@@ -121,9 +122,9 @@ def _ask(db: Session, user_id: str, purpose: str, system: str, task: str, blocks
     msg = task + "\n\n" + "\n\n".join(agents_api.wrap_untrusted(label, txt) for label, txt in blocks)
     try:
         data = _json(agents_api.ask_llm(db, user_id, purpose, system, [{"role": "user", "content": msg}], tier="fast"))
-    except HTTPException:
-        raise  # budget, rate limit, paused: the reason is worded there
     except Exception as exc:
+        if isinstance(exc, HTTPException) and not isinstance(exc, LLMError):
+            raise  # budget, rate limit, paused: the reason is worded there
         log.warning("rosetta model call failed: %s", type(exc).__name__)
         raise AiDown() from exc
     return data if isinstance(data, dict) else {}

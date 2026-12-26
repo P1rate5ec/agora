@@ -116,7 +116,7 @@ def test_ipr_3_export_owner_only(client, make_user):
 def test_ipr_4_public_visible_after_switch(client, make_user):
     a, b = make_user(), make_user()
     r = _record(client, a)
-    ok(client.patch(f"/v1/ipregistry/records/{r['id']}/visibility", json={"visibility": "public"}, headers=auth(a)))
+    ok(client.patch(f"/v1/ipregistry/records/{r['id']}/visibility", json={"visibility": "public", "acknowledge_disclosure": True}, headers=auth(a)))
     assert r["id"] in str(ok(client.get("/v1/ipregistry/public", headers=auth(b))))
     assert client.patch(f"/v1/ipregistry/records/{r['id']}/visibility", json={"visibility": "private"},
                         headers=auth(b)).status_code in (403, 404)

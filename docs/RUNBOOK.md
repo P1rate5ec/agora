@@ -75,8 +75,9 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 3. **Zulip**: create the realm: `docker compose exec -u zulip zulip /home/zulip/deployments/current/manage.py generate_realm_creation_link`, then follow `infra/zulip/README.md` (OIDC snippet, DM policy, bridge bot, outgoing webhook, Jitsi).
 4. **Mastodon**: follow `infra/mastodon/README.md` (VAPID, `db:setup`, admin account, registrations closed, webhook, admin token).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
-6. The first admin (Agora is invite-only by default, see "Letting people in"): create the user in Keycloak, give it the
-   realm role `admin`, let it set up two-step sign-in, then sign in on `app.DOMAIN`. Staff need no invite.
+6. The first admin (Agora is invite-only by default, see "Letting people in"): create the user in Keycloak, sign in once
+   and set up the authenticator app, then give it the realm role `admin` and sign in again on `app.DOMAIN` (staff without
+   a second step are refused, so the app comes first). Staff need no invite.
 7. Smoke test: as that admin make an invite link (`/waitlist-staff`), open it in a private window, register, and confirm
    the account module created the chat and feed users.
 
@@ -139,6 +140,16 @@ Check: `curl -si https://<web address>/.well-known/assetlinks.json` and `.../.we
 installed or updated, Apple through its own cache, so allow a day after a change. The code of an invite stays in the part
 after `#`, which is never sent to a server.
 
+## Chats inside Agora
+
+`AGORA_CHAT_EMBED=1` in `.env` opens conversations inside the web app; `0` opens them in their own tab. Two services read
+it, so recreate both: `docker compose up -d --force-recreate web engine-edge`. Going back is the same step with `0`.
+
+Check: `curl -sI https://<chat address>/login/` shows `content-security-policy: frame-ancestors https://<web address>` and no
+`x-frame-options` when on; `x-frame-options: DENY` when off. Then open a chat as a member, on a computer and on a phone.
+The web, chat and sign-in addresses must share one domain (`app.`, `chat.`, `id.`): browsers do not send the chat session to
+a frame on another site. After an engine upgrade, check the list in `infra/engine-brand/README.md` "Chats inside Agora".
+
 ## Sign-in limits per address
 `id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong
 passwords; the edge limits how much one address (IPv6: one /64) can send, over all accounts. Budgets and the reasoning
@@ -186,7 +197,18 @@ under Operations > Delivery. Without a mail server, production keeps member e-ma
 counts it as sent. A reply to a signed-out support ticket that failed shows on the ticket with "Send again".
 
 Settings that ship empty or off: `AGORA_NOTIFY_EMAIL_DEFAULT` (e-mail at once for requests, invitations and interviews, for
-members who never chose), `AGORA_STAFF_ALERT_EMAILS`, `AGORA_SAFETY_CONTACT_EMAIL`.
+members who never chose), `AGORA_STAFF_ALERT_EMAILS`, `AGORA_SAFETY_CONTACT_EMAIL`, `AGORA_MAIL_SENDER_NAME` and
+`AGORA_MAIL_SENDER_ADDRESS` (who sends the mail, under every notice and digest; the waitlist's pair is used when these are
+empty).
+
+### Bounces and complaints
+Agora stops writing to an address when the mail server says the mailbox does not exist (answers 5.1.1, 5.1.6, 5.1.10 or
+5.2.1), or when the mail provider reports a bounce or a spam complaint. For the second, set `AGORA_MAIL_EVENTS_SECRET` and
+point the provider's webhook at `POST https://api.DOMAIN/v1/notifications/mail-events` with the secret in the header
+`X-Agora-Mail-Secret` or as the password of HTTP basic auth. Body: `{"type": "bounce" | "complaint", "email": "..."}`, a list
+of these, or `{"events": [...]}`; a provider that sends another shape needs a small adapter. After a complaint only security
+notices go to the address, after a bounce nothing. The member sees it under Settings > Notifications and can ask Agora to
+try again. Only a keyed hash of the address is kept; staff see the number (`suppressed` in mail-health).
 
 ## Access logs: 14 days
 Caddy rolls its access log at midnight and deletes old files itself. Install the daily host job that covers a stopped
@@ -200,6 +222,9 @@ The unit expects the checkout at `/opt/agora` and the volume `agora_caddy-data`;
 `Environment=CADDY_VOLUME=<name>` with `systemctl edit agora-log-cleanup.service`.
 
 ## Backups
+Small server: `sudo infra/deploy/small-server/backup.sh setup` does all of the below, and `restore.sh` brings a server
+back; follow [its README](../infra/deploy/small-server/README.md). The rest of this section is for other set-ups.
+
 `infra/backup/` (design: docs/security/BACKUP_AND_RESTORE.md): pg_dump of the Agora and Keycloak databases (plus the
 chat and feed databases when their containers run) -> age -> restic, nightly systemd timers, weekly repository check
 with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric file and a syslog line.
@@ -218,6 +243,7 @@ with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric fi
   mistakes, not against losing the VM); set `BACKUP_REPO` for an off-VM repository.
 - Volumes: `zulip-data` (settings, secrets, uploads if local), `minio-data`, `caddy-data` (certificates; its access logs are left out).
 - Keep `.env` in a password manager: without `SECRET_KEY_BASE`, OTP and encryption keys, a Mastodon restore is unreadable.
+  The small server also stores it, encrypted, in every backup.
 - Manual fallback: `docker compose exec agora-db pg_dump -U $AGORA_DB_USER -Fc $AGORA_DB_NAME > agora.dump`; Zulip's own
   tooling: https://zulip.readthedocs.io/en/latest/production/export-and-import.html
 
@@ -228,6 +254,53 @@ rebase onto each release tag.
 2. Back up (above). 3. Bump the tag in `docker-compose.yml`, `docker compose pull <svc>`.
 4. Mastodon: run pre-deploy migrations `SKIP_POST_DEPLOYMENT_MIGRATIONS=true rails db:migrate`, restart, then `rails db:migrate`; never skip more than one minor version. Zulip: the image migrates on start; one version step at a time.
 5. Keycloak: back up the DB first; upgrade one minor at a time. 6. Re-verify the image tags marked `[UNVERIFIED]` in the compose file.
+
+### Engine releases: Keycloak 26.8.4, chat 12.7-0, feed 4.7.7
+From Keycloak 26.8.2, zulip-server 12.6-0 and Mastodon v4.7.3, all within the same minor series. The feed images carry
+the same migration files in both releases, and so do the chat images; Keycloak updates its own database on first start.
+No Agora setting is renamed. One engine at a time, in this order: sign-in, chat, feed. Run from `infra/` (small server:
+`deploy/small-server/dc` in place of `docker compose`; test server: `/opt/agora/dc`). Each engine is down while it
+restarts; while sign-in is down nobody can sign in.
+
+**0. Back up** (besides the nightly backup), with the old compose file still in place. Keep the folder private and
+delete it once the upgrade is accepted.
+```
+umask 077 && mkdir -p ~/pre-upgrade && cp -p .env docker-compose.yml ~/pre-upgrade/
+docker compose exec -T agora-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc keycloak' > ~/pre-upgrade/keycloak.dump
+docker compose exec -T zulip-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > ~/pre-upgrade/chat.dump
+docker compose exec -T mastodon-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > ~/pre-upgrade/feed.dump
+```
+Use your `KC_DB_NAME` if it is not `keycloak`. Run `backup/backup-volumes.sh` for chat and feed uploads and settings.
+Then take the new code (compose file and `engine-brand/` together).
+
+**1. Sign-in.** `docker compose pull keycloak && docker compose up -d --no-deps keycloak`, wait for
+`docker compose ps keycloak` to say healthy, then sign in once through the app. The realm file is not re-imported into
+an existing realm. 26.8.4 applies loopback redirect exceptions only to literal IP addresses (`127.0.0.1`, not
+`localhost`) and checks post-logout redirect URIs on every client update; Agora's realm file imports unchanged.
+
+**2. Chat.** `docker compose pull zulip && docker compose up -d --no-deps zulip`. It takes a few minutes to answer.
+Then sign in to chat, open a channel and send a message.
+
+**3. Feed.** All three together, never a mix of releases:
+`docker compose pull mastodon-web mastodon-sidekiq mastodon-streaming`, then
+`docker compose up -d --no-deps mastodon-web mastodon-sidekiq mastodon-streaming`. Then
+`docker compose exec mastodon-web bin/rails db:migrate` (nothing to apply between these two releases; safe to run).
+Open the feed, post, and see the post appear without reloading.
+
+`docker compose up -d` afterwards brings the edge in step with the new `engine-brand/` files.
+
+**Rolling back one engine.** Stop it, put its old `image:` line(s) back from `~/pre-upgrade/docker-compose.yml`,
+restore its database from the dump, and start it. Whatever was written after the backup is lost. Sign-in:
+```
+docker compose stop keycloak
+docker compose exec -T agora-db sh -c 'dropdb -U "$POSTGRES_USER" --force keycloak'
+docker compose exec -T agora-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --create --exit-on-error' < ~/pre-upgrade/keycloak.dump
+docker compose up -d --no-deps keycloak
+```
+The dump also holds the sign-in rules of that day: run `keycloak/apply_signin.py` again afterwards (it works on both versions).
+Chat: the same with `zulip`, `zulip-db`, `zulip` (database) and `chat.dump`. Feed: stop all three services, then
+`mastodon-db`, the database named by `POSTGRES_DB` there (`mastodon` here, `zulip` for chat) and
+`feed.dump`, and start all three. Uploads stay in place.
 
 ### Agora itself: every upgrade
 Do the "once" steps below first if this server has not had them (the edge network one replaces the `up` here). From
@@ -246,6 +319,21 @@ available, and the chat engine's token sign-in is off. Run `gen-secrets.sh` as a
 `docker compose --profile all up -d --force-recreate api worker zulip`. The key needs 32+ characters; anything shorter
 leaves the sign-in off on both sides. Check without printing it: `grep -cE '^AGORA_CHAT_JWT_KEY=.{32,}' .env` says 1.
 
+### Keys for Outside Ear and published skills, before those features are switched on
+`AGORA_OUTSIDEEAR_KEY` (encrypts Outside Ear text) and `AGORA_SKILL_SIGNING_KEY` (Agora's signature on published skills)
+live in `infra/.env`; compose hands both to the api and the worker. `gen-secrets.sh` writes them, or carries over the
+values from `env/api-transitional.env` if they were set there. In production the api and the worker refuse to start while
+one of these features is on and its key is missing or malformed. Back both up with the other secrets: text encrypted with
+a lost key cannot be read again. On a server where Outside Ear was tried without a key, delete that test data first: a
+new key does not open it.
+
+### "Connect your AI" addresses
+Compose derives `AGORA_MCP_PUBLIC_URL` (`https://api.<domain>/mcp`, what members paste into their AI app),
+`AGORA_OAUTH_ISSUER` (`https://api.<domain>`) and `AGORA_WEB_URL` (`https://app.<domain>`) from `DOMAIN`, and Caddy maps
+the short addresses and `/.well-known/agents/<id>/agent-card.json` to the api. Set them in `infra/.env` only when the hosts
+differ, together with the matching Caddy routes. With the feature on, check from outside:
+`curl -s https://api.<domain>/.well-known/oauth-authorization-server` shows that issuer; with it off, it answers 404.
+
 ### Edge network, once
 Docker now gives containers on the `edge` network addresses from `172.30.0.128/25` only, so none can take Caddy's fixed
 address (`172.30.0.10`), which the api, `engine-edge` and the chat engine trust. A network created before that has to be
@@ -261,9 +349,41 @@ page answers 403 and all visitors count as one address. If that happened: `docke
 With your own `AGORA_EDGE_SUBNET`, also set `AGORA_EDGE_IP_RANGE` to a part of it that does not contain `AGORA_CADDY_IP`;
 otherwise Docker refuses to create the network. On the test server use `/opt/agora/dc` in place of `docker compose`.
 
+### Sign-in rules, after every upgrade of a server with its own realm
+The realm file is imported once, so its later changes come from a script (the test-server and small-server installers run it):
+```
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py --check    # what differs
+KC_ADMIN_USER=... KC_ADMIN_PASSWORD=... keycloak/apply_signin.py
+```
+Mail has to work first when e-mail confirmation is on: members whose address was never confirmed are asked to confirm it at
+their next sign-in. What the rules are: `infra/keycloak/CHANGES-security.md`.
+
 ### Browser sign-in only, once
 A realm imported earlier keeps its old client settings: apply `infra/keycloak/CHANGES-security.md` "Browser sign-in only"
 (test server: rerun `deploy/test-server/security-realm.sh`).
+
+## Before AI is switched on
+Without `ANTHROPIC_API_KEY` a stand-in answers and nothing leaves the server. With a key, members' text goes to the provider,
+so hosted AI refuses to run (members read "AI is not available here yet") until the operator confirms one of these in `infra/.env`:
+
+- `AGORA_LLM_STANDARD_RETENTION_OK=1`: you read the provider's current commercial terms and accept them for members' text.
+  Checked 2026-12-25 for Anthropic: requests and answers are deleted within 30 days, longer when the law requires it or when
+  text was flagged for breaking the usage policy (up to 2 years); not used for training without permission. Read them again
+  before you set this. Sealed material (for example a paper under review) is still never sent under these terms.
+- `AGORA_LLM_ZERO_RETENTION=1`: only with a signed zero-retention agreement. It also allows the features that handle sealed
+  material, and keeps the deep tier on a model that such an agreement covers.
+
+The Privacy page (`web/src/content/legal/privacy.ts`, section 5) describes the standard terms. Change it before the provider or
+the terms change; `services/agora/modules/account/terms.py` `CURRENT` follows its date.
+
+**Spending.** `AGORA_AI_DAILY_USD` (2) and `AGORA_AI_MONTHLY_USD` (20) are one ceiling for everything Agora spends on AI, all
+members, groups and its own jobs together. Admins get a notification at 80% and when it is reached. To change it without a
+restart: Staff, Feature queues, AI, "Everything together"; a limit saved there wins over the environment. Set 0 to stop hosted
+AI at once. Also set a spending limit in the provider's own console: it is the only one that holds if this server is at fault.
+
+**Try the answers first.** `scripts/ai_eval.py` runs about 100 fixed, invented cases, a third with planted instructions. By
+default it is a dry run with the stand-in and costs nothing. A real run needs the key, `--spend` and `--budget-usd`; it
+refuses to start when the most it could cost is over the budget.
 
 ## Not production-ready
 - The `core` profile (database, cache, migration, API, worker, web) starts in production mode in `scripts/container_smoke.sh`; the engines, sign-in server, video and media services have only run on the harness and the private test server, not from this file as it is. Compose files, env names for Zulip's `SETTING_*`/`SECRETS_*`, Jitsi env and MinIO tag need a first-boot pass.

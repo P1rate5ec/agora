@@ -7,6 +7,7 @@ import '../services.dart';
 import '../widgets/agora_mark.dart';
 import '../widgets/errors.dart';
 import 'oidc_browser.dart' show SignInCancelled;
+import '../theme.dart';
 
 /// Shown when Keycloak mode has no saved session. One button opens the
 /// system browser (authorization code + PKCE, `agora-mobile` client).
@@ -65,7 +66,7 @@ class _SignInScreenState extends State<SignInScreen> {
         label: const Text('Sign in or create an account')),
       const SizedBox(height: 12),
       const Text('You sign in once on the Agora login page; chat and feed use the same account.',
-        textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+        textAlign: TextAlign.center, style: TextStyle(fontSize: AgoraBrand.readingSize)),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 16),
         child: Text(_error!, textAlign: TextAlign.center,
           style: TextStyle(color: Theme.of(context).colorScheme.error))),

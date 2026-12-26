@@ -1,38 +1,79 @@
-# Push on the branded app (`lib/agora/push/`)
+# Phone notifications (`lib/agora/push/`)
 
-## Built (tested with a fake token source; never run on a device)
+Two separate paths can reach the phone. Each is off in a build that has no values for it, and each says so.
 
-- `PushService.start()` after sign-in: gets the platform token from `PushTokenSource` and registers it with
-  `POST /v1/notifications/devices {platform: ios|android, token, app_version}` (notifications/router.py
-  `DeviceIn`); re-registers on token refresh; `stop()` (sign-out, account deletion) calls
-  `DELETE /v1/notifications/devices?token=`.
-- iOS registers the **APNs device token** (`getAPNSToken`), because our relay talks to APNs directly
-  (`APNsProvider`); Android registers the **FCM registration token** (`FCMProvider`, HTTP v1).
-- Taps: `FirebaseMessaging.onMessageOpenedApp` / `getInitialMessage` with our relay payload
-  (`kind`, `item_id`) become a `PushTap`; `AgoraShell` switches to the tab from `tabForNotificationKind`
-  (`chat*` -> Chats, `feed*` -> Home, `request*`/`match*`/`interview*` -> Discover, else Notifications).
+| Path | What it brings | Who sends | The build needs |
+|---|---|---|---|
+| **1. Agora's own** | Requests, feed, groups, answers, private chat messages and mentions | Agora's worker (`services/agora/modules/notifications`) straight to Apple (APNs) or Google (FCM) | `AGORA_FIREBASE_*` |
+| **2. The chat server's** | Every chat message the member's chat settings ask for, with a banner that opens the message | The chat server, through a relay that holds Agora's Apple and Google keys | `AGORA_FIREBASE_*` and `AGORA_PUSH_RELAY_PUBLIC_KEY` |
 
-## How Zulip's own push path is replaced
+Path 1 is the one to set up first. Path 2 also needs a relay with the endpoints listed below. With both on, a private
+message or a mention would be announced twice, so choose one of them for `chat.message` before turning path 2 on.
 
-Upstream (`lib/notifications/receive.dart`, `lib/model/push_device.dart`, `lib/notifications/open.dart`):
-`NotificationService.start()` initialised Firebase with **Zulip's** project (`lib/firebase_options.dart`; removed, see below), gets the
-FCM token (Android) or APNs token (iOS), and registers it **with each Zulip server** (`POST users/me/android_gcm_reg_id`,
-`users/me/apns_device_token`, or the newer `mobile_push/register` E2EE flow). The Zulip server then sends to
-Zulip's push bouncer (push.zulipchat.com), which only holds credentials for the official Zulip apps.
+Nothing here has run on a device yet. The tests use fakes.
 
-For Agora:
-1. `lib/firebase_options.dart` no longer carries Zulip's project (audit M9): Agora's Firebase options come from
-   `--dart-define`s at build time (`AGORA_FIREBASE_PROJECT_ID`, `_SENDER_ID`, `_API_KEY`, `_ANDROID_APP_ID`,
-   `_IOS_APP_ID`; that file's doc). Without them (every build until the founder creates Agora's Firebase + APNs project,
-   docs/NEEDS_HUMAN.md) `NotificationService.start()` skips Firebase and push registration and the app runs without
-   push (tested in `test/notifications/receive_test.dart`). With them, the upstream code registers the token with our
-   Zulip server unchanged.
-2. Our Zulip server's `PUSH_NOTIFICATION_BOUNCER_URL` points at Agora's API; `POST /v1/notifications/relay/zulip`
-   accepts the bouncer-shaped request and delivers through our APNs/FCM providers. Zulip's own payload format
-   (`zulip_flutter` Android data messages, iOS `notification_url`) is passed through, so upstream's
-   `NotificationDisplayManager` and `NotificationOpenService` keep displaying and opening chat notifications.
-3. Agora's own notifications (requests, feed, groups) are sent by the notifications module to the token registered
-   here, with `kind` + `item_id`; taps go to the shell, not to Zulip's open service.
-UNVERIFIED: the bouncer field names (see the notifications README), whether upstream's Android display manager
-ignores non-Zulip data messages cleanly (it should: it checks for Zulip's payload fields), and iOS tap delivery
-for non-Zulip payloads through `onMessageOpenedApp` while upstream also handles taps natively.
+## What the app does without the values
+
+- No `AGORA_FIREBASE_*`: Firebase never starts, the phone asks for no permission and registers nothing, and
+  Settings > Notifications says that push is not set up on this phone. In-app notifications and e-mail work.
+- No `AGORA_PUSH_RELAY_PUBLIC_KEY`, or one that is not a 32-byte key: the phone registers nothing with the chat server
+  (no token, no key, no device record) and debug builds log why. Path 1 is unaffected.
+- The upstream app's own Firebase project and relay key are not in the code. `test/model/push_device_test.dart` and
+  `test/notifications/receive_test.dart` check both cases.
+
+## Build values (all public, none is a secret)
+
+| `--dart-define` | From |
+|---|---|
+| `AGORA_FIREBASE_PROJECT_ID`, `AGORA_FIREBASE_SENDER_ID`, `AGORA_FIREBASE_API_KEY` | Agora's Firebase project > Project settings |
+| `AGORA_FIREBASE_IOS_APP_ID` | the iOS app in that project (same bundle id as the build) |
+| `AGORA_FIREBASE_ANDROID_APP_ID` | the Android app in that project (same application id) |
+| `AGORA_PUSH_RELAY_PUBLIC_KEY` | the relay's X25519 public key, 32 bytes in base64 (44 characters) |
+
+`ios-testflight/build-ios.sh` takes the iPhone ones from `agora-ios.env`. On iOS Firebase only asks for permission and
+hands over Apple's device token; it delivers nothing, so no Apple key has to be uploaded to Firebase.
+
+## Path 1: server settings
+
+Set these on the worker and the API (`services/agora/modules/notifications/README.md`):
+
+- Apple: at developer.apple.com > Keys, make a key with **Apple Push Notifications service** and download its `.p8`
+  once. `AGORA_APNS_KEY_PATH` (the file on the server), `AGORA_APNS_KEY_ID`, `AGORA_APNS_TEAM_ID`,
+  `AGORA_APNS_TOPIC` (the app's bundle id). `AGORA_APNS_SANDBOX=1` only for builds run from Xcode; TestFlight and the
+  App Store use the production service. The bundle id needs the Push Notifications capability.
+- Google: Firebase > Project settings > Service accounts > new private key. `AGORA_FCM_SERVICE_ACCOUNT` (the file).
+
+Both files are secrets: they live on the server only, never in this repository, the app or a build log.
+
+The app: `PushService.start()` after sign-in sends the platform token to `POST /v1/notifications/devices`
+(iOS: the APNs token, Android: the FCM token), again when it changes; `stop()` (sign-out, account deletion) removes it.
+A push carries a title, `kind` and `item_id`; a tap becomes a `PushTap` and opens the exact chat, message or screen
+(`links.dart`, `chat/open_chat.dart`).
+
+## Path 2: the chat server and its relay
+
+Chat server settings (version 12):
+
+- `ZULIP_SERVICE_PUSH_NOTIFICATIONS = True`
+- `ZULIP_SERVICES_URL = "https://<relay host>"`. The server replaces the path with `/api/v1/remotes/...`, so the relay
+  needs a host name of its own; it cannot sit below a path of the API.
+- `ZULIP_SERVICE_SUBMIT_USAGE_STATISTICS = False` (it turns itself on with push otherwise).
+
+The relay then has to offer, with basic authentication (server id and server key):
+
+| Endpoint under `/api/v1/remotes/` | For |
+|---|---|
+| `server/register`, `server/analytics/status`, `server/analytics`, `server/billing` | the server signs up and checks that push is allowed |
+| `push/e2ee/register` | a phone's sealed registration |
+| `push/e2ee/notify` | an encrypted notification for a list of devices |
+
+The phone seals `{token_kind, token, timestamp, ios_app_id}` to the relay's public key (libsodium sealed box), so the
+chat server never sees the token. The relay opens it with the private half, checks that the token id is
+base64(first 8 bytes of SHA-256(token)) and that the timestamp is fresh, and keeps the token. The notification text is
+encrypted for the phone; on iOS `ios/NotificationService` opens it.
+
+`POST /v1/notifications/relay/zulip` implements the older unencrypted request only. It does not serve this app's
+registration, so leave `AGORA_PUSH_RELAY_PUBLIC_KEY` empty until a relay with the endpoints above runs.
+
+The key pair is made on the relay's server (`nacl.public.PrivateKey.generate()`); only the public half goes in a build.
+Changing it means a new app build, so keep the private half backed up with the server's other secrets.

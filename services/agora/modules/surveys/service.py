@@ -1,11 +1,11 @@
-"""Survey builder, publishing (payment), targeting and member preferences. Taking: taking.py. Results: results.py."""
+"""Survey builder, publishing, closing, targeting and member preferences. Answering: taking.py. Results: results.py."""
 from __future__ import annotations
 
 import hashlib
 import hmac
-import os
+import json
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -13,136 +13,93 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as cg
+from agora.core.auth import ADULT_ONLY_DETAIL
 from agora.core.config import get_settings
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
+from agora.core.models import User
 from agora.core.notify import notify
 
+from . import billing
+from .billing import ad_price_minor, price_currency, price_minor
 from .models import Survey, SurveyPrefs, SurveyResponse
+from .validation import MAX_QUESTIONS, check_text, validate_questions
 
-QUESTION_TYPES = {"single", "multi", "scale", "number", "text", "attention"}
-MAX_QUESTIONS = 40
+__all__ = ["MAX_QUESTIONS", "ad_price_minor", "price_currency", "price_minor"]
+
 MAX_LIVE_PER_OWNER = 3
-MIN_K_AGORA, MIN_K_GROUP = 5, 3
+POLL_NOTICES_PER_DAY = 3
+MAX_DRAFTS_PER_OWNER = 50
+MIN_K_AGORA, MIN_K_GROUP = 5, 5  # below 5, the only total a small poll could show is "everyone agreed"
 DEFAULT_K_AGORA = 10
 MAX_RETENTION_DAYS = 3 * 365
+MAX_POLL_DAYS = 90
 
 
-def _price_env(name: str, default: int) -> int:
-    """A price setting in whole minor units. A value that is not a whole number >= 0 is an operator mistake:
-    posting is refused (503) instead of guessing a price or posting for free."""
-    raw = os.environ.get(name, "").strip()
-    if not raw:
-        return default
-    if not raw.isdigit():
-        raise HTTPException(status_code=503, detail="billing is not available yet")
-    return int(raw)
+def aware(dt: datetime | None) -> datetime | None:
+    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def price_minor() -> int:
-    """Price to post one Agora-wide survey, in minor units. Proposed default CAD 5.00 (awaiting the founder)."""
-    return _price_env("AGORA_SURVEYS_PRICE_MINOR", 500)
-
-
-def ad_price_minor() -> int:
-    """Price to post a survey-ad. Defaults to the survey price until the founder sets a separate one."""
-    return _price_env("AGORA_SURVEYS_AD_PRICE_MINOR", price_minor())
-
-
-def price_currency() -> str:
-    return os.environ.get("AGORA_SURVEYS_CURRENCY", "CAD")
-
-
-def tag_for(survey: Survey, user_id: str) -> str:
-    """Keyed, per-survey pseudonymous tag. Without the server secret a DB reader cannot link it to a user."""
+def keyed(text: str) -> str:
     s = get_settings()
-    key = (s.secrets_key or s.internal_webhook_secret).encode()
-    return hmac.new(key, f"surveys:{survey.salt}:{user_id}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new((s.secrets_key or s.internal_webhook_secret).encode(), text.encode(), hashlib.sha256).hexdigest()
 
 
-# ---------- validation ----------
-
-def _check_text(*texts: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
-    except ImportError as exc:  # the content filter cannot run: refuse rather than publish unchecked text
-        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
-    for t in texts:
-        if t:
-            ok, reasons = mod.check_text(t)
-            if not ok:
-                raise BadRequest("text refused by the content filter: " + ", ".join(reasons))
+def tag_for(survey: Survey, user_id: str, purpose: str = "") -> str:
+    """Keyed, per-survey pseudonymous tag. Without the server secret a DB reader cannot link it to a user.
+    Every purpose ("start", "report", "react"; "" is the answer itself) has its own tag: a table that a person can be
+    traced in by other means (a report also sits in the moderation queue under their name) must not lead to answers."""
+    return keyed(f"surveys:{purpose}:{survey.salt}:{user_id}" if purpose else f"surveys:{survey.salt}:{user_id}")
 
 
-def validate_questions(questions: list[dict]) -> list[dict]:
-    if not questions or len(questions) > MAX_QUESTIONS:
-        raise BadRequest(f"a survey needs 1 to {MAX_QUESTIONS} questions")
-    out, seen = [], set()
-    for i, q in enumerate(questions):
-        qtype = q.get("type")
-        text = str(q.get("text", "")).strip()
-        if qtype not in QUESTION_TYPES:
-            raise BadRequest(f"question {i + 1}: unknown type {qtype!r}")
-        if not 1 <= len(text) <= 500:
-            raise BadRequest(f"question {i + 1}: text must be 1 to 500 characters")
-        qid = str(q.get("id") or f"q{i + 1}")
-        if qid in seen:
-            raise BadRequest(f"duplicate question id {qid}")
-        seen.add(qid)
-        clean: dict[str, Any] = {"id": qid, "type": qtype, "text": text, "required": bool(q.get("required", True))}
-        if qtype in ("single", "multi", "attention"):
-            opts = [str(o).strip()[:200] for o in q.get("options", []) if str(o).strip()]
-            if not 2 <= len(opts) <= 12 or len(set(opts)) != len(opts):
-                raise BadRequest(f"question {i + 1}: 2 to 12 distinct options")
-            clean["options"] = opts
-            if qtype == "attention":
-                if q.get("expected") not in opts:
-                    raise BadRequest(f"question {i + 1}: attention check needs an expected option")
-                clean["expected"] = q["expected"]
-                clean["required"] = True
-        elif qtype == "scale":
-            lo, hi = int(q.get("min", 1)), int(q.get("max", 5))
-            if not (0 <= lo < hi <= 10):
-                raise BadRequest(f"question {i + 1}: scale must be within 0..10")
-            clean.update(min=lo, max=hi, labels=[str(x)[:60] for x in q.get("labels", [])][:2])
-        elif qtype == "number":
-            clean.update(min=q.get("min"), max=q.get("max"))
-        out.append(clean)
-    _check_text(*[q["text"] for q in out], *[o for q in out for o in q.get("options", [])])
-    return out
+# ---------- lookups ----------
 
-
-def _norm_tags(xs: Any) -> list[str]:
-    return sorted({str(x).strip().lower()[:80] for x in (xs or []) if str(x).strip()})[:20]
-
-
-# ---------- builder ----------
-
-def get_survey(db: Session, survey_id: str) -> Survey:
-    s = db.get(Survey, survey_id)
-    if s is None or s.status == "deleted":
-        raise NotFound("survey not found")
+def settle(db: Session, s: Survey) -> Survey:
+    """Close a survey whose time is up (before the periodic job gets to it) and tell the owner once."""
+    if s.status in ("live", "paused") and s.closes_at and aware(s.closes_at) <= utcnow():
+        s.status = "closed"
+        notify(db, s.owner_id, "surveys.closed", "Your survey has closed", s.title, {"survey_id": s.id})
+        db.flush()
     return s
 
 
-def owned(db: Session, survey_id: str, user_id: str) -> Survey:
-    s = get_survey(db, survey_id)
+def get_survey(db: Session, survey_id: str, *, lock: bool = False) -> Survey:
+    """`lock`: take the row lock (Postgres) so caps, counters and one-time actions cannot race."""
+    s = db.get(Survey, survey_id, with_for_update=lock or None, populate_existing=lock)
+    if s is None:
+        raise NotFound("survey not found")
+    return settle(db, s)
+
+
+def owned(db: Session, survey_id: str, user_id: str, *, lock: bool = False) -> Survey:
+    s = get_survey(db, survey_id, lock=lock)
     if s.owner_id != user_id:
         raise NotFound("survey not found")  # same answer as missing: no existence oracle
     return s
 
 
+def mine(db: Session, user_id: str) -> list[Survey]:
+    rows = db.scalars(select(Survey).where(Survey.owner_id == user_id).order_by(Survey.created_at.desc())).all()
+    return [settle(db, s) for s in rows]
+
+
+# ---------- builder ----------
+
 def create(db: Session, owner_id: str, data: dict) -> Survey:
-    audience = data.get("audience", "agora")
+    audience = data.get("audience") or "agora"
     if audience not in ("agora", "group"):
         raise BadRequest("audience must be agora or group")
     group_id = data.get("group_id")
     if audience == "group":
         if not group_id:
-            raise BadRequest("a group poll needs group_id")
+            raise BadRequest("choose the group for this poll")
         cg.require_member(db, group_id, owner_id)
     elif group_id:
         cg.require_group_admin(db, group_id, owner_id)  # the team pays from its group wallet
+    drafts = db.scalar(select(func.count()).select_from(Survey).where(
+        Survey.owner_id == owner_id, Survey.status == "draft"))
+    if drafts >= MAX_DRAFTS_PER_OWNER:
+        raise Conflict("delete some drafts first")
     s = Survey(owner_id=owner_id, audience=audience, group_id=group_id, title="", salt=secrets.token_hex(16),
                min_k=DEFAULT_K_AGORA if audience == "agora" else MIN_K_GROUP)
     db.add(s)
@@ -152,29 +109,50 @@ def create(db: Session, owner_id: str, data: dict) -> Survey:
 
 
 def update(db: Session, survey_id: str, owner_id: str, data: dict) -> Survey:
-    s = owned(db, survey_id, owner_id)
+    s = owned(db, survey_id, owner_id, lock=True)
     if s.status != "draft":
-        raise Conflict("only drafts can be edited")
+        raise Conflict("only drafts can be edited; duplicate this survey to change it")
+    was = s.sponsored
     _apply(s, data)
+    if s.sponsored != was and s.price_minor > 0:  # another price list: a card payment for the old kind goes back
+        s.price_minor = 0
+        billing.return_unused(db, s)
     db.flush()
     return s
 
 
+COPIED = ("audience", "group_id", "description", "questions", "targeting", "consent_text", "ethics", "raw_export",
+          "retention_days", "min_k", "sponsored", "sponsor_name", "duration_days")
+
+
+def duplicate(db: Session, survey_id: str, owner_id: str) -> Survey:
+    """A new draft with the same questions and settings; no answers, comments or payment are carried over."""
+    s = owned(db, survey_id, owner_id)
+    fresh = create(db, owner_id, {"audience": s.audience, "group_id": s.group_id})
+    for key in COPIED:
+        setattr(fresh, key, getattr(s, key))
+    fresh.title = f"{s.title[:190]} (copy)" if s.title else ""
+    db.flush()
+    return fresh
+
+
 def _apply(s: Survey, data: dict) -> None:
+    data = {k: v for k, v in data.items() if v is not None}
     if "title" in data:
         s.title = str(data["title"]).strip()[:200]
     if "description" in data:
-        s.description = str(data["description"] or "")[:5000]
+        s.description = str(data["description"])[:5000]
     if "questions" in data:
-        s.questions = validate_questions(list(data["questions"] or []))
+        s.questions = validate_questions(list(data["questions"])) if data["questions"] else []
     if "targeting" in data:
-        t = data["targeting"] or {}
+        t = data["targeting"]
         s.targeting = {"fields": _norm_tags(t.get("fields")), "topics": _norm_tags(t.get("topics"))}
     if "consent_text" in data:
-        s.consent_text = str(data["consent_text"] or "")[:10000]
+        s.consent_text = str(data["consent_text"])[:10000]
     if "ethics" in data:
-        e = data["ethics"] or {}
+        e = data["ethics"]
         s.ethics = {k: str(e.get(k) or "")[:300] for k in ("board", "protocol_id", "contact", "institution")}
+        check_text(*s.ethics.values())
         s.ethics["approved"] = bool(e.get("approved"))
     if "raw_export" in data:
         s.raw_export = bool(data["raw_export"])
@@ -185,16 +163,18 @@ def _apply(s: Survey, data: dict) -> None:
             raise BadRequest("only Agora-wide surveys can be sponsored")
         s.sponsored = bool(data["sponsored"])
     if "sponsor_name" in data:
-        s.sponsor_name = str(data["sponsor_name"] or "").strip()[:200]
+        s.sponsor_name = str(data["sponsor_name"]).strip()[:200]
     if "min_k" in data:
         floor = MIN_K_AGORA if s.audience == "agora" else MIN_K_GROUP
         s.min_k = max(floor, min(int(data["min_k"]), 100))
-    _check_text(s.title, s.description, s.consent_text, s.sponsor_name)
+    check_text(s.title, s.description, s.consent_text, s.sponsor_name)
 
 
 def _validate_for_publish(s: Survey) -> None:
     if len(s.title) < 3 or not s.questions:
         raise BadRequest("add a title and at least one question first")
+    if all(q["type"] == "attention" for q in s.questions):
+        raise BadRequest("add a question besides the attention check")
     if s.audience == "agora":
         if len(s.consent_text.strip()) < 30:
             raise BadRequest("Agora-wide surveys need consent text (what it is for, who sees what, how to withdraw)")
@@ -204,17 +184,25 @@ def _validate_for_publish(s: Survey) -> None:
             raise BadRequest("a sponsored survey must name its sponsor")
 
 
-def publish(db: Session, survey_id: str, owner_id: str) -> dict:
-    s = owned(db, survey_id, owner_id)
+def publish(db: Session, survey_id: str, owner_id: str, pay: str = "wallet", client: str | None = None,
+            user_agent: str | None = None) -> dict:
+    """`pay`: "wallet" (balance, or a top-up when it is short) | "card" (this price, once). Money already paid by card for
+    this survey is always used first."""
+    db.execute(select(User.id).where(User.id == owner_id).with_for_update())  # the live limit, one publish at a time
+    s = owned(db, survey_id, owner_id, lock=True)
     if s.status != "draft":
         raise Conflict("survey is not a draft")
     _validate_for_publish(s)
-    live = db.execute(select(func.count()).select_from(Survey).where(
-        Survey.owner_id == owner_id, Survey.status == "live")).scalar_one()
+    if s.audience == "group":
+        cg.require_member(db, s.group_id, owner_id)
+    elif not db.get(User, owner_id).adult_confirmed:  # posting across Agora is a paid feature: 18+
+        raise Forbidden(ADULT_ONLY_DETAIL)
+    live = db.scalar(select(func.count()).select_from(Survey).where(
+        Survey.owner_id == owner_id, Survey.status.in_(("live", "paused", "in_review"))))
     if live >= MAX_LIVE_PER_OWNER:
-        raise Conflict(f"at most {MAX_LIVE_PER_OWNER} live surveys at a time")
+        raise Conflict(f"at most {MAX_LIVE_PER_OWNER} open surveys at a time; close one first")
     if s.audience == "agora" and not s.paid:
-        pending = _take_payment(db, s, owner_id)
+        pending = billing.take_payment(db, s, owner_id, pay, client, user_agent)
         if pending:
             return pending  # route answers 402; the checkout row is committed so the webhook can find it
     if s.sponsored:
@@ -223,7 +211,7 @@ def publish(db: Session, survey_id: str, owner_id: str) -> dict:
         return {"status": "in_review", "survey_id": s.id}
     go_live(s)
     if s.audience == "group":
-        for uid in cg.member_ids(db, s.group_id, humans_only=True):
+        for uid in _to_tell(db, s.group_id, owner_id):
             if uid != owner_id:
                 notify(db, uid, "surveys.group_poll", "New anonymous poll in your group", s.title,
                        {"survey_id": s.id, "group_id": s.group_id})
@@ -231,58 +219,57 @@ def publish(db: Session, survey_id: str, owner_id: str) -> dict:
     return {"status": "live", "survey_id": s.id, "closes_at": s.closes_at.isoformat()}
 
 
+def _to_tell(db: Session, group_id: str, owner_id: str) -> list[str]:
+    """Who hears about a new group poll: nobody who blocked, muted or restricted its maker (or is blocked by them), and
+    nobody once its maker announced POLL_NOTICES_PER_DAY polls today (opening and closing polls is not a way to ring)."""
+    from agora.modules.moderation import api as mod
+
+    if not mod.allow_action(db, owner_id, "surveys.group_notice", POLL_NOTICES_PER_DAY, 86400):
+        return []
+    blocked = mod.blocked_ids(db, owner_id)
+    return [uid for uid in cg.member_ids(db, group_id, humans_only=True) if uid not in blocked
+            and owner_id not in mod.muted_ids(db, uid) and owner_id not in mod.restricted_ids(db, uid)]
+
+
 def go_live(s: Survey) -> None:
     now = utcnow()
     s.status, s.opens_at, s.closes_at = "live", now, now + timedelta(days=s.duration_days)
 
 
-def _take_payment(db: Session, s: Survey, owner_id: str) -> dict | None:
-    """Charge the payer's wallet. None when paid; otherwise a payment_required dict with a hosted checkout."""
-    amount = ad_price_minor() if s.sponsored else price_minor()
-    s.price_minor, s.currency = amount, price_currency()
-    if amount <= 0:
-        s.paid = True
-        return None
-    from agora.core.release_gate import FeatureUnavailable
-
-    try:
-        from agora.modules.payments import api as pay
-    except ImportError as exc:
-        raise HTTPException(status_code=503, detail="billing is not available yet") from exc
-    if s.group_id:
-        cg.require_group_admin(db, s.group_id, owner_id)
-    try:  # payments switched off (launch list, activation gate): nothing is charged and nothing goes live
-        if s.group_id:
-            wallet = pay.get_or_create_wallet(db, "group", s.group_id, s.currency)
-        else:
-            wallet = pay.get_or_create_wallet(db, "user", owner_id, s.currency)
-        s.payer_wallet_id = wallet["wallet_id"]
-        if pay.charge_wallet(db, wallet["wallet_id"], amount, f"Survey posting: {s.id}", f"surveys:publish:{s.id}"):
-            s.paid = True
-            return None
-        shortfall = amount - max(0, wallet["balance_minor"])
-        checkout = pay.create_checkout(db, wallet["wallet_id"], owner_id, shortfall, "card")
-    except FeatureUnavailable as exc:
-        raise HTTPException(status_code=503, detail="billing is not available yet") from exc
-    db.flush()
-    return {"status": "payment_required", "survey_id": s.id,
-            "message": "top up to publish; publish again once the payment clears",
-            "price_minor": amount, "currency": s.currency, "shortfall_minor": shortfall,
-            "checkout": {"checkout_id": checkout.get("checkout_id"), "url": checkout.get("url")}}
-
-
 def close(db: Session, survey_id: str, owner_id: str) -> Survey:
-    s = owned(db, survey_id, owner_id)
+    """Close early. An ad still waiting for review never ran, so it is refunded."""
+    s = owned(db, survey_id, owner_id, lock=True)
     if s.status not in ("live", "paused", "in_review"):
         raise Conflict("survey is not open")
+    if s.status == "in_review":
+        billing.refund(db, s, "withdrawn before review")
+        s.review_status = "none"
     s.status, s.closes_at = "closed", utcnow()
+    db.flush()
+    return s
+
+
+def extend(db: Session, survey_id: str, owner_id: str, days: int) -> Survey:
+    """Keep a free group poll open longer. A paid survey runs for the days its price covers."""
+    s = owned(db, survey_id, owner_id, lock=True)
+    if s.audience != "group":
+        raise Conflict("an Agora-wide survey runs for the days its posting price covers; duplicate it to run again")
+    if s.status != "live":
+        raise Conflict("only an open poll can be extended")
+    if s.duration_days + days > MAX_POLL_DAYS:
+        raise BadRequest(f"a poll can run for at most {MAX_POLL_DAYS} days")
+    s.duration_days += days
+    s.closes_at = aware(s.closes_at) + timedelta(days=days)
     db.flush()
     return s
 
 
 def delete(db: Session, survey_id: str, owner_id: str) -> None:
     """Owner erases the survey and every answer, at any time (research data deletion)."""
-    s = owned(db, survey_id, owner_id)
+    s = owned(db, survey_id, owner_id, lock=True)
+    if s.status == "in_review":
+        billing.refund(db, s, "deleted before review")
+    billing.return_unused(db, s)
     erase(db, s)
 
 
@@ -295,6 +282,10 @@ def erase(db: Session, s: Survey) -> None:
             db.delete(r)
     db.delete(s)
     db.flush()
+
+
+def _norm_tags(xs: Any) -> list[str]:
+    return sorted({str(x).strip().lower()[:80] for x in (xs or []) if str(x).strip()})[:20]
 
 
 # ---------- targeting ----------
@@ -329,6 +320,8 @@ def reach_estimate(db: Session, survey_id: str, owner_id: str) -> dict:
     s = owned(db, survey_id, owner_id)
     ids = db.execute(select(SurveyPrefs.user_id).where(SurveyPrefs.opted_in.is_(True))).scalars().all()
     n = sum(1 for uid in ids if uid != owner_id and matches(db, s, uid))
+    # The edges of the buckets move a little per targeting, so filling a bucket with friends does not count one member.
+    n += int(keyed("surveys:reach:" + json.dumps(s.targeting, sort_keys=True)), 16) % 11 - 5
     bucket = "fewer than 25" if n < 25 else "25 to 100" if n < 100 else "100 to 500" if n < 500 else "500 or more"
     return {"survey_id": s.id, "reach": bucket}
 
@@ -361,15 +354,9 @@ def get_prefs(db: Session, user_id: str) -> dict:
             "show_sponsored": bool(row.show_sponsored) if row else True}
 
 
-def require_unblocked(db: Session, s: Survey, user_id: str) -> None:
+def blocked(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation import api as mod
     except ImportError as exc:  # the block check cannot run: refuse rather than ignore blocks
         raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
-    if mod.is_blocked(db, s.owner_id, user_id):
-        raise NotFound("survey not found")
-
-
-def forbid_agent(is_agent: bool) -> None:
-    if is_agent:
-        raise Forbidden("AI agents cannot do this")
+    return mod.is_blocked(db, a, b)

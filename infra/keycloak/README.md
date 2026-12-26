@@ -2,7 +2,9 @@
 
 Imported on start (`start --import-realm`, file mounted at `/opt/keycloak/data/import/`). Keycloak substitutes
 `${VAR}` placeholders from container env at import (https://www.keycloak.org/server/importExport#_using_environment_variables_within_the_realm_configuration_files).
-Import only runs when the realm does not exist yet; later changes go through the admin console or a re-import into a fresh DB.
+Import only runs when the realm does not exist yet. A running server gets later changes to the sign-in rules (second step,
+pages after sign-in, authenticator-app, passkey and session settings) from `apply_signin.py`, which the installers run through
+`deploy/test-server/security-realm.sh`; what each rule does is in `CHANGES-security.md`. Other changes go through the admin console.
 
 | Client | Type | Notes |
 |---|---|---|
@@ -13,9 +15,11 @@ Import only runs when the realm does not exist yet; later changes go through the
 
 **Sign-in look (`themes/agora/login`).** The realm's `loginTheme` is `agora`: Agora Dusk colours (dark by default, light
 when the device prefers light), JetBrains Mono, the Eridian glyph, no engine names. It extends the stock `keycloak.v2`
-theme with one stylesheet and English wording overrides only, so Keycloak upgrades keep their templates. Email and
+theme with one stylesheet, English wording overrides and its empty footer hook only, so Keycloak upgrades keep their templates. Email and
 password are the main button; "Use a saved passkey" sits under an "or" rule, and its errors tell the member to use
-email and password when no passkey is saved on the device. `docker-compose.yml` mounts the folder at
+email and password when no passkey is saved on the device. Under the pages that ask for the second step, `footer.ftl` points
+to recovery codes and the public contact page (`https://<prefix>app.<DOMAIN>/contact`, from the container's `AGORA_DOMAIN` and
+`AGORA_HOST_PREFIX`). `docker-compose.yml` mounts the folder at
 `/opt/keycloak/themes/agora`; an existing realm is switched by `deploy/test-server/security-realm.sh`.
 
 Identity providers: ORCID (OIDC, endpoints from https://info.orcid.org/documentation/api-tutorials/api-tutorial-get-and-authenticate-an-orcid-id/
@@ -35,6 +39,7 @@ verification mail). Sign-in with Google/Apple keeps working. Running servers: Id
 ORCID's sandbox uses `sandbox.orcid.org`; swap the URLs for testing.
 
 **Email + password** is on with `verifyEmail=true`, password length 12, brute-force protection. SMTP comes from `.env`.
+Confirming the address needs the `VERIFY_EMAIL` entry in `requiredActions`: that list replaces Keycloak's own.
 
 **Roles** `admin`, `moderator` are realm roles, delivered in `realm_access.roles` (what `get_principal` reads).
 
@@ -105,7 +110,7 @@ without the realm role **`agora-member`**. Neither engine can restrict OIDC sign
   bridge's admin user; staff accounts are skipped). Caddy answers 404 to WebFinger/host-meta/nodeinfo and to the
   instance API without a session (`infra/caddy/Caddyfile`, `social.` block).
 
-**UNVERIFIED live**: none of this ran against a real Keycloak 26.8. Provider ids and config keys were checked against
+**The gate is UNVERIFIED live** (the sign-in rules around it are not: `docs/TESTING.md` "Sign-in rules"). Provider ids and config keys were checked against
 the Keycloak 26.8 javadoc constants (`conditional-client-scope`/`client_scope`/`negate`, `conditional-user-role`/
 `condUserRole`/`negate`, `deny-access-authenticator`); the copies of the built-in registration and reset flows were
 written from memory of 26.x. Before launch, on the test server, sign in with a persona per path (password, existing
@@ -113,7 +118,8 @@ session, Google/ORCID, new registration, password reset) for: a member with the 
 under-13 and a self-registered stranger (both denied on chat and feed, Agora web still works), and a banned member.
 
 **Running servers.** Import only runs on an empty realm. The test server should re-import (fresh Keycloak DB, then
-`deploy/test-server/security-realm.sh` and the test accounts). On a server that must keep its users, apply by hand in
+`deploy/test-server/security-realm.sh` and the test accounts). `apply_signin.py` stops with a message on a realm without
+these flows. On a server that must keep its users, apply by hand in
 the admin console: create the role; build the `agora-engine-gate` subflows and flows as in this file (Authentication >
 Flows; `Duplicate` the built-in registration and reset flows and add the gate subflow last); bind them (realm flows,
 each identity provider's "Post login flow"); add `web-origins` to `agora-mobile`'s default scopes. Then run the API

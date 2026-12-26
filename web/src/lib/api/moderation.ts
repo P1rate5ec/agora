@@ -1,7 +1,7 @@
 // Matches services/agora/modules/moderation/router.py.
 import { http } from "./http";
 
-export type ReportTarget = "user" | "chat_message" | "feed_status" | "profile" | "group" | "agent" | "question" | "question_post" | "other";
+export type ReportTarget = "user" | "chat_message" | "feed_status" | "profile" | "group" | "agent" | "question" | "question_post" | "content" | "other";
 export const REPORT_REASONS = ["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ResolveAction = "dismiss" | "warn" | "remove_content" | "suspend" | "ban";
@@ -24,10 +24,28 @@ export interface Report {
   proposed_by?: string | null;
   assigned_to?: string | null;
   source?: string;
+  /** What it is, in plain words ("Survey comment"). */
+  label?: string;
+  urgent?: boolean;
+  overdue?: boolean;
+  /** How many other open reports are about the same thing: they are decided together. */
+  same?: number;
+  has_author?: boolean;
+  /** Written without a name: staff see no name either, but a decision still reaches the author. */
+  author_hidden?: boolean;
+  author_name?: string | null;
+  /** The author in the last 180 days. */
+  history?: { reports: number; removed: number; warned: number; suspended: number } | null;
+}
+export interface ReportedContent {
+  label: string; state: "shown" | "removed" | "gone" | "elsewhere" | "unreachable"; text: { name: string; text: string }[];
+  author_id: string | null; author_hidden: boolean; written_at: string | null; pictures?: number;
 }
 
 /** An appeal a member filed against a moderator action (staff view). */
-export interface StaffAppeal { id: string; action_id: string; user_id: string; text: string; status: "open" | "upheld" | "overturned"; decision_note: string }
+export interface StaffAppeal { id: string; action_id: string; user_id: string | null; text: string; status: "open" | "upheld" | "overturned"; decision_note: string;
+  created_at?: string; action?: string; action_note?: string; acted_at?: string | null; reason?: string; report_id?: string | null; label?: string;
+  author_hidden?: boolean; /** The viewer took or proposed the decision (or it is about them): somebody else has to answer. */ needs_other?: boolean }
 export interface ModAuditRow { id: string; actor_id: string; action: string; subject_type: string; subject_id: string; detail?: unknown; created_at: string }
 export interface UnbanResult { user_id: string; status: "awaiting_second" | "active"; report_id: string }
 
@@ -49,9 +67,12 @@ export const moderation = {
   /** `contact_email` is "" when the operator set none: send people to the contact page then. */
   policy: () => http.get<{ minimum_age: number; summary: string[]; contact_email: string; contact_page?: string }>("/moderation/policy"),
   queue: (status = "open") => http.get<Report[]>("/moderation/queue", { status }),
+  /** The reported words, opened on request; each opening is logged. */
+  reported: (id: string) => http.get<ReportedContent>(`/moderation/queue/${encodeURIComponent(id)}/content`),
   // targetUserId: only for reports the server could not bind (chat message, group, other); the moderator names the author.
+  // withoutCopy: remove content even though the evidence copy could not be made (the API answered 409 first).
   // suspend/ban return status "awaiting_second" until a second moderator (or an admin) confirms.
-  resolve: (id: string, action: ResolveAction, note = "", targetUserId?: string) =>
+  resolve: (id: string, action: ResolveAction, note = "", targetUserId?: string, withoutCopy = false) =>
     http.post<Report>(`/moderation/queue/${encodeURIComponent(id)}/resolve`,
-      targetUserId ? { action, note, target_user_id: targetUserId } : { action, note }),
+      { action, note, ...(targetUserId ? { target_user_id: targetUserId } : {}), ...(withoutCopy ? { without_copy: true } : {}) }),
 };

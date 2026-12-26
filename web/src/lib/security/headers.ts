@@ -16,6 +16,8 @@ export interface CspOptions {
   connectOrigins: string[];
   /** Origins photos and videos in posts load from (the feed's media host). Images only: never scripts or fetch. */
   mediaOrigins?: string[];
+  /** Origins that may be shown in a frame: only the chat, and only while chats open inside Agora. None by default. */
+  frameOrigins?: string[];
 }
 
 /** Origin of a URL (scheme://host[:port]), or null when it is not an http(s) URL. Paths are dropped on purpose. */
@@ -42,11 +44,25 @@ export function connectOriginsFromEnv(env: Record<string, string | undefined>): 
     NEXT_PUBLIC_SOCIAL_URL: env["NEXT_PUBLIC_SOCIAL_URL"],
     NEXT_PUBLIC_MASTODON_URL: env["NEXT_PUBLIC_MASTODON_URL"],
   });
-  // The chat app is only linked to (new tab), never fetched, so it is not in connect-src. The feed engine is not
+  // The chat app is linked to or framed (frameOriginsFromEnv), never fetched, so it is not in connect-src. The feed engine is not
   // either (audit Kimi M9): the browser reads the feed through the Agora API only.
   // Workspace files go straight between the browser and the storage server (presigned links); unset = no storage.
   const out = [cfg.apiUrl, cfg.oidcIssuer, env["NEXT_PUBLIC_WORKSPACE_STORAGE_URL"]].map(originOf).filter((o): o is string => o !== null);
   return [...new Set(out)];
+}
+
+/** What Agora may show in a frame: nothing, or (NEXT_PUBLIC_CHAT_EMBED=1) the chat web app and the sign-in server. The
+ * sign-in server is in the list because a first visit passes through it as a redirect; its own pages refuse to be framed,
+ * so a password form can never appear inside the frame. */
+export function frameOriginsFromEnv(env: Record<string, string | undefined>): string[] {
+  const cfg = envConfig({
+    NEXT_PUBLIC_CHAT_EMBED: env["NEXT_PUBLIC_CHAT_EMBED"],
+    NEXT_PUBLIC_CHAT_URL: env["NEXT_PUBLIC_CHAT_URL"],
+    NEXT_PUBLIC_ZULIP_URL: env["NEXT_PUBLIC_ZULIP_URL"],
+    NEXT_PUBLIC_OIDC_ISSUER: env["NEXT_PUBLIC_OIDC_ISSUER"],
+  });
+  if (!cfg.chatEmbed) return [];
+  return [...new Set([cfg.chatUrl, cfg.oidcIssuer].map(originOf).filter((o): o is string => o !== null))];
 }
 
 /** Where post photos load from: the feed server, plus NEXT_PUBLIC_FEED_MEDIA_URL when its files sit on a separate
@@ -65,7 +81,7 @@ export function makeNonce(): string {
   return btoa(s);
 }
 
-export function buildCsp({ nonce, dev, connectOrigins, mediaOrigins = [] }: CspOptions): string {
+export function buildCsp({ nonce, dev, connectOrigins, mediaOrigins = [], frameOrigins = [] }: CspOptions): string {
   const n = `'nonce-${nonce}'`;
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -82,7 +98,7 @@ export function buildCsp({ nonce, dev, connectOrigins, mediaOrigins = [] }: CspO
     "media-src": ["'self'", "blob:", ...mediaOrigins],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
-    "frame-src": ["'none'"],
+    "frame-src": frameOrigins.length ? frameOrigins : ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'none'"],
     "form-action": ["'self'"],

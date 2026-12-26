@@ -307,9 +307,13 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("banned")
     if user.is_admin and user.status != "banned" and (token.startswith("dev:") or staff_step_up_ok(claims)):
         roles.add("admin")
+    if user.is_agent:  # staff work is never done by an AI agent, whatever a token or the row says
+        roles -= STAFF_ROLES
     if not _age_gate_passes(db, user, request):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
     _check_user_rate(request, user.id, user.owner_user_id if user.is_agent and user.owner_user_id else None)
+    if request is not None and not user.is_agent and not roles & STAFF_ROLES:  # staff trying it out is not use
+        request.state.agora_member = user.id  # for agora.core.metrics (stored only as a keyed hash)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent, auth_time=auth_time)
 
 

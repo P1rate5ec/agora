@@ -13,7 +13,6 @@ admins, and every community approved by Agora staff before it goes live.
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from sqlalchemy import func, select
@@ -33,8 +32,8 @@ from .models import (
     QuestionPost,
 )
 from .rules import may_reach
+from .scripts import address, address_ok, community_url
 
-SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 RESERVED = frozenset({"agora", "admin", "admins", "staff", "mod", "mods", "moderator", "moderators", "official", "help",
                       "support", "security", "all", "home", "popular", "new", "everyone", "system", "null", "undefined"})
 MAX_PENDING = 3
@@ -46,8 +45,29 @@ def _check_text(*texts: str) -> None:
     check(*texts)
 
 
+def _checked_name(db: Session, slug: str, name: str) -> str:
+    """Not a name of Agora itself, and not one that reads the same as another community's."""
+    from agora.modules.moderation.api import check_name
+    from agora.modules.profile.api import name_skeleton
+
+    name = check_name(name)
+    same = name_skeleton(name)
+    if any(name_skeleton(other) == same for other in db.scalars(select(QuestionCommunity.name).where(
+            QuestionCommunity.slug != slug, QuestionCommunity.status != "rejected"))):
+        raise Conflict("another community already has this name, or one that looks the same")
+    return name
+
+
 def get(db: Session, slug: str) -> QuestionCommunity | None:
-    return db.scalar(select(QuestionCommunity).where(QuestionCommunity.slug == (slug or "").lower()))
+    return db.scalar(select(QuestionCommunity).where(QuestionCommunity.slug == address(slug)))
+
+
+def _taken(db: Session, slug: str) -> bool:
+    """An address that is in use, or that reads the same as one that is."""
+    from agora.modules.profile.api import name_skeleton
+
+    wanted = name_skeleton(slug)
+    return any(name_skeleton(other) == wanted for other in db.scalars(select(QuestionCommunity.slug)))
 
 
 def role_of(db: Session, slug: str, user_id: str) -> str | None:
@@ -85,7 +105,7 @@ def require_visible(db: Session, slug: str, user_id: str, staff: bool = False) -
 
 def require_admin(db: Session, slug: str, user_id: str) -> QuestionCommunity:
     c = get(db, slug)
-    if c is None or c.status != "approved" or role_of(db, slug, user_id) is None:
+    if c is None or c.status != "approved" or role_of(db, c.slug, user_id) is None:
         raise NotFound("community not found") if c is None or c.status != "approved" else Forbidden("community admins only")
     return c
 
@@ -101,17 +121,21 @@ def approved_slugs(db: Session) -> set[str]:
 # ---------------------------------------------------------------- request, review
 def request(db: Session, user_id: str, slug: str, name: str, description: str, rules: str,
             fields: list[str]) -> QuestionCommunity:
+    from agora.modules.profile.api import name_skeleton
+
     from .service import _rate, clean_fields
 
-    slug = (slug or "").strip().lower()
-    if not SLUG.match(slug) or "--" in slug:
-        raise BadRequest("the address must be 3 to 40 lower-case letters, digits or single hyphens")
-    if slug in RESERVED:
+    if not address_ok(slug or ""):
+        raise BadRequest("the address must be 3 to 40 lower-case letters, digits or single hyphens, "
+                         "with each word in one alphabet")
+    slug = address(slug)
+    if name_skeleton(slug) in {name_skeleton(r) for r in RESERVED}:
         raise BadRequest("that address is reserved")
     name, description, rules = name.strip(), description.strip(), rules.strip()
     if len(name) < 3:
         raise BadRequest("give the community a name of at least 3 characters")
-    if get(db, slug) is not None:
+    name = _checked_name(db, slug, name)
+    if _taken(db, slug):
         raise Conflict("that address is taken")
     pending = db.scalar(select(func.count()).select_from(QuestionCommunity).where(
         QuestionCommunity.created_by == user_id, QuestionCommunity.status == "pending")) or 0
@@ -142,7 +166,7 @@ def review(db: Session, staff_id: str, slug: str, approve: bool, note: str) -> Q
         notify(db, c.created_by, "questions.community",
                f"a/{c.slug} is approved" if approve else f"a/{c.slug} was not approved",
                "It is live: members can find, join and post in it." if approve else (c.review_note or "See the note from Agora staff."),
-               {"slug": c.slug, "url": f"/questions?c={c.slug}"})
+               {"slug": c.slug, "url": community_url(c.slug)})
     return c
 
 
@@ -197,6 +221,8 @@ def edit(db: Session, user_id: str, slug: str, name: str | None, description: st
     _rate(db, user_id, "admin")
     if name is not None and len(name.strip()) < 3:
         raise BadRequest("give the community a name of at least 3 characters")
+    if name is not None and name.strip() != c.name:
+        name = _checked_name(db, c.slug, name.strip())
     given = {k: v.strip() for k, v in (("name", name), ("description", description), ("rules", rules)) if v is not None}
     text = {k: v for k, v in given.items() if v != getattr(c, k)}
     if c.pending_edit and any(k in c.pending_edit for k in given if k not in text):
@@ -234,7 +260,7 @@ def review_edit(db: Session, staff_id: str, slug: str, approve: bool, note: str)
         notify(db, edit_["by"], "questions.community",
                f"Your change to a/{c.slug} is live" if approve else f"Your change to a/{c.slug} was not approved",
                note.strip()[:300] or ("Agora staff approved it." if approve else "See the community rules."),
-               {"slug": c.slug, "url": f"/questions?c={c.slug}"})
+               {"slug": c.slug, "url": community_url(c.slug)})
     return c
 
 
@@ -258,7 +284,7 @@ def add_admin(db: Session, user_id: str, slug: str, target_id: str) -> QuestionC
         db.add(row)
         db.flush()
         notify(db, target_id, "questions.community", f"You are now an admin of a/{c.slug}", c.name,
-               {"slug": c.slug, "url": f"/questions?c={c.slug}"})
+               {"slug": c.slug, "url": community_url(c.slug)})
     return row
 
 
@@ -292,7 +318,7 @@ def moderate(db: Session, user_id: str, slug: str, kind: str, target_id: str, re
     """Community admins remove or restore content in their community. Staff removals are not theirs to undo."""
     from .service import set_removed
 
-    require_admin(db, slug, user_id)
+    slug = require_admin(db, slug, user_id).slug
     _check_text(reason)  # the reason is shown to the author (audit P2-9)
     from .service import _rate
 
@@ -321,7 +347,7 @@ def card(db: Session, c: QuestionCommunity, user_id: str, joined_set: set[str] |
 
 def full(db: Session, c: QuestionCommunity, user_id: str) -> dict[str, Any]:
     out = card(db, c, user_id)
-    out.update({"rules": c.rules, "created_at": c.created_at.isoformat() if c.created_at else None,
+    out.update({"id": c.id, "rules": c.rules, "created_at": c.created_at.isoformat() if c.created_at else None,
                 "banned": is_banned(db, c.slug, user_id)})
     if out["role"]:
         if c.pending_edit:

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -63,5 +64,30 @@ void main() {
     final ctx = tester.element(find.text('card'));
     expect(Theme.of(ctx).brightness, Brightness.dark);
     expect(Theme.of(ctx).extension<AgoraColors>()!.pink, AgoraPalette.dark.pink);
+  });
+
+  testWidgets('text a member reads is 16 px or more and follows the phone\'s text size', (tester) async {
+    for (final b in Brightness.values) {
+      late TextTheme t;
+      await tester.pumpWidget(MaterialApp(theme: AgoraBrand.theme(b), home: Builder(builder: (context) {
+        t = Theme.of(context).textTheme;
+        return const SizedBox();
+      })));
+      await tester.pumpAndSettle();
+      for (final style in [t.bodySmall, t.bodyMedium, t.bodyLarge, t.titleSmall, t.labelSmall, t.labelMedium]) {
+        expect(style!.fontSize, greaterThanOrEqualTo(16));
+      }
+    }
+  });
+
+  test('no Agora screen sets a smaller fixed size', () {
+    final small = RegExp(r'fontSize: ([0-9]|1[0-5])(\.[0-9]+)?\b');
+    final found = [
+      for (final f in Directory('lib/agora').listSync(recursive: true).whereType<File>())
+        // The theme's one smaller size is the bottom bar's one-word tab labels.
+        if (f.path.endsWith('.dart') && !f.path.endsWith('agora/theme.dart') && small.hasMatch(f.readAsStringSync()))
+          f.path,
+    ];
+    expect(found, isEmpty);
   });
 }

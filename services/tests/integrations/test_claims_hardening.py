@@ -146,7 +146,7 @@ def test_non_verifiable_sources_are_unverified(db, make_user, source, account):
     u = make_user(orcid=SIGNED).id
     conn = service.connect(db, u, source, True, account)
     service.sync(db, u, source, dois=["10.1/z"])
-    assert conn.unverified is True and [w["unverified"] for w in api.works_for(db, u)] == [True]
+    assert conn.unverified is True and [w["unverified"] for w in api.works_for(db, u, include_private=True)] == [True]
 
 
 def test_verified_only_when_source_and_account_match_sign_in(db, make_user):
@@ -162,10 +162,10 @@ def test_dedup_clears_the_flag_only_with_a_verified_row_and_never_launders_label
     u = make_user(orcid=SIGNED).id
     service.connect(db, u, "crossref", True, "")
     service.sync(db, u, "crossref", dois=["10.1/v"])
-    assert [w["unverified"] for w in api.works_for(db, u)] == [True]
+    assert [w["unverified"] for w in api.works_for(db, u, include_private=True)] == [True]
     service.connect(db, u, "openalex", True, SIGNED)
     service.sync(db, u, "openalex")
-    merged = api.works_for(db, u)
+    merged = api.works_for(db, u, include_private=True)
     assert len(merged) == 1 and merged[0]["unverified"] is False
     assert merged[0]["coauthor_keys"] == ["A7"] and {t["name"] for t in merged[0]["topics"]} == {"graph learning"}
     assert {"title", "abstract", "doi", "year", "topics", "coauthor_keys"} <= set(merged[0])

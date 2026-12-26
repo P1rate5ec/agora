@@ -68,7 +68,6 @@ def _text(p: dict) -> str:
 def world(monkeypatch) -> FakeWorld:
     w = FakeWorld()
     monkeypatch.setattr(deps, "get_profile", lambda db, uid: w.profiles.get(uid))
-    monkeypatch.setattr(deps, "profile_text", lambda db, uid: _text(w.profiles[uid]) if uid in w.profiles else "")
     # Unset visibility = everything the fixture profile has is visible (the explicit `None` still means "unknown").
     monkeypatch.setattr(deps, "visible_profile", lambda db, uid, viewer: w.visible.get(uid, w.profiles.get(uid)))
     monkeypatch.setattr(deps, "matchable_profile", lambda db, uid: w.profiles.get(uid))

@@ -1,4 +1,4 @@
-"""The Zulip chat bridge against a real Zulip (zulip-server 12.6 in the live-local harness, see docs/DEFECTS.md
+"""The Zulip chat bridge against a real Zulip (zulip-server 12.7 in the live-local harness, see docs/DEFECTS.md
 LIVE-008). Skipped unless AGORA_LIVE_ZULIP_URL, AGORA_LIVE_ZULIP_BOT_EMAIL and AGORA_LIVE_ZULIP_BOT_KEY are set
 (scripts/live_local.sh sets them from infra/live-local/zulip/bootstrap.sh)."""
 from __future__ import annotations
@@ -51,7 +51,7 @@ def test_private_channel_membership_messages_and_delete(bridge):
     name = f"agora-group-{secrets.token_hex(3)}"
     cid = bridge.create_private_channel(name, [alice, bob], description="Group study test")
     stream = bridge._call("GET", f"/streams/{cid}")["stream"]
-    assert stream["name"] == name and stream["invite_only"] is True
+    assert stream["name"].startswith(f"{name}-") and stream["invite_only"] is True
     assert {alice, bob} <= _subscribers(bridge, cid)
 
     bridge.add_channel_members(cid, [dan])

@@ -38,7 +38,7 @@ export function resetFieldVerdict(): void {
   left = 60;
   voted = 12;
   conflicts = [];
-  pairs = PAIRS.map(([question, answer_a, answer_b], i) => ({ matchup_id: `mu_${i + 1}`, field: "ecology", question, answer_a, answer_b, yours: false }));
+  pairs = PAIRS.map(([question, answer_a, answer_b], i) => ({ matchup_id: `mu_${i + 1}`, question_id: `fq_m${i + 1}`, field: "ecology", question, answer_a, answer_b, yours: false }));
   questions = [
     { id: "fq_1", field: "ecology", status: "active", is_gold: false, retire_at: day(61), created_at: day(-29), votes: 7, text: "How would you correct a mark-recapture estimate when some tags fall off?" },
     { id: "fq_2", field: "ecology", status: "paused", is_gold: false, retire_at: day(40), created_at: day(-50), votes: 2, text: "Is the approach in our draft defensible?" },

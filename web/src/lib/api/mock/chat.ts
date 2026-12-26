@@ -1,5 +1,6 @@
 /** Mock of the Chats API (services/agora/modules/chat/router.py). Read markers live in this module's state, so
  * unread counts stay cleared across screens until resetChat() (a page reload resets the whole mock). */
+import { firstDayScenario } from "./onboarding";
 import type { ChatConversation, ChatOverview } from "../chat";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
@@ -41,7 +42,7 @@ function view(c: ChatConversation): ChatConversation {
   return read && c.last_message && read >= c.last_message.id ? { ...c, unread: 0, unread_capped: false } : c;
 }
 function overview(): ChatOverview {
-  const conversations = st.conversations.map(view);
+  const conversations = firstDayScenario() ? [] : st.conversations.map(view);
   return { account: { status: st.accountStatus, attempts: 1, last_attempt_at: null, can_retry: st.accountStatus !== "ready" },
     engine: st.accountStatus === "ready" ? "ok" : "no_account", unread_source: "agora", chat_url: null,
     total_unread: conversations.reduce((n, c) => n + c.unread, 0), conversations };
@@ -71,7 +72,7 @@ export function chatMock(method: string, path: string, body: unknown, _me: strin
     return ok({ marked });
   }
   if (method === "GET" && path === "/chat/status") {
-    return ok({ account: overview().account, groups: [{ group_id: "g_bayes", title: "Bayesian Methods Reading Group", membership: "member" }] });
+    return ok({ account: overview().account, chat_user_id: st.accountStatus === "ready" ? "12" : null, groups: [{ group_id: "g_bayes", title: "Bayesian Methods Reading Group", membership: "member" }] });
   }
   if (method === "POST" && path === "/chat/status/retry") {
     const queued = st.accountStatus !== "ready";

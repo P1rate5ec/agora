@@ -7,23 +7,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.embeddings import embed_one, tokenize
+from agora.core.embeddings import content_words, embed_one, is_word, tokenize
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import coauthor_index, deps, network, parts, recognition
+from . import coauthor_index, deps, network, parts, ranking, recognition, textsim
 from .models import Fingerprint
 
 MAX_WORKS = 30
 MAX_KEYWORDS = 20
-INDEX_VERSION = 5  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors;
-# 4: unverified works feed the vector only (no co-authors, topics, fields or keywords from them).
-# 5: the network ranker is the default, so co-authors come from every verified work.
-# Older rows are rebuilt by api.reindex_stale.
 
 
-def norm(label: str) -> str:
-    return " ".join(str(label).lower().split())
+norm = ranking.norm_label
 
 
 def _norm_list(values) -> list[str]:
@@ -36,7 +31,8 @@ def _norm_list(values) -> list[str]:
 
 
 def _values_text(profile: dict) -> str:
-    """Values only (no field labels), for keywords: "bio" or "topics" must never become a shared keyword."""
+    """What the member wrote about their research, without the field names: "bio" or "topics" must never become a
+    shared word. Career stage, goals and languages are left out: they are rules and labels, not research."""
     parts: list[str] = []
     for key in ("bio", "fields", "methods", "topics", "open_questions"):
         val = profile.get(key) or []
@@ -73,6 +69,12 @@ def get_fingerprint(db: Session, user_id: str) -> Fingerprint | None:
     return db.execute(select(Fingerprint).where(Fingerprint.user_id == user_id)).scalar_one_or_none()
 
 
+def current(db: Session, user_id: str) -> Fingerprint | None:
+    """The member's fingerprint, rebuilt first when it is missing or was made in another way than new ones are."""
+    fp = get_fingerprint(db, user_id)
+    return fp if fp is not None and fp.index_version == textsim.index_version() else refresh(db, user_id)
+
+
 def refresh(db: Session, user_id: str) -> Fingerprint | None:
     """Rebuild the fingerprint. Returns None (and removes any old one) for unknown, inactive or agent users."""
     user = db.get(User, user_id)
@@ -88,10 +90,10 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     # member who marked every research field private is not indexed at all (no fallback to the raw profile).
     hidden = deps.hidden_from_matching(db, user_id)
     profile = {} if hidden else (deps.matchable_profile(db, user_id) or {})
-    text = "" if hidden else deps.profile_text(db, user_id)
     all_works = [] if hidden else deps.works_for(db, user_id)
     works = all_works[:MAX_WORKS]
-    public_text = "" if hidden else deps.public_profile_text(db, user_id)
+    private = [] if hidden else deps.private_works(db, user_id)[:MAX_WORKS]
+    public_text = "" if hidden else textsim.without_field_names(deps.public_profile_text(db, user_id))
 
     fields = _norm_list(profile.get("fields"))
     topics = _norm_list(profile.get("topics"))
@@ -129,18 +131,21 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     needs = sorted(set(tokenize(" ".join(oq) if isinstance(oq, list) else str(oq))))
     # Raw labels are used for ranking and hard rules; anything shown to another member is filtered again through
     # profile.api.visible_profile(other, viewer) (ranking.why_line, collision.bridge_line, search_people).
-    full_text = " ".join([text, *work_texts]).strip()
+    full_text = " ".join([_values_text(profile), *work_texts]).strip()
     kw_text = " ".join([_values_text(profile), *verified_texts]).strip()
-    keywords = [k for k, _ in Counter(tokenize(kw_text)).most_common(MAX_KEYWORDS)]
+    # Keywords can be named on a card, so character pairs of scripts without spaces are left out (they feed the vector).
+    keywords = [k for k, _ in Counter(w for w in content_words(kw_text) if is_word(w)).most_common(MAX_KEYWORDS)]
 
     if fp is None:
         fp = Fingerprint(user_id=user_id)
         db.add(fp)
-    fp.vector = embed_one(full_text) if full_text else None
+    fp.vector = embed_one(full_text) if textsim.says_enough(full_text) else None
+    own_text = " ".join([full_text, *(f"{w.get('title') or ''}. {w.get('abstract') or ''}" for w in private)])
+    fp.own_vector = embed_one(own_text) if private and textsim.says_enough(own_text) else None
     # Free-text people search ranks on this vector only: what a signed-out stranger may see (no works, no
     # "matches"-level fields), so a typed query cannot confirm hidden attributes one guess at a time.
-    fp.public_vector = embed_one(public_text) if public_text.strip() else None
-    fp.index_version = INDEX_VERSION
+    fp.public_vector = embed_one(public_text) if tokenize(public_text) else None
+    fp.index_version = textsim.index_version()
     fp.fields = fields
     fp.methods = methods
     fp.topics = topics

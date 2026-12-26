@@ -9,6 +9,7 @@ Card: the processor pays out / refunds. Crypto: a spend is prepared and needs tw
 from __future__ import annotations
 
 import logging
+import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -19,10 +20,11 @@ from agora.core.errors import Conflict
 from agora.core.ids import utcnow
 
 from . import compliance, money, payout
+from .delivery import AUTOMATIC
+from .funding import kyc_ok
 from .models import EscrowDeal, EscrowMilestone
 
 log = logging.getLogger("agora.escrow")
-AUTOMATIC = ("hash_match", "seal_unsealed", "referee_check", "score_threshold")
 
 
 def _aware(dt: datetime | str | None) -> datetime | None:
@@ -56,12 +58,14 @@ def automatic_check(db: Session, ms: EscrowMilestone) -> tuple[bool, str]:
 
 def record_score(db: Session, deal_id: str, milestone_id: str, score: float, source: str) -> dict:
     """Called by a trusted module (House Exam / Score) with the measured result for a score_threshold milestone."""
-    from .service import get_deal, get_milestone, record
+    from .service import get_milestone, record
 
-    deal = get_deal(db, deal_id)
+    deal = payout.lock_deal(db, deal_id)
     ms = get_milestone(db, deal, milestone_id)
     if ms.condition != "score_threshold":
         raise Conflict("this milestone is not checked by a score")
+    if not math.isfinite(float(score)):
+        raise Conflict("a score must be a number")
     ms.evidence = {**(ms.evidence or {}), "score": float(score), "score_source": source[:64]}
     record(db, deal, None, "score_recorded", None, milestone_id=ms.id, score=float(score), source=source[:64])
     return {"milestone_id": ms.id, "score": float(score)}
@@ -70,9 +74,9 @@ def record_score(db: Session, deal_id: str, milestone_id: str, score: float, sou
 def record_referee_result(db: Session, deal_id: str, milestone_id: str, result: dict) -> dict:
     """Store a `referee.api.run_check` result (answers yes/no/cannot_say per question) for a referee_check milestone.
     Pass = every answer is "yes" and the output is valid. Only pass/fail and the answers are kept."""
-    from .service import get_deal, get_milestone, record
+    from .service import get_milestone, record
 
-    deal = get_deal(db, deal_id)
+    deal = payout.lock_deal(db, deal_id)
     ms = get_milestone(db, deal, milestone_id)
     if ms.condition != "referee_check":
         raise Conflict("this milestone is not checked by the referee")
@@ -85,10 +89,12 @@ def record_referee_result(db: Session, deal_id: str, milestone_id: str, result: 
 
 def _settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None, outcome: str) -> None:
     """Pay out (outcome check_release/timeout_release) or refund (timeout_refund) one milestone."""
-    from .service import record
+    from .service import record, tell
 
     key = f"{outcome}:{ms.id}"
     refund = outcome == "timeout_refund"
+    tell(db, deal, ("buyer", "seller"), "escrow_refund" if refund else "escrow_released",
+         "A step goes back to the buyer" if refund else "A step is paid out to the seller", but=actor)
     if payout.is_card(deal):  # claimed now, paid after commit with the server-only key (audit C2)
         if refund:
             amounts = {"gross": ms.amount_minor, "buyer_refund": ms.amount_minor, "fee": 0, "seller_net": 0}
@@ -107,11 +113,12 @@ def _settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | Non
     else:
         planned = money.release_breakdown(ms.amount_minor, deal.fee_bps)
         outputs = {"seller": planned["seller_net"], "agora_fee": planned["fee"]}
-    from .settlement import _build
+    from . import spends
 
-    pid = _build(deal, outputs)
+    pid = spends.build(db, deal, outputs, outcome, [ms.id])
     ms.payout, ms.state = {**planned, "psbt_id": pid, "outcome": outcome}, "releasing"
     record(db, deal, actor, "spend_prepared", None, idem_key=key, milestone_id=ms.id, reason=outcome)
+    spends.ask_signers(db, deal, spends.get(db, deal, pid), but=actor)
 
 
 def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str | None) -> EscrowMilestone:
@@ -132,8 +139,9 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
         raise Conflict("only a delivered milestone of an active deal can be released")
     if ms.condition not in AUTOMATIC:
         raise Conflict("this milestone is accepted by the buyer, not by an automatic check")
-    if deal.rail == "card" and compliance.kyc_required(deal) and not deal.kyc_cleared:
-        raise Conflict("the payment partner's identity check is still pending")
+    from .settlement import require_payable
+
+    require_payable(db, deal)
     ok, why = automatic_check(db, ms)
     if not ok:
         raise Conflict(f"acceptance check not passed: {why}")
@@ -141,47 +149,105 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
     return ms
 
 
+def review_window(deal: EscrowDeal) -> timedelta:
+    card = (deal.meta or {}).get("card") or {}
+    return timedelta(hours=int(card.get("review_window_hours") or compliance.get_config().default_review_window_hours))
+
+
+def grace(deal: EscrowDeal) -> timedelta:
+    hours = ((deal.meta or {}).get("card") or {}).get("grace_hours")
+    return timedelta(hours=int(hours if hours is not None else compliance.get_config().default_grace_hours))
+
+
 def _deadline(deal: EscrowDeal, ms: EscrowMilestone) -> datetime | None:
-    return _aware(ms.deadline) or _aware(((deal.meta or {}).get("card") or {}).get("delivery_deadline"))
+    """The agreed delivery date of a step (its own, else the deal's), moved by the time a dispute stood open and by
+    the extra time a request for changes gives. None: no date was agreed."""
+    due = _aware(ms.deadline) or _aware(((deal.meta or {}).get("card") or {}).get("delivery_deadline"))
+    if due is None:
+        return None
+    ev = ms.evidence or {}
+    due += timedelta(seconds=int(ev.get("deadline_extra_seconds") or 0))
+    again = _aware(ev.get("changes_due"))
+    return max(due, again) if again else due
+
+
+def refund_at(deal: EscrowDeal, ms: EscrowMilestone) -> datetime | None:
+    """When an undelivered step goes back to the buyer by itself."""
+    due = _deadline(deal, ms) if ms.state == "pending" else None
+    return due + grace(deal) if due else None
+
+
+def release_at(deal: EscrowDeal, ms: EscrowMilestone) -> datetime | None:
+    """When a delivered step is paid out although the buyer says nothing."""
+    ev = ms.evidence or {}
+    delivered = _aware(ev.get("delivered_at")) if ms.state == "delivered" else None
+    if delivered is None:
+        return None
+    return delivered + review_window(deal) + timedelta(seconds=int(ev.get("review_extra_seconds") or 0))
 
 
 def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """Apply time-outs. Safe to run repeatedly: each milestone moves at most once. Does nothing while the
-    "payments" kill switch is on (time-outs are applied on the first tick after it is turned off)."""
+    "payments" kill switch is on (time-outs are applied on the first tick after it is turned off). Each deal runs in
+    its own savepoint: one that cannot move now (no confirmed coins, a partner error) never holds up the others."""
+    from . import disputes, holds, returns, rulings, spends
     from .killswitch import payments_paused
 
     if payments_paused(db):
         return []
     now = _aware(now) or utcnow()
-    cfg = compliance.get_config()
     actions: list[dict[str, Any]] = []
-    deals = db.execute(select(EscrowDeal).where(EscrowDeal.state.in_(("funded", "in_progress")))).scalars().all()
-    for deal in deals:
-        deal = payout.lock_deal(db, deal.id)  # a concurrent approval/tick waits; states are re-read
-        card = (deal.meta or {}).get("card") or {}
-        window = timedelta(hours=int(card.get("review_window_hours") or cfg.default_review_window_hours))
-        grace = timedelta(hours=int(card.get("grace_hours") if card.get("grace_hours") is not None
-                                    else cfg.default_grace_hours))
-        from .service import milestones
-
-        for ms in milestones(db, deal.id):
-            if deal.state not in ("funded", "in_progress"):
-                break
-            if ms.state == "delivered":
-                delivered = _aware((ms.evidence or {}).get("delivered_at"))
-                if not delivered or now < delivered + window:
-                    continue
-                if deal.rail == "card" and compliance.kyc_required(deal) and not deal.kyc_cleared:
-                    continue
-                if ms.condition in AUTOMATIC and not automatic_check(db, ms)[0]:
-                    continue  # a failed automatic check never pays out by silence
-                _settle(db, deal, ms, None, "timeout_release")
-                actions.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "timeout_release"})
-            elif ms.state == "pending":
-                dl = _deadline(deal, ms)
-                if dl and now >= dl + grace:
-                    _settle(db, deal, ms, None, "timeout_refund")
-                    actions.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "timeout_refund"})
+    ids = list(db.scalars(select(EscrowDeal.id).where(EscrowDeal.state.in_(("funded", "in_progress")))
+                          .order_by(EscrowDeal.id)))  # one order for every worker: no deadlocks
+    for deal_id in ids:
+        try:
+            with db.begin_nested():
+                actions.extend(_tick_deal(db, deal_id, now))
+        except Exception as exc:  # noqa: BLE001 - logged; tried again on the next run
+            log.warning("time-outs of deal %s wait: %s", deal_id, type(exc).__name__)
+    actions.extend(rulings.follow(db))
+    disputes.note_overdue(db, now)
     actions.extend(payout.reconcile(db, now))
+    actions.extend(holds.reconcile(db, now))
+    actions.extend(returns.follow(db, now))
+    spends.follow_up(db)
     db.flush()
     return actions
+
+
+def _tick_deal(db: Session, deal_id: str, now: datetime) -> list[dict[str, Any]]:
+    from .chargebacks import contested
+    from .service import milestones
+
+    out: list[dict[str, Any]] = []
+    deal = payout.lock_deal(db, deal_id)  # a concurrent approval/tick waits; states are re-read
+    if contested(deal):
+        return out
+    for ms in milestones(db, deal.id):
+        if deal.state not in ("funded", "in_progress"):
+            break
+        pay, back = release_at(deal, ms), refund_at(deal, ms)
+        if back and now >= back:
+            _settle(db, deal, ms, None, "timeout_refund")
+            out.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "timeout_refund"})
+        elif pay and ms.condition in AUTOMATIC and not automatic_check(db, ms)[0]:
+            continue  # a failed automatic check never pays out by silence
+        elif pay and now >= pay:
+            if deal.rail == "card" and not kyc_ok(db, deal):
+                continue
+            _settle(db, deal, ms, None, "timeout_release")
+            out.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "timeout_release"})
+        elif pay and now >= pay - timedelta(hours=24):
+            _remind(db, deal, ms)
+    return out
+
+
+def _remind(db: Session, deal: EscrowDeal, ms: EscrowMilestone) -> None:
+    from .service import already_done, record, tell
+
+    delivered = str((ms.evidence or {}).get("delivered_at"))
+    key = f"review_reminder:{ms.id}:{delivered}"[:128]
+    if already_done(db, deal.id, key):
+        return
+    record(db, deal, None, "review_reminder", None, idem_key=key, milestone_id=ms.id)
+    tell(db, deal, ("buyer",), "escrow_review_ends", "A delivery is paid out within a day unless you answer")

@@ -110,10 +110,10 @@ export function StaffRow({ title, tags, meta, children, actions, label }: {
 export interface ActionField {
   name: string; label: string; hint?: string; type?: "text" | "number"; options?: { value: string; label: string }[];
   required?: boolean; initial?: string; min?: number; max?: number; maxLength?: number;
-  /** Text of several lines (kept as typed). */
-  multiline?: boolean;
   /** An access key: hidden while typing, never offered to a password manager. */
   secret?: boolean;
+  /** Text of several lines (kept as typed). */
+  multiline?: boolean;
 }
 
 const MIN_REASON = 10;

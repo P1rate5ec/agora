@@ -66,9 +66,9 @@ def test_visibility_and_export_routes(client, db, make_user, monkeypatch):
     from agora.modules.seal.verify import verify_bundle
 
     assert verify_bundle(ex["proof"], content=b"dataset v1")["ok"]
-    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public"},
+    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public", "acknowledge_disclosure": True},
                         headers=auth(member)).status_code == 404
-    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public"},
+    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public", "acknowledge_disclosure": True},
                         headers=auth(owner)).json()["visibility"] == "public"
     pub = client.get("/v1/ipregistry/public", headers=auth(stranger)).json()
     assert [x["id"] for x in pub["records"]] == [rid] and "not a patent" in pub["statement"]

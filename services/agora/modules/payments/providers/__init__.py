@@ -35,6 +35,7 @@ class PaymentsSettings(BaseSettings):
     btcpay_api_key: str = ""
     btcpay_store_id: str = ""
     btcpay_webhook_secret: str = ""
+    btcpay_test_mode: bool = False  # the store runs on regtest/testnet: the app then says so on every money screen
     fake_webhook_secret: str = "fake-webhook-secret"
     success_path: str = "/payments/return?status=success"
     cancel_path: str = "/payments/return?status=cancel"
@@ -101,6 +102,30 @@ def provider_for_method(method: str) -> str:
     if method == "crypto":
         return s.crypto_provider
     raise ValueError("method must be card or crypto")
+
+
+def method_mode(method: str) -> str:
+    """What a top-up with this method really does on this server. Every money screen shows it.
+
+    simulated: the built-in stand-in (dev/test only), nothing leaves Agora. test: the provider's own test mode, no real
+    money. live: real money. unavailable: not set up (or the stand-in outside dev/test), so no checkout can start.
+    Unclear cases count as live: nobody may be told "practice" when money moves."""
+    from agora.core.config import get_settings
+
+    s, name = payments_settings(), provider_for_method(method)
+    if name == "fake":
+        return "simulated" if get_settings().env in ("dev", "test") else "unavailable"
+    if name in _overrides:
+        return "test"
+    if name == "stripe":
+        if not s.stripe_secret_key:
+            return "unavailable"
+        return "test" if s.stripe_secret_key.startswith(("sk_test_", "rk_test_")) else "live"
+    if name == "btcpay":
+        if not (s.btcpay_url and s.btcpay_api_key and s.btcpay_store_id):
+            return "unavailable"
+        return "test" if s.btcpay_test_mode else "live"
+    return "unavailable"
 
 
 def default_custodian(currency: str) -> str:

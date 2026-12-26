@@ -25,6 +25,7 @@ import os
 import re
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import urlencode
 
 from .s3 import S3Client, S3Error, S3Object
 
@@ -57,7 +58,8 @@ class Backend(Protocol):
     def head_object(self, bucket: str, key: str) -> S3Object | None: ...
     def delete_object(self, bucket: str, key: str) -> None: ...
     def list_objects(self, bucket: str, prefix: str = "") -> list[S3Object]: ...
-    def presign(self, method: str, bucket: str, key: str, expires: int = ..., headers: dict | None = None) -> str: ...
+    def presign(self, method: str, bucket: str, key: str, expires: int = ..., headers: dict | None = None,
+                params: dict | None = None) -> str: ...
 
 
 class MemoryBackend:
@@ -101,8 +103,14 @@ class MemoryBackend:
     def list_objects(self, bucket: str, prefix: str = "") -> list[S3Object]:
         return [S3Object(k, len(v)) for k, v in sorted(self._b(bucket).items()) if k.startswith(prefix)]
 
-    def presign(self, method: str, bucket: str, key: str, expires: int = 900, headers: dict | None = None) -> str:
-        return f"memory://{bucket}/{key}?method={method}&expires={expires}"
+    def presign(self, method: str, bucket: str, key: str, expires: int = 900, headers: dict | None = None,
+                params: dict | None = None) -> str:
+        return f"memory://{bucket}/{key}?method={method}&expires={expires}" + (f"&{urlencode(params)}" if params else "")
+
+
+# The uploader chooses a file's content type, so a page or a drawing with a script in it would otherwise run on the file
+# server's own address when a groupmate opens its link. These are part of the signature and always win: save, never show.
+AS_DOWNLOAD = {"response-content-disposition": "attachment", "response-content-type": "application/octet-stream"}
 
 
 @dataclass
@@ -210,7 +218,7 @@ class WorkspaceStorage:
         b = bucket_name(workspace_id)
         if self._call(self.backend.head_object, b, check_key(key)) is None:
             raise NotFoundInStorage("object not found")
-        return self.public_backend.presign("GET", b, key, expires)
+        return self.public_backend.presign("GET", b, key, expires, params=AS_DOWNLOAD)
 
     def presign_put(self, workspace_id: str, key: str, size: int, expires: int = 900,
                     quota_bytes: int | None = None, overwrite: bool = True) -> str:

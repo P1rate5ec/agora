@@ -5,8 +5,9 @@ Every package under `agora/modules` has a release channel in `agora/release_mani
 - `core`  always on for every member (the launch loop: profile -> discovery -> request -> connection -> group, feed,
           chat, plus the safety/infrastructure modules). Cannot be switched off by configuration.
 - `off`   source only: its routes answer 404 to everyone, its event handlers, periodic jobs and side effects do not
-          run, and calls into its `api.py` raise `FeatureUnavailable` (except data-protection calls: export, delete,
-          erase, revoke). The code stays; nothing is deleted.
+          run, and calls into its `api.py` raise `FeatureUnavailable` (except data protection: the ALWAYS_* lists
+          below: account lifecycle events, consent records, retention jobs, export, delete, erase, revoke). The code
+          stays; nothing is deleted.
 - `labs`  staff (admin/moderator) and invited testers (the labs cohort) only.
 - `alpha` labs + the alpha cohort.        `beta`  alpha + the beta cohort.        `ga`  every member.
 
@@ -39,6 +40,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from .release_schema import entry_problem
+
 log = logging.getLogger("agora.release")
 
 CHANNELS = ("off", "labs", "alpha", "beta", "ga", "core")
@@ -50,18 +53,38 @@ BLOCKERS_FILE = Path(__file__).resolve().parent.parent / "release_blockers.md"
 
 # Events whose subscribers run even in an `off` module: account lifecycle (ban, deactivation, deletion) must reach
 # every table, or a member's data in a switched-off module would survive their deletion or ban.
-ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated"})
-# Protective subscribers (revoke access) that run even when their module is off ("module.handlers:qualname").
+ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated",
+                           "account.deletion_scheduled"})
+# Protective subscribers (revoke access, record consent, finish an erasure) that run even when their module is off ("module.handlers:qualname").
 ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
+    "agora.modules.agents.handlers:on_ai_policy_changed",  # since when a group allows AI (a consent record, audit N9)
+    "agora.modules.agents.handlers:on_group_created",  # ... from the group's first day
+    "agora.modules.bots.handlers:on_member_left",  # an owner leaving a group takes their bots along
+    "agora.modules.ftlabs.handlers:on_member_left",  # training data loses the permission its voucher gave
+    # Side effects (queued calls) that only delete or close: removed training files, chat accounts of deleted AIs and bots
+    "agora.modules.ftlabs.handlers:_remove_files",
+    "agora.modules.agents.identity:_close_account",
+    "agora.modules.bots.identity:_retire",
+    "agora.modules.score.handlers:on_ground_wiped",  # the sealed room is gone: an unsigned sheet goes with it
 })
-# Protective jobs that run even when their module is off: what must be wiped, cut off or deleted by a promised time.
-# Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then).
+# Jobs that run even when their module is off: what must be wiped, cut off, expired or deleted by a promised time.
+# Such a job only deletes or ends that module's own rows (or stops something), starts nothing new, takes no money,
+# needs no action from a member (who cannot open the feature then) and calls no other gated module. A name whose
+# module does not define that job (yet) is ignored.
 ALWAYS_JOBS = frozenset({
+    "agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
+    "overmyshoulder.purge_expired", "securemsg.purge_expired",
     "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
+    "referee.expire_due", "referee.destroy_pending_keys",  # both sides' secrets, and the keys that open them
     "tally.purge_expired",  # raw answers of questions that are over
+    "travelinganalysis.expire_due", "travelinganalysis.sweep_code",  # code sent for review, rows nobody released
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+    "datafinder.expire_and_purge", "labrefs.erase",  # old search texts; references taken back and old conversations
+    "vault.close_expired_recovery", "vault.forget_dead_keys", "grantshelf.forget_expired_keys",  # key copies past their use
+    "lookthenpay.purge_held",  # sealed files and keys of purchases that are over
+    "surveys.purge_expired",  # surveys and answers past the date respondents were told
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
@@ -126,13 +149,21 @@ def _read_manifest(path: str) -> dict[str, Any]:
     if not isinstance(data, dict) or not isinstance(data.get("modules"), dict):
         raise ReleaseConfigError(f"release manifest {path} has no 'modules' object")
     for name, entry in data["modules"].items():
-        if not isinstance(entry, dict) or entry.get("channel") not in CHANNELS:
-            raise ReleaseConfigError(f"release manifest {path}: module {name} has no valid channel")
+        if problem := entry_problem(name, entry, CHANNELS):
+            raise ReleaseConfigError(f"release manifest {path}: {problem}")
     return data
 
 
 def manifest_path() -> str:
     return os.environ.get("AGORA_RELEASE_MANIFEST", "").strip() or str(DEFAULT_MANIFEST)
+
+
+def manifest_entry(name: str) -> dict[str, Any]:
+    """The module's own lines in the manifest ({} when there is none, or no usable manifest)."""
+    try:
+        return _read_manifest(manifest_path())["modules"].get(name, {})
+    except ReleaseConfigError:
+        return {}
 
 
 def _ids(value: str) -> frozenset[str]:
@@ -281,9 +312,24 @@ def module_of(obj: Any) -> str | None:
     return parts[2] if len(parts) > 2 and parts[0] == "agora" and parts[1] == "modules" else None
 
 
+_on_hold: frozenset[str] = frozenset()
+
+
+def hold(modules: set[str]) -> None:
+    """Modules that were switched on but could not be prepared yet (release_resume): in this process their side effects
+    wait as if they were off."""
+    global _on_hold
+    _on_hold = frozenset(modules)
+
+
+def _always(fn: Any) -> bool:
+    return f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS
+
+
 def callable_running(fn: Any) -> bool:
+    """Run this queued side effect? Yes for core code, running modules and the listed deletions (ALWAYS_HANDLERS)."""
     m = module_of(fn)
-    return m is None or is_running(m)
+    return m is None or (is_running(m) and m not in _on_hold) or _always(fn)
 
 
 def is_staff(principal: Any) -> bool:
@@ -327,7 +373,7 @@ def handler_allowed(event_type: str, fn: Any) -> bool:
     m = module_of(fn)
     if m is None or is_running(m) or event_type in ALWAYS_EVENTS:
         return True
-    if f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS:
+    if _always(fn):
         return True
     handler_skips[f"{event_type}:{m}"] += 1
     return False

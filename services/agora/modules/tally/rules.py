@@ -76,7 +76,9 @@ def check_text(text: str, what: str) -> None:
 
     allowed, reasons = moderation.check_text(text)
     if not allowed:
-        raise BadRequest(f"{what} not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest(f"{what} not allowed: " + plain_reasons(reasons))
 
 
 def settings_row(db: Session, group_id: str) -> TallyGroupSettings | None:

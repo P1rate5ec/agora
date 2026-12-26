@@ -1,0 +1,16 @@
+[
+ {
+  "current_question": null,
+  "filed": true,
+  "group_id": "124eb011b4224cbcb7bc38488c1ab121",
+  "group_name": "Soil lab",
+  "id": "83f8831463164c2686fe700ffa4f9a42",
+  "progress": {
+   "answered": 2,
+   "total": 6
+  },
+  "status": "approved",
+  "title": "Handover notes for Soil lab",
+  "updated_at": "2026-12-25T20:25:43.367920"
+ }
+]

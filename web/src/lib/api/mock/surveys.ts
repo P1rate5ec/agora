@@ -1,9 +1,11 @@
-/** In-memory mock of /v1/surveys, following the module's privacy rules (min_k, batches of 5, small cells, no
- * respondent identities). Seeds one live survey from someone else and one sponsored survey waiting for review. */
+/** In-memory mock of /v1/surveys, following the module's privacy rules (cohorts of min_k or more, small cells,
+ * near agreement, no respondent identities). Seeds one live survey from someone else and one sponsored survey waiting for review. */
+import { mockOrder, onOrderPaid, openOrder } from "./payments";
+
 type Obj = Record<string, unknown>;
 type Q = { id: string; type: string; text: string; required: boolean; options?: string[]; min?: number; max?: number; expected?: string };
 type S = Obj & { id: string; owner: string; audience: string; status: string; questions: Q[]; min_k: number; sponsored: boolean };
-type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
+type Result = { hit: boolean; out?: unknown; status?: number; error?: string; detail?: unknown };
 
 let surveys: S[] = [];
 let answers: Record<string, Obj[]> = {};
@@ -11,6 +13,12 @@ let answered: Record<string, boolean> = {};
 let comments: Obj[] = [];
 let prefs = { opted_in: false, interests: [] as string[], show_sponsored: true };
 let n = 0;
+let paidAvailable = true;
+let reactions: Record<string, string> = {};
+/** Tests and design walks: pretend paid posting is switched off. */
+export function mockPaidPosting(on: boolean): void {
+  paidAvailable = on;
+}
 
 function base(over: Partial<S>): S {
   return { id: `sv_${++n}`, owner: "u_ada", audience: "agora", group_id: null, title: "", description: "", questions: [], targeting: { fields: [], topics: [] },
@@ -21,6 +29,8 @@ function base(over: Partial<S>): S {
 
 export function resetSurveys(): void {
   n = 0;
+  paidAvailable = true;
+  reactions = {};
   answers = {};
   answered = {};
   comments = [];
@@ -44,41 +54,58 @@ const owner = (s: S) => { const { owner: _o, by: _b, ...v } = s; void _o; void _
 const pub = (s: S) => ({ id: s.id, audience: s.audience, title: s.title, description: s.description, by: s.sponsored ? s.sponsor_name : s.by, sponsored: s.sponsored,
   label: s.sponsored ? "Sponsored" : null, likes: s.likes, dislikes: s.dislikes, questions: s.questions.map(({ expected: _e, ...q }) => { void _e; return q; }),
   consent_text: s.consent_text, ethics: s.ethics, raw_export: s.raw_export, retention_days: s.retention_days, min_k: s.min_k, closes_at: s.closes_at,
-  privacy: `Answers are stored without your name or account. The team sees only totals once at least ${s.min_k} people answer. You can withdraw your answers until the survey closes.` });
+  privacy: `Answers are stored without your name or account. The team sees totals of at least ${s.min_k} people, never who answered.${s.questions.some((q) => q.type === "text") ? " Written answers are shown to them word for word." : ""} You can withdraw your answers until the survey closes.` });
 
 function results(s: S): Obj {
   const rows = answers[s.id] ?? [];
-  const release = s.audience === "group" ? (s.status === "closed" ? rows.length : 0) : s.status === "closed" && rows.length >= s.min_k ? rows.length : Math.floor(rows.length / 5) * 5;
+  // Whole cohorts; while open the newest cohort is held back and group polls show nothing (cohorts.py).
+  const size = s.audience === "group" ? 5 : Math.max(5, s.min_k);
+  const release = s.status === "closed" ? rows.length : s.audience === "group" ? 0 : Math.max(0, Math.floor(rows.length / size) - 1) * size;
   const head = { survey_id: s.id, status: s.status, min_k: s.min_k };
-  if (release < s.min_k) return { ...head, released: false, message: s.audience === "group" && s.status !== "closed" ? "Group poll results appear when the poll closes" : `Results appear once at least ${s.min_k} people have answered` };
+  if (release < s.min_k) return { ...head, released: false, message: s.status === "closed" ? `Fewer than ${s.min_k} people answered, so no results can be shown` : s.audience === "group" ? "Group poll results appear when the poll closes" : `Results appear ${size} answers at a time. The newest answers are always held back, so the first totals show once ${2 * size} people have answered, or when the survey closes with at least ${size}` };
   const used = rows.slice(0, release);
-  const cell = (c: number) => (c === 0 || c >= 3 ? { count: c } : { count: null, label: "fewer than 3" });
-  return { ...head, released: true, responses: release, updates_in_batches_of: s.audience === "agora" && s.status !== "closed" ? 5 : null,
+  const cell = (c: number, of: number) => (of && c > of - 3 ? { count: null, label: `${of - 2} or more` } : c === 0 || c >= 3 ? { count: c } : { count: null, label: "fewer than 3" });
+  return { ...head, released: true, responses: release, updates_in_batches_of: s.audience === "agora" && s.status !== "closed" ? size : null,
     questions: s.questions.map((q) => {
       const vals = used.map((r) => r[q.id]).filter((v) => v !== undefined);
       if (q.options || q.type === "scale") {
         const opts = q.options ?? Array.from({ length: (q.max ?? 5) - (q.min ?? 1) + 1 }, (_, i) => (q.min ?? 1) + i);
-        return { id: q.id, type: q.type, text: q.text, answered: vals.length, options: opts.map((o) => ({ option: o, ...cell(vals.flat().filter((v) => v === o).length) })) };
+        return { id: q.id, type: q.type, text: q.text, answered: vals.length, withheld: false, options: opts.map((o) => ({ option: o, ...cell(vals.flat().filter((v) => v === o).length, vals.length) })) };
       }
-      return { id: q.id, type: q.type, text: q.text, answered: vals.length, ...(q.type === "text" ? { answers: vals } : {}) };
+      return { id: q.id, type: q.type, text: q.text, answered: vals.length, ...(q.type === "text" ? { answers: vals.length >= 5 ? vals : [], withheld: vals.length > 0 && vals.length < 5 } : {}) };
     }) };
 }
 
-export function surveysMock(method: string, path: string, body: unknown, me: string): Result {
+function goLive(s: S): Obj {
+  if (s.audience === "agora") Object.assign(s, { paid: true, price_minor: 500 });
+  if (s.sponsored) { s.status = "in_review"; s.review_status = "pending"; return { status: "in_review", survey_id: s.id }; }
+  s.status = "live";
+  s.closes_at = new Date(Date.now() + 30 * 86400_000).toISOString();
+  return { status: "live", survey_id: s.id, closes_at: s.closes_at };
+}
+onOrderPaid((purpose) => {
+  const s = surveys.find((x) => `surveys:${x.id}` === purpose && x.status === "draft");
+  if (s) goLive(s);
+  return !!s;
+});
+
+export function surveysMock(method: string, path: string, body: unknown, me: string, query: Obj = {}): Result {
   if (!path.startsWith("/surveys")) return { hit: false };
   const b = (body ?? {}) as Obj;
   const ok = (out: unknown): Result => ({ hit: true, out });
   const err = (status: number, error: string): Result => ({ hit: true, status, error });
-  if (method === "GET" && path === "/surveys/pricing") return ok({ group_polls: "free", currency: "CAD", agora_survey: { price_minor: 500, max_responses: 300, duration_days: 30 },
+  if (method === "GET" && path === "/surveys/pricing") return ok({ group_polls: "free", currency: "CAD", paid_available: paidAvailable, card_available: paidAvailable, agora_survey: { price_minor: 500, max_responses: 300, duration_days: 30 },
     sponsored_survey: { price_minor: 500, max_responses: 300, duration_days: 30, review: "reviewed by Agora before it goes live; refunded if refused" } });
   if (method === "POST" && path === "/surveys") {
-    const s = base({ ...(b as Partial<S>), owner: me, min_k: (b.min_k as number) ?? (b.audience === "group" ? 3 : 10) });
+    const s = base({ ...(b as Partial<S>), owner: me, min_k: (b.min_k as number) ?? (b.audience === "group" ? 5 : 10) });
     surveys.unshift(s);
     return ok(owner(s));
   }
   if (method === "GET" && path === "/surveys/mine") return ok(surveys.filter((s) => s.owner === me).map(owner));
   if (method === "GET" && path === "/surveys/available") return ok(prefs.opted_in ? surveys.filter((s) => s.status === "live" && s.owner !== me && !answered[s.id])
     .map((s) => ({ id: s.id, title: s.title, audience: s.audience, group_id: s.group_id, by: s.by, questions: s.questions.length, sponsored: s.sponsored, label: s.sponsored ? "Sponsored" : null, likes: s.likes, dislikes: s.dislikes, closes_at: s.closes_at })) : []);
+  if (method === "GET" && path === "/surveys/answered") return ok(surveys.filter((s) => answered[s.id]).map((s) => ({ id: s.id, title: s.title, audience: s.audience,
+    by: s.sponsored ? s.sponsor_name : s.by, sponsored: s.sponsored, closes_at: s.closes_at, can_withdraw: s.status === "live" || s.status === "paused" })));
   if (path === "/surveys/prefs") {
     if (method === "PUT") prefs = { ...prefs, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined && v !== null)) } as typeof prefs;
     return ok(prefs);
@@ -99,7 +126,7 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
   const sub = m[2] ?? "";
   if (!s) return err(404, "survey not found");
   const mine = s.owner === me;
-  if (sub === "" && method === "GET") return mine ? ok(owner(s)) : err(404, "survey not found");
+  if (sub === "" && method === "GET") return mine ? ok({ ...owner(s), payment: s.status === "draft" ? openOrder(`surveys:${s.id}`) : null }) : err(404, "survey not found");
   if (sub === "" && method === "PATCH") {
     if (!mine) return err(404, "survey not found");
     if (s.status !== "draft") return err(409, "only drafts can be edited");
@@ -111,18 +138,42 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
   if (sub === "publish") {
     if (s.status !== "draft") return err(409, "survey is not a draft");
     if ((s.title as string).length < 3 || !s.questions.length) return err(400, "add a title and at least one question first");
-    if (s.audience === "agora" && !s.paid) {
-      s.paid = true;
-      s.price_minor = 500;
+    if (s.audience === "agora" && !s.paid && !paidAvailable) return err(503, "billing is not available yet");
+    if (s.audience === "agora" && !s.paid && b.pay === "card") {
+      const c = mockOrder(`surveys:${s.id}`, me, 500, "CAD");
+      return { hit: true, status: 402, error: "payment_required", detail: { status: "payment_required", survey_id: s.id, pay: "card", message: "pay by card", price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: c } };
     }
-    if (s.sponsored) { s.status = "in_review"; s.review_status = "pending"; return ok({ status: "in_review", survey_id: s.id }); }
-    s.status = "live";
-    s.closes_at = new Date(Date.now() + 30 * 86400_000).toISOString();
-    return ok({ status: "live", survey_id: s.id, closes_at: s.closes_at });
+    return ok(goLive(s));
+  }
+  if (sub === "duplicate") {
+    if (!mine) return err(404, "survey not found");
+    const copy = base({ audience: s.audience, group_id: s.group_id, description: s.description, questions: s.questions, targeting: s.targeting,
+      consent_text: s.consent_text, ethics: s.ethics, raw_export: s.raw_export, retention_days: s.retention_days, min_k: s.min_k,
+      sponsored: s.sponsored, sponsor_name: s.sponsor_name, duration_days: s.duration_days, owner: me, title: s.title ? `${String(s.title).slice(0, 190)} (copy)` : "" });
+    surveys.unshift(copy);
+    return ok(owner(copy));
+  }
+  if (sub === "extend") {
+    if (!mine) return err(404, "survey not found");
+    if (s.audience !== "group" || s.status !== "live") return err(409, "only an open poll can be extended");
+    const days = Number(b.days);
+    if ((s.duration_days as number) + days > 90) return err(400, "a poll can run for at most 90 days");
+    s.duration_days = (s.duration_days as number) + days;
+    s.closes_at = new Date(Date.parse(s.closes_at as string) + days * 86400_000).toISOString();
+    return ok(owner(s));
   }
   if (sub === "close") { s.status = "closed"; s.closes_at = new Date().toISOString(); return ok(owner(s)); }
   if (sub === "results") return mine ? ok(results(s)) : err(404, "survey not found");
-  if (sub.startsWith("export")) return s.status === "closed" ? ok({ survey: owner(s), summary: results(s), rows: null }) : err(409, "close the survey before exporting");
+  if (sub.startsWith("export")) {
+    if (s.status !== "closed") return err(409, "close the survey before exporting");
+    if (query.format === "csv") {
+      if (!results(s).released) return err(409, "nothing can be exported without risking re-identification");
+      if (!s.raw_export) return err(409, "the people who answered were not told that single answers can be downloaded: use the summary");
+      const ids = s.questions.map((q) => q.id);
+      return ok([ids.join(","), ...(answers[s.id] ?? []).map((r) => ids.map((id) => JSON.stringify(r[id] ?? "")).join(","))].join("\n"));
+    }
+    return ok({ survey: owner(s), summary: results(s), rows: null });
+  }
   if (sub === "take") return answered[s.id] ? err(409, "you already answered this survey") : ok(pub(s));
   if (sub === "answers" && method === "POST") {
     if (s.audience === "agora" && !b.consent) return err(400, "please read and accept the consent text first");
@@ -133,9 +184,15 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
   if (sub === "answers/mine") { delete answered[s.id]; answers[s.id] = (answers[s.id] ?? []).slice(0, -1); return ok({ status: "withdrawn" }); }
   if (sub === "report") return ok({ status: "reported" });
   if (sub === "reaction") {
-    if (b.value === "like") s.likes = (s.likes as number) + 1;
-    if (b.value === "dislike") s.dislikes = (s.dislikes as number) + 1;
-    return ok({ survey_id: s.id, likes: s.likes, dislikes: s.dislikes, mine: b.value });
+    const key = `${s.id}:${me}`;
+    if (method === "POST") {
+      const old = reactions[key];
+      const next = String(b.value);
+      s.likes = (s.likes as number) - (old === "like" ? 1 : 0) + (next === "like" ? 1 : 0);
+      s.dislikes = (s.dislikes as number) - (old === "dislike" ? 1 : 0) + (next === "dislike" ? 1 : 0);
+      reactions[key] = next;
+    }
+    return ok({ survey_id: s.id, likes: s.likes, dislikes: s.dislikes, mine: reactions[key] ?? "none" });
   }
   if (sub === "comments" && method === "GET") return ok(comments.filter((c) => c.survey_id === s.id).map(({ survey_id: _s, ...c }) => { void _s; return c; }));
   if (sub === "comments" && method === "POST") {

@@ -1,10 +1,11 @@
 "use client";
+import Link from "next/link";
 import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
+import { Discussion } from "./Discussion";
 import { surveys, type AnswerValue, type PublicSurvey, type Question } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
-import { EmptyState, timeAgo } from "@/components/ui";
-import { AskButton } from "@/components/Confirm";
+import { AskButton, ConfirmButton } from "@/components/Confirm";
 
 function Input({ q, value, onChange }: { q: Question; value: AnswerValue | undefined; onChange: (v: AnswerValue | undefined) => void }) {
   const id = `ans-${q.id}`;
@@ -44,56 +45,46 @@ function Input({ q, value, onChange }: { q: Question; value: AnswerValue | undef
   return <textarea id={id} aria-labelledby={`${id}-l`} maxLength={2000} rows={3} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value)} />;
 }
 
-function Discussion({ id }: { id: string }) {
-  const list = useApi(() => surveys.comments(id), [id]);
-  const [counts, setCounts] = useState<{ likes: number; dislikes: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const text = String(new FormData(form).get("text") ?? "").trim();
-    if (!text) return;
-    try {
-      await surveys.comment(id, text);
-      form.reset();
-      list.reload();
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not post");
-    }
-  }
-  async function react(v: "like" | "dislike") {
-    try { setCounts(await surveys.react(id, v)); } catch (x) { setErr(x instanceof Error ? x.message : "Could not react"); }
-  }
+/** What "anonymous" covers and what it does not, in the member's words. Nothing here may promise more than the server does. */
+function WhatAnonymousMeans({ survey }: { survey: PublicSurvey }) {
+  const poll = survey.audience === "group";
   return (
-    <section className="card stack" aria-label="Discussion">
-      <div className="spread">
-        <h2>Discussion</h2>
-        <div className="row">
-          <button type="button" className="btn btn-sm" onClick={() => react("like")}>Like{counts ? ` (${counts.likes})` : ""}</button>
-          <button type="button" className="btn btn-sm" onClick={() => react("dislike")}>Dislike{counts ? ` (${counts.dislikes})` : ""}</button>
-        </div>
-      </div>
-      {err && <p role="alert" className="alert alert-error">{err}</p>}
-      {(list.data ?? []).length === 0 ? <p className="small muted">No comments yet.</p> : (
-        <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
-          {list.data!.map((c) => (
-            <li key={c.id} className="stack">
-              <div className="spread small"><strong>{c.author}</strong><span className="muted">{c.created_at ? timeAgo(c.created_at) : ""}</span></div>
-              <p>{c.text}</p>
-              <div className="row">
-                {c.mine && <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await surveys.removeComment(c.id); list.reload(); }}>Delete</button>}
-                {!c.mine && <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await surveys.reportComment(c.id, "comment"); setErr(null); }}>Report</button>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form onSubmit={add} className="stack" aria-label="Add a comment">
-        <div className="field"><label htmlFor="sv-comment">Comment</label><textarea id="sv-comment" name="text" maxLength={2000} rows={2} /></div>
-        <p className="small muted">Comments show your pen name. On a survey aimed at a field, that hints at your interests.</p>
-        <div><button className="btn btn-sm">Post comment</button></div>
-      </form>
-    </section>
+    <details>
+      <summary className="small">What anonymous means here</summary>
+      <ul className="small stack" style={{ marginTop: "var(--space-2)" }}>
+        <li>The team never sees who answered, or when.</li>
+        <li>{poll ? "Totals show only after the poll closes, and only if at least 5 people answered." : `Totals show ${survey.min_k} or more people at a time. Counts of one or two people are not shown.`}</li>
+        {survey.questions.some((q) => q.type === "text") && <li>Written answers are shown word for word. Someone who knows you may recognise your style or a detail.</li>}
+        {survey.raw_export && <li>In the downloaded rows, all your answers stand together in one row. An unusual combination could point to you.</li>}
+        <li>{poll ? "In a small group, people who tell each other what they chose can work out something about the rest." : "People who work together and tell each other their answers can work out something about the rest."}</li>
+        <li>If you comment, your pen name and the time are shown.</li>
+        <li>Agora&rsquo;s database holds a scrambled code instead of your name, so that you can withdraw. Only Agora&rsquo;s own server key can link it to you; the team can never get it.</li>
+      </ul>
+    </details>
+  );
+}
+
+/** For someone who already answered: they can still withdraw while it is open, and join the discussion. */
+export function AlreadyAnswered({ id }: { id: string }) {
+  const [state, setState] = useState<"answered" | "withdrawn">("answered");
+  const [err, setErr] = useState<string | null>(null);
+  const mine = useApi(() => surveys.answered(), [id]);
+  const over = mine.data?.find((x) => x.id === id)?.can_withdraw === false;
+  return (
+    <div className="stack">
+      <section className="card stack" aria-label="Already answered">
+        <h2>{state === "withdrawn" ? "Your answers were withdrawn and deleted." : "You already answered this survey."}</h2>
+        {state === "answered" && (
+          <>
+            <p className="small muted">Your answers are stored without your name, so they cannot be shown back to you. {over ? "The survey has closed, so they can no longer be withdrawn." : "While the survey is open you can withdraw them, then answer again."}</p>
+            {!over && <div><ConfirmButton label="Withdraw my answers" question="Delete the answers you sent?" yesLabel="Withdraw"
+              onConfirm={async () => { try { await surveys.withdraw(id); setState("withdrawn"); setErr(null); } catch (x) { setErr(x instanceof Error ? x.message : "Could not withdraw"); } }} /></div>}
+          </>
+        )}
+        {err && <p role="alert" className="alert alert-error">{err}</p>}
+      </section>
+      <Discussion id={id} />
+    </div>
   );
 }
 
@@ -105,6 +96,7 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
   const [withdrawn, setWithdrawn] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reported, setReported] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -124,16 +116,24 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
     }
   }
 
-  if (withdrawn) return <EmptyState k="answer" text="Your answers were withdrawn and deleted." />;
+  if (withdrawn) {
+    return (
+      <section className="card stack" aria-label="Withdrawn">
+        <h2>Your answers were withdrawn and deleted.</h2>
+        <div><Link className="btn btn-sm" href="/surveys">Back to surveys</Link></div>
+      </section>
+    );
+  }
   if (done) {
     return (
       <div className="stack">
         <section className="card stack" aria-label="Thank you">
           <h2>Thank you. Your answers were recorded anonymously.</h2>
           <p className="small muted">{done.until ? `You can withdraw them until ${formatDay(done.until)}.` : "You can withdraw them while the survey is open."}</p>
-          <div><button type="button" className="btn btn-sm btn-danger" onClick={async () => {
-            try { await surveys.withdraw(survey.id); setWithdrawn(true); } catch (x) { setErr(x instanceof Error ? x.message : "Could not withdraw"); }
-          }}>Withdraw my answers</button></div>
+          <div className="row"><Link className="btn btn-sm btn-primary" href="/surveys">Back to surveys</Link>
+            <ConfirmButton label="Withdraw my answers" question="Delete the answers you sent?" yesLabel="Withdraw" onConfirm={async () => {
+              try { await surveys.withdraw(survey.id); setWithdrawn(true); } catch (x) { setErr(x instanceof Error ? x.message : "Could not withdraw"); }
+            }} /></div>
           {err && <p role="alert" className="alert alert-error">{err}</p>}
         </section>
         <Discussion id={survey.id} />
@@ -143,10 +143,10 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
   return (
     <div className="stack">
       <form className="stack" onSubmit={submit} aria-label="Answer survey">
-        <p className="notice" role="note">{survey.privacy}</p>
-        {survey.raw_export && <p className="notice" role="note">The team may download anonymous answer rows (no name, account or time) after it closes.</p>}
+        <div className="notice stack" role="note"><p>{survey.privacy}</p><WhatAnonymousMeans survey={survey} /></div>
+        {survey.questions.some((q) => q.type === "text") && <p className="small muted">In written answers, leave out names and details that could identify you.</p>}
         {survey.questions.map((q, i) => (
-          <fieldset key={q.id} className="card stack">
+          <fieldset key={q.id} className="card stack fx-question">
             <legend id={`ans-${q.id}-l`}>{i + 1}. {q.text}{q.required ? "" : " (optional)"}</legend>
             <Input q={q} value={vals[q.id]} onChange={(v) => setVals({ ...vals, [q.id]: v })} />
           </fieldset>
@@ -161,10 +161,13 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
           </section>
         )}
         {err && <p role="alert" className="alert alert-error">{err}</p>}
+        {reported && <p role="status" className="small">Report sent to Agora staff.</p>}
         <div className="row">
           <button className="btn btn-primary" disabled={busy || (survey.audience === "agora" && !consent)}>{busy ? "Sending…" : "Send answers"}</button>
           <AskButton label="Report" className="btn-sm btn-ghost" required prompt="What is wrong with this survey?" submitLabel="Send report"
-            onSubmit={async (reason) => { await surveys.report(survey.id, reason); setErr(null); }} />
+            onSubmit={async (reason) => {
+              try { await surveys.report(survey.id, reason); setReported(true); setErr(null); } catch (x) { setErr(x instanceof Error ? x.message : "Could not send the report"); }
+            }} />
         </div>
       </form>
       <Discussion id={survey.id} />

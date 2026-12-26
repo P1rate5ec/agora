@@ -1,0 +1,35 @@
+{
+ "checked": [
+  "You and the adviser were never in the same Agora group",
+  "You are not connected on Agora and no connect request is open between you",
+  "You have no shared publication in the works you both imported",
+  "Your sign-up email addresses are not from the same institution",
+  "The same four checks for every person you name who is on Agora, and for people you have blocked",
+  "Names, institution web addresses and email addresses you type in"
+ ],
+ "conversation_days": 30,
+ "crisis": "If you are in danger or thinking about harming yourself, contact your local emergency services now. A fellow researcher here cannot act for you in an emergency.",
+ "erased_after_days": 7,
+ "framing": "This is personal advice from a fellow researcher, not legal, medical, HR or union counsel. Advisers are volunteers with no detectable ties to the people you named, but they are not professionals and cannot act for you. Avoid names and details that would identify anyone.",
+ "not_checked": [
+  "Friendships, shared conferences, committees or grants",
+  "Past jobs that neither person recorded on Agora",
+  "Colleagues who signed up with a personal email address",
+  "Publications nobody imported"
+ ],
+ "offer_days": 3,
+ "readers_at_once": 3,
+ "readers_max": 9,
+ "search_days": 10,
+ "topics": [
+  "Authorship and credit",
+  "Conflict with a supervisor",
+  "Bullying or harassment",
+  "Data or research misconduct",
+  "Changing or leaving a lab",
+  "Contract, visa or funding",
+  "Workload and wellbeing",
+  "Career decisions",
+  "Something else"
+ ]
+}

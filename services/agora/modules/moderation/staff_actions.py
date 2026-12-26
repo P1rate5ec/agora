@@ -9,6 +9,7 @@ They now go through the same rule:
 - A call by a DIFFERENT staff member CONFIRMS and applies it. The proposer calling again gets 403.
 - Only an admin may propose or confirm an action against an admin. Nobody acts on themselves.
 - A proposal older than PROPOSAL_TTL is closed as expired and the next call proposes afresh.
+- Lifting a freeze set by an admin (freeze.py) takes an admin here too.
 - Every step goes to the moderation audit log; the routes add the staff audit log. A confirmed ban is a ModAction
   (appealable), exactly like a ban from a report.
 """
@@ -71,7 +72,7 @@ def _propose(db: Session, actor_id: str, user_id: str, action: str, reason: str)
 def act(db: Session, actor_id: str, actor_is_admin: bool, user_id: str, action: str, reason: str = "") -> dict[str, Any]:
     """Propose or confirm `action` (ban | suspend | unban) on `user_id`. Returns
     {"state": "proposed" | "applied", "report_id", "proposed_by_you": bool}."""
-    from . import reports, service
+    from . import freeze, reports, service
 
     if action not in ACTIONS:
         raise BadRequest(f"action must be one of {', '.join(ACTIONS)}")
@@ -85,6 +86,8 @@ def act(db: Session, actor_id: str, actor_is_admin: bool, user_id: str, action: 
         raise Forbidden("only an admin can act on an admin account")
     if action == "unban" and target.status != "banned":
         raise Conflict("user is not suspended or banned")
+    if action == "unban" and (frozen := freeze.active_for(db, user_id)) is not None:
+        freeze.may_lift(frozen, actor_is_admin)
     rep = _expire_stale(db, _pending(db, user_id, action))
     if rep is None:
         rep = _propose(db, actor_id, user_id, action, reason)
@@ -97,7 +100,7 @@ def act(db: Session, actor_id: str, actor_is_admin: bool, user_id: str, action: 
         rep.resolved_by, rep.resolved_at = actor_id, utcnow()
         service.audit(db, actor_id, "report.resolve.unban", "report", rep.id,
                       {"target_user_id": user_id, "proposed_by": rep.proposed_by})
-        service.unban_user(db, user_id, actor_id)
+        service.unban_user(db, user_id, actor_id, actor_is_admin)
     else:
         reports.resolve(db, rep, actor_id, action, note, actor_is_admin)
     return {"state": "applied", "report_id": rep.id}

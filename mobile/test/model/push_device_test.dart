@@ -78,6 +78,35 @@ void main() {
     }));
   });
 
+  group('Agora: build without a push relay key', () {
+    for (final (what, key) in [('no key', ''), ('not base64', 'relay key'), ('wrong length', 'AAAA')]) {
+      for (final level in [468, 468 - 1]) {
+        testAndroidIos('$what, feature level $level: the chat server is told nothing', () => awaitFakeAsync((async) async {
+          final before = PushDeviceManager.debugRelayPublicKey;
+          PushDeviceManager.debugRelayPublicKey = key;
+          addTearDown(() => PushDeviceManager.debugRelayPublicKey = before);
+          check(PushDeviceManager.bouncerPublicKey).isNull();
+          check(PushDeviceManager.relayStatus).contains(key.isEmpty ? 'no relay' : 'not a base64');
+
+          testBinding.firebaseMessagingInitialToken = '012abc';
+          testBinding.packageInfoResult = eg.packageInfo(packageName: 'org.agora.app');
+          await NotificationService.instance.start();
+          await prepareStore(zulipFeatureLevel: level);
+          await store.updateAccount(AccountsCompanion(deviceId: drift.Value(null)));
+          await model.debugUnpauseRegisterToken();
+          async.flushMicrotasks();
+          check(connection.takeRequests()).isEmpty();
+          check(store.account.deviceId).isNull();
+        }));
+      }
+    }
+
+    test('a key with spaces around it is read', () {
+      check(PushDeviceManager.parseRelayPublicKey(' ${PushDeviceManager.debugRelayPublicKey} ')).isNotNull()
+        .length.equals(32);
+    });
+  });
+
   group('register token', () {
     group('e2ee', () { // TODO(server-12) un-nest this when legacy version gone
       const someToken = '012abc';
@@ -121,7 +150,7 @@ void main() {
         final sodium = await testBinding.sodiumInit();
         final decrypted = sodium.crypto.box.sealOpen(
           cipherText: base64Decode(encrypted),
-          publicKey: PushDeviceManager.bouncerPublicKey,
+          publicKey: PushDeviceManager.bouncerPublicKey!,
           secretKey: sodium.secureCopy(Uint8List(0)));
         return jsonUtf8Decoder.convert(decrypted);
       }
@@ -156,7 +185,7 @@ void main() {
           check(request).bodyFields
             ..['token_kind'].equals(tokenKind)
             ..['token_id'].equals(tokenId)
-            ..['bouncer_public_key'].equals(base64Encode(PushDeviceManager.bouncerPublicKey));
+            ..['bouncer_public_key'].equals(base64Encode(PushDeviceManager.bouncerPublicKey!));
           final encrypted = request.bodyFields['encrypted_push_registration']!;
           check(await decodeAsBouncer(encrypted))
             .isA<Map<String, Object?>>().deepEquals({

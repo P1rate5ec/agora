@@ -28,6 +28,7 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
   `fy1.<snapshot>.<offset>`. Later pages are re-read with the member's own token and filtered again (blocks, mutes,
   muted words, deleted posts). An unknown, foreign or expired cursor: 410 `{detail: {code: "cursor_expired"}}`;
   the web reloads from the first page. `GET /bookmarks?limit&max_id` pages like Home: `limit` 1-50 (default 20; above the engine's 40 per call the feed asks twice), answer `{items, feed_linked, next_max_id}`, pass `next_max_id` back as `max_id`, null = the end. The cursor is the engine's own bookmark id, which it sends only in its `Link` header: the bridge's `bookmarks()` returns a list carrying `next_max_id`, and a bridge that returns a plain list (the stand-in) gives no cursor, so a single page.
+- Who may be suggested (`suggest.py`, and `foryou/pipeline._admit` for the personal ranker): a post from someone the viewer does not follow is left out when its author switched "suggest my public posts" off or is a younger member. It applies to both rankers, to later For you pages and to the discussions in `GET /suggestions`. The classic ranker (`classic.py`) also uses no research profile while `personalize` is off and never embeds followers-only text.
 - `GET /for-you/about` every signal with its weight, every adjustment, and what is never used.
 - `GET|PUT /preferences` `{home_default: following|for_you, personalize, learn_from_activity, recommendable}` plus
   read-only `recommendable_locked` (younger members are never suggested), `ranker`, `signals` (row counts by kind).
@@ -56,13 +57,14 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
   - `POST /posts/{id}/replies` same body; `visibility` defaults to the parent's and is clamped so a reply never reaches
     further than the post it answers. 60 replies/hour. Publishes `feed.status` and `feed.replied`.
   - `GET /posts/{id}` `{status, ancestors, descendants}` (the conversation), blocked/muted authors removed.
-  - `DELETE /posts/{id}` own posts only (403 otherwise); removes the index row; publishes `feed.deleted`.
+  - `DELETE /posts/{id}` own posts only (403 otherwise); removes the index row; publishes `feed.deleted`. `moderation.api.before_delete` runs first.
   - `POST|DELETE /posts/{id}/like`, `/repost` (body `{visibility}`; only public/unlisted posts), `/bookmark`: return
     `{status_id, favourited, reblogged, bookmarked, favourites, reblogs, replies}`. 600 likes+reposts/hour.
   - `GET /bookmarks` the member's saved posts (private: the author is not told).
   - `POST /media` multipart `file` + `alt` (required): JPEG/PNG/WebP/GIF <= 8 MB, <= 40 MP. `media.py` rebuilds the
     image from its pixels (no EXIF/GPS/XMP/ICC/comments/PNG text), keeps it upright, and sends it as `photo.<ext>`
-    (the member's file name never leaves Agora). 60/hour.
+    (the member's file name never leaves Agora). 60/hour. `moderation.api.check_image` sees the original bytes first.
+    Known pictures get 400; 503 while the check is on and cannot answer (moderation README, off by default).
   - `/home` and `/for-you` items carry the viewer's own `favourited/reblogged/bookmarked` (filled through
     `statuses_as` when the list was read without their token), `mine`, `visibility`, `spoiler_text`, `media`
     (`{id, type, url, preview_url, description}`), `in_reply_to_id`, and for reposts `boosted_by` + `timeline_id`.
@@ -78,6 +80,9 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `posting_t
 
 ## Tables added
 `feed_foryou_snapshots` (see Paging).
+
+## Vectors (`vectors.py`)
+A text without words (emoji only) stores no vector, and a dead-end search without a word returns an empty list. `embed_sig` says how each stored vector was made (word rules or model); job `feed.reembed_stale` (every minute, 100 rows) rebuilds the others once. Until then nothing compares such a row: For you embeds it again on the spot, "show more/less" skips it, dead-end search lists it unscored. Older plain-ASCII vectors are only marked, and only under the word-hashing embedder. api.py also offers `reembed_stale(db, limit)`.
 
 ## Events
 Consumes `feed.status {status_id, account_id, text, created_at, visibility}` (indexes with an embedding) and `user.deleted {user_id}` (erases posts and dead ends). Publishes `feed.followed`, `feed.summary_shared`, `feed.posted`, `feed.replied`, `feed.deleted`.

@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 
 from agora.core.ids import utcnow
-from agora.modules.vault import protocol, recovery
+from agora.modules.vault import backups, keys, protocol, recovery
 from agora.modules.vault import recovery_protocol as rp
 from tests.conftest import auth
 
@@ -22,8 +22,9 @@ def env(monkeypatch):
     state: dict = {"pairs": set(), "blocked": set(), "notes": [], "shift": timedelta(0)}
     monkeypatch.setattr(requests_api, "are_connected", lambda db, a, b: frozenset((a, b)) in state["pairs"])
     monkeypatch.setattr(mod_api, "is_blocked", lambda db, a, b: frozenset((a, b)) in state["blocked"])
-    monkeypatch.setattr(recovery, "notify", lambda db, uid, kind, title, body="", data=None:
-                        state["notes"].append((uid, kind, data or {})))
+    for mod in (recovery, backups):
+        monkeypatch.setattr(mod, "notify", lambda db, uid, kind, title, body="", data=None:
+                            state["notes"].append((uid, kind, data or {})))
     monkeypatch.setattr(recovery, "utcnow", lambda: utcnow() + state["shift"])
     return state
 
@@ -47,9 +48,16 @@ def _setup(client, make_user, env, n=3, t=2):
     check = body["key_check"]
     shares = rp.split(key, n, t)
     payload = {"threshold": t, "shares": [
-        {"contact_id": c.id, "envelope": protocol.wrap_key(rp.share_payload(s, owner.id, t, check), cpub)}
+        {"contact_id": c.id, "envelope": protocol.wrap_key(rp.share_payload(s, owner.id, t, check), cpub),
+         "recipient_fingerprint": keys.fingerprint(cpub)}
         for (c, _, cpub), s in zip(contacts, shares, strict=True)]}
     return owner, contacts, key, bundle, payload
+
+
+def _replace_backup(client, owner, body):
+    old = client.get("/v1/vault/keys/me/backup", headers=auth(owner)).json()["key_check"]
+    r = client.put("/v1/vault/keys/me/backup", json={**body, "expected_key_check": old}, headers=auth(owner))
+    assert r.status_code == 200, r.text
 
 
 def test_recovery_key_text_roundtrip_and_typos():
@@ -79,7 +87,8 @@ def test_shamir_known_vectors_and_thresholds():
 def test_backup_routes_store_only_ciphertext(client, make_user, env):
     owner, _, _, _bundle, _ = _setup(client, make_user, env)
     got = client.get("/v1/vault/keys/me/backup", headers=auth(owner)).json()
-    assert set(got) == {"version", "ciphertext", "nonce", "key_check", "created_at", "updated_at"}
+    assert set(got) == {"version", "ciphertext", "nonce", "key_check", "created_at", "updated_at", "key_fingerprint",
+                        "previous", "can_change"}
     assert "secret-private-key" not in json.dumps(got)
     other = make_user()
     assert client.get("/v1/vault/keys/me/backup", headers=auth(other)).status_code == 404
@@ -117,8 +126,7 @@ def test_contacts_validation_blocked_and_unconnected(client, make_user, env):
     assert held == [{"owner_id": owner.id, "display_name": owner.display_name, "threshold": 2,
                      "since": held[0]["since"]}]
     # a new recovery key invalidates the old shares
-    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(os.urandom(32), owner.id, {"v": 1}),
-               headers=auth(owner))
+    _replace_backup(client, owner, rp.encrypt_backup(os.urandom(32), owner.id, {"v": 1}))
     assert client.get("/v1/vault/recovery/contacts", headers=auth(owner)).json()["contacts"] == []
 
 
@@ -239,5 +247,73 @@ def test_user_deleted_cleans_up(db, client, make_user, env):
 
 
 def test_safety_code_format():
-    code = rp.safety_code(protocol.generate_keypair()[1])
-    assert len(code) == 9 and code[4] == " " and code.replace(" ", "").isdigit()
+    pub = protocol.generate_keypair()[1]
+    code = rp.safety_code(pub)
+    # 25 digits (about 83 bits): a server cannot search for a key of its own that shows the same code
+    assert [len(g) for g in code.split(" ")] == [5] * 5 and code.replace(" ", "").isdigit()
+    assert rp.safety_code(pub) == code != rp.safety_code(protocol.generate_keypair()[1])
+
+
+def _open_request(client, make_user, env):
+    owner, contacts, _, _, payload = _setup(client, make_user, env)
+    assert client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner)).status_code == 200
+    tpub = protocol.generate_keypair()[1]
+    req = client.post("/v1/vault/recovery/requests", json={"temp_public_key": tpub}, headers=auth(owner)).json()["id"]
+    return owner, contacts, payload, tpub, req
+
+
+@pytest.mark.parametrize("ending", ["complete", "cancel", "expire"])
+def test_rewrapped_shares_are_dropped_when_a_request_ends(db, client, make_user, env, ending):
+    from agora.modules.vault.models import VaultRecoveryResponse
+
+    owner, contacts, _payload, tpub, req = _open_request(client, make_user, env)
+    for c, priv, _ in contacts[:2]:
+        assert _approve(client, c, priv, req, owner.id, tpub).status_code == 200
+    env["shift"] = timedelta(days=8) if ending == "expire" else timedelta(hours=25)
+    if ending == "expire":
+        assert recovery.close_expired(db) == 1 and recovery.close_expired(db) == 0
+        db.commit()
+    else:
+        assert client.post(f"/v1/vault/recovery/requests/{req}/{ending}", headers=auth(owner)).status_code == 200
+    db.expire_all()
+    assert [x.envelope for x in db.query(VaultRecoveryResponse)] == [None, None]
+    assert client.get(f"/v1/vault/recovery/requests/{req}", headers=auth(owner)).json()["shares"] == []
+
+
+def test_contact_who_is_no_longer_connected_cannot_help(client, make_user, env):
+    owner, contacts, _payload, tpub, req = _open_request(client, make_user, env)
+    c1, _p1, _ = contacts[0]
+    env["pairs"].discard(frozenset((owner.id, c1.id)))
+    assert client.get("/v1/vault/recovery/requests/incoming", headers=auth(c1)).json() == []
+    assert client.post(f"/v1/vault/recovery/requests/{req}/approve", json={"envelope": protocol.wrap_key(b"x", tpub)},
+                       headers=auth(c1)).status_code == 403
+    got = client.get("/v1/vault/recovery/contacts", headers=auth(owner)).json()["contacts"]
+    assert {c["contact_id"]: c["can_help"] for c in got} == {c.id: c.id != c1.id for c, _, _ in contacts}
+
+
+def test_contact_can_step_down_and_owner_is_told(client, make_user, env):
+    owner, contacts, _payload, _tpub, _req = _open_request(client, make_user, env)
+    c1 = contacts[0][0]
+    assert client.delete(f"/v1/vault/recovery/held/{owner.id}", headers=auth(c1)).json() == {"held": False}
+    assert client.delete(f"/v1/vault/recovery/held/{owner.id}", headers=auth(c1)).status_code == 404
+    assert client.get("/v1/vault/recovery/held", headers=auth(c1)).json() == []
+    assert (owner.id, "security.vault_recovery_contact_left") in {(u, k) for u, k, _ in env["notes"]}
+
+
+def test_owner_is_told_when_the_way_back_in_changes(client, make_user, env):
+    owner, contacts, key, bundle, payload = _setup(client, make_user, env)
+    client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
+    env["notes"][:] = [n for n in env["notes"] if n[1] != "security.vault_recovery_changed"]  # test_retries.py has these
+
+    def told() -> int:
+        return sum(k == "security.vault_recovery_changed" and u == owner.id for u, k, _ in env["notes"])
+
+    _replace_backup(client, owner, rp.encrypt_backup(key, owner.id, bundle))
+    assert told() == 0  # the same recovery key, encrypted again
+    # saving the same people again does not ping them again
+    client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
+    assert sum(k == "vault.recovery_contact" for _, k, _ in env["notes"]) == len(contacts)
+    _replace_backup(client, owner, rp.encrypt_backup(os.urandom(32), owner.id, bundle))
+    assert told() == 2  # the contacts, saved again, and the key
+    client.delete("/v1/vault/keys/me/backup", headers=auth(owner))
+    assert told() == 3

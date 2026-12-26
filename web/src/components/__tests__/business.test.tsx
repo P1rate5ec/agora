@@ -19,6 +19,7 @@ describe("Business hub", () => {
     const card = await screen.findByRole("link", { name: /Fungal networks/ });
     expect(card).toHaveAttribute("href", "/business/mycelia-labs");
     expect(await screen.findByRole("article", { name: "Try our soil sensor kit for 3 weeks" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "For organisations" }));
     const plan = await screen.findByRole("article", { name: "Business plan" });
     expect(within(plan).getByText("CAD 349/mo")).toBeInTheDocument();
   });
@@ -26,19 +27,21 @@ describe("Business hub", () => {
   it("lets a member raise a hand and change intro consent", async () => {
     const user = userEvent.setup();
     render(<BusinessPage />);
-    const brief = await screen.findByRole("article", { name: "Try our soil sensor kit for 3 weeks" });
+    const brief = await screen.findByRole("article", { name: "Co-author a drought-stress protein study" });
     await user.click(within(brief).getByRole("button", { name: "Interested" }));
     await user.type(within(brief).getByLabelText(/Note to them/), "I run a bog lab");
     await user.click(within(brief).getByRole("button", { name: "Raise my hand" }));
     expect(await within(brief).findByText(/pen name and this note/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "My contacts (1)" }));
     await user.click(await screen.findByRole("button", { name: "Stop all business intros" }));
     expect(await screen.findByText("All business intros stopped.")).toBeInTheDocument();
-    expect((await business.me()).optin).toEqual({ categories: [], paused: true });
+    expect((await business.me()).optin).toEqual({ categories: [], paused: true, muted: [] });
   });
 
   it("creates a startup page and goes to it", async () => {
     const user = userEvent.setup();
     render(<BusinessPage />);
+    await user.click(screen.getByRole("tab", { name: "For organisations" }));
     await user.type(await screen.findByLabelText("Name"), "Tidepool AI");
     await user.click(screen.getByRole("button", { name: "Create page" }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/business/tidepool-ai"));

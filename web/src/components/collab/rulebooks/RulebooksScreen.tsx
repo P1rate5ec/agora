@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useApi } from "@/lib/useApi";
 import { GroupPicker } from "@/components/FeatureScreen";
-import { ApiProblem } from "@/components/wave3/NotEnabled";
+import { ApiProblem } from "@/components/NotEnabled";
 import { EmptyState, Skeleton } from "@/components/kit";
 import { rulebooks } from "./api";
 import { History, InForce, OpenVote } from "./VersionCards";

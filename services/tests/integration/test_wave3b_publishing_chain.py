@@ -41,11 +41,12 @@ def test_paper_room_to_ledger_to_preprint_to_review_to_making_of(client, make_us
     rev, out = make_user("Rev Iewer"), make_user("Outsider")
     ha, hb, hr, ho = auth(ada), auth(alan), auth(rev), auth(out)
 
-    # paper room: Ada opens it, Alan can join only once they are connected
+    # paper room: Ada opens it to her network, Alan can join only once they are connected
     fake_llm.responder = lambda s, m: json.dumps({"summary": "A summary.", "questions": ["Q1?", "Q2?", "Q3?"]})
     room = client.post("/v1/paperrooms", json={"identifier": "doi:10.5555/attn"}, headers=ha)
     assert room.status_code == 200 and room.json()["created"], room.text
     room, gid = room.json(), room.json()["group_id"]
+    assert client.put(f"/v1/paperrooms/{room['id']}/audience", headers=ha, json={"audience": "network"}).status_code == 200
     assert client.post(f"/v1/paperrooms/{room['id']}/join", headers=hb).status_code == 404
     req = client.post("/v1/requests", json={"to_user_id": ada.id, "note": "Replicate it together?"}, headers=hb).json()
     assert client.post(f"/v1/requests/{req['id']}/accept", headers=ha).status_code == 200
@@ -58,9 +59,10 @@ def test_paper_room_to_ledger_to_preprint_to_review_to_making_of(client, make_us
     assert ag.status_code == 201, ag.text
     aid = ag.json()["id"]
     assert client.post(f"/v1/ledger/agreements/{aid}/propose", headers=ha).status_code == 200
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ho, json={}).status_code == 403
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ha, json={}).json()["activated"] is False
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=hb, json={}).json()["activated"] is True
+    read = {"content_sha256": client.get(f"/v1/ledger/agreements/{aid}", headers=ha).json()["versions"][0]["content_sha256"]}
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ho, json=read).status_code == 403
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ha, json=read).json()["activated"] is False
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=hb, json=read).json()["activated"] is True
     assert client.get(f"/v1/ledger/agreements/{aid}", headers=hb).json()["status"] == "active"
 
     # contribution ledger -> CRediT statement in the agreed author order; a disputed entry is left out

@@ -19,3 +19,5 @@ class CleanReport(Base, IdMixin, TimestampMixin):
     report_sha256: Mapped[str] = mapped_column(String(64))
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     deal_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # What the check looked at (fingerprint, terms, status and sources of each title), to tell later if it is out of date.
+    basis: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

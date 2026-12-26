@@ -1,0 +1,22 @@
+{
+ "ada": {
+  "private_key": "MUUQKZ+AjPNrereDhWhb2NnQU/s52yhspDqHKR8fFms=",
+  "public_key": "aJme3Vz7JRq7DJ+6UFh3o/MjEIYmQfp0ZUVzZf+e7Xg="
+ },
+ "bob": {
+  "private_key": "MovtuqFCY0k7zRecN5ujhhhfFsVkRxSHyp0BPm5ydtA=",
+  "public_key": "/yi0C/2dImPbkL4gmbaPvU6C6aMX2DKS/9uks1RinEY="
+ },
+ "cy": {
+  "private_key": "oVYVvI8Tg/v3Ka6HdZgHeg0XtjrPsmLFMita31MTFO0=",
+  "public_key": "p5J8K2jvbfMTwpxD6LCNh7Fdyj3Zrjv4soWkQZZPfF0="
+ },
+ "di": {
+  "private_key": "TKNFoj4MF+JD6jHu+M+aI+N033ZuekKWJquam0RGhH8=",
+  "public_key": "4h4Yeiby2QHKQUcZJ2xbNg0djflXxTLkQ0OeEM61dDw="
+ },
+ "temp": {
+  "private_key": "LCli4CTk076WKmr01sWFaTMF/1873iZGU3FJb8locTA=",
+  "public_key": "LZym159fYLkk141qeuQDHLDm9s37ckbmRN1Yyu0FWik="
+ }
+}

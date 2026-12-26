@@ -41,6 +41,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from agora.core import release_resume
 from agora.core.db import session_factory
 from agora.core.ids import new_id, utcnow
 from agora.core.models import JobRun
@@ -212,16 +213,26 @@ def _thread_count(explicit: int | None) -> int:
     return max(1, n)
 
 
+def _is_quiet(job, now: datetime) -> bool:
+    db = session_factory()()
+    try:
+        return release_resume.quiet_for(db, job, now)
+    finally:
+        db.close()
+
+
 def run_job(job, now: datetime, worker_id: str) -> str:
     """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped".
     `now` must be the job's own start time (not the pass's): the lease runs from it."""
     owner = new_owner(worker_id)
+    quiet = _is_quiet(job, now)
     if not claim(job.name, job.interval, now, owner):
         return "skipped"
     from agora.jobs import JobContext
 
     with Heartbeat(job.name, owner, now) as hb:
         db: Session = session_factory()()
+        db.info[release_resume.QUIET_KEY] = quiet
         try:
             result = job.run(db, now, JobContext(job.name, renew=hb.renew_now))
             if not _still_owner(db, job.name, owner):  # lease lost: never commit over the new owner's run
@@ -257,8 +268,12 @@ def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=Non
     from agora.core import release
 
     out: dict[str, str] = {j.name: "missing" for j in todo if not j.available}
-    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled").
-    out.update({j.name: "disabled" for j in todo if j.available and not release.job_allowed(j)})
+    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled"), except release.ALWAYS_JOBS.
+    # A module that was switched on is prepared first (release_resume): old work must not go out all at once. If that
+    # fails its jobs wait for the next pass.
+    waiting = release_resume.begin_pass(session_factory(), now, todo)
+    out.update({j.name: "disabled" for j in todo if j.available
+                and (not release.job_allowed(j) or (release.job_module(j) in waiting and j.name not in release.ALWAYS_JOBS))})
     runnable = [j for j in todo if j.available and j.name not in out]
     n = min(_thread_count(threads), max(1, len(runnable)))
 
@@ -355,12 +370,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.list:
         print("\n".join(names))
         return
-    from agora.core import release
+    from agora.core import modulekeys, release
 
-    names = [j.name for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules' jobs never run
+    jobs = [j for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules: retention jobs only
+    names = [j.name for j in jobs]
     problems = start_problems(get_settings(), names, only_mode=bool(selection.only))
     if get_settings().is_production:
-        problems += release.problems()
+        # A split worker holds the keys of its own jobs' modules only.
+        problems += release.problems() + modulekeys.problems({release.job_module(j) for j in jobs} if selection.only else None)
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()

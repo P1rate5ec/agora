@@ -12,7 +12,7 @@ flag is off the routes answer 404 and the clock stands still. Needs `seal`; spli
 - `threshold` (default on the screen). The depositor's browser encrypts the material (AES-256-GCM), splits the key
   (Shamir, k of n) and wraps each piece to one agent's vault key. Same functions as the vault's recovery contacts
   (`web/src/lib/crypto/recovery.ts`, `vault/recovery_protocol.py`), so no cryptography of its own. When a release is
-  due, an agent unwraps their piece in the browser and wraps it again to each recipient, after comparing an 8-digit
+  due, an agent unwraps their piece in the browser and wraps it again to each recipient, after comparing a 25-digit
   code by voice. The recipient's browser combines k pieces. The server stores wrapped pieces only and cannot open the
   deposit alone.
 - `server`. The key is sealed by Agora and given out only after a release. Deposits from before split keys are all of
@@ -66,7 +66,8 @@ Agora keeps the encrypted copy up to about 600 KB; a larger one is stored by the
 
 ## api.py
 `deposit_status(db, id)` (no permission check) · `check_heartbeats(db, now=None)` (job) ·
-`record_verification(db, id, ok, source)` · `export_user_data(db, user_id)` · `delete_user_data(db, user_id)`
+`record_verification(db, id, ok, source)` · `export_user_data(db, user_id)` · `delete_user_data(db, user_id)` ·
+`on_switched_on(db, off_since, now)` (worker, after the feature was off: counts as a check-in, waiting periods start again)
 
 When an account is deleted its name is taken out everywhere. A group's deposit stays with the group; a personal
 deposit keeps its clock, because the depositor going away is the case it was made for.

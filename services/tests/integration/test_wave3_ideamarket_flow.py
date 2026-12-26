@@ -6,13 +6,15 @@ import hashlib
 
 import pytest
 
+from agora.modules.seal.api import salted_commitment
 from tests.conftest import auth
 
 P = "/v1/ideamarket"
 MARK = "ZEBRA-QUARTZ-7781"
 SECRET = f"{MARK}: coat the membrane with a doped perovskite layer and pulse it at 40 Hz."
-BODY = {"title": "Cheaper desalination membrane", "teaser": "A coating trick that should halve fouling in RO membranes.",
-        "full_text": SECRET, "fields": ["Materials Science", "Chemistry"]}
+BODY = {"publish": True, "acknowledge_disclosure": True, "title": "Cheaper desalination membrane",
+        "teaser": "A coating trick that should halve fouling in RO membranes.",
+        "full_text": SECRET, "fields": ["Materials Science", "Chemistry"], "terms": {"amount_minor": 50_000}}
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +25,11 @@ def _flag(monkeypatch):
 def _ok(resp, code: int = 200) -> dict:
     assert resp.status_code == code, resp.text
     return resp.json()
+
+
+def _sign(client, mid, headers):
+    sha = client.get(f"{P}/matches/{mid}", headers=headers).json().get("agreement_sha256", "")
+    return client.post(f"{P}/matches/{mid}/sign", json={"agreement_sha256": sha}, headers=headers)
 
 
 def _safe(resp, code: int = 200):
@@ -40,13 +47,14 @@ def test_idea_market_happy_path_with_real_seal_and_escrow(client, make_user):
     # post -> really sealed by the seal module
     idea = _ok(client.post(f"{P}/ideas", json=BODY, headers=ho))
     iid, seal_id = idea["id"], idea["seal_id"]
-    assert idea["status"] == "sealed" and idea["sha256"] == sha and idea["full_text"] == SECRET
+    assert idea["status"] == "sealed" and sha not in str(idea) and idea["full_text"] == SECRET
     assert seal_id and not seal_id.startswith("local-sha256:")
     seal = _safe(client.get(f"/v1/seal/{seal_id}", headers=ho))  # hash-only seal: the text never reached seal
-    assert seal["sha256"] == sha
+    value = idea["sha256"]
+    assert seal["sha256"] == value and seal["commit_alg"] == "hmac-sha256-salted/v1"
     assert seal_id in [s["seal_id"] for s in _ok(client.get("/v1/seal/mine", headers=ho))]
     proof = _safe(client.get(f"/v1/seal/{seal_id}/proof", headers=ho))
-    assert proof["seal_id"] == seal_id and proof["sha256"] == sha and proof["chain"]["entry_seq"] is not None
+    assert proof["seal_id"] == seal_id and proof["sha256"] == value and proof["blinding"]["salt"] == idea["secret_code"] and proof["chain"]["entry_seq"] is not None
     assert any(p["method"] == "local_chain" for p in proof["proofs"])
     assert _ok(client.post(f"/v1/seal/{seal_id}/verify", json={"sha256": sha}, headers=ho))["matches"] is True
     assert _ok(client.post(f"/v1/seal/{seal_id}/verify", json={"sha256": "0" * 64}, headers=ho))["matches"] is False
@@ -76,23 +84,23 @@ def test_idea_market_happy_path_with_real_seal_and_escrow(client, make_user):
     match = _safe(client.post(f"{P}/ideas/{iid}/interest", json={"pitch": "I run a membrane pilot line"}, headers=hb))
     mid = match["id"]
     assert match["status"] == "proposed" and match["can_read_full_text"] is False and match["overlap_check"] == "skipped"
-    assert sha in match["agreement"] and seal_id in match["agreement"]
+    assert value in match["agreement"] and sha not in str(match) and seal_id in match["agreement"]
     assert client.get(f"{P}/matches/{mid}", headers=hs).status_code == 404
-    assert client.post(f"{P}/matches/{mid}/sign", headers=hb).status_code == 409  # not accepted yet
+    assert _sign(client, mid, hb).status_code == 409  # not accepted yet
     assert client.post(f"{P}/matches/{mid}/accept", headers=hb).status_code in (403, 404)  # only the owner accepts
     assert _safe(client.post(f"{P}/matches/{mid}/accept", headers=ho))["status"] == "accepted"
     assert _safe(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] is None
     assert client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 50_000}, headers=hb).status_code == 409
-    half = _safe(client.post(f"{P}/matches/{mid}/sign", headers=hb))
+    half = _safe(_sign(client, mid, hb))
     assert half["status"] == "accepted" and half["builder_signed"] and not half["owner_signed"]
     assert _safe(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] is None  # one signature is not enough
-    signed = _safe(client.post(f"{P}/matches/{mid}/sign", headers=ho))
+    signed = _safe(_sign(client, mid, ho))
     assert signed["status"] == "signed" and signed["can_read_full_text"] is True
 
     # reveal: the signed builder only
     revealed = _ok(client.get(f"{P}/ideas/{iid}", headers=hb))
     assert revealed["full_text"] == SECRET and revealed["full_text_visible"] is True and revealed["status"] == "matched"
-    assert hashlib.sha256(revealed["full_text"].encode()).hexdigest() == proof["sha256"]
+    assert salted_commitment(hashlib.sha256(revealed["full_text"].encode()).hexdigest(), revealed["secret_code"]) == value
     for h in (hs, he):
         other = client.get(f"{P}/ideas/{iid}", headers=h)
         assert MARK not in other.text and (other.status_code == 404 or other.json()["full_text"] is None)
@@ -103,16 +111,16 @@ def test_idea_market_happy_path_with_real_seal_and_escrow(client, make_user):
     dealt = _safe(client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 50_000, "currency": "USD"}, headers=hb))
     deal_id = dealt["deal_id"]
     assert deal_id
-    assert _safe(client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 99}, headers=ho))["deal_id"] == deal_id
+    assert _safe(client.post(f"{P}/matches/{mid}/deal", headers=ho))["deal_id"] == deal_id
     deal = _safe(client.get(f"/v1/escrow/deals/{deal_id}", headers=hb))
-    assert deal["state"] == "draft" and deal["buyer_id"] == builder.id and deal["seller_id"] == owner.id
+    assert deal["state"] == "proposed" and deal["buyer_id"] == builder.id and deal["seller_id"] == owner.id
     assert deal["total_minor"] == 50_000 and deal["currency"] == "USD" and len(deal["milestones"]) == 1
     assert _safe(client.get(f"/v1/escrow/deals/{deal_id}", headers=ho))["id"] == deal_id
     assert client.get(f"/v1/escrow/deals/{deal_id}", headers=hs).status_code in (403, 404)
     mine = _safe(client.get("/v1/escrow/deals", headers=ho))
     assert [d["id"] for d in mine] == [deal_id]
     card = _safe(client.get(f"/v1/escrow/deals/{deal_id}/card", headers=hb))
-    assert sha in str(card)  # the agreement (with the seal hash) is the licence text
+    assert value in str(card) and sha not in str(card)  # the agreement (with the sealed fingerprint) is the licence text
 
 
 def test_agent_never_receives_or_signs(client, make_user):
@@ -147,10 +155,10 @@ def test_blocked_users_cannot_match_or_read(client, make_user):
     assert _ok(client.delete(f"/v1/moderation/blocks/{owner.id}", headers=hb))["removed"]
     assert _safe(client.post(f"{P}/matches/{mid}/accept", headers=ho))["status"] == "accepted"
     assert _ok(client.post(f"/v1/moderation/blocks/{builder.id}", headers=ho), 201)
-    assert client.post(f"{P}/matches/{mid}/sign", headers=hb).status_code in (403, 404, 409)
+    assert _sign(client, mid, hb).status_code in (403, 404, 409)
     assert _ok(client.delete(f"/v1/moderation/blocks/{builder.id}", headers=ho))["removed"]
-    _safe(client.post(f"{P}/matches/{mid}/sign", headers=hb))
-    assert _safe(client.post(f"{P}/matches/{mid}/sign", headers=ho))["status"] == "signed"
+    _safe(_sign(client, mid, hb))
+    assert _safe(_sign(client, mid, ho))["status"] == "signed"
     assert _ok(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] == SECRET
     assert _ok(client.post(f"/v1/moderation/blocks/{builder.id}", headers=ho), 201)  # block after signing
     after = client.get(f"{P}/ideas/{iid}", headers=hb)

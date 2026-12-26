@@ -1,245 +1,262 @@
-"""Anomaly Drawer logic. The server sees the descriptor in `server` mode (it embeds it). In `hash_only` mode the
-client submits only the vector, tags and sha256. Similarity scores are never stored or returned."""
+"""Anomaly Drawer entries: log, read, change, delete. Comparing and introducing live in `matches.py`.
+
+`server` entries keep the member's words here. For `hash_only` entries the browser sends `signature` (scrambled words,
+direction, size, numbers), a fingerprint of the member's own copy and a label; the sentences never arrive."""
 from __future__ import annotations
 
 import hashlib
 import json
-import os
+import logging
+import random
 import re
 from datetime import datetime, timedelta
+from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core import embeddings, events
-from agora.core.db import cosine
-from agora.core.groups import groups_of, is_member
+from agora.core import embeddings
+from agora.core.groups import is_member
 from agora.core.ids import utcnow
-from agora.core.notify import notify
 
-from .models import AnomalyEntry, AnomalyMatch
+from . import compare, normalise
+from . import signature as sg
+from .models import AnomalyEntry
 
-DESCRIPTOR = ("system", "method", "conditions", "expected", "observed", "magnitude", "direction")
-REQUIRED = ("system", "method", "observed")
-MIN_FIELDS = 5  # of 7 descriptor fields must be filled (minimum completeness)
-MIN_WORDS = 15
-MAX_ENTRIES_PER_DAY = 10
-COOLDOWN_DAYS = 7
-MATCH_TTL_DAYS = 60
-MIN_TAGS = 3
-_WS = re.compile(r"\s+")
+log = logging.getLogger("agora.anomaly")
 
-
-def threshold() -> float:
-    return float(os.environ.get("AGORA_ANOMALY_THRESHOLD", "0.8"))
+DESCRIPTOR = ("system", "method", "quantity", "other_names", "conditions", "expected", "observed", "magnitude", "direction")
+REQUIRED = {"system": "what you studied", "method": "how you measured it", "quantity": "what you measured",
+            "direction": "which way it went", "expected": "what you expected", "observed": "what you saw"}
+MIN_STORY_WORDS = 3  # specific words in "what you saw" and "the conditions" together
+MAX_ENTRIES_PER_DAY = 5  # new entries and rewritten ones together
+MAX_ENTRIES_PER_MONTH = 40  # deleted ones count too
+WAIT_DAYS = 3  # an entry is compared for the first time 3 to 7 days after it was written (`match_after`)
+WAIT_SPREAD_DAYS = 4
+THIN = "This is too general to compare. "
 
 
 def aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)
 
 
-def normalise(d: dict) -> str:
-    """Normalised descriptor text: fixed field order, lowercase, collapsed whitespace."""
-    parts = [f"{k}: {_WS.sub(' ', str(d.get(k) or '')).strip().lower()}" for k in DESCRIPTOR if d.get(k)]
-    return "; ".join(parts)
+def match_after(e: AnomalyEntry) -> datetime:
+    return aware(e.match_after) if e.match_after else aware(e.created_at) + timedelta(days=WAIT_DAYS + WAIT_SPREAD_DAYS)
 
 
-def _lazy(mod: str):
-    try:
-        return __import__(f"agora.modules.{mod}", fromlist=["api"]).api
-    except Exception:  # noqa: BLE001
-        return None
+def _next_match_after() -> datetime:
+    """A random moment, so that when a match arrives says nothing about when the other person wrote."""
+    seconds = random.SystemRandom().randrange(WAIT_SPREAD_DAYS * 86400)
+    return utcnow() + timedelta(days=WAIT_DAYS, seconds=seconds)
 
 
-def create(db: Session, user_id: str, data: dict) -> AnomalyEntry:
-    day_ago = utcnow() - timedelta(days=1)
-    recent = db.execute(select(AnomalyEntry.id).where(AnomalyEntry.creator_id == user_id, AnomalyEntry.created_at > day_ago)).all()
-    if len(recent) >= MAX_ENTRIES_PER_DAY:
-        raise HTTPException(status_code=429, detail="too many entries today")
-    group_id = data.get("group_id")
-    if group_id and not is_member(db, group_id, user_id):
-        raise HTTPException(status_code=403, detail="not a member of this group")
-    mode = data.get("mode", "server")
-    emb = embeddings.get_embedder()
-    if mode == "hash_only":
-        vec, tags, sha = data.get("vector"), [str(t).lower()[:40] for t in data.get("tags") or []], (data.get("sha256") or "").lower()
-        if not vec or len(vec) != emb.dim or not re.fullmatch(r"[0-9a-f]{64}", sha) or len(set(tags)) < MIN_TAGS:
-            raise ValueError(f"hash_only needs a {emb.dim}-d vector from the shared embedding model, sha256 and >= {MIN_TAGS} tags")
-        fields: dict = {}
+def _limits(db: Session, user_id: str) -> None:
+    from agora.modules.moderation import api as moderation
+
+    since = utcnow() - timedelta(days=30)
+    n = db.execute(select(func.count()).select_from(AnomalyEntry).where(
+        AnomalyEntry.creator_id == user_id, AnomalyEntry.created_at > since)).scalar_one()
+    if n >= MAX_ENTRIES_PER_MONTH or not moderation.allow_action(db, user_id, "anomaly.log", MAX_ENTRIES_PER_DAY, 86400):
+        raise HTTPException(status_code=429, detail="You have logged as many results as we allow for now. Please try again tomorrow.")
+
+
+# ---- what is stored -----------------------------------------------------------------------------------------------
+
+def _clean(data: dict[str, Any]) -> dict[str, str]:
+    fields = {k: (data.get(k) or "").strip() for k in DESCRIPTOR}
+    missing = [words for k, words in REQUIRED.items() if not fields[k]]
+    if missing:
+        raise ValueError(f"Please fill in {', '.join(missing)}.")
+    fields["direction"] = sg.direction_of(fields["direction"])
+    return fields
+
+
+def _check_enough(s: sg.Signature) -> None:
+    """Below this an entry would be compared on next to nothing."""
+    if not s.words["system"]:
+        raise ValueError(THIN + "Name what you studied more exactly, for example the species, material or program.")
+    if not s.words["quantity"]:
+        raise ValueError(THIN + "Name what you measured more exactly, for example \"root growth rate\".")
+    if len(s.words["observed"] | s.words["conditions"]) < MIN_STORY_WORDS:
+        raise ValueError(THIN + "Say a little more about what you saw and the conditions.")
+
+
+def sealed_text(user_id: str, fields: dict[str, Any], free_text: str | None) -> str:
+    """The exact text whose SHA-256 is sealed for `server` entries. Part of the member's export, so they can prove it."""
+    return json.dumps({**{k: fields.get(k) or "" for k in DESCRIPTOR}, "free_text": free_text or "", "creator": user_id},
+                      sort_keys=True, ensure_ascii=False)
+
+
+def _fields(e: AnomalyEntry) -> dict[str, Any]:
+    return {k: getattr(e, k) or "" for k in DESCRIPTOR}
+
+
+def signature_of(e: AnomalyEntry) -> sg.Signature | None:
+    """None = cannot be compared (a scrambled entry made with older word lists)."""
+    return sg.from_json(e.signature or {}) if e.mode == "hash_only" else sg.build(_fields(e))
+
+
+def _fill(db: Session, e: AnomalyEntry, data: dict[str, Any]) -> None:
+    """Checks and stores what the entry says; anything derived from the old content is dropped."""
+    e.vector = e.embedder = None
+    if e.mode == "hash_only":
+        sig, sha = data.get("signature"), (data.get("sha256") or "").lower()
+        if not sig or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise ValueError("Something is missing from the private entry. Please reload the page and try again.")
+        parsed = sg.from_json(sig)
+        if parsed is None:
+            raise ValueError("Agora was updated. Please reload the page and try again.")
+        _check_enough(parsed)
+        e.signature, e.sha256 = sg.to_json(parsed), sha
+        if data.get("vector"):
+            mid = compare.model_id(embeddings.get_embedder())
+            if not mid or data.get("embedder") != mid or len(data["vector"]) != embeddings.get_embedder().dim:
+                raise ValueError("That embedding was not made with the model Agora uses.")
+            e.vector, e.embedder = data["vector"], mid
     else:
-        fields = {k: (data.get(k) or "").strip() for k in DESCRIPTOR}
-        missing = [k for k in REQUIRED if not fields[k]]
-        if missing or sum(1 for k in DESCRIPTOR if fields[k]) < MIN_FIELDS or len(normalise(fields).split()) < MIN_WORDS:
-            raise ValueError(f"descriptor too thin: fill {', '.join(REQUIRED)} and at least {MIN_FIELDS} of {len(DESCRIPTOR)} fields "
-                             f"(about {MIN_WORDS} words)")
-        vec, tags = emb.embed([normalise(fields)])[0], []
-        canon = json.dumps({**fields, "free_text": data.get("free_text") or "", "creator": user_id}, sort_keys=True)
-        sha = hashlib.sha256(canon.encode()).hexdigest()
-    entry = AnomalyEntry(creator_id=user_id, group_id=group_id, mode=mode, free_text=data.get("free_text"), tags=tags,
-                         vector=vec, sha256=sha, **{k: v or None for k, v in fields.items()})
-    db.add(entry)
-    db.flush()
-    seal = _lazy("seal")
-    if seal:
-        try:
-            entry.seal_id = seal.seal_hash(db, user_id, sha, "anomaly_entry", {"anomaly_entry_id": entry.id})["seal_id"]
-        except Exception:  # noqa: BLE001
-            entry.seal_id = None
-    db.flush()
-    match_entry(db, entry)
-    return entry
+        fields = _clean(data)
+        _check_enough(sg.build(fields))
+        for k, v in fields.items():
+            setattr(e, k, v or None)
+        e.sha256 = hashlib.sha256(sealed_text(e.creator_id, fields, e.free_text).encode()).hexdigest()
+    e.match_after = _next_match_after()
 
+
+def _seal(db: Session, e: AnomalyEntry) -> None:
+    """A timestamp for the fingerprint, when the seal feature is on. Without it the entry has only our own date."""
+    e.seal_id = None
+    try:
+        from agora.modules.seal import api as seal
+
+        with db.begin_nested():
+            e.seal_id = seal.seal_hash(db, e.creator_id, e.sha256, "anomaly_entry", {"anomaly_entry_id": e.id})["seal_id"]
+    except Exception as exc:  # noqa: BLE001 - logging a result must work with seals switched off
+        log.info("anomaly entry not sealed: %s", type(exc).__name__)
+    db.flush()
+
+
+def _group_ok(db: Session, group_id: str | None, user_id: str) -> None:
+    if group_id and not is_member(db, group_id, user_id):
+        raise HTTPException(status_code=403, detail="You are not a member of this group.")
+
+
+def create(db: Session, user_id: str, data: dict[str, Any]) -> AnomalyEntry:
+    """Never compares: that happens days later in the worker, so the answer cannot say whether anything matched."""
+    _group_ok(db, data.get("group_id"), user_id)
+    e = AnomalyEntry(creator_id=user_id, group_id=data.get("group_id"), mode=data.get("mode") or "server",
+                     label=(data.get("label") or "").strip() or None, tags=[str(t).strip()[:40] for t in data.get("tags") or []],
+                     free_text=(data.get("free_text") or "").strip() or None if data.get("mode") != "hash_only" else None,
+                     seek_match=data.get("seek_match", True), compare_meaning=bool(data.get("compare_meaning")), sha256="")
+    _fill(db, e, data)
+    _limits(db, user_id)
+    db.add(e)
+    db.flush()
+    _seal(db, e)
+    return e
+
+
+def update(db: Session, e: AnomalyEntry, data: dict[str, Any]) -> AnomalyEntry:
+    """`data` holds only what the member changed. New facts start the waiting time again and end this entry's matches."""
+    from . import matches
+
+    if "group_id" in data:
+        _group_ok(db, data["group_id"], e.creator_id)
+        e.group_id = data["group_id"] or None
+    if "label" in data:
+        e.label = (data["label"] or "").strip() or None
+    notes = "free_text" in data and e.mode == "server" and ((data["free_text"] or "").strip() or None) != e.free_text
+    if notes:
+        e.free_text = (data["free_text"] or "").strip() or None
+    facts = data.get("signature") is not None if e.mode == "hash_only" else any(
+        k in data and (data[k] or "").strip() != _fields(e)[k] for k in DESCRIPTOR)
+    if facts:
+        _limits(db, e.creator_id)
+        _fill(db, e, data if e.mode == "hash_only" else {**_fields(e), **data})
+        matches.leave_all(db, e)
+    elif notes:
+        e.sha256 = hashlib.sha256(sealed_text(e.creator_id, _fields(e), e.free_text).encode()).hexdigest()
+    if "compare_meaning" in data:
+        e.compare_meaning = bool(data["compare_meaning"])
+        if not e.compare_meaning:
+            e.vector = e.embedder = None
+    if data.get("seek_match") is not None:
+        e.seek_match = data["seek_match"]
+        if not e.seek_match:
+            matches.leave_all(db, e)
+    if facts or notes:
+        _seal(db, e)
+    db.flush()
+    return e
+
+
+def delete(db: Session, e: AnomalyEntry) -> None:
+    """Content removed; the seal (a bare hash) remains as evidence of priority."""
+    from . import matches
+
+    matches.leave_all(db, e)
+    e.status = "deleted"
+    for k in (*DESCRIPTOR, "free_text", "label", "signature", "vector", "embedder"):
+        setattr(e, k, None)
+    e.tags = []
+    db.flush()
+
+
+# ---- what is shown ------------------------------------------------------------------------------------------------
 
 def can_view(db: Session, entry: AnomalyEntry, user_id: str) -> bool:
     return entry.creator_id == user_id or bool(entry.group_id and is_member(db, entry.group_id, user_id))
 
 
-def entry_dict(db: Session, e: AnomalyEntry) -> dict:
-    d = {"id": e.id, "group_id": e.group_id, "mode": e.mode, "created_at": e.created_at.isoformat(), "status": e.status,
-         "sha256": e.sha256, "seal_id": e.seal_id, "tags": e.tags, "free_text": e.free_text,
-         **{k: getattr(e, k) for k in DESCRIPTOR}, "timestamp": None}
-    seal = _lazy("seal")
-    if seal and e.seal_id:
+def hints(e: AnomalyEntry) -> list[str]:
+    """What the matcher could not read, in plain words, for the person who wrote it."""
+    if e.mode == "hash_only":
+        return []
+    out = []
+    points = normalise.meaning(normalise.numbers(normalise.fold(e.observed or ""))[1])[1]
+    if {"up": -1, "down": 1}.get(e.direction or "") == points:
+        chosen, read = ("higher", "lower") if e.direction == "up" else ("lower", "higher")
+        out.append(f"You chose \"{chosen}\", but the description sounds like \"{read}\". We compare using your choice.")
+    if e.magnitude and not sg.size_of(e.magnitude, "", e.direction or ""):
+        out.append("We could not read the size. Write it like \"2 times\", \"30%\" or \"15 mmHg\" and it will be compared too.")
+    if e.direction == "other":
+        out.append("\"Something else\" is only compared with other entries that say the same. Pick a direction if one fits.")
+    return out
+
+
+def _sealed_at(db: Session, e: AnomalyEntry) -> str | None:
+    if not e.seal_id:
+        return None
+    try:
+        from agora.modules.seal import api as seal
+
         s = seal.get_seal(db, e.seal_id)
-        d["timestamp"] = s["timestamp"] if s else None
+        return s["created_at"] if s else None
+    except Exception:  # noqa: BLE001 - seals switched off since
+        return None
+
+
+def entry_dict(db: Session, e: AnomalyEntry, viewer: str) -> dict[str, Any]:
+    mine = e.creator_id == viewer
+    d: dict[str, Any] = {
+        "id": e.id, "mine": mine, "group_id": e.group_id, "mode": e.mode, "label": e.label, "status": e.status,
+        **{k: getattr(e, k) for k in DESCRIPTOR}, "free_text": e.free_text, "tags": e.tags or [], "sha256": e.sha256,
+        "created_at": e.created_at.isoformat(), "updated_at": e.updated_at.isoformat(), "sealed_at": _sealed_at(db, e),
+        "author_name": None}
+    if not mine:
+        from agora.core.models import User
+
+        u = db.get(User, e.creator_id)
+        return {**d, "free_text": None, "author_name": u.display_name if u else None}  # the notes are the author's own
+    comparable = signature_of(e) is not None
+    d["seek_match"], d["compare_meaning"], d["hints"] = e.seek_match, e.compare_meaning, hints(e)
+    d["comparing"] = ("off" if not e.seek_match else "outdated" if not comparable
+                      else "waiting" if match_after(e) > utcnow() else "on")
     return d
 
 
-def delete(db: Session, e: AnomalyEntry) -> None:
-    """Content removed; the seal (bare hash) remains as evidence of priority."""
-    e.status = "deleted"
-    for k in (*DESCRIPTOR, "free_text"):
-        setattr(e, k, None)
-    e.vector, e.tags = None, []
-    for m in db.execute(select(AnomalyMatch).where(or_(AnomalyMatch.entry_a == e.id, AnomalyMatch.entry_b == e.id),
-                                                    AnomalyMatch.status == "pending")).scalars():
-        m.status, m.closed_at = "closed", utcnow()
-    db.flush()
-
-
-# ---- matching ---------------------------------------------------------------------------------------------
-
-def independent(db: Session, a: AnomalyEntry, b: AnomalyEntry) -> bool:
-    """Different owners, no shared group, not connected, no co-authorship, not blocked. Fails closed."""
-    ua, ub = a.creator_id, b.creator_id
-    if ua == ub or (a.group_id and a.group_id == b.group_id):
-        return False
-    if {g.id for g in groups_of(db, ua)} & {g.id for g in groups_of(db, ub)}:
-        return False
-    for g_a, other in ((a.group_id, ub), (b.group_id, ua)):
-        if g_a and is_member(db, g_a, other):
-            return False
-    req, intg, mod = _lazy("requests"), _lazy("integrations"), _lazy("moderation")
-    if req is None or req.are_connected(db, ua, ub) or req.has_pending(db, ua, ub):
-        return False
-    if intg is not None and intg.coauthor_keys(db, ua) & intg.coauthor_keys(db, ub):
-        return False
-    return not (mod is not None and mod.is_blocked(db, ua, ub))
-
-
-def _similar(a: AnomalyEntry, b: AnomalyEntry) -> bool:
-    if not a.vector or not b.vector or len(a.vector) != len(b.vector):
-        return False
-    if "hash_only" in (a.mode, b.mode) and a.tags and b.tags and not ({*a.tags} & {*b.tags}):
-        return False
-    return cosine(a.vector, b.vector) >= threshold()
-
-
-def _cooling(db: Session, user_id: str, now: datetime) -> bool:
-    cutoff = now - timedelta(days=COOLDOWN_DAYS)
-    rows = db.execute(select(AnomalyMatch.created_at).where(or_(AnomalyMatch.user_a == user_id, AnomalyMatch.user_b == user_id))).all()
-    return any(aware(r[0]) > cutoff for r in rows)
-
-
-def _pair_exists(db: Session, a: str, b: str) -> bool:
-    return db.execute(select(AnomalyMatch.id).where(or_((AnomalyMatch.entry_a == a) & (AnomalyMatch.entry_b == b),
-                                                        (AnomalyMatch.entry_a == b) & (AnomalyMatch.entry_b == a)))).first() is not None
-
-
-def match_entry(db: Session, entry: AnomalyEntry, now: datetime | None = None) -> int:
-    """Look for independent entries similar to `entry`; each owner is told only that a similar anomaly was logged."""
-    now = now or utcnow()
-    if entry.status != "active" or _cooling(db, entry.creator_id, now):
-        return 0
-    others = db.execute(select(AnomalyEntry).where(AnomalyEntry.status == "active", AnomalyEntry.creator_id != entry.creator_id,
-                                                   AnomalyEntry.vector.is_not(None))).scalars().all()
-    made = 0
-    for o in others:
-        if made or not _similar(entry, o) or _pair_exists(db, entry.id, o.id) or _cooling(db, o.creator_id, now):
-            continue
-        if not independent(db, entry, o):
-            continue
-        m = AnomalyMatch(entry_a=entry.id, entry_b=o.id, user_a=entry.creator_id, user_b=o.creator_id)
-        db.add(m)
-        db.flush()
-        for uid, eid in ((m.user_a, m.entry_a), (m.user_b, m.entry_b)):
-            notify(db, uid, "anomaly.match", "Someone else has logged a similar anomaly",
-                   "No details or identity are shared. You can choose whether to be introduced.",
-                   {"match_id": m.id, "entry_id": eid})
-        events.publish(db, "anomaly.matched", {"match_id": m.id})  # no entry content, no user ids
-        made += 1
-    return made
-
-
-def find_matches(db: Session, now: datetime | None = None) -> int:
-    """Periodic job: expire old matches, then try every active entry. Returns the number of new matches."""
-    now = now or utcnow()
-    for m in db.execute(select(AnomalyMatch).where(AnomalyMatch.status == "pending")).scalars():
-        if aware(m.created_at) < now - timedelta(days=MATCH_TTL_DAYS):
-            m.status, m.closed_at = "closed", now
-    total = 0
-    for e in db.execute(select(AnomalyEntry).where(AnomalyEntry.status == "active")).scalars().all():
-        total += match_entry(db, e, now)
-    db.flush()
-    return total
-
-
-# ---- consent ----------------------------------------------------------------------------------------------
-
-def _public_seal(s: dict | None) -> dict | None:
-    """Seal proof without owner_id or entry meta (those would link the persona to the account)."""
-    return None if not s else {k: s.get(k) for k in ("sha256", "created_at", "timestamp")}
-
-
-def match_dict(db: Session, m: AnomalyMatch, viewer: str) -> dict:
-    mine_a = m.user_a == viewer
-    other = m.user_b if mine_a else m.user_a
-    d = {"match_id": m.id, "my_entry_id": m.entry_a if mine_a else m.entry_b, "my_consent": m.consent_a if mine_a else m.consent_b,
-         "status": "closed" if m.status == "closed" else ("introduced" if m.status == "introduced" else "pending"),
-         "message": "Someone else has logged a similar anomaly."}
-    if m.status == "introduced":
-        persona = None
-        prof = _lazy("profile")
-        if prof:
-            persona = prof.persona_for(db, other)
-        seal = _lazy("seal")
-        their_seal = db.get(AnomalyEntry, m.entry_b if mine_a else m.entry_a)
-        d["introduction"] = {
-            "handle": m.handle, "persona": persona,
-            "their_seal": _public_seal(seal.get_seal(db, their_seal.seal_id)) if seal and their_seal and their_seal.seal_id else None,
-            "note": "Nothing has been sent. POST /v1/anomaly/matches/{match_id}/connect-data to get the connect-request data.",
-        }
-    return d
-
-
-def connect_data(m: AnomalyMatch, viewer: str) -> dict:
-    """The one deliberate identity reveal: only after both consented, only to the two parties."""
-    if m.status != "introduced" or not (m.consent_a and m.consent_b):
-        raise LookupError("not introduced")
-    other = m.user_b if m.user_a == viewer else m.user_a
-    return {"connect_request": {"to_user_id": other, "message": "We both logged a similar unexplained result in the Anomaly Drawer."}}
-
-
-def consent(db: Session, m: AnomalyMatch, user_id: str, agree: bool) -> AnomalyMatch:
-    if m.status == "closed":
-        raise LookupError("match closed")
-    if user_id == m.user_a:
-        m.consent_a = agree
-    else:
-        m.consent_b = agree
-    if m.consent_a and m.consent_b:  # a decline stays invisible to the other side; the match just expires
-        m.status = "introduced"
-        events.publish(db, "anomaly.introduced", {"match_id": m.id})
-    db.flush()
-    return m
+def options(db: Session) -> dict[str, Any]:
+    """What the form offers. `meaning`: a language model on Agora's own servers with a measured threshold is running."""
+    return {"directions": list(sg.DIRECTIONS), "meaning": compare.meaning_min(compare.model_id(embeddings.get_embedder())) is not None,
+            "wait_days": [WAIT_DAYS, WAIT_DAYS + WAIT_SPREAD_DAYS], "max_per_day": MAX_ENTRIES_PER_DAY,
+            "signature_version": sg.VERSION}

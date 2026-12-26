@@ -13,7 +13,7 @@ Policy and design decisions: `docs/security/STAFF_ACCESS.md`.
 - `staffaudit_breakglass`: requester, action, subjects, resource, reason, status (pending|approved|denied), approver, expires_at, used.
 
 ## Routes (under /v1/staffaudit)
-- `GET /me` (human): accesses to my data: at, staff **role**, action, resource_type, reason_given, break_glass. Not the staff identity, not the reason text.
+- `GET /me` (human): accesses to my data: at, staff **role**, action, resource_type, reason_given, break_glass. Not the staff identity, not the reason text. Entries about evidence kept for a serious report appear once it has expired (moderation README).
 - `GET /transparency` (public): total, counts by month and action, break-glass counts by month and status. No ids.
 - `GET /log` (admin): full log with staff ids and reasons; reading it is itself logged.
 - `GET /outbox/dead` (counts) and `GET /outbox/dead/items?kind=` (ids, tries, error class; no payload or key), `POST /outbox/dead/{id}/replay`, `GET /safety-checks` (admin).
@@ -40,6 +40,8 @@ Shows staff whether the closed alpha works, without following anybody.
 - `GET /launch/health` (staff): failed set-ups, mail, stuck deliveries, page errors, open reports, appeals, tickets, privacy
   requests and feedback with the oldest time. Live, from the sources the other staff screens use. These count problems, and
   staff see the same exact numbers there, so they are not ranges.
+- `GET /today` (staff, `today.py`; web: Today, the first staff screen): `{checked_at, queues, urgent, features, second_person, staff, report_hours,
+  safeguards}`: every queue with its count, oldest item and whether it is late, what needs a second person, and which safeguards are off.
 - `POST /launch/export` (staff): the figures as CSV; writes `staffaudit.launch_export`; stopped by the `exports` switch.
 - Job `staffaudit.launch_figures`: runs hourly, counts once a day, up to the end of the last full UTC day. Table
   `staffaudit_launch_counts` (scope, bucket, metric, low): no member id and no exact number of people.
@@ -79,3 +81,12 @@ None published or consumed.
 - `POST /outbox/dead/{id}/replay` (admin): dead -> pending, writes a `staffaudit.outbox_replay` access row. Only kinds on `outbox_admin.REPLAYABLE` (idempotent state changes: memberships, blocks, deactivation, mirrors, hides, sign-outs) replay; money kinds answer 409 "quarantined" (reconcile by hand with `agora.ops.money_inventory`), every other kind (DMs, event re-runs, paid resources) 409 too, and so does a row whose `key` was queued again and ran (review L9). Uses only public core APIs.
 - `GET /safety-checks` (admin): `{since, scope, total, checks: [{check, count, first_at, last_at}]}`: how often a safety rule failed closed (log lines `safety_check_failed check=<name>`), per process since start. Names and counts only (`safety_metrics.py`).
 - Job `staffaudit.dead_letter_watch` (15 min) logs kinds and counts while any dead row exists; alert on that line. Dead rows of the event outbox (`core_event_outbox`) are not covered: needs a core accessor to list by id.
+
+## Health screen
+
+`GET /v1/staffaudit/health` (staff, humans only; web: Operations, Health) returns status lines in plain words, the
+slowest route templates, the 24 h error rate, queue depth, and for each module switched on or widened in the last 90
+days its first week: members who used it and who did something (any successful write), errors, 95th percentile,
+reports about it, members who turned its notices off. People, reports and opt-outs are ranges of five. Request counts
+come from `agora.core.metrics`. Job `staffaudit.feature_weeks` (daily) stores a finished week's ranges, deletes the
+keyed member hashes and drops request rows older than 35 days.

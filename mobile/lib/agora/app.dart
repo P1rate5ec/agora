@@ -9,6 +9,7 @@ import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
 import 'api/agora_models.dart' show AgoraAccount, TermsState;
 import 'screens/support.dart' show agoraWebUrl;
+import 'chat/chat_host.dart';
 import 'chat/open_chat.dart' show ChatOpenedObserver;
 import 'config.dart';
 import 'screens/account_paused.dart';
@@ -18,7 +19,7 @@ import 'shell.dart';
 import 'theme.dart';
 import 'widgets/errors.dart';
 
-/// Root widget of the Agora app. Wraps Zulip's unmodified [ZulipApp] in the
+/// Root widget of the Agora app. Wraps Zulip's [ZulipApp] in the
 /// Chats tab of [AgoraShell]. Wired in from `lib/main.dart` (one-line edit).
 class AgoraApp extends StatefulWidget {
   const AgoraApp({super.key, this.services, this.chats, this.webBase = agoraWebUrl});
@@ -41,7 +42,7 @@ class _AgoraAppState extends State<AgoraApp> with WidgetsBindingObserver {
     widget.services ?? AgoraServices.fromConfig(AgoraConfig.fromEnvironment());
 
   /// One instance for the life of the app: its observer must not be swapped on a rebuild.
-  final Widget _chats = ZulipApp(navigatorObservers: [ChatOpenedObserver()]);
+  final Widget _chats = AgoraChatHost(child: ZulipApp(navigatorObservers: [ChatOpenedObserver()]));
 
   @override
   void initState() {
@@ -182,6 +183,8 @@ class _AgoraGateState extends State<AgoraGate> {
         _remind = ob.deferred;
         _state = ob.needsOnboarding && !_leftSteps ? _GateState.onboarding : _GateState.ready;
       });
+      // Disappearing messages go on time, whether or not secure messages are opened.
+      unawaited(services.secure.purge(me.userId).catchError((Object _) {}));
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());
       // Which non-core features to show (core only until known, or if the server has no answer).

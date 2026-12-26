@@ -19,7 +19,7 @@ def test_plans_members_free_and_never_for_sale(client, make_user):
     body = client.get("/v1/business/plans", headers=auth(u)).json()
     assert body["members_pay"] == 0
     assert any("Searching" in x for x in body["never_for_sale"])
-    assert {p["id"] for p in body["plans"]} == set(plans.PLANS)
+    assert {p["id"] for p in body["plans"]} == set(plans.PLANS) - {"business_unpaid"}
 
 
 def test_create_org_directory_and_page(client, make_user):
@@ -82,7 +82,8 @@ def test_intro_needs_paid_plan_optin_and_quota(client, db, make_user):
     client.put("/v1/business/me/optin", json={"categories": ["beta_testing"]}, headers=auth(member))
     r = client.post("/v1/business/orgs/fold-labs/intros", json=intro, headers=auth(owner))
     assert r.status_code == 201, r.text
-    assert client.post("/v1/business/orgs/fold-labs/intros", json=intro, headers=auth(owner)).status_code == 409
+    again = client.post("/v1/business/orgs/fold-labs/intros", json=intro, headers=auth(owner))
+    assert again.status_code == 201 and again.json()["status"] == "pending"  # a repeat looks like any send
     mine = client.get("/v1/business/me", headers=auth(member)).json()
     assert mine["intros"][0]["org"] == "Fold Labs"
     r = client.post(f"/v1/business/intros/{mine['intros'][0]['id']}/answer", json={"accept": False}, headers=auth(member))
@@ -90,10 +91,12 @@ def test_intro_needs_paid_plan_optin_and_quota(client, db, make_user):
     client.post("/v1/business/me/stop-all", headers=auth(member))
     assert not api.accepts_intros(db, member.id, "beta_testing")
     usage = client.get("/v1/business/orgs/fold-labs/usage", headers=auth(owner)).json()
-    assert usage["intros_used"] == 1 and usage["intros_quota"] == 15
+    assert len(mine["intros"]) == 1  # the repeat was never delivered
+    assert usage["intros_used"] == 2 and usage["intros_quota"] == 15
 
 
-def test_seat_invite_needs_acceptance(client, make_user):
+def test_seat_invite_needs_acceptance(client, make_user, monkeypatch):
+    monkeypatch.setattr("agora.modules.requests.api.are_connected", lambda db, a, b: True)
     owner, staff = make_user("Owner"), make_user("Staff")
     make_org(client, owner)
     r = client.post("/v1/business/orgs/fold-labs/seats", json={"user_id": staff.id}, headers=auth(owner))
@@ -108,7 +111,10 @@ def test_seat_invite_needs_acceptance(client, make_user):
 def test_business_kind_cannot_take_startup_plan_and_suspension_hides(client, make_user):
     owner, mod, viewer = make_user("Owner"), make_user("Mod"), make_user("Viewer")
     org = make_org(client, owner, kind="business", name="Big Pharma")
-    assert org["plan_label"] == "Business"
+    assert org["plan_label"] == "Page only (no plan yet)"  # businesses pay from day one
+    admin = make_user("Admin")
+    r = client.post("/v1/business/admin/orgs/big-pharma/plan", json={"plan": "business"}, headers=auth(admin, "admin"))
+    assert r.status_code == 200 and r.json()["renews_at"]
     r = client.post("/v1/business/orgs/big-pharma/plan-requests", json={"plan": "startup_plus"}, headers=auth(owner))
     assert r.status_code == 400
     client.post("/v1/business/admin/orgs/big-pharma/status", json={"verified": True}, headers=auth(mod, "moderator"))

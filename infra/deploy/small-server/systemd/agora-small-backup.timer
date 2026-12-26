@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule: Agora backup of the small server, every night
+
+[Timer]
+OnCalendar=*-*-* 02:10:00
+RandomizedDelaySec=20m
+# Catch up after the server was off at that hour.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

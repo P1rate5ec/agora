@@ -93,5 +93,13 @@ def launch_figures(db: Session, now=None) -> dict[str, Any]:
     return launch.refresh(db, now=now)
 
 
-PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60),
+def feature_weeks(db: Session, now=None) -> dict[str, int]:
+    """Job: close finished first weeks of switched-on features (health.py)."""
+    from . import health
+
+    return health.close_weeks(db, now)
+
+
+PERIODIC_JOBS = [("staffaudit.feature_weeks", feature_weeks, 86400),
+                 ("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60),
                  ("staffaudit.launch_figures", launch_figures, 3600)]

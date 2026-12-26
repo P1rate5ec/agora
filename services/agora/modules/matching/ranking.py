@@ -21,13 +21,15 @@ a same-field near-twin (cosine 0.93) ranked below twenty cross-field strangers.
 """
 from __future__ import annotations
 
+import unicodedata
+from typing import Any
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core.db import cosine
-from agora.core.embeddings import tokenize
+from agora.core.embeddings import surfaces, tokenize
 
-from . import crossfield
+from . import crossfield, textsim
 from .models import Fingerprint, Outcome, Weights
 
 FEATURES = ("sim", "cross", "methods", "topics", "coauthors", "complement")
@@ -79,7 +81,14 @@ def cross_field(a: Fingerprint, b: Fingerprint) -> float:
 def complement_items(viewer: Fingerprint, other: Fingerprint) -> list[str]:
     """The other person's methods that the viewer mentions in their open questions."""
     needs = set(viewer.needs or [])
-    return [m for m in (other.methods or []) if needs & set(m.split()) and m not in (viewer.methods or [])]
+
+    def asked(method: str) -> bool:
+        if method.isascii():
+            return bool(needs & set(method.split()))
+        words = set(tokenize(method))  # stems and character pairs: one in common says too little
+        return bool(words) and words <= needs
+
+    return [m for m in (other.methods or []) if asked(m) and m not in (viewer.methods or [])]
 
 
 # Evaluation override for the similarity floor (None: the active embedder's own `similarity_floor`).
@@ -102,7 +111,7 @@ def calibrate(sim: float, floor: float) -> float:
 
 def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None) -> dict:
     if sim is None:
-        sim = cosine(viewer.vector, other.vector) if viewer.vector and other.vector else 0.0
+        sim = textsim.pair_cosine(viewer, other)
     shared_m = sorted(set(viewer.methods or []) & set(other.methods or []))
     shared_t = sorted(set(viewer.topics or []) & set(other.topics or []))
     shared_c = set(viewer.coauthors or []) & set(other.coauthors or [])
@@ -141,22 +150,30 @@ def _list(items: list[str], n: int = 2) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def _norm(x: object) -> str:
-    return " ".join(str(x).lower().split())
+def norm_label(x: object) -> str:
+    """A label in one comparable form (an accent typed as its own character is the same letter)."""
+    return " ".join(unicodedata.normalize("NFC", str(x)).lower().split())
 
 
-def visible_terms(visible: dict | None) -> dict[str, set[str]]:
-    """What the viewer may see of the other person, normalised: methods, topics, fields and word tokens of every
-    visible value. `None` (unknown) is treated as nothing visible: explanations fail closed (audit N4)."""
+def visible_terms(visible: dict | None) -> dict[str, Any]:
+    """What the viewer may see of the other person, normalised: methods, topics, fields (sets), and `tokens`: the
+    words of every visible value, as matched -> as this person spells them. `None` (unknown) is treated as nothing
+    visible: explanations fail closed (audit N4)."""
     v = visible or {}
-    out = {k: {_norm(x) for x in (v.get(k) or []) if isinstance(v.get(k), list)} for k in ("methods", "topics", "fields")}
-    words: set[str] = set()
+    out: dict[str, Any] = {k: {norm_label(x) for x in (v.get(k) or []) if isinstance(v.get(k), list)} for k in ("methods", "topics", "fields")}
+    words: dict[str, str] = {}
     for key, val in v.items():
         if key in ("user_id", "display_name", "links", "visibility", "agent_shareable"):
             continue
-        words |= set(tokenize(" ".join(map(str, val)) if isinstance(val, list) else str(val or "")))
+        words.update(surfaces(" ".join(map(str, val)) if isinstance(val, list) else str(val or "")))
     out["tokens"] = words
     return out
+
+
+def shared_words(viewer: Fingerprint, other: Fingerprint, terms: dict[str, Any]) -> list[str]:
+    """Keywords of both that the viewer may see on the other's profile (`visible_terms`), spelled as they are there."""
+    theirs = set(other.keywords or [])
+    return [terms["tokens"][k] for k in (viewer.keywords or []) if k in theirs and k in terms["tokens"]]
 
 
 def is_shown(visible: dict | None) -> bool:
@@ -165,6 +182,7 @@ def is_shown(visible: dict | None) -> bool:
 
 
 SCORE_STEP = 0.05
+NOTHING_SHARED = "No shared topics to show yet"  # a card with no evidence claims no likeness
 
 
 def display_score(x: float) -> float:
@@ -209,11 +227,13 @@ def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict
         if both:
             parts.append(f"You both work in {_list(both)}")
     if not parts:
-        shared_kw = [k for k in (viewer.keywords or []) if k in set(other.keywords or []) and k in t["tokens"]]
+        shared_kw = shared_words(viewer, other, t)
         if shared_kw:
             parts.append(f"Similar research language: {_list(shared_kw, 3)}")
-        else:
+        elif display_score(feats["sim"]) > 0.0:
             parts.append("Similar research profile")
+        else:
+            parts.append(NOTHING_SHARED)
     line = "; ".join(parts)
     return line[0].upper() + line[1:]
 

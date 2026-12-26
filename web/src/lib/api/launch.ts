@@ -15,8 +15,16 @@ export type HealthKey = "setup_failed" | "mail_waiting" | "mail_failed" | "invit
   | "reports" | "appeals" | "tickets" | "privacy" | "feedback";
 export interface HealthItem { key: HealthKey; count: number; oldest_at: string | null }
 export interface LaunchHealth { checked_at: string; mail_relay: "smtp" | "none" | "fake"; crash_days: number; items: HealthItem[] }
+/** One queue on the staff "Today" screen (staffaudit/today.py). */
+export interface TodayQueue { key: string; label: string; count: number; oldest_at: string | null; late: boolean; href: string }
+export interface TodaySecond { kind: string; report_id: string | null; appeal_id: string | null; user_id: string | null; since: string; mine: boolean; expires_at: string | null }
+export interface TodayView {
+  checked_at: string; queues: TodayQueue[]; urgent: number; features: (Omit<TodayQueue, "key"> & { module: string })[]; second_person: TodaySecond[];
+  staff: number; report_hours: number; safeguards: { freeze: boolean; evidence: boolean; pictures: boolean };
+}
 
 export const launch = {
+  today: () => http.get<TodayView>("/staffaudit/today"),
   figures: () => http.get<LaunchFigures>("/staffaudit/launch"),
   health: () => http.get<LaunchHealth>("/staffaudit/launch/health"),
   /** The figures as a CSV file. The server writes each download to the staff log. */

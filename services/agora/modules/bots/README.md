@@ -1,54 +1,85 @@
 # bots (bot gateway)
 
-Bot registry, per-group installs, command dispatch, five built-in bots and third-party bots via signed webhooks.
-Tables: `bots_bots`, `bots_installs` (config + built-in bot state), `bots_calls` (rate limiting, no text), `bots_skills`, `bots_swaps`,
-`bots_dms` (member-bot DM conversations Agora opened).
+Built-in bots, third-party bots over signed webhooks, installs per group, command dispatch and staff review.
+The guide for people who write a bot is `docs/bots.md`; its Python and Node examples are run by `tests/bots/test_docs_examples.py`.
+
+## Tables
+`bots_bots` (registry, sealed secrets, status, review state), `bots_installs` (settings + built-in bot state),
+`bots_calls` (rate limits, no text), `bots_deliveries` (delivery log), `bots_shares` (members who share their ordinary
+messages with a bot), `bots_dms` (member-bot conversations), `bots_skills`, `bots_swaps` (Skill Swap).
 
 ## Routes (`/v1/bots`)
-- `GET /directory` public bots (built-ins always; third-party only when the owner set `is_public`)
-- `POST /` register a third-party bot `{name, webhook_url, description, commands[], is_public}`; returns `webhook_secret` ONCE
-- `GET /mine`, `PATCH /{id}`, `POST /{id}/rotate-secret`, `DELETE /{id}` (owner only; humans only)
-- `GET /groups/{gid}` bots installed (members), `POST /groups/{gid}` install `{bot_id | builtin_key, config}` (group admin), `DELETE /groups/{gid}/{bot_id}` (group admin)
-- `POST /{id}/dm` (member, 13+ check) open or return my direct-message conversation with a bot `{conversation_id, bot, created}`; `GET /dms` my bot DMs
-Install config keys: `topic` (where scheduled posts go), `topics` (paper of the day), `receive_all` (third-party bot gets every message), `interval_seconds` (min 300).
+- `GET /directory` built-in bots first, then public third-party bots with their review label (rejected and suspended ones are left out).
+- `POST /` register `{name, webhook_url, description?, commands?, is_public?}`; the answer holds `webhook_secret` ONCE. `GET /mine`.
+- `GET /{id}`; `PATCH /{id}` changes only the keys that are sent; `DELETE /{id}` is final. Owner only.
+- `POST /{id}/rotate-secret {overlap_hours 0..72, default 24}`: both secrets sign until the overlap ends.
+- `POST /{id}/test` queues a test delivery (202); `GET /{id}/deliveries`, `GET /{id}/deliveries/{did}` the log.
+- `GET|POST /groups/{gid}`, `PATCH|DELETE /groups/{gid}/{bot_id}`: members read, group admins change.
+- `POST /groups/{gid}/{bot_id}/sharing {allow}`: a member's own choice (see "What a bot is sent").
+- `POST /{id}/dm`, `GET /dms`: direct messages with a bot.
+- Staff (moderator): `GET /review`, `POST /{id}/review {decision, note?}`, `POST /{id}/suspend {reason}`, `POST /{id}/unsuspend`.
 
-## Dispatch
-Subscribes to `chat.message` `{message_id, user_id, group_id | channel_id, topic, text}`. `@handle text` or `/command args` is routed to the installed bot.
-Not installed, sender not a member, or sender is an AI agent: ignored silently (agents never trigger bots, preventing loops).
-Third-party bots only receive messages addressed to them (or all messages if the admin set `receive_all`).
-Built-in commands: `/match [need]` (matcher), `/paper` (paper of the day), `/arxiv add|remove|list` (arXiv watcher),
-`/readinggroup` or `/rg propose|vote|status|confirm|cancel`, `/swap offer|want|list|remove|match|schedule|done|rep` (Skill Swap and Teach-Back).
+Every bot carries `permissions` (what it sees, what it does), `settings_schema` and `help`, so a client needs no
+knowledge of single bots. Limits: 5 bots per owner, 10 registrations a day, 10 bots per group, 20 deliveries a minute
+per bot and group.
 
-## Direct messages with bots (`dm.py`)
-The chat engine realm lets only administrators start DMs and every DM must include one (`bridge/realm_policy.py`), so
-members open a bot DM through Agora: `POST /v1/bots/{id}/dm` checks the member may use the bot (public bot, own bot,
-or installed in one of the member's groups; never when the bot owner and member block each other; not for agents)
-and opens, via the bridge bot, a DM of exactly member + bot + bridge bot. Idempotent per (member, bot). Inbound
-`chat.message` with `is_dm` in that conversation from that member goes to the bot (access re-checked each time);
-anyone else's messages there and the bot's own are ignored. Third-party bots get the usual webhook with
-`"group": null, "direct_message": true`, rate limited per DM; replies are filtered and labelled and sent in the DM.
-Built-in bots work in groups only: in a DM they explain where to use their commands. Bots are deliberately NOT added
-to the engine's DM permission groups (that would let a member start a group DM with a bot plus another member).
-Mentions: `@handle`, `@**Bot Name**`, `@**Bot Name|id**`, `@_**Bot Name**` and the rendered `@Bot Name` all address a bot (`mentions.py`).
+## Life of a third-party bot (`registry.py`, `lifecycle.py`)
+| What happens | Result |
+|---|---|
+| owner turns it off, or deactivates the account | `disabled`, removed from every group, waiting deliveries cancelled; the owner may turn it on again |
+| owner banned, or staff suspend the bot | `suspended`, removed from every group; the owner cannot turn it on. Unban or unsuspend makes it `disabled` |
+| owner deletes the bot or the account | `deleted`: address and secrets erased, removed everywhere, never comes back |
+| made private | removed from groups the owner is not in |
+| owner leaves a group | a private bot is removed from that group |
 
-## Third-party bots
-Webhook POST JSON `{version, bot, group, message{id, topic, text, sender{id, display_name}}, command, args, sent_at}` with headers
-`X-Agora-Timestamp` and `X-Agora-Signature: sha256=HMAC_SHA256(secret, timestamp + "." + body)`. Reply `{"reply": "text"}` and Agora posts it via the bridge as
-`[Third-party bot: name] text`. https only, no internal hosts (checked at registration and again after DNS at delivery), 5 s timeout, no redirects,
-20 deliveries per minute per bot per group, max 5 bots per owner, 10 bots per group. Not delivered or posted when the group is `humans_only`; in `read` groups they listen but cannot post.
-A private (non-public) bot can only be installed in a group its owner belongs to. Secrets (Zulip bot key, webhook secret) are Fernet-encrypted with a key derived from `AGORA_INTERNAL_WEBHOOK_SECRET`.
+These rules are also checked at every trigger and again just before a delivery or a post (`access.py`), so a missed event does
+not let a bot through.
+
+## What a bot is sent (`dispatch.py`, `access.py`)
+Subscribes to `chat.message`. `@handle text` or `/command args` goes to the installed bot. Ignored: bots not installed,
+senders who are not members, AI agents (so bots cannot loop).
+- A `humans_only` group sends nothing to a third-party bot, whatever the trigger. In a `read` group it listens but cannot post.
+- `receive_all` (group admin) lets a bot receive ordinary messages, but only from members who turned on sharing for that
+  bot. Sharing is off by default, and ends when the member or the bot leaves.
+- The sender is a pseudonym that differs per bot, plus the display name.
+- Blocks between the sender and the bot's owner stop delivery.
+
+## Deliveries (`deliveries.py`, `webhook.py`)
+Queued in the same transaction as the message and sent after commit through the core outbox, once per message and bot.
+Headers: `X-Agora-Timestamp`, `X-Agora-Signature` (`sha256=` HMAC of `timestamp.body`, two values during a rotation),
+`X-Agora-Delivery` (same on every retry), `X-Agora-Attempt`. Retries after 1, 5 and 15 minutes on time-outs, connection
+failures and 408, 425, 429, 5xx; nothing is sent after one hour. After repeated failures a bot gets one probe at a time
+and its owner is told. The body is sealed while it waits and erased when the delivery ends. The log is kept 14 days and never holds message text.
+Addresses: https on port 443, public hosts only, none of Agora's own. Checked at registration, on every edit and after the name
+lookup at each delivery. No redirects, 5 s limit for the whole exchange (headers included), 64 KB answers,
+at most 32 exchanges at once per process.
+A reply (`{"reply": "text"}`) is checked by moderation, mentions are neutralised, and it is posted with a third-party label.
+
+## Chat accounts (`identity.py`, `posting.py`)
+Each bot has its own chat account, made after commit through the chat bridge. Its key is stored sealed. The account joins
+the group's private channel on install and leaves on removal. Posts go through the outbox, sealed, and are dropped after 2 hours.
+
+## Built-in bots (`builtin/`)
+- Matcher: `/match [need]`. Uses public profile facts the asking member may see, and answers in a direct message.
+- Paper of the day: `/paper`. arXiv watcher: `/arxiv add|remove|list`. Both use `integrations`.
+- Reading group: `/readinggroup` or `/rg propose|vote|status|confirm|cancel`.
+- Skill Swap: `/swap offer|want|list|remove|match|schedule|done|rep`.
+Settings are declared per bot and validated by `schema.py`. When a module a bot needs is off, the bot says so in plain words
+and keeps working otherwise. Scheduled posts run from `run_due_ticks`, each due time claimed once.
+
+## Direct messages (`dm.py`)
+Members cannot start a conversation with a bot in the chat engine, so `POST /{id}/dm` opens one with exactly the member, the bot
+and the bridge bot. One per member and bot. Access is checked again on each message. Built-in bots work in groups: in a direct message they explain where to use them.
 
 ## api.py
-`run_due_ticks(db, now=None) -> int` (job entry point; run every ~5 minutes; returns posts made), `bot_directory(db) -> list[dict]`,
-`teach_back_reputation(db, user_id, group_id=None) -> int`.
-
-## Cross-module calls (lazy, degrade gracefully)
-`matching.api.search_people`, `profile.api.get_profile` (topics, timezone), `moderation.api.blocked_ids/is_blocked/check_text`,
-`integrations.api.new_arxiv_papers(db, keywords=[...], categories=[...], since=datetime) -> list[{id|arxiv_id, title, url|link, summary|abstract}]` (assumed signature; falls back to positional `(db, keywords, since)`).
-Posting uses `get_chat_bridge().send_channel_message(..., as_bot=<bot zulip email>)`.
+`run_due_ticks(db, now=None) -> int`, `bot_directory(db) -> list[dict]`, `teach_back_reputation(db, user_id, group_id=None) -> int`,
+`export_user_data(db, user_id) -> dict`. Periodic jobs: `bots.retry_deliveries` (60 s), `bots.purge` (hourly).
 
 ## Events
-Publishes `bots.registered`, `bots.removed`, `bots.installed`, `bots.uninstalled`. Consumes `chat.message`.
+Publishes `bots.registered`, `bots.removed`, `bots.installed`, `bots.uninstalled`, `bots.reviewed`, `bots.suspended`, `bots.unsuspended`.
+Consumes `chat.message`, `user.deleted`, `user.deactivated`, `user.banned`, `user.unbanned`, `group.member_left`,
+`group.ai_policy_changed`, `group.archived`, `group.channel_ready`.
+Notifications: `bots.installed` (members), `bots.removed` (group admins), `bots.failing` and `bots.status` (owner).
 
-## Not built / stubbed
-No LLM use. Reading-group slots use profile timezones only (no availability parsing). The bot directory is a plain list (no ratings/search). Webhook delivery is synchronous inside the event transaction (5 s worst case).
+## Not built
+No LLM use. Reading group times use public time zones only (no availability). The directory has no ratings or search.

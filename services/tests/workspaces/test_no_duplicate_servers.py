@@ -173,3 +173,19 @@ def test_manual_provider_adopts_its_operator_task_on_retry(db, team, pay):
     ws.instance_id = None  # id lost
     assert lifecycle.ensure_instance(db, ws, T0) == first
     assert len(db.execute(select(OperatorTask)).scalars().all()) == 1
+
+
+def test_an_order_from_before_a_long_pause_waits_for_an_admin(db, team, pay, vps):
+    """Dropped by core/release_resume.py: nothing is rented months later, and the period already paid is not lost."""
+    from agora.modules.workspaces import api
+
+    wid = _new_ws(db, team, pay)
+    ws = db.get(Workspace, wid)
+    assert ws.state == "provisioning" and ws.instance_id is None
+    api.on_late_side_effect(db, lifecycle.CREATE_EFFECT, {"workspace_id": wid})
+    lifecycle.tick(db, T0)
+    assert ws.state == "failed" and _creates(vps) == []
+    charged = dict(pay.charges)
+    states.transition(db, ws, "awaiting_funds", "retry", team["admin"].id)
+    lifecycle.try_fund_and_start(db, ws, T0)
+    assert ws.state == "provisioning" and pay.charges == charged

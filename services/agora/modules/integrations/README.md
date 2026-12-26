@@ -52,6 +52,15 @@ fetched before the user explicitly consents (`connect`), and `DELETE` removes th
 - One unverified identity (ORCID/OpenAlex) connection per member (409, mapped to `oi.oneAtATime` in the web): checked in
   `service.connect` and enforced by the partial unique index `uq_integrations_one_claim`, so concurrent claims cannot both win.
 
+### Public sources and private libraries
+- Works from `orcid`, `openalex`, `arxiv`, `semanticscholar` and `github` list a person's public work. Works from every
+  other source (`zotero`, `crossref` DOIs the member types, anything unknown) are **the member's alone**: they are on the
+  member's own list, export and paper search, and are deleted like any other. The kind follows from `source`, so there
+  is no extra column.
+- `works_for` leaves private rows out unless called with `include_private=True`, which is only for uses whose result
+  reaches the member alone. `cited_by_users` counts public rows only. A module that queries the table for a viewer uses
+  `works_visible_to(viewer_id)`.
+
 ### Validation and limits
 - `connect` validates every account strictly (`ids.py`): `orcid` takes a checksum-valid ORCID iD, `openalex` an ORCID iD or
   `A` + digits, GitHub/Zotero/Semantic Scholar/arXiv their own shapes. The clients refuse anything else before any request
@@ -63,7 +72,8 @@ fetched before the user explicitly consents (`connect`), and `DELETE` removes th
 connect/sync/delete are `require_human` (AI agents cannot do them).
 
 ## api.py
-- `works_for(db, user_id) -> list[dict]` (title, abstract, doi, year, topics, coauthor_keys, cited_by_count, url, source, unverified...);
+- `is_public_source(source)`, `works_visible_to(viewer_id)` (WHERE clause on the works table)
+- `works_for(db, user_id, include_private=False) -> list[dict]` (title, abstract, doi, year, topics, coauthor_keys, cited_by_count, url, source, unverified...);
   de-duplicated by DOI; claims of an identity another member verified are left out
 - `coauthor_keys(db, user_id) -> set[str]`
 - `resolve_paper(identifier) -> dict | None` DOI / arXiv id / URL -> `{title, abstract, authors, year, doi, arxiv_id, url}` (Crossref, then OpenAlex for the abstract; arXiv API for arXiv ids). None if unknown or the source fails.

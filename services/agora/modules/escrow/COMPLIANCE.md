@@ -22,7 +22,8 @@ What this means in the code:
   destination charge or direct charge with manual payouts, so the money sits in the seller's balance. Agora only
   controls *when* it pays out. Do **not** use the platform-balance mode. `StripeConnectEscrow` was switched
   (phase 1C) from "separate charges and transfers" to **direct charges on the seller's connected account with
-  manual payouts** (`stripe_connect.py`); shapes proven on stripe-mock only. Agora's fee is invoiced separately.
+  manual payouts** (`stripe_connect.py`); shapes proven on stripe-mock only. Agora's fee is invoiced separately
+  (default). An `application` mode (the partner splits the fee off the charge) exists, is off and unverified.
 - **Crypto: non-custodial.** In a 2-of-3 multisig the keys belong to buyer, seller and the **named arbiter**.
   Agora holds no key (`key_mode = "arbiter"`, the default). The old mode that used an Agora KMS key
   (`legacy_agora_key`) is **off** and kept for wave-1 tests only. The second option, an audited USDC contract
@@ -61,6 +62,8 @@ What this means in the code:
 7. Consumer law: should early deals be limited to professionals and organisations?
 8. Which audited USDC escrow contract and chain to use, and a review of its audit. This is a human/legal decision.
 9. Licensed escrow partner (for example Escrow.com) for large or long deals: fees and Canadian coverage are unchecked.
+10. Card fee: with `application` mode Agora receives its fee when the buyer pays, before acceptance, and returns it when
+    money goes back. Does that change answer 1, or must the fee be billed after acceptance (the default)?
 
 ## Not checked by an agent here
 

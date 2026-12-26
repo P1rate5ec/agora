@@ -5,11 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api/account_controls.dart' show SignOutResult;
-import '../api/mvp_models.dart';
+import '../ai/my_ai_screen.dart';
+import '../features/launch_features.dart';
 import '../auth/device_wipe.dart';
 import '../auth/reauth.dart';
 import '../services.dart';
-import '../widgets/loader.dart';
 import 'about.dart';
 import 'feed_settings.dart';
 import 'notification_settings.dart';
@@ -47,8 +47,12 @@ class SettingsScreen extends StatelessWidget {
         ListTile(key: const Key('feed-settings'), leading: const AgoraGlyph('voice'), title: const Text('Home feed'),
           subtitle: const Text('What Home opens on and what For you may use'),
           onTap: () => _go(context, const FeedSettingsScreen())),
-        ListTile(leading: const AgoraGlyph('know'), title: const Text('AI features'),
-          subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
+        // AI is not mentioned while AI agents are switched off (as on the web).
+        ListenableBuilder(listenable: s.launchFeatures, builder: (context, _) => !s.launchFeatures.isOn(Feature.agents)
+          ? const SizedBox.shrink()
+          : ListTile(key: const Key('ai-features'), leading: const AgoraGlyph('know'), title: const Text('AI features'),
+              subtitle: const Text('Turn AI on or off, and what it may do'),
+              onTap: () => _go(context, const MyAiScreen()))),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
           subtitle: const Text('What reaches you, quiet hours, pause and e-mail'),
           onTap: () => _go(context, const NotificationPrefsScreen())),
@@ -131,11 +135,14 @@ Future<void> exportMyData(BuildContext context, AgoraServices s) async {
 Future<void> _signOut(BuildContext context, {bool everywhere = false}) async {
   final s = AgoraScope.of(context);
   final nav = Navigator.of(context);
-  final removeKey = await confirmSignOut(context, everywhere: everywhere);
-  if (removeKey == null || !context.mounted) return;
+  final secure = await hasSecureMessages(s);
+  if (!context.mounted) return;
+  final choice = await confirmSignOut(context, everywhere: everywhere, secureMessages: secure);
+  if (choice == null || !context.mounted) return;
   final SignOutResult? result;
   try {
-    result = await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: removeKey);
+    result = await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: choice.vaultKey,
+      eraseSecureMessages: choice.secureMessages);
   } catch (e) {
     if (context.mounted) showAgoraError(context, e, doing: 'sign out everywhere');
     return;
@@ -167,10 +174,25 @@ const signOutEverywhereText = 'Use this if a phone or computer was lost or stole
 const removeVaultKeyWarning = 'Only remove it if you have your vault key somewhere else (another device, or the key '
   'backup you downloaded on the web). Without it, entries locked to this key can never be opened again.';
 
-/// Asks before signing out. Returns null when cancelled, otherwise whether to remove the vault key too.
-Future<bool?> confirmSignOut(BuildContext context, {bool everywhere = false}) {
-  var removeKey = false;
-  return showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, setState) => AlertDialog(
+const eraseSecureMessagesText = 'Your secure messages are deleted from this phone, and it leaves your secure-messages devices. '
+  'Without a backup file they are gone. Untick to keep them here, locked, until you sign in again.';
+
+/// Whether secure messages are set up on this phone for the member signed in.
+Future<bool> hasSecureMessages(AgoraServices s) async {
+  try {
+    final owner = await s.store.read(deviceOwnerKey);
+    return owner != null && await s.secure.isSetUp(owner);
+  } on Object {
+    return false;
+  }
+}
+
+/// Asks before signing out. Returns null when cancelled, otherwise what to delete besides the rest. With
+/// [secureMessages] (this phone has some) deleting them is the default: a phone that is signed out holds none.
+Future<({bool vaultKey, bool secureMessages})?> confirmSignOut(BuildContext context, {bool everywhere = false,
+    bool secureMessages = false}) {
+  var removeKey = false, erase = secureMessages;
+  return showDialog(context: context, builder: (c) => StatefulBuilder(builder: (c, setState) => AlertDialog(
     title: Text(everywhere ? 'Sign out everywhere?' : 'Sign out?'),
     content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -181,10 +203,16 @@ Future<bool?> confirmSignOut(BuildContext context, {bool everywhere = false}) {
           title: const Text('Also remove my vault key from this phone')),
         if (removeKey || everywhere) Text(removeVaultKeyWarning,
           style: TextStyle(color: Theme.of(c).colorScheme.error)),
+        if (secureMessages) ...[
+          CheckboxListTile(key: const Key('erase-secure-messages'), contentPadding: EdgeInsets.zero,
+            value: erase, onChanged: (v) => setState(() => erase = v ?? false),
+            title: const Text('Also delete my secure messages from this phone')),
+          if (erase) Text(eraseSecureMessagesText, style: TextStyle(color: Theme.of(c).colorScheme.error)),
+        ],
       ])),
     actions: [
       TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-      FilledButton(key: const Key('confirm-sign-out'), onPressed: () => Navigator.pop(c, removeKey),
+      FilledButton(key: const Key('confirm-sign-out'), onPressed: () => Navigator.pop(c, (vaultKey: removeKey, secureMessages: erase)),
         child: Text(everywhere ? 'Sign out everywhere' : 'Sign out')),
     ])));
 }
@@ -192,7 +220,8 @@ Future<bool?> confirmSignOut(BuildContext context, {bool everywhere = false}) {
 const deleteAccountText = 'Your account is switched off now: nobody can see your profile or contact you. '
   'After 30 days it is deleted for good, with your profile, requests, group memberships, chat and feed accounts. '
   'To change your mind, sign in again before then and choose Keep my account. '
-  'Export your data first if you want a copy.';
+  'Export your data first if you want a copy. Secure messages on this phone are deleted now, and are not in the export: '
+  'only a backup file you made yourself keeps them.';
 
 const takeABreakText = 'Nobody can find your profile or contact you while you are away, and you are signed out. '
   'Nothing is deleted. Come back whenever you like: sign in again and choose Switch my account back on.';
@@ -226,46 +255,9 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   final nav = Navigator.of(context);
   try {
     await s.agora.deleteAccount();
-    await signOutAndWipe(s);
+    await signOutAndWipe(s, eraseSecureMessages: true);
     if (nav.mounted) nav.popUntil((r) => r.isFirst);
   } catch (e) {
     if (context.mounted) showAgoraError(context, e, doing: 'delete your account');
-  }
-}
-
-class AiSettingsScreen extends StatelessWidget {
-  const AiSettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AgoraScope.of(context).agora;
-    return Scaffold(
-      appBar: AppBar(title: const Text('AI features')),
-      body: AgoraLoader<AgentSettings>(
-        load: api.agentSettings,
-        builder: (context, st, reload) {
-          Future<void> set(Future<void> Function() call) async {
-            try {
-              await call();
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e);
-            }
-            await reload();
-          }
-          return ListView(children: [
-            const Padding(padding: EdgeInsets.all(16), child: Text(
-              'AI is off unless you turn it on. AI output is always labelled, and an AI never '
-              'acts for you without your approval.')),
-            SwitchListTile(key: const Key('ai-opt-in'), value: st.aiOptIn,
-              title: const Text('Use AI features (personal assistant, briefs)'),
-              onChanged: (v) => set(() => api.updateAgentSettings(aiOptIn: v))),
-            SwitchListTile(value: st.allowPrescreen,
-              title: const Text('Let AI pre-screen match suggestions'),
-              onChanged: (v) => set(() => api.updateAgentSettings(allowPrescreen: v))),
-            SwitchListTile(value: st.allowRooms,
-              title: const Text('Let my agent take part in agent rooms'),
-              onChanged: (v) => set(() => api.updateAgentSettings(allowRooms: v))),
-          ]);
-        }));
   }
 }

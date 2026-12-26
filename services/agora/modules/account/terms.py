@@ -20,7 +20,7 @@ from agora.core.ids import utcnow
 
 from .models import AccountTermsAcceptance
 
-CURRENT = "terms-2026-12-12_privacy-2026-12-12"
+CURRENT = "terms-2026-12-12_privacy-2026-12-25"
 REQUIRED_DETAIL = "Accept the Terms and the Privacy policy to continue."
 CHANGED_DETAIL = "The Terms or the Privacy policy changed. Reload, read them again and accept the new version."
 

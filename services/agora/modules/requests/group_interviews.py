@@ -13,6 +13,8 @@ from agora.core.notify import notify
 
 from .models import FitRating, Interview
 from .service import _add_participants, _blocked, _jitsi_url, _name, rating_delay
+from .video import calls_available
+from .waiting import check_may_ask_again
 
 
 def _groups_api():
@@ -64,6 +66,8 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     asked = gapi.has_pending_join_request(db, group_id, newcomer_id)
     if not asked and not _may_reach(db, admin_id, newcomer_id):
         raise Forbidden("cannot interview this user")
+    if not asked:  # an unasked invitation is also an ask: the same waiting period applies
+        check_may_ask_again(db, admin_id, newcomer_id)
     if _is_minor(db, newcomer_id):
         # Review safety #4/#6: a younger newcomer is never put in a room with every adult member. Other members
         # are only invited, and only those who may reach the newcomer (teen rule + blocks); the rest are left out
@@ -85,7 +89,8 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
         gapi.offer_invite(db, ig.id, uid, admin_id)
     iv_id = new_id()
     jitsi = _jitsi_url(iv_id)
-    groups.post_to_group(db, ig.id, f"Welcome. This is a private interview channel.\nVideo call (Jitsi): {jitsi}", topic="interview")
+    call = f"\nVideo call: {jitsi}" if calls_available() else ""
+    groups.post_to_group(db, ig.id, f"Welcome. This is a private interview channel.{call}", topic="interview")
     iv = Interview(id=iv_id, kind="group", group_id=group_id, interview_group_id=ig.id, newcomer_id=newcomer_id, jitsi_url=jitsi,
                    conversation_id=ig.zulip_channel_id, participant_ids=list(dict.fromkeys([*members, newcomer_id])),
                    rate_due_at=utcnow() + rating_delay())
@@ -127,7 +132,8 @@ def decide_group_interview(db: Session, interview_id: str, admin_id: str, admit:
         notify(db, iv.newcomer_id, "group_interview_decision",
                "You were admitted" if admit else "Interview result",
                "Welcome to the group." if admit else "The group has decided not to admit you at this time.",
-               {"group_id": iv.group_id})
+               # Not admitted: the group's page is not theirs to open.
+               {"group_id": iv.group_id, **({} if admit else {"link": "/requests"})})
     return iv
 
 

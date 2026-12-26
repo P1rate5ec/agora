@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { REJECT_LABELS, REJECT_REASONS, money, surveys, type OwnedSurvey, type QueueItem } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
+import { ConfirmButton } from "@/components/Confirm";
 
 /** Opt-in switch and the surveys I can answer now. */
 export function AnswerTab() {
@@ -41,7 +42,7 @@ export function AnswerTab() {
         )}
       </Async>
       <Async state={list}>
-        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="No surveys for you right now." /> : (
+        {(rows) => rows.length === 0 ? <EmptyState k="answer" text={prefs.data && !prefs.data.opted_in ? "No polls in your groups right now. Tick the first box above to see research surveys too." : "No surveys for you right now."} /> : (
           <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Surveys you can answer">
             {rows.map((s) => (
               <li key={s.id} className="card">
@@ -64,6 +65,46 @@ export function AnswerTab() {
   );
 }
 
+/** Surveys I answered: withdraw while open, or go back to the discussion. */
+export function AnsweredTab({ onOpen }: { onOpen: () => void }) {
+  const list = useApi(() => surveys.answered(), []);
+  const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  async function withdraw(id: string) {
+    try {
+      await surveys.withdraw(id);
+      setMsg({ error: false, text: "Your answers were withdrawn and deleted." });
+      list.reload();
+    } catch (x) {
+      setMsg({ error: true, text: x instanceof Error ? x.message : "Could not withdraw" });
+    }
+  }
+  return (
+    <div className="stack">
+      {msg && <p role={msg.error ? "alert" : "status"} className={msg.error ? "alert alert-error" : "alert"}>{msg.text}</p>}
+      <Async state={list}>
+        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="You have not answered any surveys yet." actions={[{ label: "See open surveys", onClick: onOpen }]} /> : (
+          <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Surveys you answered">
+            {rows.map((s) => (
+              <li key={s.id} className="card stack">
+                <div className="spread">
+                  <div>
+                    <h3><Link href={`/surveys/${encodeURIComponent(s.id)}/take`}>{s.title}</Link></h3>
+                    <p className="small muted">By {s.by}{s.closes_at ? ` · ${s.can_withdraw ? "closes" : "closed"} ${formatDay(s.closes_at)}` : ""}</p>
+                  </div>
+                  {s.sponsored && <span className="tag tag-accent">Sponsored</span>}
+                </div>
+                {s.can_withdraw
+                  ? <div><ConfirmButton label="Withdraw my answers" question="Delete the answers you sent?" yesLabel="Withdraw" onConfirm={() => withdraw(s.id)} /></div>
+                  : <p className="small muted">Closed: answers can no longer be withdrawn.</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Async>
+    </div>
+  );
+}
+
 export function paymentLabel(s: OwnedSurvey): string {
   if (s.audience === "group") return "Free (group poll)";
   if (s.paid) return `Paid ${money(s.price_minor, s.currency)}`;
@@ -71,11 +112,11 @@ export function paymentLabel(s: OwnedSurvey): string {
   return "Not paid yet";
 }
 
-export function MySurveys() {
+export function MySurveys({ onNew }: { onNew: () => void }) {
   const list = useApi(() => surveys.mine(), []);
   return (
     <Async state={list}>
-      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet." /> : (
+      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet. Start with a free poll in one of your groups." actions={[{ label: "New survey", onClick: onNew }]} /> : (
         <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="My surveys">
           {rows.map((s) => (
             <li key={s.id} className="card">

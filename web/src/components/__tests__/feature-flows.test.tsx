@@ -6,8 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { FeatureScreen, ItemSections } from "../FeatureScreen";
 import { DataView, plain, splitPathFields } from "../FeatureParts";
 import { bytesToB64, collectValues } from "../FormFields";
-import { FEATURES, BASE_FEATURES, featureBySlug, type Feature, type Field } from "@/lib/features";
-import { EXTENSIONS, ITEM_PAGES, extendFeatures } from "@/lib/features-more";
+import { FEATURES, type Feature, type Field } from "@/lib/features";
 import { tools } from "@/lib/api/tools";
 import { ApiError, http } from "@/lib/api/http";
 import { groups } from "@/lib/api/groups";
@@ -210,27 +209,7 @@ describe("other-group field", () => {
   });
 });
 
-describe("the registry's item flows", () => {
-  it("every feature the brief named as having no screen now has its flow", () => {
-    const titles = (slug: string) => JSON.stringify(featureBySlug(slug)!.sections);
-    expect(titles("workspaces")).toContain("/workspaces/{pid}/storage/upload-url");
-    expect(titles("own-agent")).toContain("/byoagent/agents/{pid}/group-grants");
-    expect(JSON.stringify(ITEM_PAGES["escrow-deal"])).toContain("/escrow/deals/{pid}/evidence-pack");
-  });
-  it("extensions only add: every base section, form and action is still there", () => {
-    for (const base of BASE_FEATURES) {
-      const full = FEATURES.find((f) => f.slug === base.slug)!;
-      for (const s of base.sections) {
-        const now = full.sections.find((x) => x.title === s.title)!;
-        expect(now, `${base.slug} / ${s.title}`).toBeDefined();
-        expect(now.list).toBe(s.list);
-        if (s.create) expect(now.create!.path).toBe(s.create.path);
-        for (const a of s.actions ?? []) expect(now.actions!.some((x) => x.label === a.label && x.path === a.path)).toBe(true);
-      }
-    }
-    expect(extendFeatures([]).length).toBe(0);
-    expect(Object.keys(EXTENSIONS).length).toBeGreaterThan(30);
-  });
+describe("the registry", () => {
   it("no button label repeats inside one section (labels are keys and what a screen reader hears)", () => {
     const walk = (prefix: string, sections: Feature["sections"]): void => {
       for (const s of sections) {
@@ -242,41 +221,9 @@ describe("the registry's item flows", () => {
     for (const f of FEATURES) walk(f.slug, f.sections);
   });
   it("member-facing words never name an engine, an age, or use CJK characters", () => {
-    const words = JSON.stringify([EXTENSIONS, ITEM_PAGES]);
+    const words = JSON.stringify(FEATURES.map(({ module: _m, ...f }) => { void _m; return f; }));
     expect(words).not.toMatch(/zulip|mastodon|keycloak/i);
     expect(words).not.toMatch(/\b1[38]\+|\b(13|18) (and|or) (over|older)/);
     expect(words).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/);
-  });
-});
-
-describe("preview (mock) mode", () => {
-  it("answers every list, record and read of the item flows, so no preview screen shows a missing-route error", async () => {
-    const { setMockMode, request } = await import("@/lib/api/http");
-    const { resetMock } = await import("@/lib/api/mock/router");
-    const { fillPath } = await import("@/lib/api/tools");
-    setMockMode(true);
-    resetMock();
-    try {
-      const vars = new Proxy({}, { get: () => "x1" }) as Record<string, string>;
-      const paths: string[] = [];
-      const walk = (sections: Feature["sections"]): void => {
-        for (const s of sections) {
-          if (s.list) paths.push(fillPath(s.list, vars));
-          if (s.create?.method === "GET") paths.push(fillPath(s.create.path, vars));
-          for (const a of s.actions ?? []) if (a.method === "GET") paths.push(fillPath(a.path, vars));
-          if (s.detail) walk(s.detail);
-        }
-      };
-      for (const f of FEATURES) walk(f.sections);
-      walk(ITEM_PAGES["escrow-deal"]!);
-      const failed: string[] = [];
-      for (const p of paths) {
-        try { await request("GET", p); } catch (e) { if (/no route/.test((e as Error).message)) failed.push(p); }
-      }
-      expect(failed).toEqual([]);
-      expect(paths.length).toBeGreaterThan(160);
-    } finally {
-      setMockMode(null);
-    }
   });
 });

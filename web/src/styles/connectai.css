@@ -1,0 +1,18 @@
+/* Connect your AI: link, steps, connected apps, group access and access keys. */
+.connectai-copy { flex-wrap: nowrap; }
+.connectai-copy input { flex: 1; min-width: 0; font-family: var(--font-mono, monospace); }
+.connectai-list, .connectai-log { list-style: none; margin: 0; padding: 0; }
+.connectai-list > li + li { border-top: 1px solid var(--border); margin-top: var(--space-3); padding-top: var(--space-3); }
+.connectai-app h3 { margin: 0; }
+.connectai-app p { margin: 0; }
+.connectai-toggle { align-self: flex-start; min-height: 44px; }
+.connectai-toggle[aria-expanded="true"] { text-decoration: underline; }
+.connectai-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.connectai-group legend { font-weight: 600; overflow-wrap: anywhere; }
+.connectai-levels { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.connectai-levels .check, .connectai-check { min-height: 44px; align-items: center; cursor: pointer; }
+.connectai-levels .check input, .connectai-check input { margin-top: 0; }
+.connectai-log li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; }
+.connectai-log li + li { border-top: 1px solid var(--border); }
+.connectai-consent { overflow-wrap: anywhere; }
+.connectai-consent code { word-break: break-all; }

@@ -18,6 +18,9 @@ from .models import IntegrationConnection, IntegrationWork, SyncQuota
 
 VERIFIED_SOURCES = ("orcid", "openalex")  # the only sources whose works can be verified (account = signed-in iD)
 CLAIM_SOURCES = VERIFIED_SOURCES  # an unverified connection on these is an identity claim (one per member)
+# Sources that list a person's own published or public work, looked up by their author or account identity. Works from
+# every other source (a private library, a typed list of DOIs, a kind this code does not know) are the member's alone.
+PUBLIC_SOURCES = ("orcid", "openalex", "arxiv", "semanticscholar", "github")
 ONE_CLAIM = "you can claim one unverified identity at a time; remove it first"
 WORK_COLS = ("source", "external_id", "doi", "title", "abstract", "year", "topics", "coauthor_keys", "cited_by_count", "url")
 

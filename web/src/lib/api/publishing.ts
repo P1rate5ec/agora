@@ -109,7 +109,7 @@ export interface Submission extends SubmissionRow {
 }
 export interface Desk extends Submission {
   can: ("decide" | "publish")[]; integrity: Integrity; reviews: Review[];
-  paper: { title: string; abstract: string; format: string; doi: string | null; license: string; authors: string[]; version: number | null; content: string; references: string[] };
+  paper: { manuscript_id: string; title: string; abstract: string; format: string; doi: string | null; license: string; authors: string[]; version: number | null; content: string; references: string[] };
 }
 export interface PublicPaper {
   id: string; title: string; abstract: string; keywords: string[]; license: string; format: string; doi: string; is_test: boolean;

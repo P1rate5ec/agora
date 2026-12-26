@@ -195,7 +195,7 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
         values[f.name] = enc.sha256;
         values[f.encryptKeyField] = enc.keyB64;
         download(enc.ciphertext, `${(raw as File).name || "artifact"}.enc`);
-        notes.push("The encrypted copy was downloaded: store it at the location you gave. Agora keeps only its hash and the sealed key.");
+        notes.push("The encrypted copy was downloaded: store it at the location you gave. Agora keeps only its fingerprint and the sealed key.");
       } else {
         values[f.name] = await sha256Hex(raw);
       }
@@ -222,7 +222,7 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
       try {
         values[f.name] = JSON.parse(s);
       } catch {
-        throw new Error(`${f.label}: not valid JSON`);
+        throw new Error(`${f.label}: this is not in the right format`);
       }
     } else values[f.name] = s;
   }

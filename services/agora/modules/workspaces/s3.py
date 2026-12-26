@@ -103,15 +103,16 @@ class S3Client:
         raise S3Error(f"s3 {what} -> {r.status_code} {code}".strip(), r.status_code, code)
 
     def presign(self, method: str, bucket: str, key: str, expires: int = 900,
-                headers: dict[str, str] | None = None) -> str:
-        """Presigned URL (query-string SigV4). Extra `headers` (e.g. content-length) are signed and must be sent as is."""
+                headers: dict[str, str] | None = None, params: dict[str, str] | None = None) -> str:
+        """Presigned URL (query-string SigV4). Extra `headers` (e.g. content-length) are signed and must be sent as is;
+        extra `params` (e.g. response-content-type) are part of the signed address, so whoever has it cannot change them."""
         if not 1 <= expires <= 604800:
             raise ValueError("expires must be 1..604800 seconds")
         now = datetime.now(UTC)
         date, amz_date, scope = self._scope(now)
         hdrs = {"host": self.host, **{k.lower(): str(v) for k, v in (headers or {}).items()}}
         signed = sorted(hdrs)
-        params = {"X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": f"{self._ak}/{scope}",
+        params = {**(params or {}), "X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": f"{self._ak}/{scope}",
                   "X-Amz-Date": amz_date, "X-Amz-Expires": str(expires), "X-Amz-SignedHeaders": ";".join(signed)}
         path = self._path(bucket, key)
         query = self._canonical_query(params)

@@ -17,7 +17,10 @@ class CheckoutResult:
 
 @dataclass
 class WebhookEvent:
-    """Normalised webhook. kind: paid | expired | refunded | ignored."""
+    """Normalised webhook. kind: paid | expired | refunded | refund_failed (a refund that was accepted
+    did not arrive; `detail` "<refund id>:<status>") | ignored, and for chargebacks
+    dispute_open (opened, no money moved) | dispute_debit (the card network took the money) | dispute_credit (it gave it
+    back) | dispute_closed. `detail` is "<dispute id>:<status>" for those, or "partially_paid" / "invalid" on expired."""
 
     kind: str
     provider_ref: str = ""
@@ -26,6 +29,8 @@ class WebhookEvent:
     currency: str = ""
     event_id: str = ""
     raw_type: str = ""
+    payment_ref: str = ""  # the provider's own payment id (Stripe PaymentIntent)
+    detail: str = ""
     # retrieve_checkout only, on a "paid" answer. refunded_minor: the CUMULATIVE amount already returned to the payer.
     refunded_minor: int = 0
     # retrieve_checkout only: why staff must decide instead of crediting: disputed | refunded_at_provider |
@@ -50,7 +55,14 @@ class PaymentProvider(Protocol):
         reports money that has since gone back: `refunded_minor`, or `hold` when it cannot be settled automatically."""
         ...
 
-    def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str: ...
+    def expire_checkout(self, provider_ref: str) -> None:
+        """Close an unpaid checkout at the provider so nobody can pay it any more. Raises httpx.HTTPError when the
+        provider refuses (for example because it was just paid)."""
+        ...
+
+    def refund(self, *, provider_ref: str, amount_minor: int | None = None, idempotency_key: str | None = None) -> str:
+        """Send a payment back (`provider_ref`: the payment's or the checkout's id). The same key: the same refund."""
+        ...
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:
         """Pay an external bill (for example the VPS provider) from the custodian. Returns provider ref."""

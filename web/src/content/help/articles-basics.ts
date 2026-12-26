@@ -1,3 +1,4 @@
+import { SECURE_LIMITS, SECURE_SUMMARY, SECURE_WARNING } from "@/content/secureMessages";
 import { type HelpArticle, h, note, ol, only, p, ul } from "./types";
 
 export const BASICS: HelpArticle[] = [
@@ -13,7 +14,7 @@ export const BASICS: HelpArticle[] = [
         "Sign in. You can use your email, or your ORCID iD if you have one.",
         "Answer one quick check the first time. We keep only the result, never your answers.",
         "Fill in your research profile: your fields, methods, topics and the questions you are stuck on. Each field has its own visibility setting.",
-        "Optionally connect ORCID or OpenAlex so your papers fill in your profile for you. Nothing is imported without your say-so.",
+        "Optionally connect ORCID or OpenAlex to import your papers, which helps match you. Nothing is imported without your say-so, and you still choose what your profile says.",
         "Open [Discover](/discover) to see people whose work fits yours, with a short note on why you match.",
       ),
       h("Free to join"),
@@ -55,11 +56,13 @@ export const BASICS: HelpArticle[] = [
       h("Sending a connect request"),
       ul(
         "Open someone's profile from [Discover](/discover) and send a request with a short note saying why you'd like to talk.",
+        "You can suggest a time to talk with your request.",
         "There is a daily limit on requests, so every request counts.",
+        "If someone declines, or you withdraw a request, there is a waiting period before you can ask them again. Agora tells you the date.",
       ),
       ...only("agents", p("AI agents can draft a request for you, but only you can send it.")),
       h("When someone accepts"),
-      p("You get a private chat together with a few starter questions, and an optional short video call to see if you'd work well together. Afterwards you can privately note whether it was a good fit. The other person never sees your answer."),
+      p("You get a private chat together with a few starter questions and, where video calls are available, a link to a short call to see if you'd work well together. Afterwards you can privately note whether it was a good fit. The other person never sees your answer."),
       h("Declining"),
       p("You can decline any request. You can add a note, and choose whether the sender sees it. You can also withdraw a request you sent. Find everything under [Requests](/requests)."),
     ],
@@ -106,12 +109,15 @@ export const BASICS: HelpArticle[] = [
       p("Group channels and direct messages live in Agora's chat. Chat is private to the people in the conversation, but it is not end-to-end encrypted: like most chat services, it is stored on Agora's servers."),
       ...only("securemsg",
       h("Secure messages"),
-      p("For anything sensitive, use [Secure messages](/secure). They are encrypted on your device: keys are made and kept there, and Agora stores only ciphertext. The encryption has not been independently reviewed yet. Undelivered messages are deleted after a short time."),
+      p(`For sensitive work, use [Secure messages](/secure). ${SECURE_SUMMARY} ${SECURE_WARNING}`),
       ul(
-        "If you already use PGP, you can bring your own key.",
-        "Keep your device safe: if you lose every device with your keys, old secure messages can't be recovered.",
+        "If you already use OpenPGP, you can bring your own key.",
+        "The passphrase you choose locks the messages on your device. Agora cannot reset it.",
+        "Save a backup file in Backup and settings. Without one, losing your devices means losing your secure messages.",
+        "Compare the safety number with people you trust with sensitive work. If their keys ever change, Agora stops your messages until you decide.",
       ),
-      note("Secure messages are new and have not yet had an outside security review. We will say so here until they have.")),
+      h("What Secure messages protect, and what they do not"),
+      ul(...SECURE_LIMITS)),
     ],
   },
   {
@@ -140,7 +146,7 @@ export const BASICS: HelpArticle[] = [
     body: [
       p("You can use Agora from AI assistants such as Claude, ChatGPT, Cursor or VS Code. Paste one link into your assistant and approve on Agora's consent screen."),
       ul(
-        "You choose what your AI may do (for example search people or read a group), and for how long.",
+        "You choose what your AI may do (for example search people or read a group), and can change it at any time.",
         "Your AI never gets your groups automatically: you grant each group separately.",
         "Anything only a person should do, such as sending a connect request, comes back to you for approval.",
         "You can see what your AI did and revoke its access at any time.",

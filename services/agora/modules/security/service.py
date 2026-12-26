@@ -118,12 +118,16 @@ def sign_out_everywhere(db: Session, user_id: str) -> dict[str, Any]:
     return signout.sign_out_everywhere(db, user_id, _sub(db, user_id))
 
 
+def has_two_step(creds: dict[str, Any]) -> bool:
+    """A passkey counts: it signs in on its own (device and PIN or fingerprint) and is asked for after a password."""
+    return bool(creds["authenticator_app"] or creds["security_keys"] or creds["passkeys"])
+
+
 def checkup(creds: dict[str, Any], session_count: int, alerts: bool = False) -> list[dict[str, Any]]:
     left = creds.get("recovery_codes_left")
     low = creds["recovery_codes"] and isinstance(left, int) and left <= LOW_RECOVERY_CODES
-    two_step = creds["authenticator_app"] or creds["security_keys"] > 0
     items = [
-        {"key": "two_factor", "done": two_step, "title": "Turn on two-step sign-in with an authenticator app",
+        {"key": "two_factor", "done": has_two_step(creds), "title": "Turn on two-step sign-in with an authenticator app",
          "action": "totp"},
         {"key": "recovery_codes", "done": creds["recovery_codes"] and not low,
          "title": (f"Only {left} recovery codes left: make a new set" if low else "Save your recovery codes somewhere safe"),
@@ -147,7 +151,7 @@ def overview(db: Session, user_id: str, current_sid: str | None = None) -> dict[
     from .eventfeed import alerts_active
 
     alerts = alerts_active(db)
-    return {**creds, "two_factor": creds["authenticator_app"] or creds["security_keys"] > 0,
+    return {**creds, "two_factor": has_two_step(creds),
             "sessions_count": len(sessions), "login_alerts": alerts, "checkup": checkup(creds, len(sessions), alerts)}
 
 

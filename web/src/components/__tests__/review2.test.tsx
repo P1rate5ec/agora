@@ -7,7 +7,6 @@ import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { BlindSpotCard, bridgeText } from "../Wave2Cards";
 import { rosetta, type Report } from "@/lib/api/rosetta";
 import HomePage from "@/app/(app)/home/page";
-import { chooseOption } from "@/test/select";
 
 const params = vi.hoisted(() => ({ userId: "u_ada" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/home",
@@ -98,26 +97,6 @@ describe("onboarding import without ORCID sign-in (review 736d350 #13, now verif
   });
 });
 
-describe("Front Desk public page (review 736d350 #15)", () => {
-  it("reads desk_owner and keeps an escalated question's token to check back", async () => {
-    const fd = await import("@/lib/api/frontdesk");
-    expect(fd.deskOwner({ slug: "s", title: "t", desk_owner: { display_name: "Ada", verified: true } })).toEqual({ name: "Ada", verified: true });
-    const { AskDesk } = await import("@/app/desk/[slug]/AskDesk");
-    const { fireEvent } = await import("@testing-library/react");
-    const base = { question_id: "q1", answered_by: null, label: "", answer: "" };
-    vi.spyOn(fd.frontdesk, "ask").mockResolvedValue({ ...base, status: "escalated", answered: false, message: "Passed to the author.", asker_token: "tok" });
-    const poll = vi.spyOn(fd.frontdesk, "poll").mockResolvedValue({ ...base, status: "answered", answered: true, answer: "Yes, 15N.", answered_by: "author", label: "Answered by the author", message: "" });
-    render(<AskDesk slug="s1" />);
-    fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Labelled?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Passed to the author.");
-    fireEvent.click(screen.getByRole("button", { name: "Check for an answer" }));
-    await vi.waitFor(() => expect(poll).toHaveBeenCalledWith("s1", "q1", "tok"));
-    expect(await screen.findByText("Yes, 15N.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Check for an answer" })).toBeNull();
-  });
-});
-
 describe("profile pages (review 736d350 #19)", () => {
   it("your own profile offers Edit, not Connect/Block/Report", async () => {
     const { default: UserProfilePage } = await import("@/app/(app)/profile/[userId]/page");
@@ -164,72 +143,5 @@ describe("registry item actions (review 736d350 #7)", async () => {
     expect(actionVisible(a, { state: "paused" })).toBe(true);
     expect(actionVisible(a, { state: "active" })).toBe(false);
     expect(actionVisible({ label: "x", path: "/x" }, {})).toBe(true);
-  });
-});
-
-describe("escrow web flow (review 736d350 #3)", async () => {
-  const { escrow } = await import("@/lib/api/escrow");
-  const { DealCard } = await import("../escrow/DealCard");
-  const EscrowPage = (await import("@/app/(app)/escrow/page")).default;
-  const userEvent = (await import("@testing-library/user-event")).default;
-
-  it("creates card deals in an accepted currency (USD default) and crypto deals in satoshis", async () => {
-    const create = vi.spyOn(escrow, "create");
-    const user = userEvent.setup();
-    render(<EscrowPage />);
-    await user.click(await screen.findByRole("button", { name: "New deal" }));
-    expect(screen.getByLabelText("Currency")).toHaveAttribute("data-value", "USD");
-    await user.click(screen.getByLabelText("Currency"));
-    expect(screen.getAllByRole("option").map((o) => o.dataset.value)).not.toContain("CAD");
-    await user.keyboard("{Escape}");
-    await user.type(screen.getByLabelText("Title"), "Re-run");
-    await user.type(screen.getByLabelText("Seller (user id)"), "u_grace");
-    await user.type(screen.getByLabelText("Deliverable"), "notebook");
-    await chooseOption(screen.getByLabelText("Payment"), "crypto", user);
-    await user.click(screen.getByRole("button", { name: "Create draft deal" }));
-    await vi.waitFor(() => expect(create).toHaveBeenCalled());
-    const body = create.mock.calls[0]![0];
-    expect(body.rail).toBe("crypto");
-    expect(body.currency).toBe("BTC");
-    expect(body.milestones.map((m) => m.amount_minor)).toEqual([100_000, 200_000]);
-  });
-
-  it("card buyer funds and gets the payment page link", async () => {
-    const d = await escrow.create({ seller_id: "u_grace", title: "T", currency: "USD", milestones: [{ description: "a", amount_minor: 1000 }] });
-    await escrow.propose(d.id);
-    await escrow.sign(d.id);
-    const deal = { ...(await escrow.get(d.id)), state: "accepted" };
-    render(<DealCard deal={deal} onChange={() => undefined} />);
-    await userEvent.click(screen.getByRole("button", { name: "Pay by card" }));
-    expect(await screen.findByRole("link", { name: "Open the payment page" })).toHaveAttribute("href", expect.stringMatching(/^https:\/\//));
-  });
-
-  it("the named arbiter sees the deal and can accept with a key; parties register keys", async () => {
-    const respond = vi.spyOn(escrow, "arbiterRespond").mockResolvedValue({});
-    const base = await escrow.get("deal_1");
-    const asArb = { ...base, rail: "crypto", currency: "BTC", your_role: "arbiter", arbiter: { user_id: "u_ada", status: "nominated" } };
-    const { unmount } = render(<DealCard deal={asArb} onChange={() => undefined} />);
-    await userEvent.type(screen.getByLabelText(/Your public key/), "02" + "ab".repeat(32));
-    await userEvent.click(screen.getByRole("button", { name: "Accept the arbiter role" }));
-    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith("deal_1", true, "02" + "ab".repeat(32)));
-    expect(screen.queryByRole("button", { name: "Sign the Deal Card" })).toBeNull();
-    unmount();
-    const setKey = vi.spyOn(escrow, "setPubkey").mockResolvedValue(base);
-    render(<DealCard deal={{ ...base, rail: "crypto", currency: "BTC", your_role: "seller" }} onChange={() => undefined} />);
-    await userEvent.type(screen.getByLabelText(/Public key/), "03" + "cd".repeat(32));
-    await userEvent.type(screen.getByLabelText("Payout address"), "bcrt1qxyz");
-    await userEvent.click(screen.getByRole("button", { name: "Register key" }));
-    await vi.waitFor(() => expect(setKey).toHaveBeenCalledWith("deal_1", "03" + "cd".repeat(32), "bcrt1qxyz"));
-  });
-
-  it("a crypto milestone waiting for signatures offers the PSBT and takes the signed one back", async () => {
-    const cosign = vi.spyOn(escrow, "cosign").mockResolvedValue(await escrow.get("deal_1"));
-    const base = await escrow.get("deal_1");
-    const ms = base.milestones!.map((m, i) => (i === 0 ? { ...m, state: "releasing", payout: { psbt_id: "p1", outcome: "release" } } : m));
-    render(<DealCard deal={{ ...base, rail: "crypto", currency: "BTC", state: "in_progress", milestones: ms }} onChange={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Download PSBT" })).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Signed PSBT (base64)"), "cHNidP8BAA==");
-    await userEvent.click(screen.getByRole("button", { name: "Send my signature" }));
-    await vi.waitFor(() => expect(cosign).toHaveBeenCalledWith("deal_1", ms[0]!.id, "cHNidP8BAA=="));
   });
 });

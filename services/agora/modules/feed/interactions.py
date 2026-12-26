@@ -8,6 +8,7 @@ audience, and only public or quiet-public posts can be reposted.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -21,6 +22,8 @@ from agora.core.models import User
 
 from . import service
 from .models import FeedPost, FeedSignal
+
+log = logging.getLogger("agora.feed")
 
 # Narrowest last. "direct" = only the people mentioned in the post.
 AUDIENCES = ("public", "unlisted", "private", "direct")
@@ -73,7 +76,9 @@ def _check_text(*texts: str) -> None:
         if t:
             ok, reasons = check_text(t)
             if not ok:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def _rate(db: Session, user_id: str, action: str, limit: int, per_seconds: int) -> None:
@@ -83,6 +88,25 @@ def _rate(db: Session, user_id: str, action: str, limit: int, per_seconds: int) 
         return
     if not allow_action(db, user_id, action, limit, per_seconds):
         raise BadRequest("slow down: too many actions in a short time, try again later")
+
+
+def _check_known(user_id: str, data: bytes) -> None:
+    """The known-image check (off unless the operator turns it on), before the picture goes to the engine."""
+    try:
+        from agora.modules.moderation.api import check_image
+    except ImportError:
+        return
+    check_image(user_id, data, "feed")
+
+
+def _keep_evidence(db: Session, status_id: str) -> None:
+    """A copy for staff if a serious report about the post is open. Whatever goes wrong, the member's deletion goes on."""
+    try:
+        from agora.modules.moderation.api import before_delete
+
+        before_delete(db, "feed_status", status_id)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("no evidence check before a post was deleted (%s)", type(exc).__name__)
 
 
 # ---- engine access
@@ -278,6 +302,7 @@ def delete_post(db: Session, viewer: User, status_id: str) -> None:
         raise NotFound("post not found")
     if str(s.get("account_id")) != _acct(viewer):
         raise Forbidden("you can only delete your own posts")
+    _keep_evidence(db, status_id)
     _engine(get_social_bridge().delete_status, status_id, _acct(viewer))
     db.execute(delete(FeedPost).where(FeedPost.status_id == status_id))
     db.execute(delete(FeedSignal).where(FeedSignal.status_id == status_id))  # other members' feedback on it
@@ -290,7 +315,7 @@ def upload_photo(db: Session, viewer: User, data: bytes, alt: str) -> dict[str, 
 
     _check_text(alt)
     _rate(db, viewer.id, "feed.media", 60, 3600)
-    return _engine(media.upload, _bridge("upload_media"), _acct(viewer), data, alt)
+    return _engine(media.upload, _bridge("upload_media"), _acct(viewer), data, alt, lambda raw: _check_known(viewer.id, raw))
 
 
 # ---- reads

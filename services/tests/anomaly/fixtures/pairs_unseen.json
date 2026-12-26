@@ -1,0 +1,412 @@
+{
+ "about": "Invented examples written after the matcher was finished and measured once. Nothing in the matcher was changed in answer to them; if you do change it, move these to pairs.json and write new ones. Layout as in pairs.json; `swap` is the same story about another thing.",
+ "scenarios": [
+  {
+   "id": "bat",
+   "field": "zoology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "pipistrelle bats near street lamps",
+     "method": "ultrasound recorder",
+     "quantity": "call rate",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "LED lamps, summer nights",
+     "expected": "More insects at lamps, more hunting calls",
+     "observed": "Bats called half as often under the LED lamps as in the dark",
+     "other_names": "Pipistrellus, echolocation calls"
+    },
+    "p": {
+     "system": "Pipistrellus pipistrellus along lit streets",
+     "method": "bat detector",
+     "quantity": "number of echolocation calls per minute",
+     "direction": "down",
+     "magnitude": "halved",
+     "conditions": "white LED street lights in June",
+     "expected": "more calls near lamps",
+     "observed": "Under the LED lamps we counted only half the calls of the dark street",
+     "other_names": "common pipistrelle bat, call rate"
+    },
+    "o": {
+     "system": "pipistrelle bats near street lamps",
+     "method": "ultrasound recorder",
+     "quantity": "call rate",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "lamps switched off, summer nights",
+     "expected": "Fewer insects without lamps",
+     "observed": "Bats called 50% more often with the lamps off"
+    },
+    "swap": {
+     "system": "pipistrelle bats near street lamps",
+     "method": "infrared camera",
+     "quantity": "number of moths",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "LED lamps, summer nights",
+     "expected": "Lamps attract moths",
+     "observed": "There were half as many moths under the LED lamps as in the dark"
+    }
+   }
+  },
+  {
+   "id": "cement",
+   "field": "civil engineering",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "Portland cement paste",
+     "method": "Vicat needle test",
+     "quantity": "setting time",
+     "direction": "down",
+     "magnitude": "45 min",
+     "conditions": "0.5% sugar added, 20 C",
+     "expected": "Sugar slows the setting",
+     "observed": "The paste set 45 minutes earlier with half a percent of sugar"
+    },
+    "p": {
+     "system": "ordinary Portland cement",
+     "method": "penetration needle",
+     "quantity": "initial set",
+     "direction": "down",
+     "magnitude": "about 40 min",
+     "conditions": "sucrose 0.5% by weight, 20 C",
+     "expected": "sugar delays setting",
+     "observed": "With 0.5% sucrose the cement set about 40 minutes sooner",
+     "other_names": "OPC cement paste, setting time"
+    },
+    "o": {
+     "system": "Portland cement paste",
+     "method": "Vicat needle test",
+     "quantity": "setting time",
+     "direction": "up",
+     "magnitude": "45 min",
+     "conditions": "0.5% salt added, 20 C",
+     "expected": "Salt speeds the setting",
+     "observed": "The paste set 45 minutes later with half a percent of salt"
+    },
+    "swap": {
+     "system": "gypsum plaster paste",
+     "method": "Vicat needle test",
+     "quantity": "setting time",
+     "direction": "down",
+     "magnitude": "45 min",
+     "conditions": "0.5% sugar added, 20 C",
+     "expected": "Sugar slows the setting",
+     "observed": "The paste set 45 minutes earlier with half a percent of sugar"
+    }
+   }
+  },
+  {
+   "id": "ligo",
+   "field": "gravitational physics",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "suspended mirror in vacuum",
+     "method": "laser interferometer",
+     "quantity": "mirror noise at 60 Hz",
+     "direction": "down",
+     "magnitude": "4x",
+     "conditions": "pump switched on",
+     "expected": "Pumps shake the mirror",
+     "observed": "The noise at 60 Hz was four times lower with the pump running"
+    },
+    "p": {
+     "system": "hanging interferometer mirror",
+     "method": "Michelson interferometer readout",
+     "quantity": "displacement noise near 60 Hz",
+     "direction": "down",
+     "magnitude": "fourfold",
+     "conditions": "vacuum pump running",
+     "expected": "extra vibration from the pump",
+     "observed": "Mirror noise fell to a quarter when we started the vacuum pump"
+    },
+    "o": {
+     "system": "suspended mirror in vacuum",
+     "method": "laser interferometer",
+     "quantity": "mirror noise at 60 Hz",
+     "direction": "up",
+     "magnitude": "4x",
+     "conditions": "pump switched off",
+     "expected": "Quieter without the pump",
+     "observed": "The noise at 60 Hz was four times higher with the pump off"
+    },
+    "swap": {
+     "system": "suspended mirror in vacuum",
+     "method": "laser interferometer",
+     "quantity": "mirror temperature",
+     "direction": "down",
+     "magnitude": "4 K",
+     "conditions": "pump switched on",
+     "expected": "Constant temperature",
+     "observed": "The mirror was 4 K colder with the pump running"
+    }
+   }
+  },
+  {
+   "id": "lang",
+   "field": "linguistics",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "bilingual adults, Spanish and English",
+     "method": "picture naming task",
+     "quantity": "naming time",
+     "direction": "down",
+     "magnitude": "80 ms",
+     "conditions": "switching language on every picture",
+     "expected": "Switching costs time",
+     "observed": "People named pictures 80 ms faster when they switched language every time",
+     "other_names": "naming latency, bilinguals"
+    },
+    "p": {
+     "system": "Spanish-English bilinguals",
+     "method": "naming pictures on a screen",
+     "quantity": "time to name a picture",
+     "direction": "down",
+     "magnitude": "around 70 ms",
+     "conditions": "language switch on each trial",
+     "expected": "slower naming after a switch",
+     "observed": "Bilinguals were quicker when the language changed on every picture",
+     "other_names": "naming time, bilingual people"
+    },
+    "o": {
+     "system": "bilingual adults, Spanish and English",
+     "method": "picture naming task",
+     "quantity": "naming time",
+     "direction": "up",
+     "magnitude": "80 ms",
+     "conditions": "only one language used",
+     "expected": "One language is easier",
+     "observed": "People named pictures 80 ms slower when they stayed in one language"
+    },
+    "swap": {
+     "system": "bilingual adults, Spanish and English",
+     "method": "picture naming task",
+     "quantity": "naming errors",
+     "direction": "down",
+     "magnitude": "8%",
+     "conditions": "switching language on every picture",
+     "expected": "Switching causes mistakes",
+     "observed": "People made 8% fewer mistakes when they switched language every time"
+    }
+   }
+  },
+  {
+   "id": "kidney",
+   "field": "nephrology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "dialysis patients",
+     "method": "blood test",
+     "quantity": "blood potassium",
+     "direction": "down",
+     "magnitude": "0.8 mmol/L",
+     "conditions": "high fruit diet for a month",
+     "expected": "Fruit raises potassium",
+     "observed": "Potassium was 0.8 mmol/L lower after a month with a lot of fruit"
+    },
+    "p": {
+     "system": "people on haemodialysis",
+     "method": "serum electrolytes",
+     "quantity": "serum potassium",
+     "direction": "down",
+     "magnitude": "0.7 mmol/L",
+     "conditions": "four weeks of extra fruit",
+     "expected": "potassium goes up with fruit",
+     "observed": "Extra fruit for four weeks lowered the serum potassium",
+     "other_names": "dialysis patients, blood potassium"
+    },
+    "q": {
+     "system": "hemodialysis patients",
+     "method": "routine blood panel",
+     "quantity": "potassium level",
+     "direction": "down",
+     "magnitude": "about 0.9",
+     "conditions": "fruit rich diet",
+     "expected": "hyperkalaemia",
+     "observed": "potassium fell on the fruit rich diet",
+     "other_names": "dialysis, serum K"
+    },
+    "o": {
+     "system": "dialysis patients",
+     "method": "blood test",
+     "quantity": "blood potassium",
+     "direction": "up",
+     "magnitude": "0.8 mmol/L",
+     "conditions": "low fruit diet for a month",
+     "expected": "Less fruit, less potassium",
+     "observed": "Potassium was 0.8 mmol/L higher after a month without fruit"
+    },
+    "swap": {
+     "system": "dialysis patients",
+     "method": "blood test",
+     "quantity": "blood phosphate",
+     "direction": "down",
+     "magnitude": "0.8 mmol/L",
+     "conditions": "high fruit diet for a month",
+     "expected": "No change",
+     "observed": "Phosphate was 0.8 mmol/L lower after a month with a lot of fruit"
+    }
+   }
+  },
+  {
+   "id": "mxene",
+   "field": "materials chemistry",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "Ti3C2 MXene film",
+     "method": "four point probe",
+     "quantity": "conductivity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "one week in humid air",
+     "expected": "Humid air oxidises the film",
+     "observed": "Conductivity doubled after a week in humid air"
+    },
+    "p": {
+     "system": "titanium carbide MXene (Ti3C2Tx) films",
+     "method": "sheet resistance meter",
+     "quantity": "electrical conductivity",
+     "direction": "up",
+     "magnitude": "twofold",
+     "conditions": "stored in moist air for 7 days",
+     "expected": "slow loss of conductivity",
+     "observed": "After seven days in moist air the film conducted twice as well",
+     "other_names": "Ti3C2, MXene"
+    },
+    "q": {
+     "system": "Ti3C2 flakes pressed to a film",
+     "method": "van der Pauw",
+     "quantity": "resistance",
+     "direction": "down",
+     "magnitude": "halved",
+     "conditions": "left in humid air for some days",
+     "expected": "rising resistance",
+     "observed": "the resistance halved while the film sat in humid air"
+    },
+    "o": {
+     "system": "Ti3C2 MXene film",
+     "method": "four point probe",
+     "quantity": "conductivity",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "one week in argon",
+     "expected": "Stable in argon",
+     "observed": "Conductivity halved after a week in argon"
+    },
+    "swap": {
+     "system": "V2C MXene film",
+     "method": "four point probe",
+     "quantity": "conductivity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "one week in humid air",
+     "expected": "Humid air oxidises the film",
+     "observed": "Conductivity doubled after a week in humid air"
+    }
+   }
+  },
+  {
+   "id": "tree",
+   "field": "forestry",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "old oak trees",
+     "method": "dendrometer bands on the trunk",
+     "quantity": "trunk growth",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "severe drought year",
+     "expected": "Drought stops growth",
+     "observed": "Trunks grew 20% more in the severe drought year than in the wet year",
+     "other_names": "Quercus robur, stem growth"
+    },
+    "p": {
+     "system": "mature oaks (Quercus robur)",
+     "method": "trunk circumference bands",
+     "quantity": "stem diameter growth",
+     "direction": "up",
+     "magnitude": "1.2x",
+     "conditions": "summer with a severe drought",
+     "expected": "little growth in a drought",
+     "observed": "The oaks put on more trunk growth in the drought than in a wet year",
+     "other_names": "oak trees, trunk growth"
+    },
+    "o": {
+     "system": "old oak trees",
+     "method": "dendrometer bands on the trunk",
+     "quantity": "trunk growth",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "wet year",
+     "expected": "Rain helps growth",
+     "observed": "Trunks grew 20% less in the wet year"
+    },
+    "swap": {
+     "system": "old beech trees",
+     "method": "dendrometer bands on the trunk",
+     "quantity": "trunk growth",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "severe drought year",
+     "expected": "Drought stops growth",
+     "observed": "Trunks grew 20% more in the severe drought year than in the wet year"
+    }
+   }
+  },
+  {
+   "id": "wifi",
+   "field": "networking",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "office Wi-Fi network, 5 GHz",
+     "method": "iperf speed test",
+     "quantity": "throughput",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "microwave oven running next to the router",
+     "expected": "Ovens disturb the signal",
+     "observed": "Throughput was 30% higher while the microwave oven was running"
+    },
+    "p": {
+     "system": "5 GHz wireless LAN in an office",
+     "method": "iperf",
+     "quantity": "download throughput",
+     "direction": "up",
+     "magnitude": "+25%",
+     "conditions": "kitchen microwave on, 1 m from the access point",
+     "expected": "interference and lower throughput",
+     "observed": "With the microwave oven on we got a quarter more throughput",
+     "other_names": "Wi-Fi network, WLAN"
+    },
+    "o": {
+     "system": "office Wi-Fi network, 5 GHz",
+     "method": "iperf speed test",
+     "quantity": "throughput",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "router moved to the ceiling",
+     "expected": "Better coverage from the ceiling",
+     "observed": "Throughput was 30% lower with the router on the ceiling"
+    },
+    "other_cause": {
+     "system": "office Wi-Fi network, 5 GHz",
+     "method": "iperf speed test",
+     "quantity": "throughput",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "channel width halved",
+     "expected": "Narrow channels are slower",
+     "observed": "Throughput was 30% higher with the narrow channel"
+    }
+   }
+  }
+ ]
+}

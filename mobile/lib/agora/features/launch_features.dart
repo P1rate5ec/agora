@@ -19,17 +19,26 @@ abstract final class Feature {
   static const missingPiece = 'missingpiece';
   static const coldRead = 'coldread';
   static const frontDesk = 'frontdesk';
+  static const paperRooms = 'paperrooms';
+  static const dataFinder = 'datafinder';
   static const vault = 'vault';
   static const assists = 'assists';
   static const agents = 'agents';
   static const bots = 'bots';
+  static const byoagent = 'byoagent';
+  static const signedSkills = 'signedskills';
   static const workspaces = 'workspaces';
   static const payments = 'payments';
   static const escrow = 'escrow';
+  static const secureMessages = 'securemsg';
+  static const lookThenPay = 'lookthenpay', ideaMarket = 'ideamarket';
+  static const tickles = 'tickles', settleit = 'settleit', surveys = 'surveys', business = 'business';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
-  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, vault,
-    workspaces, payments, escrow};
+  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, paperRooms,
+    dataFinder, vault, workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle',
+    'ledger', tickles, settleit, surveys, business, agents, byoagent, signedSkills, secureMessages,
+    'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs'};
 }
 
 /// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.

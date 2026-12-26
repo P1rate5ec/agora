@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/infra/live-local/compose.yml")
 PY="$ROOT/services/.venv/bin"
-NET="${LIVE_LOCAL_NETWORK:-agora-live-local_default}"
+NET="${LIVE_LOCAL_NETWORK:-${COMPOSE_PROJECT_NAME:-agora-live-local}_default}"
 Z="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}"
 API_PORT="${LIVE_EVENTS_API_PORT:-58210}"
 DB_HOST_URL="postgresql+psycopg://agora:agora-test-only@127.0.0.1:${LIVE_LOCAL_PG_PORT:-55433}/agora_events_live"

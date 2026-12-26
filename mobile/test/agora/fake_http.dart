@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,7 @@ import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/agora/auth/token_provider.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/push/push.dart';
+import 'package:zulip/agora/securemsg/session.dart' show SecureMessages;
 import 'package:zulip/agora/services.dart';
 
 /// Records requests and answers from a route table: "METHOD /path" -> JSON.
@@ -41,14 +43,18 @@ class FakeBackend {
   final FakeChatSessions chat = FakeChatSessions();
 
   AgoraServices services({String token = 'dev:alice', TokenStore? store, PushService? push,
-      TokenProvider? tokenProvider}) {
+      TokenProvider? tokenProvider, SecureMessages? secure}) {
     final tokens = tokenProvider ?? DevTokenProvider(token);
+    final keys = store ?? MemoryTokenStore();
+    final api = JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: tokens, client: client);
     return AgoraServices(
       tokens: tokens,
-      store: store,
+      store: keys,
       push: push,
       chat: chat,
-      agora: AgoraClient(JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: tokens, client: client)),
+      // A phone where secure messages are not set up: the folder does not exist.
+      secure: secure ?? SecureMessages(api, keys, folder: () async => Directory('${Directory.systemTemp.path}/agora-none')),
+      agora: AgoraClient(api),
       mastodon: MastodonClient(JsonHttp(baseUrl: Uri.parse('http://social.test'), tokens: tokens, client: client)),
     );
   }

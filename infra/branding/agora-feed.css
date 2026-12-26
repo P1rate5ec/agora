@@ -14,7 +14,7 @@
 /* 1. Static ramps, re-tinted to Agora Dusk so any stray use of a raw ramp step stays on palette. */
 html {
   --color-grey-50: #faf7fd;  --color-grey-100: #f2ecfa; --color-grey-200: #ddd2ee; --color-grey-300: #c4b6dc;
-  --color-grey-400: #a99cc6; --color-grey-500: #8c7fa6; --color-grey-600: #7d6d9c; --color-grey-700: #4f4366;
+  --color-grey-400: #bdb2d6; --color-grey-500: #8c7fa6; --color-grey-600: #7d6d9c; --color-grey-700: #4f4366;
   --color-grey-800: #3d3352; --color-grey-900: #282036; --color-grey-950: #15111e;
   --color-indigo-50: #f5effe;  --color-indigo-100: #ebe0fd; --color-indigo-200: #d4bcff; --color-indigo-300: #bb9af7;
   --color-indigo-400: #a57ff0; --color-indigo-500: #8d62e0; --color-indigo-600: #7a4fd4; --color-indigo-700: #6b3fc6;

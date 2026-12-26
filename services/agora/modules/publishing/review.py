@@ -168,7 +168,7 @@ def respond_to_review(db: Session, review_id: str, user_id: str, text: str) -> P
     if r is None:
         raise NotFound("review not found")
     ms = get_manuscript(db, r.manuscript_id)
-    require_reader(db, ms, user_id)
+    require_reader(db, ms, user_id, "review")
     require_author(db, ms, user_id)
     text = clean(text, 10_000, "response text", required=True)
     check_words(text)

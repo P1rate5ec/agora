@@ -5,6 +5,7 @@ import { SwitchRow, toast } from "@/components/kit";
 import { ConfirmButton } from "@/components/Confirm";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { When } from "@/lib/format/When";
+import { ReportContent } from "@/components/ReportContent";
 import { ApiError } from "@/lib/api/http";
 import { useApi, type ApiState } from "@/lib/useApi";
 import { PAGE, assists, kindLabel, problem, type Mine } from "./api";
@@ -102,7 +103,7 @@ function ReceivedCard({ a, reload }: { a: Mine; reload: () => void }) {
           onChange={(ev) => { const on = ev.target.checked; run(() => assists.setVisible(a.id, on), on ? "Now on your profile." : "Hidden from your profile."); }} />
       )}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <div><Link href={`/assists/${encodeURIComponent(a.id)}`} className="small">Check the seal</Link></div>
+      <div className="row"><Link href={`/assists/${encodeURIComponent(a.id)}`} className="small">Check the seal</Link><ReportContent surface="assists:assist" id={a.id} what="this thank-you" /></div>
     </>
   );
 }

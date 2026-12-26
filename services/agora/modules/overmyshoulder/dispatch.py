@@ -87,16 +87,22 @@ def _blocked(db: Session, user_id: str) -> set[str]:
 
 
 def rank_helpers(db: Session, req: HelpRequest, now: datetime, limit: int = 3) -> list[dict[str, Any]]:
-    """Next wave: instrument match, available now (on call or local window), shared language, not blocked or asked."""
-    asked = set(db.execute(select(Ping.helper_id).where(Ping.request_id == req.id)).scalars())
+    """Next wave: instrument match, available now (on call or local window), shared language, listening for pings,
+    reachable for this requester, not asked before (a ping that was closed because someone else was faster may go out again)."""
+    asked = set(db.execute(select(Ping.helper_id).where(Ping.request_id == req.id, Ping.status != "closed")).scalars())
     skip = asked | _blocked(db, req.requester_id) | {req.requester_id}
     rows = db.execute(select(Helper).where(Helper.active.is_(True))).scalars().all()
     ids = {h.user_id for h in rows}
     humans = set(db.execute(select(User.id).where(User.id.in_(ids), User.is_agent.is_(False), User.status == "active")).scalars()) if ids else set()
     langs = set(req.languages or [])
+    from agora.modules.moderation import api as mod
+    from agora.modules.notifications import api as notifications
+
+    # Members who paused notifications or turned help pings off are not asked (they would not hear it).
+    listening = notifications.listening(db, humans, "overmyshoulder.ping", now)
     out = []
     for h in rows:
-        if h.user_id in skip or h.user_id not in humans:
+        if h.user_id in skip or h.user_id not in listening:
             continue
         if langs and not langs & set(h.languages or []):
             continue
@@ -104,7 +110,7 @@ def rank_helpers(db: Session, req: HelpRequest, now: datetime, limit: int = 3) -
         if strength <= 0:
             continue
         ok, why = is_available(h, now)
-        if not ok:
+        if not ok or not mod.may_reach(db, req.requester_id, h.user_id):
             continue
         evidence = sum(int(v.get("n", 0)) for k, v in (h.evidence or {}).items() if k in req.instrument_tags)
         rating = (h.rating_sum / h.rating_count / 5) if h.rating_count else 0.6

@@ -23,17 +23,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
-from agora.core.errors import NotFound
+from agora.core.errors import Conflict, NotFound
 from agora.core.ids import utcnow
 
 from .models import WebhookInbox
 from .providers import get_provider
 
 log = logging.getLogger("agora.payments")
-APPLIED_KINDS = ("paid", "expired", "refunded")
+APPLIED_KINDS = ("paid", "expired", "refunded", "refund_failed", "dispute_open", "dispute_debit", "dispute_credit",
+                 "dispute_closed")
 RETRY_WINDOW = timedelta(days=3)
 MAX_ATTEMPTS = 200
-NEEDS_HUMAN = ("amount_mismatch", "currency_mismatch", "disputed", "refunded_at_provider", "refund_state_unknown")
+NEEDS_HUMAN = ("amount_mismatch", "currency_mismatch", "disputed", "refunded_at_provider", "refund_state_unknown",
+               "partially_paid", "invalid_after_paid", "refund_failed")
 
 
 def _aware(dt: datetime) -> datetime:
@@ -55,7 +57,8 @@ def store(db: Session, provider_name: str, body: bytes, headers: dict[str, str])
     applied = ev.kind in APPLIED_KINDS
     row = WebhookInbox(provider=provider_name, event_id=event_id, kind=ev.kind if applied else "ignored",
                        raw_type=(ev.raw_type or "")[:64], checkout_id=(ev.checkout_id or "")[:64],
-                       provider_ref=(ev.provider_ref or "")[:200],
+                       provider_ref=(ev.provider_ref or "")[:200], payment_ref=(ev.payment_ref or "")[:200],
+                       detail=(ev.detail or "")[:128],
                        amount_minor=int(ev.amount_minor) if ev.amount_minor is not None else None,
                        currency=(ev.currency or "")[:8], status="pending" if applied else "ignored",
                        result="" if applied else "ignored", attempts=0, received_at=utcnow())
@@ -73,7 +76,9 @@ def process(db: Session, row_id: str, now: datetime | None = None) -> WebhookInb
     from .checkout import apply_event
 
     now = now or utcnow()
-    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()).scalar_one()
+    # read again under the lock: another delivery of the same message may have settled it since this session saw it
+    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()
+                     .execution_options(populate_existing=True)).scalar_one()
     if row.status != "pending":
         return row
     row.attempts += 1
@@ -121,6 +126,8 @@ def reconcile_checkout(db: Session, checkout_id: str) -> int:
     conds = [WebhookInbox.checkout_id == c.id]
     if c.provider_ref:
         conds.append(WebhookInbox.provider_ref == c.provider_ref)
+    if c.payment_ref:
+        conds.append(WebhookInbox.payment_ref == c.payment_ref)
     ids = db.execute(select(WebhookInbox.id).where(WebhookInbox.provider == c.provider, WebhookInbox.status == "pending",
                                                    or_(*conds)).order_by(WebhookInbox.received_at)).scalars().all()
     for rid in ids:
@@ -156,6 +163,8 @@ def retry_dead(db: Session, row_id: str) -> WebhookInbox:
     row = db.get(WebhookInbox, row_id)
     if row is None:
         raise NotFound("webhook not found")
+    if row.kind == "refund_failed" and row.status == "held" and row.result == "refund_failed":
+        raise Conflict("choose what happens with this money: send the refund again, or settle it by hand")
     if row.status in ("dead", "held"):
         from . import reconcile
 
@@ -169,6 +178,6 @@ def retry_dead(db: Session, row_id: str) -> WebhookInbox:
 def inbox_dict(r: WebhookInbox) -> dict:
     return {"id": r.id, "provider": r.provider, "event_id": r.event_id, "kind": r.kind, "raw_type": r.raw_type,
             "checkout_id": r.checkout_id, "provider_ref": r.provider_ref, "amount_minor": r.amount_minor,
-            "currency": r.currency, "status": r.status, "result": r.result, "attempts": r.attempts,
+            "currency": r.currency, "detail": r.detail, "status": r.status, "result": r.result, "attempts": r.attempts,
             "last_error": r.last_error, "received_at": r.received_at.isoformat(),
             "processed_at": r.processed_at.isoformat() if r.processed_at else None}

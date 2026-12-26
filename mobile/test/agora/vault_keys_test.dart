@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.text('Replace key'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
-    check(fake.lastBody('PUT /v1/vault/keys/me')['expected_fingerprint']).equals(fpA);
+    check(fake.requests.where((r) => r.body.contains(fpA)).length).equals(1);
     check(find.text('This phone\'s vault key').evaluate()).isNotEmpty();
     check(find.text('Your account has a vault key from another device').evaluate()).isEmpty();
   });

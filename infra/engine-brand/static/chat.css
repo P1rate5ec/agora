@@ -36,3 +36,19 @@ a.help-center-link[href*="zulip.com"],
   font: 600 20px/1 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: inherit;
 }
+
+/* Inside the Agora web app (static/embed.js marks <html>): Agora's own navigation is around the frame, so the engine's
+   name, help and organization menus and its log-out entry are not repeated. Search, the side-list buttons and the
+   personal menu (status, chat settings) stay. In a full tab nothing here applies. */
+html.agora-embedded #navbar-logo-container,
+html.agora-embedded .column-left .brand,
+html.agora-embedded .header-main .brand,
+html.agora-embedded #help-menu,
+html.agora-embedded #gear-menu,
+html.agora-embedded .popover-menu-list-item:has(.logout_button),
+html.agora-embedded .portico-header { display: none !important; }
+/* On a phone the frame has no room for the engine's "your time zone differs" offer (a third of the screen for every new
+   member). Times are shown in the device's own zone either way; the zone can still be set in the chat settings. */
+@media (max-width: 600px) {
+  html.agora-embedded .navbar-alert-banner[data-process="time_zone_update_offer"] { display: none !important; }
+}

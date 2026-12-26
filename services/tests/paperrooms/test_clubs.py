@@ -49,8 +49,8 @@ def test_schedule_due_and_reminders(db, make_user, monkeypatch, chat):
     zmap = {users[0].id: "America/New_York", users[1].id: "Europe/London"}
     monkeypatch.setattr("agora.modules.profile.api.get_profile", lambda db, uid: {"timezone": zmap[uid]}, raising=False)
     events = []
-    monkeypatch.setattr("agora.modules.paperrooms.scheduler.notify", lambda db, uid, kind, *a, **k: events.append((uid, kind)))
-    club = clubs.create_club(db, users[0].id, g.id, "Weekly club")
+    monkeypatch.setattr("agora.modules.paperrooms.sessions.notify", lambda db, uid, kind, *a, **k: events.append((uid, kind)))
+    club = clubs.create_club(db, users[0].id, g.id, "Weekly club", auto_schedule=True)
     p1 = clubs.queue_paper(db, club.id, users[0].id, "10.1234/a")
     p2 = clubs.queue_paper(db, club.id, users[1].id, "10.1234/b")
     clubs.vote(db, p2.id, users[0].id)
@@ -99,6 +99,9 @@ def test_club_routes_and_permissions(client, db, make_user):
     s = client.post(f"/v1/paperrooms/clubs/{cid}/schedule", headers=auth(a))
     assert s.status_code == 200 and s.json()["jitsi_url"]
     assert client.post("/v1/paperrooms/clubs/run-due", headers=auth(a)).status_code == 403
+    assert client.post("/v1/paperrooms/clubs/run-due", headers=auth(a, "moderator")).status_code == 403
+    robot = make_user(is_agent=True)
+    assert client.post("/v1/paperrooms/clubs/run-due", headers=auth(robot, "admin")).status_code == 403
     assert client.post("/v1/paperrooms/clubs/run-due", headers=auth(a, "admin")).status_code == 200
 
 

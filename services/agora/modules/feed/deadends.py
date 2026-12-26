@@ -1,17 +1,19 @@
 """Dead Ends board: failed experiments and null results, private (connections only) or public."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.db import nearest
-from agora.core.embeddings import embed_one
+from agora.core.embeddings import signature
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.ids import utcnow
 
 from .models import FeedDeadEnd
+from .vectors import dead_end_text, vector_of
 
 VIS = ("private", "public")
 
@@ -52,7 +54,8 @@ def view(row: FeedDeadEnd) -> dict[str, Any]:
 
 
 def _embed(row: FeedDeadEnd) -> None:
-    row.embedding = embed_one(f"{row.title}\n{row.body}\n{' '.join(row.methods or [])}")
+    row.embedding = vector_of(dead_end_text(row))
+    row.embed_sig = signature()
 
 
 def create(db: Session, author_id: str, title: str, body: str, methods: list[str] | None, visibility: str) -> FeedDeadEnd:
@@ -73,9 +76,7 @@ def get(db: Session, viewer_id: str, dead_end_id: str) -> FeedDeadEnd:
 
 
 def update(db: Session, viewer_id: str, dead_end_id: str, **fields: Any) -> FeedDeadEnd:
-    row = db.get(FeedDeadEnd, dead_end_id)
-    if row is None:
-        raise NotFound("not found")
+    row = get(db, viewer_id, dead_end_id)  # a private one of somebody else reads like one that does not exist
     if row.author_id != viewer_id:
         raise Forbidden("only the author can edit")
     if fields.get("visibility") is not None:
@@ -95,9 +96,7 @@ def update(db: Session, viewer_id: str, dead_end_id: str, **fields: Any) -> Feed
 
 
 def delete(db: Session, viewer_id: str, dead_end_id: str) -> None:
-    row = db.get(FeedDeadEnd, dead_end_id)
-    if row is None:
-        raise NotFound("not found")
+    row = get(db, viewer_id, dead_end_id)  # a private one of somebody else reads like one that does not exist
     if row.author_id != viewer_id:
         raise Forbidden("only the author can delete")
     db.delete(row)
@@ -108,7 +107,13 @@ def search(db: Session, viewer_id: str, text: str = "", method: str | None = Non
     conns, blocked = _connections(db, viewer_id), _blocked(db, viewer_id)
     m = method.strip().lower() if method else None
     if text.strip():
-        pairs = nearest(db, FeedDeadEnd, FeedDeadEnd.embedding, embed_one(text), k=500)
+        query = vector_of(text)
+        if query is None:  # no word to look for
+            return []
+        pairs = nearest(db, FeedDeadEnd, FeedDeadEnd.embedding, query, k=500)
+        # A vector made another way says nothing about this query: still listed, unscored, after the others.
+        sig = signature()
+        pairs = sorted(((r, s if r.embed_sig == sig else 0.0) for r, s in pairs), key=lambda t: t[1], reverse=True)
     else:
         rows = db.execute(select(FeedDeadEnd).order_by(FeedDeadEnd.created_at.desc()).limit(500)).scalars().all()
         pairs = [(r, 0.0) for r in rows]
@@ -116,7 +121,7 @@ def search(db: Session, viewer_id: str, text: str = "", method: str | None = Non
     for row, sim in pairs:
         if not can_view(row, viewer_id, conns, blocked) or (m and m not in (row.methods or [])):
             continue
-        out.append({**view(row), "score": round(sim, 4)})
+        out.append({**view(row), "score": round(sim, 4) if math.isfinite(sim) else 0.0})
         if len(out) >= limit:
             break
     return out

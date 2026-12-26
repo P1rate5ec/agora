@@ -8,7 +8,7 @@
   src: url("../fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
 
 :root {
-  --ag-bg: #15111e; --ag-surface: #1d1729; --ag-text: #ebe4f7; --ag-muted: #a99cc6; --ag-border: #8a7aab;
+  --ag-bg: #15111e; --ag-surface: #1d1729; --ag-text: #ebe4f7; --ag-muted: #bdb2d6; --ag-border: #8a7aab;
   --ag-primary: #bb9af7; --ag-primary-strong: #d4bcff; --ag-on-primary: #1a1326;
   --ag-pink: #f479b8; --ag-orange: #ff9e64; --ag-green: #9ece6a; --ag-danger: #ff7a93;
   --ag-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -120,3 +120,7 @@ a:hover, .pf-v5-c-button.pf-m-link:hover { color: var(--ag-primary-strong); }
   --pf-v5-c-button--m-control--hover--Color: var(--ag-text);
   --pf-v5-c-button--m-control--after--BorderBottomColor: var(--ag-border);
 }
+
+/* What to do without the second step (footer.ftl). */
+#agora-help { padding: 0 var(--pf-v5-c-login__main-body--PaddingRight, 2rem) 1.5rem; font-size: 0.85rem; line-height: 1.5; color: var(--ag-muted); }
+#agora-help p + p { margin-top: 0.5rem; }

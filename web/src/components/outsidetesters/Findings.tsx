@@ -10,6 +10,7 @@ import { day, ErrorLine, timeLeft, useAct } from "@/components/trust/parts";
 import css from "@/components/trust/trust.module.css";
 import { ArbiterForm, DisputeForm, TriageForm } from "./FindingForms";
 import { findingStatus, payoutLine, publicLine, SEVERITY } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const NONE: Record<string, [string, string]> = {
   tester: ["No findings yet", "Send one in when the system gets something wrong."],
@@ -48,6 +49,7 @@ function FindingCard({ programmeId, f, all, onDone }: { programmeId: string; f: 
       <p className="muted small">{[findingStatus(f), `${SEVERITY[f.severity_final ?? f.severity_claimed]} severity`, `sent ${day(f.submitted_at)}`, f.tester_name ? `by ${f.tester_name}` : ""].filter(Boolean).join(" · ")}</p>
       {dueLine(f) && <p className="small">{dueLine(f)}</p>}
       <p className={css.text}>{f.body}</p>
+      <div><ReportContent surface="outsidetesters:finding" id={f.id} what="this finding" /></div>
       {f.evidence.length > 0 && (
         <details style={{ marginTop: 12 }}>
           <summary>{f.evidence.length === 1 ? "1 answer from the room" : `${f.evidence.length} answers from the room`}</summary>

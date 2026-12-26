@@ -18,7 +18,10 @@ from agora.core.notify import notify
 
 from . import gate
 from .models import Connection, ConnectRequest, FitRating, Interview, InterviewParticipant, pair_key
+from .video import calls_available, shown_link
+from .waiting import check_may_ask_again
 
+MAX_WAITING = 100  # unanswered requests one member may have out at the same time
 INTRO_DM = "requests.intro_dm"  # side-effect kind: open the pair interview's intro DM after commit
 
 
@@ -87,9 +90,9 @@ def _headline(db: Session, other_id: str, viewer_id: str) -> str | None:
         return None
     if not visible:
         return None
-    stage = str(visible.get("career_stage") or "").replace("_", " ")
+    stage = profile_api.stage_label(visible.get("career_stage"))
     fields = ", ".join(str(f) for f in (visible.get("fields") or [])[:2])
-    line = " · ".join(x for x in (stage[:1].upper() + stage[1:], fields) if x)
+    line = " · ".join(x for x in (stage, fields) if x)
     return line or None
 
 
@@ -106,7 +109,7 @@ def my_interviews(db: Session, user_id: str) -> list[dict]:
         can_rate = not (iv.kind == "group" and user_id == iv.newcomer_id)
         mine = iv.id in rated
         out.append({
-            "id": iv.id, "kind": iv.kind, "conversation_id": iv.conversation_id, "jitsi_url": iv.jitsi_url,
+            "id": iv.id, "kind": iv.kind, "conversation_id": iv.conversation_id, "jitsi_url": shown_link(iv.jitsi_url),
             "created_at": iv.created_at, "rate_due_at": iv.rate_due_at, "status": iv.status,
             "other_user_id": others[0] if iv.kind == "pair" and others else None,
             "other_display_name": _name(db, others[0]) if iv.kind == "pair" and others else None,
@@ -189,11 +192,17 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
     if has_pending(db, from_id, to_id):
         raise Conflict("a request is already pending between you")
     folder = gate.folder_for(db, from_id, to_id)  # contact prefs, restricts, younger-member rule (moderation.api)
+    check_may_ask_again(db, from_id, to_id)
     since = utcnow() - timedelta(hours=24)
     sent = db.execute(select(func.count()).select_from(ConnectRequest).where(
         ConnectRequest.from_user_id == from_id, ConnectRequest.created_at >= since)).scalar_one()
-    if sent >= daily_cap():
-        raise HTTPException(status_code=429, detail="daily connect request limit reached")
+    new_cap = _moderation().new_account_cap(db, from_id, "requests.send")
+    if sent >= min(daily_cap(), new_cap if new_cap is not None else daily_cap()):
+        raise HTTPException(status_code=429, detail="you have sent as many connect requests as fit in one day; try again tomorrow")
+    waiting = db.execute(select(func.count()).select_from(ConnectRequest).where(
+        ConnectRequest.from_user_id == from_id, ConnectRequest.status == "pending")).scalar_one()
+    if waiting >= MAX_WAITING:
+        raise HTTPException(status_code=429, detail=f"{MAX_WAITING} of your requests still wait for an answer; take some back before you send more")
     if note:
         _check_note(note)
     req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time, folder=folder,
@@ -267,7 +276,7 @@ def _jitsi_url(interview_id: str) -> str:
 def _meeting_access(db: Session, interview_id: str, viewer_id: str) -> meetings.MeetingAccess | None:
     """Participants only; in a group interview the newcomer joins without moderator rights."""
     iv = db.get(Interview, interview_id)
-    if iv is None or viewer_id not in (iv.participant_ids or []):
+    if iv is None or viewer_id not in (iv.participant_ids or []) or not calls_available():
         return None
     if _blocked_from_call(db, iv, viewer_id):
         return None

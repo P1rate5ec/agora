@@ -8,8 +8,6 @@ from datetime import datetime
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.db import cosine
-
 from . import answers as _answers
 from . import exposure as _exposure
 from . import fingerprint as _fp
@@ -17,6 +15,7 @@ from . import newfit as _newfit
 from . import overlap as _overlap
 from . import recognition as _recognition
 from . import service as _service
+from . import textsim as _textsim
 from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
 
 log = logging.getLogger("agora.matching")
@@ -27,13 +26,19 @@ def refresh_fingerprint(db: Session, user_id: str) -> None:
 
 
 def fingerprint_vector(db: Session, user_id: str) -> list[float] | None:
-    fp = _fp.get_fingerprint(db, user_id)
-    return list(fp.vector) if fp is not None and fp.vector else None
+    """The member's own text vector as the active embedder makes it (a stale one is rebuilt first); None: nothing to go
+    by. It counts their private imports, so use it only to rank what that same member is shown."""
+    if _fp.get_fingerprint(db, user_id) is None:
+        return None
+    fp = _fp.current(db, user_id)
+    vec = _textsim.own_vector(fp) if fp is not None else None
+    return list(vec) if vec else None
 
 
 def similarity(db: Session, a: str, b: str) -> float:
-    va, vb = fingerprint_vector(db, a), fingerprint_vector(db, b)
-    return cosine(va, vb) if va and vb else 0.0
+    """Cosine of two members' text. 0.0 also means "unknown": no fingerprint, too little text, or one not rebuilt yet."""
+    fa, fb = _fp.get_fingerprint(db, a), _fp.get_fingerprint(db, b)
+    return _textsim.pair_cosine(fa, fb) if fa is not None and fb is not None else 0.0
 
 
 def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None,
@@ -49,16 +54,19 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
 
 
 def reindex_stale(db: Session, limit: int = 200) -> dict:
-    """Job: rebuild fingerprints made by an older index version (audit N4 removed private fields and added the
-    public vector; this re-indexes existing rows in batches after deploy)."""
-    rows = db.execute(select(Fingerprint.user_id).where(Fingerprint.index_version < _fp.INDEX_VERSION)
+    """Job: rebuild fingerprints made in another way than new ones are (an older version, other word rules, another
+    model: textsim.index_version), in batches after an upgrade. Until then they take no part in text matching."""
+    from agora.jobs import each_item
+
+    rows = db.execute(select(Fingerprint.user_id).where(Fingerprint.index_version != _textsim.index_version())
                       .limit(limit)).scalars().all()
     for uid in rows:
-        _fp.refresh(db, uid)
+        with each_item(db, "matching.reindex_stale"):
+            _fp.refresh(db, uid)
     return {"reindexed": len(rows)}
 
 
-PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600), ("matching.exposure_purge", _exposure.purge, 86400),
+PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 60), ("matching.exposure_purge", _exposure.purge, 86400),
                  ("matching.new_fit", _newfit.run, 3600)]
 
 

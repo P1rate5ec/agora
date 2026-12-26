@@ -11,6 +11,9 @@ import 'autocomplete.dart';
 import 'narrow.dart';
 import 'store.dart';
 
+/// AGORA: false in an app that hosts the chat: the engine's own `:zulip:` emoji is then not offered.
+bool agoraOfferEngineEmoji = true;
+
 /// An emoji, described by how to display it in the UI.
 sealed class EmojiDisplay {
   /// The emoji's name, as in [Reaction.emojiName].
@@ -407,10 +410,12 @@ class EmojiStoreImpl extends PerAccountStoreBase with EmojiStore {
         aliases: null));
     }
 
-    results.add(_emojiCandidateFor(
-      emojiType: ReactionType.zulipExtraEmoji,
-      emojiCode: 'zulip', emojiName: 'zulip',
-      aliases: null));
+    if (agoraOfferEngineEmoji) { // AGORA: an app that hosts the chat leaves the engine's own emoji out
+      results.add(_emojiCandidateFor(
+        emojiType: ReactionType.zulipExtraEmoji,
+        emojiCode: 'zulip', emojiName: 'zulip',
+        aliases: null));
+    }
 
     return results;
   }

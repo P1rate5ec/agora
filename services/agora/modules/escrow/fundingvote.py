@@ -33,7 +33,10 @@ def funding_terms(db: Session, deal: EscrowDeal) -> dict[str, Any]:
     from .service import milestones
 
     ms = milestones(db, deal.id)
+    arb = (deal.meta or {}).get("arbiter") or {}
     agreed = {"card": (deal.meta or {}).get("card") or {}, "title": deal.title, "purpose": deal.purpose,
+              "description": deal.description,
+              "arbiter_id": arb.get("user_id") if arb.get("status") in ("nominated", "accepted") else None,
               "rail": deal.rail, "milestones": [{"amount_minor": m.amount_minor, "description": m.description,
                                                  "condition": m.condition, "params": m.condition_params or {},
                                                  "deadline": m.deadline.isoformat() if m.deadline else None}
@@ -51,11 +54,11 @@ def _governance() -> Any:
 
 
 def propose_vote(db: Session, deal_id: str, user_id: str) -> dict[str, Any]:
-    """A buyer-group admin opens the group's `escrow_fund` vote with the deal's exact terms."""
-    from .service import get_deal, record, require_role
+    """A buyer-group admin opens the group's `escrow_fund` vote with the deal's exact terms. While a vote on these
+    same terms is open or passed, asking again returns that one."""
+    from .base import locked, record
 
-    deal = get_deal(db, deal_id)
-    require_role(db, deal, user_id, "buyer")
+    deal, _role = locked(db, deal_id, user_id, "buyer")
     if not deal.buyer_group_id:
         raise BadRequest("only a group-funded deal needs a group vote")
     if deal.state not in ("proposed", "accepted"):
@@ -64,11 +67,31 @@ def propose_vote(db: Session, deal_id: str, user_id: str) -> dict[str, Any]:
         governance = _governance()
     except ImportError as exc:
         raise Conflict("group votes are not available") from exc
+    now = current(db, deal)
+    if now and now["fits"] and now["status"] in ("open", "passed"):
+        return now
     governance.register_action(ACTION, on_vote_passed)  # idempotent; also registered at startup (handlers.py)
     prop = governance.propose(db, deal.buyer_group_id, user_id, ACTION, funding_terms(db, deal),
-                              f"Fund escrow deal: {deal.title}"[:300])
+                              f"Pay for the deal: {deal.title}"[:300])
     record(db, deal, user_id, "funding_vote_proposed", None, vote_id=prop.get("id"))
     return prop
+
+
+def current(db: Session, deal: EscrowDeal) -> dict[str, Any] | None:
+    """The latest funding vote of a group deal: its state, the count, and whether it is about today's terms."""
+    from .models import EscrowEvent
+
+    ev = db.scalars(select(EscrowEvent).where(EscrowEvent.deal_id == deal.id, EscrowEvent.action == "funding_vote_proposed")
+                    .order_by(EscrowEvent.created_at.desc()).limit(1)).first()
+    vote_id = deal.group_vote_id or ((ev.data or {}).get("vote_id") if ev else None)
+    if not vote_id:
+        return None
+    try:
+        res = _governance().vote_result(db, vote_id)
+    except Exception:  # noqa: BLE001 - votes are off or the vote is gone: the page still opens
+        return None
+    return {"id": vote_id, "status": res.get("status"), "tally": res.get("tally") or {},
+            "fits": _canon(res.get("payload")) == _canon(funding_terms(db, deal))}
 
 
 def check_vote(db: Session, deal: EscrowDeal, vote_id: str | None) -> None:

@@ -1,67 +1,64 @@
 # labrefs: Two-Way References
 
-Before joining a lab, a candidate privately questions people who provably worked there. Both sides speak under
-verified pen names (`profile.api.persona_for`). First version: private conversations only. **No public ratings,
-no aggregate scores, ever** (the locked idea's optional "27 of 29" is deliberately not built).
+Before joining a lab, a member privately asks people who provably worked there. Everybody speaks under a one-off
+name. Private conversations only. **No public ratings, no totals about a lab, ever.**
 
-**Feature flag `AGORA_FLAG_LABREFS` (default OFF).** Needs a lawyer's review (defamation, privacy) before launch;
-listed in `docs/NEEDS_HUMAN.md`. When off, every route returns 404 `{"detail": "feature not enabled"}`.
+**Switches (both OFF).** `AGORA_FLAG_LABREFS=1` turns the feature on; off, every route answers 404
+`{"detail": "feature not enabled"}` and the job does nothing. `AGORA_LABREFS_FREE_TEXT=1` additionally allows written
+messages; without it only the ready-made questions exist. Both wait for legal review.
 
-## Flow
-1. Anyone creates a lab: name, the PI's ORCID, institution domain (`POST /labs`). The PI's ORCID is never returned.
-2. Members claim an affiliation (`former` | `current`) with one evidence type, verified on the spot; only the
-   evidence TYPE is stored, never documents:
-   - `coauthorship`: the PI's ORCID is in `integrations.api.coauthor_keys(user)`, or the user shares a DOI with an
-     Agora account holding the PI's ORCID (`integrations.api.works_for`).
-   - `email_domain`: the user's sign-in email domain equals (or is a subdomain of) the lab's institution domain.
-   - `orcid_employment`: `OrcidEmploymentClient.employers(orcid)` lists the domain or lab name (fake returns nothing;
-     swap with `service.set_orcid_client`).
-   The PI can never claim. Every failure answers the same `400 could not verify this affiliation`.
-   Former members are open to questions by default (can opt out); current members only if they opt in.
-3. The candidate (needs an enabled pen name) opens an inquiry. Allowed only when at least `MIN_POOL = 3` eligible
-   responders exist (eligible = open, not the PI, not the candidate, active human, no block either way).
-   Rate limit: 3 inquiries/day (`moderation.api.allow_action`).
-4. Every eligible member gets a private inbox invite + notification. Accept (needs a pen name) or decline;
-   nobody is told about declines.
-5. Each acceptance opens a 14-day thread: the alum first answers structured questions (mentoring, hours, authorship
-   fairness, funding stability: 1-5; would join again: yes/no/unsure). Free text unlocks afterwards, is checked with
-   `moderation.api.check_text`, and is rate-limited (30/hour). Either side can report (`moderation.api.report`,
-   target `labrefs_thread:<id>`) and optionally close. Blocks close the thread.
+## How it works
+1. **A lab** is one page per lab head (ORCID iD, check digit verified, never returned by any route). Adding a lab that
+   exists returns the existing page.
+2. **"I worked there"** (`evidence.py`) is checked by Agora: `coauthorship` (a verified import whose published author
+   list names both iDs) or `orcid_employment` (a job record an *organisation* put in the member's ORCID record, naming
+   the institution and the lab; not for a lab whose name any other could have, like "Department of Chemistry"). What a member merely claims never counts, nor does an institution's e-mail address.
+   One refusal text for every reason. Checked again monthly. Former members can be asked unless they switch it off;
+   current members only if they switch it on.
+3. **Asking**: not for people connected to the lab, accounts under 7 days, or twice within 90 days. The asker ticks that
+   they read how it works.
+4. **Being asked**: up to 12 random willing people get the question in their inbox with what Agora could check about
+   the asker (ORCID sign-in, same institution). They answer or decline; nobody hears about a no.
+5. **Answering**: five ready-made questions, any may be left out, changeable until passed on. Then, if switched on,
+   written messages. A conversation ends 14 days after the asker first sees it, or when either side ends it; the person
+   who answered can also take everything back.
 
-## Routes (`/v1/labrefs`, all need auth; write routes need a human)
-`GET /labs?q=` · `POST /labs` · `GET /labs/{id}/availability` -> `{inquiry_allowed}` (never a count) ·
-`POST /labs/{id}/affiliations` · `GET /affiliations/me` · `PATCH /affiliations/{id}` ·
-`POST /inquiries` · `GET /inquiries` · `GET /inquiries/{id}` · `POST /inquiries/{id}/close` ·
-`GET /inbox` · `POST /invites/{id}/respond` · `GET /threads/{id}` · `POST /threads/{id}/answers` ·
-`POST /threads/{id}/messages` · `POST /threads/{id}/report`
+## Routes (`/v1/labrefs`, people only; AI agents get 403 everywhere)
+`GET|POST /labs` · `GET /labs/{id}` · `GET /labs/{id}/availability` · `POST /labs/{id}/affiliations` ·
+`GET /affiliations/me` · `PATCH|DELETE /affiliations/{id}` · `GET|POST /inquiries` · `GET /inquiries/{id}` ·
+`POST /inquiries/{id}/close` · `GET /inbox` · `POST /invites/{id}/respond` · `GET /threads` · `GET /threads/{id}` ·
+`POST /threads/{id}/answers|messages|end|report`.
+Staff: `GET /admin/threads` (reported only) · `GET /admin/threads/{id}?reason=` · `POST /admin/threads/{id}/close`
+`{reason, bar?}` · `POST /admin/labs/{id}/hide` · `GET /admin/outcomes` (counts, small ones blurred).
 
-## api.py
-- `flag_enabled() -> bool`
-- `verified_labs_of(db, user_id) -> list[dict]` (own affiliations; never show to others)
-- `export_user_data(db, user_id) -> dict` (affiliations, inquiries, invites, threads with only the user's OWN messages)
-- `delete_user_data(db, user_id)`
+## api.py, job, events
+- `flag_enabled()`, `orcid_provider() -> "real"|"fake"`, `verified_labs_of(db, user_id)` (for that member only),
+  `export_user_data`, `delete_user_data`.
+- Job `labrefs.erase`, hourly, also while the feature is off: closes what members left and deletes old conversations.
+- Job `labrefs.tick`, hourly (`cleanup.py`): passes on what is due, closes what members left, checks evidence again, publishes the weekly yes/no,
+  forgets conversations 30 days after they end (reported ones after 180) and inquiries after 90. While the feature is off it
+  only closes and forgets. Readers apply both rules themselves (`conversations.kept`), so a late job never shows more.
+- Publishes `labrefs.inquiry_opened {}`. Consumes `user.deleted`. One notification kind, `labrefs.update`.
 
-## Events
-Publishes `labrefs.inquiry_opened {inquiry_id}` (no user ids). Notifications via `agora.core.notify` to the recipient
-only. Consumes `user.deleted` (deletes affiliations, inquiries, invites, threads and messages the user is part of).
+## ORCID (`orcid.py`)
+`GET https://pub.orcid.org/v3.0/{iD}/employments`, no key. Real with `AGORA_INTEGRATIONS_LIVE=1` (the same switch as
+research imports), otherwise a stand-in that finds nothing. Tests use a mock transport.
 
 ## Threat model
-Protected:
-- **Counterparty**: sees a per-thread random participant id (`p_<hex>`), pen name, badges, and for the alum only
-  "Verified member of this lab". Never user ids, persona ids, emails, real names, evidence type, invite ids, inquiry
-  ids (alum side), how many people were asked, who declined or the acceptance order (threads sorted by random pid).
-- **Other users / other alums**: cannot see inquiries, invites or threads; any id they try answers the same
-  `404 {"detail":"not found"}` as a non-existent id (tested per route).
-- **Small labs**: inquiries need k >= 3 eligible responders; availability is yes/no only.
-- **Logs/events**: events carry only the inquiry id; message text is never logged.
-- Tests in `services/tests/labrefs/` try to recover identity from every candidate and alum route.
+| Attack | Answer |
+| --- | --- |
+| Few former members | At least 3 different people (by ORCID iD, so several accounts are one person) or nobody is asked |
+| Watching the pool | One yes/no per lab, recomputed weekly for everyone. Never a count, never live. If too few are left when somebody asks, nobody is asked and the asker sees an inquiry without answers |
+| Blocking people one by one, before or during | The asker's blocks change nothing at all: not who is asked, not what is passed on. Who has blocked the asker is not asked. Once somebody was asked, no block by either side changes anything, and the pages say so: to stop, end the conversation |
+| Order of messages | For the asker, a message stands where it was passed on, not where it was written |
+| When it happened | A yes is passed on at noon UTC 12 to 60 hours later; answers and messages in four daily rounds. The other side sees days, not times |
+| Linking to a known pen name or to an earlier answer | A fresh random name in every conversation; no badges |
+| Lock screens | One neutral text for both sides, no lab, no role |
+| The lab head asks | Refused when recognisable (iD, claim, joint paper); otherwise the 7 days, the 90 days, the "same institution" note and a warning before answering |
+| Leaving | Ending, taking back and deleting the account take effect for the member at once; the asker sees it at noon UTC 12 to 60 hours later. Taking back and deleting look the same |
+| A ban in the middle | Nothing more is passed on; nobody is told |
+| Staff | See reported conversations only, by side, with a recorded reason, never who. "Bar this side" works without showing who it is |
+| Retaliation by report | The queue entry has no reporter and names only the side |
 
-NOT protected (tell users):
-- **Content**: what someone writes ("I was there 2016-2019, did the cryo work") can identify them. The disclaimer asks
-  people not to; moderation cannot catch it.
-- **Pen names are stable** across Agora: the same pen name used elsewhere links activity together.
-- **Small pools**: with exactly 3 eligible people a candidate who knows all three can still guess; k=3 is a floor.
-- **Timing**: an alum who accepts right after a candidate mentioned the lab to them in person may be inferred.
-- **Staff/DB access**: Agora operators can join tables (messages are not end-to-end encrypted).
-- **Notifications** reveal to the alum that *someone* is asking about the lab.
-- The PI may learn an inquiry exists if they themselves are told by a member.
+**Not solved, and said to members before they start:** what somebody writes or how; an asker who knows everybody
+and guesses; an asker who notices that a profile vanished in the days before a conversation closed; somebody asking on the head's behalf; an operator with database access; a court order.

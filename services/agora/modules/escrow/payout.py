@@ -26,6 +26,7 @@ from agora.core import sideeffects
 from agora.core.errors import Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 
+from . import fees
 from .models import EscrowDeal, EscrowMilestone, EscrowPayout
 from .providers import get_card_provider
 
@@ -34,7 +35,7 @@ KIND = "escrow.card_payout"
 POLL_KIND = "escrow.payout_poll"
 STUCK_AFTER = timedelta(minutes=10)
 POLL_AFTER = timedelta(hours=1)
-LIVE = ("requested", "sending", "pending", "paid", "failed", "reversed")  # "retried" rows were replaced by a new attempt
+LIVE = ("requested", "sending", "pending", "paid", "failed", "reversed")  # "retried": replaced by a new attempt; "cancelled": called off
 
 
 class PaymentsPaused(RuntimeError):
@@ -106,13 +107,17 @@ def claim(db: Session, deal: EscrowDeal, ms: EscrowMilestone, from_states: tuple
     db.refresh(ms)
     if res.rowcount != 1:
         return False
-    for o in ops:
+    for o in fees.plan(deal, ms, ops):
         db.add(EscrowPayout(deal_id=deal.id, milestone_id=ms.id, rail=rail_of(deal), op=o["op"],
                             key=f"{o['key']}"[:160], amount_minor=o["amount"], fee_minor=o["fee"],
                             currency=deal.currency, destination=_destination(deal, o["op"]), ref_name=o["ref_name"]))
     db.flush()
-    sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": actor}, key=f"escrow:payout:{ms.id}")
+    enqueue(db, ms.id, actor)
     return True
+
+
+def enqueue(db: Session, milestone_id: str, actor: str | None) -> None:
+    sideeffects.enqueue(db, KIND, {"milestone_id": milestone_id, "actor": actor}, key=f"escrow:payout:{milestone_id}")
 
 
 def pending(ms: EscrowMilestone) -> bool:
@@ -130,6 +135,7 @@ def run_payout(db: Session, payload: dict[str, Any]) -> None:
     """Outbox handler (after commit; retried; isolated: each row's progress is committed, see payoutsend.py).
     Idempotent: a sent row is never sent again, an interrupted one is looked up at the partner first."""
     from . import payoutsend
+    from .chargebacks import contested
     from .killswitch import payments_paused
 
     if payments_paused(db):
@@ -141,9 +147,12 @@ def run_payout(db: Session, payload: dict[str, Any]) -> None:
     while True:
         deal = lock_deal(db, deal_id)
         ms = db.get(EscrowMilestone, ms_id)
-        if ms is None or not pending(ms):
-            return
-        row = next((p for p in rows_of(db, ms.id) if p.status in ("requested", "sending")), None)
+        if ms is None or not pending(ms) or contested(deal) or (ms.payout or {}).get("escalated"):
+            return  # contested at the bank: the row waits (chargebacks.py starts it again or calls it off)
+        # a returned fee goes first: the seller's balance pays the refund with it
+        waiting = sorted((p for p in rows_of(db, ms.id) if p.status in ("requested", "sending")),
+                         key=lambda p: p.op != "fee_refund")
+        row = waiting[0] if waiting else None
         if row is None:
             settle(db, deal, ms, payload.get("actor"))
             return
@@ -152,20 +161,22 @@ def run_payout(db: Session, payload: dict[str, Any]) -> None:
 
 def settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None) -> None:
     """Move the milestone on from what its payout rows say: all paid -> final state; any failed -> payout_failed."""
-    from .service import _notify, record
+    from .chargebacks import settle_failed
+    from .service import record, tell
     from .settlement import _maybe_finish
 
     rows = [r for r in rows_of(db, ms.id) if r.status in LIVE]
     plan = dict(ms.payout or {})
     attempt = int(plan.get("attempt", 1))
     bad = [r for r in rows if r.status in ("failed", "reversed")]
+    if bad and ms.state == "releasing" and settle_failed(db, deal, ms):
+        return
     if bad:
         if ms.state != "payout_failed":
             ms.payout, ms.state = {**plan, "pending": False, "status": "failed"}, "payout_failed"
             record(db, deal, actor, "payout_failed", None, idem_key=f"payout_failed:{ms.id}:{attempt}",
                    milestone_id=ms.id, keys=[r.key for r in bad])
-            for uid in (deal.buyer_id, deal.seller_id):
-                _notify(db, uid, "escrow_payout_failed", "A payout did not go through", deal)
+            tell(db, deal, ("buyer", "seller"), "escrow_payout_failed", "A payout did not go through")
         return
     if not rows or any(r.status != "paid" for r in rows):
         if ms.state == "releasing" and plan.get("status") != "pending" and any(r.status == "pending" for r in rows):
@@ -177,6 +188,7 @@ def settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None
     ev = plan.get("event") or {}
     ms.payout = {**plan, **refs, "pending": False, "status": "paid"}
     ms.state = plan.get("final_state", "released")
+    fees.on_paid(db, deal, ms)
     record(db, deal, actor, ev.get("action", "milestone_released"), None,
            idem_key=f"payout:{ms.id}" if attempt == 1 else f"payout:{ms.id}:{attempt}",
            milestone_id=ms.id, **(ev.get("data") or {}))
@@ -228,20 +240,21 @@ def apply_update(db: Session, row_id: str, status: str, *, event_id: str | None 
 
 def _reopen(db: Session, deal: EscrowDeal, ms: EscrowMilestone, row: EscrowPayout) -> None:
     """A confirmed payout came back: the milestone is not settled any more; the deal waits for a retry."""
-    from .service import _notify, record
+    from .service import record, tell
 
     attempt = int((ms.payout or {}).get("attempt", 1))
     ms.payout, ms.state = {**(ms.payout or {}), "pending": False, "status": "reversed"}, "payout_failed"
+    fees.on_reversed(db, ms)
     to = "settling" if deal.state in ("released", "closed") else None
     record(db, deal, None, "payout_reversed", to, idem_key=f"payout_reversed:{row.id}", milestone_id=ms.id,
            attempt=attempt)
-    for uid in (deal.buyer_id, deal.seller_id):
-        _notify(db, uid, "escrow_payout_failed", "A payout was returned by the bank", deal)
+    tell(db, deal, ("buyer", "seller"), "escrow_payout_failed", "A payout was returned by the bank")
 
 
 def retry(db: Session, deal_id: str, milestone_id: str, user_id: str, is_moderator: bool = False) -> EscrowMilestone:
     """Send the failed/returned movements of a `payout_failed` milestone again with new server keys. Money can
     only go where it was planned (seller's account / buyer), so either party or a moderator may retry."""
+    from .chargebacks import lost, require_uncontested
     from .killswitch import require_payments_open
     from .service import get_milestone, record, role_of
 
@@ -249,6 +262,7 @@ def retry(db: Session, deal_id: str, milestone_id: str, user_id: str, is_moderat
     deal = lock_deal(db, deal_id)
     if not is_moderator and role_of(db, deal, user_id) is None:
         raise NotFound("deal not found")
+    require_uncontested(deal)  # the bank may be giving this very money back
     ms = get_milestone(db, deal, milestone_id)
     if ms.state != "payout_failed":
         if ms.state == "releasing":
@@ -258,6 +272,8 @@ def retry(db: Session, deal_id: str, milestone_id: str, user_id: str, is_moderat
         raise Conflict(f"milestone is {ms.state}; only a failed payout can be retried")
     if not is_moderator and role_of(db, deal, user_id) not in ("buyer", "seller"):
         raise Forbidden("only the parties or a moderator can retry a payout")
+    if not is_moderator and lost(deal):
+        raise Conflict("the buyer's bank took part of this payment back; Agora staff check this payout first")
     attempt = int((ms.payout or {}).get("attempt", 1)) + 1
     for r in rows_of(db, ms.id):
         if r.status in ("failed", "reversed"):
@@ -266,11 +282,12 @@ def retry(db: Session, deal_id: str, milestone_id: str, user_id: str, is_moderat
             db.add(EscrowPayout(deal_id=deal.id, milestone_id=ms.id, rail=r.rail, op=r.op, key=f"{base}:retry{attempt}",
                                 attempt=attempt, amount_minor=r.amount_minor, fee_minor=r.fee_minor,
                                 currency=r.currency, destination=r.destination, ref_name=r.ref_name))
-    ms.payout = {**(ms.payout or {}), "pending": True, "status": "requested", "attempt": attempt}
+    plan = {k: v for k, v in (ms.payout or {}).items() if k not in ("escalated", "escalated_at")}
+    ms.payout = {**plan, "pending": True, "status": "requested", "attempt": attempt}
     ms.state = "releasing"
     db.flush()
     record(db, deal, user_id, "payout_retry", None, idem_key=f"payout_retry:{ms.id}:{attempt}", milestone_id=ms.id)
-    sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": user_id}, key=f"escrow:payout:{ms.id}")
+    enqueue(db, ms.id, user_id)
     return ms
 
 
@@ -284,7 +301,7 @@ def _resume(db: Session, deal: EscrowDeal, ms: EscrowMilestone, user_id: str) ->
     ms.payout = {**ms.payout, "resumed": n}
     db.flush()
     record(db, deal, user_id, "payout_resumed", None, idem_key=f"payout_resumed:{ms.id}:{n}", milestone_id=ms.id)
-    sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": user_id}, key=f"escrow:payout:{ms.id}")
+    enqueue(db, ms.id, user_id)
 
 
 @sideeffects.handler(POLL_KIND)
@@ -313,7 +330,7 @@ MAX_REDRIVES = 3  # dead -> re-driven cycles before a stuck payout is escalated 
 def _escalate(db: Session, ms: EscrowMilestone, plan: dict[str, Any], now: datetime) -> None:
     """Stop re-driving a payout whose outbox keeps dying (e.g. a ledger that can never fund it): staff look at it
     (`money_inventory`, the deal's audit trail) and resume it with retry-payout once the cause is fixed."""
-    from .service import _notify, record
+    from .service import record, tell
 
     deal = db.get(EscrowDeal, ms.deal_id)
     ms.payout = {**plan, "escalated": True, "escalated_at": now.isoformat()}
@@ -323,9 +340,7 @@ def _escalate(db: Session, ms: EscrowMilestone, plan: dict[str, Any], now: datet
            milestone_id=ms.id, redrives=int(plan.get("redrives", 0)))
     log.error("escrow payout escalated to staff: deal=%s milestone=%s after %s re-drives", deal.id, ms.id,
               plan.get("redrives", 0))
-    for uid in (deal.buyer_id, deal.seller_id):
-        if uid:
-            _notify(db, uid, "escrow_payout_failed", "A payout needs a staff check; nothing was lost", deal)
+    tell(db, deal, ("buyer", "seller"), "escrow_payout_failed", "A payout needs a staff check; nothing was lost")
 
 
 def _stuck(row: EscrowPayout, ms: EscrowMilestone, now: datetime) -> bool:
@@ -339,15 +354,19 @@ def reconcile(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """Re-drive rows stuck in 'requested'/'sending' (their outbox row died) and poll rows still 'pending' at the
     partner. A milestone re-driven MAX_REDRIVES times whose outbox died again is escalated to staff instead of
     looping dead -> re-drive -> dead forever."""
+    from . import service
+    from .chargebacks import contested
+
     now = now or utcnow()
     out: list[dict[str, Any]] = []
+    fees.backfill(db)
     rows = db.execute(select(EscrowPayout, EscrowMilestone).join(EscrowMilestone,
                                                                  EscrowMilestone.id == EscrowPayout.milestone_id)
                       .where(EscrowPayout.status.in_(("requested", "sending", "pending")))).all()
     seen: set[str] = set()
     for row, ms in rows:
         if row.status in ("requested", "sending"):
-            if ms.id in seen or not _stuck(row, ms, now):
+            if ms.id in seen or not _stuck(row, ms, now) or contested(service.get_deal(db, ms.deal_id)):
                 continue
             seen.add(ms.id)
             key = f"escrow:payout:{ms.id}"

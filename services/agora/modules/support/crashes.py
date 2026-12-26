@@ -1,9 +1,11 @@
-"""How often the web app showed its error page: a daily count per route pattern and error digest, nothing else.
+"""Errors the web and phone apps report: a daily count per app, release, screen pattern and error code, nothing else.
 
-The browser sends `/chats/[groupId]`, never the address it was on, and Next.js' digest (a hash that also stands in the
-web server's own log), never the message. No user id, no session, no address of the caller: the request is anonymous and
-the per-network limit is a keyed hash in the shared limiter. Anyone can call the route, so the shape is checked and the
-number of different rows a day is bounded; the counts are a hint for staff, not evidence.
+The browser sends `/chats/[groupId]`, never the address it was on, and a code: Next.js' digest (a hash that also stands
+in the web server's own log) or a hash of where in the code it broke. The phone app sends the kind of error and the same
+sort of code. Never the message, never a stack text. No user id, no session, no address of the caller: the request is
+anonymous and the per-network limit is a keyed hash in the shared limiter. Anyone can call the route, so the shape is
+checked and the number of different rows a day is bounded; the counts are a hint for staff, not evidence. Members can
+turn reporting off in either app (the check is in the app: an opted-out app sends nothing).
 """
 from __future__ import annotations
 
@@ -24,7 +26,9 @@ from .models import CrashCount
 # "/" or up to eight segments, each a lower-case word of the app's own routes, or a placeholder: [groupId], [...].
 ROUTE = r"^/$|^(/([a-z][a-z-]{0,30}|\[([A-Za-z]{1,30}|\.\.\.)\])){1,8}$"
 DIGEST = r"^[A-Za-z0-9_-]{0,40}$"
-_ROUTE_RE, _DIGEST_RE = re.compile(ROUTE), re.compile(DIGEST)
+RELEASE = r"^[A-Za-z0-9._+-]{0,40}$"
+PLATFORMS = ("web", "ios", "android")
+_ROUTE_RE, _DIGEST_RE, _RELEASE_RE = re.compile(ROUTE), re.compile(DIGEST), re.compile(RELEASE)
 OTHER = "/[...]"
 MAX_ROWS_PER_DAY = 200
 KEEP_DAYS = 30
@@ -35,33 +39,48 @@ def allowed(app_state: Any, network_key: str) -> bool:
     return shared_limiter(app_state, "support_crash", PER_MINUTE, "read").allow(network_key)
 
 
-def record(db: Session, route: str, digest: str, now: datetime | None = None) -> None:
+def record(db: Session, route: str, digest: str, now: datetime | None = None, platform: str = "web",
+           release: str = "") -> None:
     now = now or utcnow()
     day = f"{now:%Y-%m-%d}"
     if not _ROUTE_RE.fullmatch(route) or not _DIGEST_RE.fullmatch(digest):
         raise ValueError("not a route pattern or digest")
-    known = db.scalar(select(CrashCount.id).where(CrashCount.day == day, CrashCount.route == route,
-                                                  CrashCount.digest == digest))
+    if platform not in PLATFORMS or not _RELEASE_RE.fullmatch(release):
+        raise ValueError("not an app or release")
+    known = db.scalar(select(CrashCount.id).where(
+        CrashCount.day == day, CrashCount.platform == platform, CrashCount.release == release,
+        CrashCount.route == route, CrashCount.digest == digest))
     if known is None and int(db.scalar(select(func.count()).select_from(CrashCount)
                                        .where(CrashCount.day == day)) or 0) >= MAX_ROWS_PER_DAY:
-        route, digest = OTHER, ""
+        route, digest, release = OTHER, "", ""
     insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
-    stmt = insert(CrashCount).values(id=new_id(), day=day, route=route, digest=digest, count=1, created_at=now, updated_at=now)
-    db.execute(stmt.on_conflict_do_update(index_elements=["day", "route", "digest"],
+    stmt = insert(CrashCount).values(id=new_id(), day=day, platform=platform, release=release, route=route,
+                                     digest=digest, count=1, created_at=now, updated_at=now)
+    db.execute(stmt.on_conflict_do_update(index_elements=["day", "platform", "release", "route", "digest"],
                                           set_={"count": CrashCount.count + 1, "updated_at": now}))
     db.flush()
 
 
 def summary(db: Session, days: int, now: datetime | None = None) -> dict[str, Any]:
-    """The last `days` UTC days, most frequent first."""
+    """The last `days` UTC days: every error kind, most frequent first, and totals per app release."""
     now = now or utcnow()
     since = f"{now - timedelta(days=days - 1):%Y-%m-%d}"
-    rows = db.execute(select(CrashCount.route, CrashCount.digest, func.sum(CrashCount.count), func.max(CrashCount.day))
-                      .where(CrashCount.day.in_(_days(now, days)))
-                      .group_by(CrashCount.route, CrashCount.digest)
-                      .order_by(func.sum(CrashCount.count).desc(), CrashCount.route, CrashCount.digest)).all()
-    return {"since": since, "days": days, "total": sum(int(r[2]) for r in rows), "different": len(rows),
-            "items": [{"route": r[0], "digest": r[1], "count": int(r[2]), "last_day": r[3]} for r in rows[:100]]}
+    C = CrashCount
+    rows = db.execute(select(C.platform, C.release, C.route, C.digest, func.sum(C.count), func.max(C.day))
+                      .where(C.day.in_(_days(now, days)))
+                      .group_by(C.platform, C.release, C.route, C.digest)
+                      .order_by(func.sum(C.count).desc(), C.platform, C.release, C.route, C.digest)).all()
+    releases: dict[tuple[str, str], dict[str, Any]] = {}
+    for platform, release, _, _, n, last in rows:
+        r = releases.setdefault((platform, release), {"platform": platform, "release": release, "count": 0,
+                                                      "kinds": 0, "last_day": last})
+        r["count"] += int(n)
+        r["kinds"] += 1
+        r["last_day"] = max(r["last_day"], last)
+    return {"since": since, "days": days, "total": sum(int(r[4]) for r in rows), "different": len(rows),
+            "releases": sorted(releases.values(), key=lambda r: (r["last_day"], r["count"]), reverse=True),
+            "items": [{"platform": r[0], "release": r[1], "route": r[2], "digest": r[3], "count": int(r[4]),
+                       "last_day": r[5]} for r in rows[:100]]}
 
 
 def _days(now: datetime, days: int) -> list[str]:

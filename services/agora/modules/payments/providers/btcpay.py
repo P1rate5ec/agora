@@ -15,9 +15,10 @@ import json
 
 import httpx
 
-from .base import CheckoutResult, WebhookError, WebhookEvent
+from agora.core.crypto import same_secret
 
-CURRENCY_EXPONENT = {"USD": 2, "EUR": 2, "GBP": 2, "CHF": 2, "JPY": 0, "BTC": 8, "SATS": 0}
+from ..currencies import EXPONENT as CURRENCY_EXPONENT
+from .base import CheckoutResult, WebhookError, WebhookEvent
 
 
 def minor_to_decimal(amount_minor: int, currency: str) -> str:
@@ -97,8 +98,16 @@ class BTCPayProvider:
             return WebhookEvent(kind="paid", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve",
                                 hold=self._refund_hold(provider_ref))
         if status in ("Expired", "Invalid"):
-            return WebhookEvent(kind="expired", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve")
+            partial = obj.get("additionalStatus") == "PaidPartial"
+            return WebhookEvent(kind="expired", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve",
+                                detail="partially_paid" if partial else "")
         return None
+
+    def expire_checkout(self, provider_ref: str) -> None:
+        """The payer gave up on the invoice: mark it invalid in the store, so its address is no longer offered."""
+        if not provider_ref or not provider_ref.replace("-", "").replace("_", "").isalnum():
+            raise ValueError("bad invoice id")
+        self._post(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}/status", {"status": "Invalid"})
 
     def _refund_hold(self, invoice_id: str) -> str:
         """Why a settled invoice must wait for staff, or "". BTCPay refunds an invoice by creating a pull payment named
@@ -131,7 +140,7 @@ class BTCPayProvider:
         if not self.webhook_secret:
             raise WebhookError("webhook secret not configured")
         got = {k.lower(): v for k, v in headers.items()}.get("btcpay-sig", "")
-        if not got or not hmac.compare_digest(got, sign(self.webhook_secret, body)):
+        if not got or not same_secret(got, sign(self.webhook_secret, body)):
             raise WebhookError("bad signature")
         try:
             data = json.loads(body)
@@ -148,7 +157,10 @@ class BTCPayProvider:
             # Amount is taken from our stored checkout (the settled webhook does not carry it reliably).
             return WebhookEvent(kind="paid", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype)
         if etype in ("InvoiceExpired", "InvoiceInvalid"):
-            return WebhookEvent(kind="expired", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype)
+            # A payment below the invoice amount leaves the invoice "expired" with money in the store: staff decide.
+            detail = "partially_paid" if data.get("partiallyPaid") is True else ("invalid" if etype == "InvoiceInvalid" else "")
+            return WebhookEvent(kind="expired", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype,
+                                detail=detail)
         return WebhookEvent(kind="ignored", provider_ref=ref, event_id=eid, raw_type=etype)
 
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:

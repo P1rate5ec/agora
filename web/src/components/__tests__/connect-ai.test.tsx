@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { Consent } from "../ConnectAiConsent";
 import ConnectAiPage from "@/app/(app)/connect-ai/page";
+import { resetByoagentMock } from "@/lib/api/mock/byoagent";
 import { saveReturnTo, takeReturnTo } from "@/lib/auth/returnTo";
 import type { ConsentRequest } from "@/lib/api/byoagent";
 
@@ -11,12 +12,12 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 
-beforeEach(() => { setMockMode(true); window.sessionStorage.clear(); });
+beforeEach(() => { setMockMode(true); resetByoagentMock(); window.sessionStorage.clear(); });
 
 const req: ConsentRequest = {
   request_id: "r1", client_name: "Claude", client_id: "cli_1", client_kind: "dcr", client_host: null, redirect_host: "claude.ai",
   loopback: false, expires_at: "2026-12-06T04:00:00Z",
-  scopes: [{ scope: "people.search", text: "Search public profiles to find people for you" }],
+  scopes: [{ scope: "people.search", text: "Search public profiles to find people for you", default: true }],
   optional_scopes: [{ scope: "groups.post", text: "Post AI-labelled messages in groups that allow AI to post" }],
 };
 
@@ -63,10 +64,11 @@ describe("Connect your AI page", () => {
     render(<ConnectAiPage />);
     expect(await screen.findByDisplayValue("https://api.agora.example/mcp")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Claude Code" }));
-    expect(screen.getByDisplayValue("claude mcp add --transport http agora https://api.agora.example/mcp")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("claude mcp add --transport http --scope user agora https://api.agora.example/mcp")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Disconnect" })).toBeInTheDocument();
     expect(screen.getByText(/Free plan: up to 2,000 calls a day/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, disconnect" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument());
   });
 });

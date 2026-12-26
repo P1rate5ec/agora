@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from agora.core.config import get_settings
@@ -66,13 +67,10 @@ def test_late_real_webhook_after_reconcile_does_not_double_credit(db, wallet, cl
     assert len(_credits(db)) == 1 and api.wallet_balance(db, wallet[1]) == 700
 
 
-def test_open_young_and_old_checkouts_are_left_alone(db, wallet):
+def test_open_and_young_checkouts_are_left_alone(db, wallet):
     _c1, _ref_open = _checkout(db, wallet)  # provider still says open
     _c2, ref_young = _checkout(db, wallet, age=timedelta(minutes=1))
-    _c3, ref_old = _checkout(db, wallet, age=timedelta(days=10))
-    fake = get_provider("fake")
-    fake.set_state(ref_young, "paid")
-    fake.set_state(ref_old, "paid")
+    get_provider("fake").set_state(ref_young, "paid")
     out = reconcile.reconcile_pending(db)
     db.commit()
     assert out == {"checked": 1, "open": 1}
@@ -209,11 +207,14 @@ def test_def002_forged_paid_webhook_is_refused_in_production(db, wallet, client,
     import hmac
 
     u, wid = wallet
-    c = co.create_checkout(db, wid, u.id, 500, "card")  # an operator knowingly accepted the stand-in
+    with pytest.raises(HTTPException) as refused:  # the stand-in opens no payment page there, not even by mistake
+        co.create_checkout(db, wid, u.id, 500, "card")
+    assert refused.value.status_code == 503
+    old = Checkout(wallet_id=wid, payer_user_id=u.id, amount_minor=500, method="card", provider="fake", provider_ref="r1")
+    db.add(old)
     db.commit()
-    ref = c["url"].rsplit("/", 1)[-1]
-    body = json.dumps({"id": "evt_forged", "kind": "paid", "ref": ref, "checkout_id": c["checkout_id"],
-                       "amount_minor": 500, "currency": c["currency"]}).encode()
+    body = json.dumps({"id": "evt_forged", "kind": "paid", "ref": "r1", "checkout_id": old.id,
+                       "amount_minor": 500, "currency": "USD"}).encode()
     sig = hmac.new(providers.DEV_FAKE_SECRET.encode(), body, hashlib.sha256).hexdigest()
     r = client.post("/v1/payments/webhooks/fake", content=body, headers={"x-fake-signature": sig})
     assert r.status_code == 404  # the route does not exist outside dev/test

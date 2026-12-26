@@ -32,6 +32,7 @@ export function TermsNotice({ terms, onAccepted }: { terms: TermsStatus | undefi
     }
   }
   return (
+    <div>
     <aside className="ob-remind terms-notice" aria-label={t("terms.label")}>
       <div className="ob-remind-text">
         <p className="flush">{t(terms.accepted_before ? "terms.changed" : "terms.first")}{" "}
@@ -41,5 +42,6 @@ export function TermsNotice({ terms, onAccepted }: { terms: TermsStatus | undefi
       <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void accept()}>{t("terms.accept")}</button>
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => { window.sessionStorage.setItem(KEY, version); setHidden(true); }}>{t("terms.later")}</button>
     </aside>
+    </div>
   );
 }

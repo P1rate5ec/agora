@@ -14,12 +14,18 @@ import time
 
 import httpx
 
+from agora.core.crypto import same_secret
+
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
 TOLERANCE_SECONDS = 300
 _PAID = {"checkout.session.completed", "checkout.session.async_payment_succeeded"}
 _EXPIRED = {"checkout.session.expired", "checkout.session.async_payment_failed"}
 _REFUNDED = {"charge.refunded"}
+# Sent for every change of a refund; only "it did not arrive" matters here (charge.refunded reports the refund itself).
+_REFUND_STATE = {"refund.failed", "refund.updated", "charge.refund.updated"}
+_DISPUTE = {"charge.dispute.created": "dispute_open", "charge.dispute.funds_withdrawn": "dispute_debit",
+            "charge.dispute.funds_reinstated": "dispute_credit", "charge.dispute.closed": "dispute_closed"}
 _DISPUTE_KEPT = {"won", "warning_closed"}  # the only dispute outcomes that leave the whole payment with the merchant
 
 
@@ -47,10 +53,18 @@ def verify_signature(secret: str, body: bytes, header: str, now: float | None = 
     if ts is None or not sigs:
         raise WebhookError("malformed Stripe-Signature")
     expected = compute_signature(secret, ts, body)
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    if not any(same_secret(s, expected) for s in sigs):
         raise WebhookError("bad signature")
     if abs((now if now is not None else time.time()) - ts) > tolerance:
         raise WebhookError("stale webhook")
+
+
+def _payment_intent(obj: dict) -> str:
+    """The PaymentIntent id of a session, charge or dispute (a string, or the object itself when expanded)."""
+    pi = obj.get("payment_intent")
+    if isinstance(pi, dict):
+        pi = pi.get("id")
+    return pi if isinstance(pi, str) else ""
 
 
 class StripeProvider:
@@ -103,7 +117,8 @@ class StripeProvider:
             refunded, hold = self._money_returned(obj)
             return WebhookEvent(kind="paid", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
                                 amount_minor=obj.get("amount_total"), currency=(obj.get("currency") or "").upper(),
-                                raw_type="retrieve", refunded_minor=refunded, hold=hold)
+                                raw_type="retrieve", refunded_minor=refunded, hold=hold,
+                                payment_ref=_payment_intent(obj))
         if obj.get("status") == "expired":
             return WebhookEvent(kind="expired", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
                                 raw_type="retrieve")
@@ -168,7 +183,7 @@ class StripeProvider:
                 return WebhookEvent(kind="ignored", raw_type=etype, event_id=event.get("id", ""))
             return WebhookEvent(kind="paid", provider_ref=obj.get("id", ""), checkout_id=checkout_id,
                                 amount_minor=obj.get("amount_total"), currency=(obj.get("currency") or "").upper(),
-                                event_id=event.get("id", ""), raw_type=etype)
+                                event_id=event.get("id", ""), raw_type=etype, payment_ref=_payment_intent(obj))
         if etype in _EXPIRED:
             return WebhookEvent(kind="expired", provider_ref=obj.get("id", ""), checkout_id=checkout_id,
                                 event_id=event.get("id", ""), raw_type=etype)
@@ -176,15 +191,40 @@ class StripeProvider:
             # Charge objects carry the PaymentIntent's metadata only if copied; we set it at checkout creation.
             pi_meta = obj.get("metadata") or {}
             return WebhookEvent(kind="refunded", checkout_id=pi_meta.get("agora_checkout_id", ""),
-                                amount_minor=obj.get("amount_refunded"), event_id=event.get("id", ""), raw_type=etype)
+                                amount_minor=obj.get("amount_refunded"), currency=(obj.get("currency") or "").upper(),
+                                event_id=event.get("id", ""), raw_type=etype, payment_ref=_payment_intent(obj))
+        if etype in _REFUND_STATE and obj.get("status") in ("failed", "canceled"):
+            # One event id per refund: Stripe reports the same failure under several event types.
+            return WebhookEvent(kind="refund_failed", payment_ref=_payment_intent(obj), amount_minor=obj.get("amount"),
+                                currency=(obj.get("currency") or "").upper(), event_id=f"refund_failed:{obj.get('id', '')}",
+                                raw_type=etype, detail=f"{obj.get('id', '')}:{obj.get('status', '')}"[:128])
+        if etype in _DISPUTE:
+            # The dispute carries its own (empty) metadata, so the checkout is found by its PaymentIntent.
+            return WebhookEvent(kind=_DISPUTE[etype], checkout_id=meta.get("agora_checkout_id", ""),
+                                payment_ref=_payment_intent(obj), amount_minor=obj.get("amount"),
+                                currency=(obj.get("currency") or "").upper(), event_id=event.get("id", ""),
+                                raw_type=etype, detail=f"{obj.get('id', '')}:{obj.get('status', '')}"[:128])
         return WebhookEvent(kind="ignored", raw_type=etype, event_id=event.get("id", ""))
 
-    def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
-        # provider_ref is a PaymentIntent id here (look it up from the session before calling).
+    def expire_checkout(self, provider_ref: str) -> None:
+        """POST /v1/checkout/sessions/{id}/expire: Stripe refuses (4xx) when the session is no longer open."""
+        if not provider_ref.startswith("cs_") or not provider_ref.replace("_", "").isalnum():
+            raise ValueError("bad session id")
+        self._post(f"/v1/checkout/sessions/{provider_ref}/expire", {})
+
+    def refund(self, *, provider_ref: str, amount_minor: int | None = None, idempotency_key: str | None = None) -> str:
+        """POST /v1/refunds for a PaymentIntent. A Checkout Session id is resolved to its PaymentIntent first."""
+        if provider_ref.startswith("cs_") and provider_ref.replace("_", "").isalnum():
+            provider_ref = _payment_intent(self._get(f"/v1/checkout/sessions/{provider_ref}") or {})
+        if not provider_ref.startswith("pi_"):
+            raise ValueError("no payment to refund")
         data = {"payment_intent": provider_ref}
         if amount_minor is not None:
             data["amount"] = str(amount_minor)
-        return self._post("/v1/refunds", data)["id"]
+        res = self._post("/v1/refunds", data, idempotency_key=idempotency_key)
+        if res.get("status") in ("failed", "canceled"):
+            raise ValueError("the refund was not accepted")
+        return res["id"]
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:
         """Stripe Connect transfer to a connected account (e.g. a partner's account). UNVERIFIED design:

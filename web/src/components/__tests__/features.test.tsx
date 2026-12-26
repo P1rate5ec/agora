@@ -15,7 +15,7 @@ describe("FeatureScreen", () => {
   it("shows notices, preview tag, items and runs an action", async () => {
     render(<FeatureScreen feature={featureBySlug("missing-piece")!} />);
     expect(screen.getByText("Preview: not connected")).toBeInTheDocument();
-    expect(await screen.findByText(/mixed-effects model/)).toBeInTheDocument();
+    expect(await screen.findByText(/crossed random effects/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "I can help" }));
   });
   it("creates an item from the form", async () => {
@@ -27,8 +27,8 @@ describe("FeatureScreen", () => {
     expect(await screen.findByText("Need a crystallographer")).toBeInTheDocument();
   });
   it("asks for a group on group-scoped features and shows legal notices", async () => {
-    render(<FeatureScreen feature={featureBySlug("payments")!} />);
-    expect(screen.getByText(/Sandbox payments/)).toBeInTheDocument();
+    render(<FeatureScreen feature={featureBySlug("governance")!} />);
+    expect(screen.getByText(/not legal advice/)).toBeInTheDocument();
     expect((await screen.findAllByText("Choose a group first.")).length).toBeGreaterThan(0);
   });
 });
@@ -49,17 +49,7 @@ describe("All tools", () => {
     expect(await screen.findByText("Governance")).toBeInTheDocument(); // core (non-money governance)
     expect(screen.queryByText("Idea Vault")).toBeNull();
     expect(screen.queryByText("Wallet and split plans")).toBeNull();
-    expect(screen.queryByText("Escrow deals")).toBeNull();
-  });
-});
-
-describe("Over My Shoulder", () => {
-  it("joins the video room in a new tab", async () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(<FeatureScreen feature={featureBySlug("over-my-shoulder")!} />);
-    expect(await screen.findByText("Confocal microscope")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Join video" }));
-    await vi.waitFor(() => expect(open).toHaveBeenCalledWith("https://meet.jit.si/agora-mock-session", "_blank", "noopener,noreferrer"));
+    expect(screen.queryByText("Deals")).toBeNull();
   });
 });
 
@@ -70,8 +60,9 @@ describe("group-scoped lists", () => {
     await userEvent.click(picker);
     await vi.waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
     await userEvent.click(screen.getAllByRole("option")[1]!);
-    // The two base lists, plus the lists and records the item flows add to this feature.
-    expect((await screen.findAllByText("Nothing here yet.")).length).toBeGreaterThanOrEqual(2);
+    // One row from each of the two base lists.
+    expect(await screen.findByText("Agent dropped a table")).toBeInTheDocument();
+    expect(await screen.findByText("Field ecology circle")).toBeInTheDocument();
   });
   it("probes flagged features with a list that needs no group", async () => {
     const { FEATURES, probePath } = await import("@/lib/features");

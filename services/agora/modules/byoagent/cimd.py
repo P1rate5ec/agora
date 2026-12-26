@@ -53,6 +53,17 @@ def is_cimd_client_id(client_id: str) -> bool:
     return u.scheme == "https" and bool(u.hostname) and u.path not in ("", "/") and not u.fragment and len(client_id) <= 500
 
 
+def is_fetchable(url: Any) -> bool:
+    """An https URL on the normal port that `fetch_json` may read (the address itself is checked when fetching)."""
+    if not isinstance(url, str) or len(url) > 500:
+        return False
+    try:
+        u = urlparse(url)
+        return u.scheme == "https" and bool(u.hostname) and u.port in (None, 443) and not u.username and not u.fragment
+    except ValueError:
+        return False
+
+
 def ip_allowed(addr: str) -> bool:
     """True only for a globally routable unicast address (embedded IPv4 in IPv6 forms is checked as IPv4)."""
     try:
@@ -225,6 +236,13 @@ def fetch(client_id: str) -> dict[str, Any] | None:
     uris = doc.get("redirect_uris")
     if not isinstance(uris, list) or not uris or not all(isinstance(x, str) for x in uris):
         return None
-    if doc.get("token_endpoint_auth_method", "none") != "none":
-        return None  # Agora only serves public clients (PKCE); no client secrets or private_key_jwt
+    from . import client_auth
+
+    if not client_auth.methods_in(doc):
+        return None  # no usable way to authenticate (shared secrets cannot live in a public document)
     return doc
+
+
+def fetch_json(url: str) -> dict[str, Any] | None:
+    """Another public JSON object the document points to (its keys), under the same guards. Raises Busy likewise."""
+    return _bounded_fetch(url) if is_fetchable(url) else None

@@ -22,7 +22,7 @@ from agora.core.bridge import get_social_bridge
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import interactions, service
+from . import interactions, service, suggest
 from .models import FeedForYouSnapshot
 
 PAGE_MAX = 40  # the engine returns at most 40 per call
@@ -115,6 +115,9 @@ def next_page(db: Session, me: User, cursor: str, limit: int) -> dict[str, Any]:
     end = offset + limit >= len(snap.items or [])
     fresh = _reread(me, [e["id"] for e in entries])
     statuses = [fresh[e["id"]] for e in entries if e["id"] in fresh]
+    # An author may have switched suggestions off since the list was ranked (and the member may have unfollowed them).
+    hidden = suggest.unsuggestable(db, me, {str(s.get("account_id") or "") for s in statuses})
+    statuses = [s for s in statuses if str(s.get("account_id") or "") not in hidden]
     enriched = {str(s["id"]): s for s in service.enrich(db, statuses, me.id)}
     items = []
     for e in entries:

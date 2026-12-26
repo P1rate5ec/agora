@@ -36,6 +36,11 @@ DMs (the viewer's own id left out, as the engine generates them), `latest_narrow
 it, e.g. `https://chat.example.org`), else null and the client prefixes its own chat URL. Chat notifications carry
 `conversation_id` (DMs) / `channel_id` (groups) so the web links them back to the same conversation.
 
+## Conversations inside the web app
+With `AGORA_CHAT_EMBED=1` the web app opens `narrow` in a frame at `/chats/open?at=...` instead of a new tab. The browser
+talks to the chat engine directly, with the engine's own session cookie from single sign-on: this module hands out no
+key for it, sees no message and gains no access. How it is wired: `infra/engine-brand/README.md` "Chats inside Agora".
+
 ## Routes (under /v1, members who passed the age check, never an AI agent alone)
 - `GET /chat/conversations` -> `{account, engine: ok|unreachable|no_account|unsupported, unread_source: agora|engine+agora,
   chat_url, total_unread, conversations: [{conversation_id, kind: group|dm, title, group_id, user_ids,
@@ -49,7 +54,9 @@ it, e.g. `https://chat.example.org`), else null and the client prefixes its own 
 - `GET /chat/unread` -> `{total, conversations, engine}` (navigation badge).
 - `POST /chat/conversations/read` `{conversation_id, message_id}` (403 unless the member is in it); `POST /chat/read-all`.
 - `GET /chat/status` -> `{account: {status: ready|pending|failed|unavailable, attempts, last_attempt_at, can_retry},
-  groups: [{group_id, title, membership: member|pending|failed|unavailable}]}`.
+  chat_user_id: "<id>"|null, groups: [{group_id, title, membership: member|pending|failed|unavailable}]}`. `chat_user_id`
+  is the member's own chat id; the web app compares it with the account the browser is signed in to before it shows an
+  open conversation.
 - `POST /chat/session` -> `{realm_url, email, user_id, api_key}`: the member's OWN chat key, for the Agora phone app's
   Chats tab, so it opens with the Agora sign-in and never shows the engine's log-in (session.py). Through the bridge's
   optional `member_api_key` (the engine's JWT key fetch, `AGORA_CHAT_JWT_KEY` = the engine's `JWT_AUTH_KEYS` entry).

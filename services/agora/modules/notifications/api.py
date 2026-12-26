@@ -4,12 +4,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
 
-from . import emailer, hidden, mail, notices, service
+from . import actors, batching, emailer, hidden, mail, notices, service
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
@@ -30,6 +30,22 @@ def listening(db: Session, user_ids: Iterable[str], kind: str, now: datetime | N
                  or notices.wants_email(prefs.get(uid), kind))}
 
 
+def mark_module_read(db: Session, module: str, before: datetime) -> int:
+    """A module that was off is switched on again (core.release_resume): what it told members before `before` comes back
+    to their list, but as read. Returns how many."""
+    done = db.execute(update(NotificationItem).where(
+        NotificationItem.read_at.is_(None), NotificationItem.created_at < before,
+        hidden.module_clause(NotificationItem.kind, module)).values(read_at=utcnow())
+        .execution_options(synchronize_session=False))
+    return int(done.rowcount or 0)
+
+
+def unread_of_module(db: Session, module: str) -> int:
+    """How many unread notifications of this module are stored, over all members."""
+    return db.scalar(select(func.count()).select_from(NotificationItem).where(
+        NotificationItem.read_at.is_(None), hidden.module_clause(NotificationItem.kind, module))) or 0
+
+
 def language_of(db: Session, user_id: str) -> str | None:
     """en | fr when the member chose the language Agora writes to them in, else None."""
     return db.scalar(select(NotificationPreference.language).where(NotificationPreference.user_id == user_id))
@@ -42,7 +58,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
     prefs = db.execute(select(NotificationPreference).where(NotificationPreference.user_id == user_id)).scalar_one_or_none()
     devices = db.execute(select(PushDevice).where(PushDevice.user_id == user_id)).scalars().all()
     return {
-        "notifications": [{"id": i.id, "kind": i.kind, "title": i.title, "body": i.body, "data": i.data,
+        "notifications": [{"id": i.id, "kind": i.kind, "title": i.title, "body": i.body,
+                           "data": {k: v for k, v in (i.data or {}).items() if k not in batching.INSIDE},
                            "source": i.source, "read_at": i.read_at.isoformat() if i.read_at else None,
                            "created_at": i.created_at.isoformat()} for i in items],
         "preferences": None if prefs is None else {
@@ -50,7 +67,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
             "timezone": prefs.timezone, "push_include_body": prefs.push_include_body,
             "paused_until": prefs.paused_until.isoformat() if prefs.paused_until else None,
             "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out,
-            "language": prefs.language, "list_seen_at": prefs.list_seen_at.isoformat() if prefs.list_seen_at else None},
+            "digest_every": prefs.digest_every, "language": prefs.language, "list_seen_at": prefs.list_seen_at.isoformat() if prefs.list_seen_at else None},
         "devices": [{"platform": d.platform, "app_version": d.app_version, "token_suffix": d.token[-6:],
                      "registered_at": d.created_at.isoformat()} for d in devices],
     }
@@ -64,7 +81,7 @@ def process_outbox(db: Session) -> dict[str, int]:
 
 
 def send_digests(db: Session, now=None) -> dict[str, int]:
-    """Job function (hourly): queue each member's daily e-mail digest (sent by process_outbox)."""
+    """Job function (hourly): queue each member's daily or weekly e-mail digest (sent by process_outbox)."""
     return mail.send_digests(db, now=now)
 
 
@@ -97,13 +114,14 @@ def mail_health(db: Session) -> dict:
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:
     """The member's newest in-app notifications (for agent tools): kind, title, read_at, created_at, and `data`
-    holding only the non-content ids an agent can act on (approval_id, task_id) when present, never other fields."""
-    q = select(NotificationItem).where(NotificationItem.user_id == user_id)
-    if unread_only:
-        q = q.where(NotificationItem.read_at.is_(None))
-    rows = db.execute(q.order_by(NotificationItem.created_at.desc()).limit(max(1, min(limit, 100)))).scalars().all()
-    return [{"kind": i.kind, "title": i.title, "read_at": i.read_at.isoformat() if i.read_at else None,
-             "created_at": i.created_at.isoformat(), "data": _agent_ids(i.data)} for i in rows]
+    holding only the non-content ids an agent can act on (approval_id, task_id) when present, never other fields.
+    The same items as the member's own list: none of a switched-off feature, and neutral where it names someone they
+    may no longer see."""
+    items = service.list_items(db, user_id, unread_only=unread_only, limit=limit)
+    names = actors.names_for(db, user_id, items)
+    return [{"kind": i.kind, "title": actors.view(user_id, i.kind, i.title, "", i.data, names)["title"],
+             "read_at": i.read_at.isoformat() if i.read_at else None,
+             "created_at": i.created_at.isoformat(), "data": _agent_ids(i.data)} for i in items]
 
 
 AGENT_IDS = ("approval_id", "task_id")
@@ -141,3 +159,18 @@ def delete_items(db: Session, user_id: str, kind: str, data_match: dict | None =
         db.delete(r)
     db.flush()
     return len(gone)
+
+
+def opted_out_of(db: Session, module: str, since: datetime) -> int:
+    """How many members have turned off this module's notices (in the app or on the phone) and saved their settings in
+    or after `since`. A number only."""
+    from sqlalchemy import select
+
+    from .models import NotificationPreference as P
+
+    n = 0
+    for kinds in db.scalars(select(P.kinds).where(P.updated_at >= since)):
+        n += any((key == module or key.startswith(f"{module}."))
+                 and (flags.get("in_app") is False or flags.get("push") is False)
+                 for key, flags in (kinds or {}).items())
+    return n

@@ -18,13 +18,13 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `Fab` | 56px floating action button, above the phone bottom nav and safe area. One per screen; `href` or `onClick`. | `<Fab label="Write a post" icon="write" onClick={openComposer} />` |
 | `IconButton`, `IconLink` | Icon-only button/link, 44x44 min, `label` is the accessible name and tooltip. `icon` = glyph name, any other string (shown as text, e.g. "×") or node; `pressed`, `count`, `variant` (`ghost`/`outline`/`filled`). | `<IconButton label="Like" icon="star" count={37} pressed={liked} onClick={toggle} />` (name "Like", count read once as the description, state in `pressed`) |
 | `Avatar`, `initialsOf` | The only avatar (S4). Member picture (`userId`), `src`, or initials; a skeleton until the picture is known or loaded, never initials then a photo. `kind`: `person` (circle), `group` (rounded square), `agent` (ring, "AI" when no initials); `shape="square"` is a deprecated alias of `kind="group"`. Sizes `xs` 24 / `sm` 32 / `md` 40 / `lg` 56 / `xl` 88; `ring`, `status`. | `<Avatar name={g.name} kind="group" size="sm" />` |
-| `EmptyState` | Faint kanji, title, text, up to 2 actions (first is primary). | `<EmptyState glyph="voice" title="Your feed is quiet" text="…" actions={[{ label: "Discover people", href: "/discover" }]} />` |
+| `EmptyState` | Faint icon, title, text, up to 2 actions (first is primary). One per screen. `compact` is the quiet version for a section of a page: aligned left, no primary button, so several can share a screen. | `<EmptyState glyph="voice" title="Your feed is quiet" text="…" actions={[{ label: "Discover people", href: "/discover" }]} />` |
 | `ErrorState` | `role="alert"` message + retry; after 3 retries links to support. | `<ErrorState message={state.error} onRetry={state.reload} />` |
 | `Tabs`, `TabPanel` | ARIA tabs: arrows/Home/End, roving tabindex, sliding underline, scrolls sideways with edge fades and keeps the active tab in view; `sticky` marks the screen's primary tabs (`data-primary`) and pins them under the phone top bar; item `count` badge (`countTone: "neutral"` for plain totals). S2: primary tabs are the first thing under the top bar on phones; page actions go below them (`.kit-tabs-after`) or in an overflow. | `<Tabs base="feed" label="Feed" items={[{id:"following",label:"Following"}]} value={v} onChange={setV} sticky /><TabPanel base="feed" id={v}>…</TabPanel>` |
 | `pop(el)` | One-shot "pop" on like/save, 240ms (no-op under reduced motion). | `onClick={() => { like(); pop(ref.current); }}` |
 | `reveal(node)` | Skeleton to content: adds `.kit-reveal` (200ms opacity fade, nothing moves) to DOM elements or a fragment of them; component elements pass through. `Async` already does it when content replaces its skeleton (not for cached data). | `{loading ? <Skeleton variant="row" /> : reveal(<ul>…</ul>)}` |
 | `canAnimate`, `EXIT_MS` | Exit motion gate: false under reduced motion or without the Web Animations API (jsdom), so unit tests see overlays leave at once. `EXIT_MS` = 180. | `if (canAnimate()) el.animate(frames, EXIT_MS)` |
-| `PageFade`, `fadeIn(el)` | Route fade + 8px lift (the shell already wraps every page). | — |
+| `PageFade`, `fadeIn(el)` | Page change (the shell already wraps every page): a View Transition of the page area only, 90 ms out and 160 ms in; the navigation stays still and clicks are never blocked. Browsers without it get a short fade; reduced motion gets neither. | — |
 | `useReducedMotion`, `prefersReducedMotion` | Reduced motion: member choice (`<html data-motion>`) or device setting. | `const still = useReducedMotion();` |
 | `useFocusTrap`, `useScrollLock`, `focusables` | Building blocks for custom overlays. | `useFocusTrap(ref, open, { onEscape: close })` |
 | `useDragDismiss` | Finger-following drag that dismisses past a threshold (`down`/`left`/`right`, or `horizontal` both ways: `onDismiss(side)`, signed `offset`). | `const d = useDragDismiss({ direction: "horizontal", onDismiss: (side) => … })` |
@@ -47,7 +47,7 @@ Q&A cards, search and help rows already have it; pressing a button inside a row 
 ## Motion (M-pass 2026-12-13)
 
 150-250ms, transform and opacity only, all of it off under reduced motion (device setting or Settings > Accessibility).
-Enter: sheet 250ms slide up (dialog: fade + 8px lift), toast 250ms rise, page 200ms fade, skeleton to content 200ms fade.
+Enter: sheet 250ms slide up (dialog: fade + 8px lift), toast 250ms rise, page 90ms out + 160ms in (`.page-swap` in kit.css), skeleton to content 200ms fade.
 Exit: sheet and dialog 180ms (slide down on phones, fade on desktop) and toast 180ms fade down; the leaving copy is inert
 and `aria-hidden`, focus and page scroll come back when the exit starts, and a replaced toast crossfades with the new
 one. Press: `.press` scale or `.press-row` wash. Tabs: the underline slides (250ms). Like/save: `pop()` + colour.

@@ -78,9 +78,9 @@ def test_registered_record_visibility_follows_owner_contributor_public(client, m
     assert CIPHERTEXT not in json.dumps(export)
     # a listed contributor still cannot open the vault entry itself, and cannot change visibility
     assert client.get(f"/v1/vault/entries/{entry['id']}", headers=auth(c)).status_code in (403, 404)
-    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public"},
+    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public", "acknowledge_disclosure": True},
                         headers=auth(c)).status_code in (403, 404)
-    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public"},
+    assert client.patch(f"/v1/ipregistry/records/{rid}/visibility", json={"visibility": "public", "acknowledge_disclosure": True},
                         headers=auth(a)).status_code == 200
     assert client.get(f"/v1/ipregistry/records/{rid}", headers=auth(b)).status_code == 200
     assert rid in str(client.get("/v1/ipregistry/public", headers=auth(b)).json())

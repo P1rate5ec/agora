@@ -94,6 +94,9 @@ class VaultBackup(Base, IdMixin, TimestampMixin):
     ciphertext: Mapped[str] = mapped_column(Text)  # base64 AES-256-GCM output
     nonce: Mapped[str] = mapped_column(String(32))
     key_check: Mapped[str] = mapped_column(String(64))  # base64 HMAC-SHA256 of a constant under a derived key
+    key_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)  # which vault key it holds
+    # backups of earlier vault keys, newest first, kept because entries may still be locked to them (backups.py)
+    previous: Mapped[list | None] = mapped_column(JSONType, nullable=True)
 
 
 class VaultRecoverySet(Base, IdMixin, TimestampMixin):
@@ -112,6 +115,7 @@ class VaultRecoveryShare(Base, IdMixin, TimestampMixin):
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     contact_id: Mapped[str] = mapped_column(String(64), index=True)
     envelope: Mapped[dict] = mapped_column(JSONType)  # share wrapped to the contact's vault public key
+    recipient_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the key it was wrapped to
 
 
 class VaultRecoveryRequest(Base, IdMixin, TimestampMixin):

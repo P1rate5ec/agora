@@ -5,13 +5,14 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest
-from agora.core.models import User
 
 from . import agreements, contributions
 from .models import LedgerCreditMapping
+from .people import names as names_of
 
 CREDIT_ROLES = [
     "Conceptualization", "Data curation", "Formal analysis", "Funding acquisition", "Investigation", "Methodology",
@@ -45,11 +46,17 @@ def set_mapping(db: Session, group_id: str, kind: str, roles: list[str]) -> dict
     bad = [r for r in roles if r not in CREDIT_ROLES]
     if bad:
         raise BadRequest(f"unknown CRediT role: {bad[0]}")
-    row = db.execute(select(LedgerCreditMapping).where(
-        LedgerCreditMapping.group_id == group_id, LedgerCreditMapping.kind == kind)).scalar_one_or_none()
+    roles = [r for r in CREDIT_ROLES if r in roles]
+    q = select(LedgerCreditMapping).where(LedgerCreditMapping.group_id == group_id, LedgerCreditMapping.kind == kind)
+    row = db.execute(q).scalar_one_or_none()
     if row is None:
-        db.add(LedgerCreditMapping(group_id=group_id, kind=kind, roles=roles))
-    else:
+        try:
+            with db.begin_nested():
+                db.add(LedgerCreditMapping(group_id=group_id, kind=kind, roles=roles))
+                db.flush()
+        except IntegrityError:  # another admin saved the same kind a moment ago
+            row = db.execute(q).scalar_one()
+    if row is not None:
         row.roles = roles
     db.flush()
     return mapping_for(db, group_id)
@@ -64,19 +71,22 @@ def credit_statement(db: Session, group_id: str, subject_id: str) -> dict[str, A
     mapping = mapping_for(db, group_id)
     per_user_roles: dict[str, set[str]] = defaultdict(set)
     counts: Counter[str] = Counter()
+    status: Counter[str] = Counter()
     for e in contributions.entries(db, group_id, subject_id):
+        if e["status"] != "superseded":
+            status[e["status"]] += 1
         if e["status"] in ("superseded", "disputed"):
             continue
         counts[e["user_id"]] += 1
         per_user_roles[e["user_id"]].update(e["credit_roles"] or mapping.get(e["kind"], []))
     order = [u for u in agreements.authorship_order(db, group_id) if u in counts]
     order += [u for u, _ in counts.most_common() if u not in order]
-    names = {u.id: (u.display_name or "Unnamed contributor") for u in
-             db.execute(select(User).where(User.id.in_(order))).scalars()} if order else {}
-    authors = [{"user_id": u, "name": names.get(u, u), "roles": [r for r in CREDIT_ROLES if r in per_user_roles[u]],
+    names = names_of(db, order)
+    authors = [{"user_id": u, "name": names[u], "roles": [r for r in CREDIT_ROLES if r in per_user_roles[u]],
                 "contributions": counts[u]} for u in order]
     roles: dict[str, list[str]] = {r: [a["name"] for a in authors if r in a["roles"]] for r in CREDIT_ROLES}
     roles = {r: n for r, n in roles.items() if n}
     statement = " ".join(f"{a['name']}: {', '.join(a['roles'])}." for a in authors if a["roles"])
-    return {"subject_id": subject_id, "authors": authors, "statement": statement, "roles": roles,
+    return {"subject_id": subject_id, "confirmed": status["confirmed"], "unconfirmed": status["unconfirmed"],
+            "disputed": status["disputed"], "authors": authors, "statement": statement, "roles": roles,
             "taxonomy": "CRediT (https://credit.niso.org)", "note": "Generated from the contribution ledger; disputed entries excluded. Authors should review before submission."}

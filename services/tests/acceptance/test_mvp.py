@@ -190,7 +190,7 @@ def test_ac_022_accept_opens_dm_with_prompts_and_jitsi(client, make_user, chat):
     calls = chat.called("open_dm")
     assert calls, "no DM opened on accept"
     text = str(calls) + str(chat.called("send_dm"))
-    assert "jitsi" in text.lower() or "meet." in text.lower(), text[:500]
+    assert "video call: " in text.lower() and "/meet/" in text, text[:500]
     assert text.count("?") >= 3, "fewer than 3 starter questions"
 
 
@@ -479,7 +479,7 @@ def test_ac_059_agent_draft_needs_owner_approval(client, make_user, social):
     a, b = make_user(), make_user()
     client.put("/v1/agents/settings", json={"ai_opt_in": True}, headers=auth(a))
     ok(client.post("/v1/agents/personal", json={"name": "helper"}, headers=auth(a)))
-    g = make_group(client, a)
+    g = make_group(client, a, ai_policy="read")
     from agora.core.bridge import get_chat_bridge
     chat = get_chat_bridge()
     before = len(chat.called("send_channel_message")) + len(social.called("post_status"))

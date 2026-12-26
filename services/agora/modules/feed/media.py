@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import warnings
+from collections.abc import Callable
 from typing import Any
 
 from PIL import Image, ImageOps
@@ -79,8 +80,11 @@ def check_alt(alt: str) -> str:
     return alt
 
 
-def upload(bridge: Any, account_id: str, data: bytes, alt: str) -> dict[str, Any]:
+def upload(bridge: Any, account_id: str, data: bytes, alt: str, check: Callable[[bytes], None] | None = None) -> dict[str, Any]:
+    """`check` gets the bytes as uploaded once they proved to be a picture, and raises to refuse it."""
     alt = check_alt(alt)
     clean, mime, ext = clean_image(data)
+    if check is not None:
+        check(data)
     # A neutral file name: the member's own file name can hold their name, project or device.
     return bridge.upload_media(account_id, clean, f"photo.{ext}", mime, alt)

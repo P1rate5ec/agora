@@ -1,59 +1,5 @@
 [
  {
-  "section": "seals / My seals",
-  "list": "/seal/mine",
-  "titleKeys": [
-   "kind"
-  ],
-  "metaKeys": [
-   "released",
-   "sha256",
-   "created_at"
-  ]
- },
- {
-  "section": "ip-registry / My records",
-  "list": "/ipregistry/records",
-  "titleKeys": [
-   "title",
-   "name",
-   "text",
-   "identifier",
-   "kind"
-  ],
-  "metaKeys": [
-   "kind",
-   "license",
-   "visibility"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/ipregistry/records",
-   "body": {
-    "kind": "idea",
-    "title": "example text for the contract check",
-    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "license": "CC-BY-4.0",
-    "visibility": "private"
-   }
-  }
- },
- {
-  "section": "ip-registry / Public registry",
-  "list": "/ipregistry/public",
-  "titleKeys": [
-   "title",
-   "name",
-   "text",
-   "identifier",
-   "kind"
-  ],
-  "metaKeys": [
-   "kind",
-   "license"
-  ]
- },
- {
   "section": "missing-piece / My requests",
   "list": "/missingpiece/requests/mine",
   "titleKeys": [
@@ -167,51 +113,6 @@
   }
  },
  {
-  "section": "ledger / Contributions",
-  "list": "/ledger/groups/$group/contributions",
-  "titleKeys": [
-   "description",
-   "kind"
-  ],
-  "metaKeys": [
-   "kind",
-   "status",
-   "credit_roles",
-   "date"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/ledger/contributions",
-   "body": {
-    "group_id": "$group",
-    "subject_id": "example text for the contract check",
-    "kind": "code"
-   }
-  }
- },
- {
-  "section": "ledger / Collaboration agreements",
-  "list": "/ledger/groups/$group/agreements",
-  "titleKeys": [
-   "title",
-   "name",
-   "text",
-   "identifier",
-   "kind"
-  ],
-  "metaKeys": [
-   "status",
-   "current_version"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/ledger/agreements",
-   "body": {
-    "group_id": "$group"
-   }
-  }
- },
- {
   "section": "governance / Proposals",
   "list": "/governance/groups/$group/proposals",
   "titleKeys": [
@@ -301,6 +202,26 @@
   }
  },
  {
+  "section": "paper-rooms / Start a journal club",
+  "list": "/paperrooms/clubs",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "group_name",
+   "cadence"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/paperrooms/clubs",
+   "body": {
+    "group_id": "$group",
+    "name": "example text for the contract check",
+    "cadence": "weekly"
+   }
+  }
+ },
+ {
   "section": "agents / Approvals queue",
   "list": "/agents/approvals",
   "titleKeys": [
@@ -334,39 +255,6 @@
   "metaKeys": [
    "kind",
    "commands"
-  ]
- },
- {
-  "section": "payments / Split plans",
-  "list": "/payments/groups/$group/plans",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "mode",
-   "monthly_amount_minor",
-   "active"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/payments/groups/$group/plans",
-   "body": {
-    "mode": "equal",
-    "monthly_amount_minor": 1,
-    "currency": "USD"
-   }
-  }
- },
- {
-  "section": "payments / Contributions due",
-  "list": "/payments/groups/$group/contributions",
-  "titleKeys": [
-   "period",
-   "user_id"
-  ],
-  "metaKeys": [
-   "status",
-   "amount_minor"
   ]
  },
  {
@@ -418,39 +306,6 @@
     "group_b_id": "$othergroup"
    }
   }
- },
- {
-  "section": "signed-skills / Skills",
-  "list": "/signedskills/skills",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "author_id"
-  ]
- },
- {
-  "section": "signed-skills / My skills",
-  "list": "/signedskills/skills/mine",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "signed-skills / Installed in this group",
-  "list": "/signedskills/installs?target_kind=group&target_id=$group",
-  "titleKeys": [
-   "name",
-   "skill_id"
-  ],
-  "metaKeys": [
-   "version",
-   "sha256"
-  ]
  },
  {
   "section": "has-anyone-tried / My questions",
@@ -557,30 +412,6 @@
   ]
  },
  {
-  "section": "anomaly-drawer / My anomalies",
-  "list": "/anomaly/entries",
-  "titleKeys": [
-   "system",
-   "observed"
-  ],
-  "metaKeys": [
-   "method",
-   "direction",
-   "mode"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/anomaly/entries",
-   "body": {
-    "system": "example text for the contract check",
-    "method": "example text for the contract check",
-    "conditions": "example text for the contract check",
-    "expected": "example text for the contract check",
-    "observed": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "grant-shelf / Search the shelf",
   "list": "/grantshelf/search",
   "titleKeys": [
@@ -613,98 +444,6 @@
   ],
   "metaKeys": [
    "state"
-  ]
- },
- {
-  "section": "settle-it / My disagreements",
-  "list": "/settleit/disputes",
-  "titleKeys": [
-   "topic"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/settleit/disputes",
-   "body": {
-    "other_user_id": "$user",
-    "topic": "example text for the contract check",
-    "source_kind": "none"
-   }
-  }
- },
- {
-  "section": "over-my-shoulder / My help requests",
-  "list": "/overmyshoulder/requests/mine",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "state",
-   "urgency"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/overmyshoulder/requests",
-   "body": {
-    "instrument": "example text for the contract check",
-    "problem": "example text for the contract check",
-    "urgency": "normal"
-   }
-  }
- },
- {
-  "section": "over-my-shoulder / Pings for me",
-  "list": "/overmyshoulder/pings",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "urgency",
-   "ping_status"
-  ]
- },
- {
-  "section": "outside-ear / Resources",
-  "list": "/outsideear/resources",
-  "titleKeys": [
-   "name",
-   "title"
-  ],
-  "metaKeys": [
-   "region",
-   "url"
-  ]
- },
- {
-  "section": "outside-ear / My requests",
-  "list": "/outsideear/requests",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/outsideear/requests",
-   "body": {
-    "situation": "example text for the contract check",
-    "topics": "example text for the contract check"
-   }
-  }
- },
- {
-  "section": "outside-ear / Offers",
-  "list": "/outsideear/offers",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "topics"
   ]
  },
  {
@@ -760,27 +499,6 @@
   ]
  },
  {
-  "section": "unfinished-business / Exit interviews",
-  "list": "/handover/interviews",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "unfinished-business / Projects on offer",
-  "list": "/handover/offers",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "skills",
-   "credit_offered"
-  ]
- },
- {
   "section": "who-has-this-data / My requests",
   "list": "/datafinder/requests",
   "titleKeys": [
@@ -803,13 +521,13 @@
   ]
  },
  {
-  "section": "fine-tuning-labs / My engagements",
+  "section": "fine-tuning-labs / Our projects",
   "list": "/ftlabs/engagements",
   "titleKeys": [
-   "goal",
-   "id"
+   "goal"
   ],
   "metaKeys": [
+   "lab_name",
    "status"
   ]
  },
@@ -912,24 +630,5 @@
   "metaKeys": [
    "description"
   ]
- },
- {
-  "section": "human-hand / My records",
-  "list": "/humanhand/records",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "item_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/humanhand/records",
-   "body": {
-    "item_id": "example text for the contract check",
-    "title": "example text for the contract check"
-   }
-  }
  }
 ]

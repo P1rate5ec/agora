@@ -3,11 +3,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { anomaly, feedLink } from "@/lib/api";
-import { ideaMarket, type IdeaMatch } from "@/lib/api/wave3";
+import { feedLink } from "@/lib/api";
+import { ideaMarket, type IdeaMatch } from "@/lib/api/ideamarket";
 import { FeedLinkCard } from "../FeedLink";
-import { AnomalyMatches } from "../AnomalyMatches";
-import { MatchRow } from "../wave3/IdeaMarket";
+import { Overlap } from "../ideamarket/MatchView";
 import Index from "@/app/page";
 
 function fetchSpy(payload: unknown = {}) {
@@ -25,16 +24,6 @@ describe("wire format", () => {
     await feedLink.start();
     expect(f.mock.calls[0]![0]).toMatch(/\/v1\/account\/feed\/link$/);
     expect(f.mock.calls[1]![1]!.method).toBe("POST");
-  });
-  it("anomaly connect uses connect-data then sends the connect request", async () => {
-    const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(async (u) => new Response(JSON.stringify(
-      String(u).includes("connect-data") ? { connect_request: { to_user_id: "u_9", message: "hi" } }
-        : { id: "r1", from_user_id: "u_1", to_user_id: "u_9", note: "hi", status: "pending", created_at: "" }), { status: 200 }));
-    vi.stubGlobal("fetch", f);
-    await anomaly.connect("am 1");
-    expect(f.mock.calls[0]![0]).toMatch(/\/v1\/anomaly\/matches\/am%201\/connect-data$/);
-    expect(f.mock.calls[0]![1]!.method).toBe("POST");
-    expect(JSON.parse(String(f.mock.calls[1]![1]!.body))).toEqual({ to_user_id: "u_9", note: "hi" });
   });
   it("idea market overlap", async () => {
     const f = fetchSpy({});
@@ -76,38 +65,30 @@ describe("Connect your feed", () => {
   });
 });
 
-describe("Anomaly matches", () => {
-  beforeEach(() => { setMockMode(true); resetMock(); });
-  it("consent, then connect request without showing a user id", async () => {
-    const user = userEvent.setup();
-    render(<AnomalyMatches />);
-    await user.click(await screen.findByRole("button", { name: "Yes, introduce us" }));
-    await user.click(await screen.findByRole("button", { name: "Send a connect request" }));
-    expect(await screen.findByText("Connect request sent.")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/u_grace/);
-  });
-});
-
 describe("Idea Market overlap button", () => {
   beforeEach(() => { setMockMode(true); resetMock(); });
   const base = { id: "m1", status: "accepted", role: "builder", pitch: "p", owner_signed: true, builder_signed: false, overlap_check: "skipped" } as unknown as IdeaMatch;
-  it("is disabled until both sides signed", () => {
-    render(<ul><MatchRow m={base} onChange={() => {}} /></ul>);
-    expect(screen.getByRole("button", { name: "Run overlap check" })).toBeDisabled();
-  });
-  it("is hidden for the originator", () => {
-    render(<ul><MatchRow m={{ ...base, role: "owner", status: "signed" }} onChange={() => {}} /></ul>);
+  it("is not offered until both sides signed", () => {
+    render(<Overlap m={base} onChange={() => {}} />);
     expect(screen.queryByRole("button", { name: "Run overlap check" })).toBeNull();
   });
-  it("calls the overlap route once signed", async () => {
-    const f = fetchSpy({ ...base, status: "signed", overlap_check: "done", overlap: "No overlap" });
+  it("is hidden for the originator", () => {
+    render(<Overlap m={{ ...base, role: "owner", status: "signed" }} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Run overlap check" })).toBeNull();
+  });
+  it("calls the overlap route once signed, and shows the answer in words", async () => {
+    const done = { ...base, status: "signed", overlap_check: "done", overlap: { q1: "no" } } as IdeaMatch;
+    const f = fetchSpy(done);
     setMockMode(false);
     const user = userEvent.setup();
-    render(<ul><MatchRow m={{ ...base, status: "signed" }} onChange={() => {}} /></ul>);
-    await user.type(screen.getByLabelText("Your existing related work"), "my notes");
+    const onChange = vi.fn();
+    const { rerender } = render(<Overlap m={{ ...base, status: "signed" }} onChange={onChange} />);
+    await user.type(screen.getByLabelText("Your earlier notes"), "my notes");
     await user.click(screen.getByRole("button", { name: "Run overlap check" }));
     await waitFor(() => expect(f.mock.calls[0]![0]).toMatch(/\/matches\/m1\/overlap$/));
-    expect(await screen.findByText("Overlap check: done.")).toBeInTheDocument();
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    rerender(<Overlap m={done} onChange={onChange} />);
+    expect(screen.getByText(/does not describe the same core idea/)).toBeInTheDocument();
     vi.unstubAllGlobals();
     setMockMode(null);
   });

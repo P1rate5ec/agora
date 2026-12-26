@@ -70,6 +70,10 @@ def test_journal_lifecycle_with_recusal(client, db, reviewed, make_user, journal
     client.post(f"{d}/consent", headers=auth(reviewed.a1))
     client.post(f"{d}/consent", headers=auth(reviewed.a2))
     assert client.post(f"{d}/consent", headers=auth(ed1)).status_code == 403
+    outsider, unknown = auth(make_user("Outsider")), f"{d.rsplit('/', 1)[0]}/{'0' * 32}"
+    for step in ("consent", "resubmit", "withdraw"):  # nobody else learns that this paper was sent to a journal
+        real, none = client.post(f"{d}/{step}", headers=outsider), client.post(f"{unknown}/{step}", headers=outsider)
+        assert (real.status_code, real.json()) == (none.status_code, none.json()) == (404, {"detail": "submission not found"})
     out = client.post(f"{d}/publish", headers=auth(ed1)).json()
     assert out["status"] == "published" and out["doi"].startswith("10.5555/agora.article")
     assert _fake_clients.doi.registered[-1]["metadata"]["journal"]["issn"] == "1234-5679"

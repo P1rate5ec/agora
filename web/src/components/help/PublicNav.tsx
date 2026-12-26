@@ -10,7 +10,7 @@ export function PublicNav() {
   return (
     <nav aria-label="Help">
       <Link href="/help">Help</Link>
-      <Link href="/status">Status</Link>
+      <Link href="/status" className="hide-sm">Status</Link>
       {signedIn ? <Link href="/home" className="btn btn-sm">Back to Agora</Link> : <Link href="/signin" className="btn btn-sm">Sign in</Link>}
     </nav>
   );

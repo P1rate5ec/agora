@@ -39,8 +39,8 @@ const SEEDS = [
   "/connect-ai/authorize", "/idea-market", "/escrow", "/business", "/groups/explore", "/onboarding", "/account-status",
   "/cold-read", "/moderation", "/support-queue", "/operations", "/waitlist-staff", "/escrow-staff", "/feature-queues", "/tickles", "/vault",
   "/profile/u_lin", "/questions/q_bloom", "/questions/communities/replication", "/chats/g_bayes",
-  "/chats/g_bayes/manage", "/join/g_bayes", "/home/post/p_bloom1", "/escrow/deal_1", "/idea-market/idea_1",
-  "/tickles/tk_1", "/business/northwind-bio",
+  "/chats/g_bayes/manage", "/join/g_bayes", "/home/post/p_bloom1", "/escrow/deal_1", "/idea-market/idea_1", "/idea-market/matches/match_1", "/look-then-pay", "/look-then-pay/ltpl_1", "/look-then-pay/purchases/ltpp_1",
+  "/tickles/tk_1", "/business/northwind-bio", "/signed-skills", "/signed-skills/sk_1", "/signed-skills/new",
 ];
 // Never pressed: would pay, delete or close an account, send email or end the session in a real system.
 const SKIP = /\b(delete|close|deactivate|erase|remove)\b.*\baccount\b|\bpay\b|\bpayment|purchase|\bbuy\b|checkout|\bfund\b|release (the )?(money|funds|escrow)|send (an? )?e-?mail|email (me|us|them)|unsubscribe|sign ?out|log ?out|wipe|delete everything|transfer/i;

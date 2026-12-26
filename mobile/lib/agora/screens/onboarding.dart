@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../api/json_http.dart';
+import '../career_stages.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/match_answers.dart';
@@ -17,8 +18,6 @@ export 'age_step.dart' show agoraMinimumAge, longDate;
 const goalOptions = ['collaborator', 'co-author', 'mentor', 'mentee', 'study group'];
 
 /// Career stage as the server keeps it, and its words (the same as on the web).
-const careerStages = {'undergrad': 'Undergraduate', 'masters': "Master's", 'phd': 'PhD', 'postdoc': 'Postdoc',
-  'faculty': 'Faculty', 'industry': 'Industry', 'independent': 'Independent', 'other': 'Other'};
 // TODO(reconcile): pull goal/career-stage options from GET /v1/profile/taxonomy.
 
 /// Multi-step onboarding: a one-time date-of-birth check (18+, age_step.dart), then the profile steps defined in
@@ -110,7 +109,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       _keep('open_questions', p.openQuestions.join('\n'));
       _keep('availability', p.availability ?? '');
       setState(() {
-        _stage = _keptStage = (p.careerStage?.isEmpty ?? true) ? null : p.careerStage;
+        _stage = _keptStage = (p.careerStage?.isEmpty ?? true) ? null : canonicalStage(p.careerStage!);
         _goals = {...p.goals};
         _keptGoals = {...p.goals};
         _profile = p;
@@ -252,7 +251,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         isExpanded: true, items: [
           for (final e in careerStages.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
           // A saved stage this app does not know stays selectable.
-          if (_stage != null && !careerStages.containsKey(_stage)) DropdownMenuItem(value: _stage, child: Text(_stage!)),
+          if (_stage != null && !careerStages.containsKey(_stage))
+            DropdownMenuItem(value: _stage, child: Text(careerStageLabel(_stage!))),
         ],
         onChanged: (v) => setState(() => _stage = v)),
       const SizedBox(height: 8),

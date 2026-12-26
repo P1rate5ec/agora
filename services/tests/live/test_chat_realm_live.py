@@ -38,6 +38,9 @@ def test_realm_safety_settings_live():
     bob, _ = _member(bridge)
     with pytest.raises(BridgeError):  # a member cannot start a DM with a stranger
         as_alice._call("POST", "/messages", data={"type": "direct", "to": [int(bob)], "content": "hi"})
+    with pytest.raises(BridgeError):  # nor by adding the bridge bot themselves
+        as_alice._call("POST", "/messages", data={"type": "direct", "to": [int(bob), int(bridge.realm_state(rp.KEYS)["bot_user_id"])],
+                                                  "content": "hi"})
     conv = bridge.open_dm([alice, bob], "Agora intro")  # the bridge bot (an administrator) can
     as_alice._call("POST", "/messages", data={"type": "direct", "to": bridge._parse_dm(conv), "content": "hello"})
     with pytest.raises(BridgeError):  # nor create a channel and pull someone in

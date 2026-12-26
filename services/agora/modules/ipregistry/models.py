@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import String, Text
+from sqlalchemy import Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -83,3 +83,47 @@ class IPEvent(Base, IdMixin, TimestampMixin):
     kind: Mapped[str] = mapped_column(String(32))
     actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     data: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
+class IPPerson(Base, IdMixin, TimestampMixin):
+    """Index of who is named on which item, so "mine" and deletion need no table scan. Derived from the item's row
+    (`people.sync`), except the role "licensee" (someone a completed deal licensed a record to)."""
+
+    __tablename__ = "ipregistry_people"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", "role"),)
+
+    item_id: Mapped[str] = mapped_column(String(64), index=True)
+    item_type: Mapped[str] = mapped_column(String(8))  # record | title
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    role: Mapped[str] = mapped_column(String(16))  # owner | contributor | creator | licensee
+
+
+class IPVersion(Base, IdMixin, TimestampMixin):
+    """Every fingerprint an item has had. Rows are never changed; the item's own `sha256` is the newest one."""
+
+    __tablename__ = "ipregistry_versions"
+    __table_args__ = (UniqueConstraint("item_id", "version"),)
+
+    item_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    note: Mapped[str] = mapped_column(String(1000), default="")
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class IPChange(Base, IdMixin, TimestampMixin):
+    """A change to a title that needs more than one person's yes: a transfer, other owners, or other terms."""
+
+    __tablename__ = "ipregistry_changes"
+
+    title_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # transfer | owners | terms
+    proposed_by: Mapped[str] = mapped_column(String(64), index=True)
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict)
+    needed: Mapped[list] = mapped_column(JSONType, default=list)  # user ids
+    agreed: Mapped[list] = mapped_column(JSONType, default=list)  # user ids
+    # open | done | declined | withdrawn | outdated
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    # Fingerprint of the owners the proposal was made against: if they changed since, it can no longer be applied.
+    base: Mapped[str] = mapped_column(String(64))

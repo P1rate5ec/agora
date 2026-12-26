@@ -1,0 +1,19 @@
+{
+ "directions": [
+  "up",
+  "down",
+  "appeared",
+  "missing",
+  "flat",
+  "shifted",
+  "unstable",
+  "other"
+ ],
+ "max_per_day": 5,
+ "meaning": false,
+ "signature_version": 1,
+ "wait_days": [
+  3,
+  7
+ ]
+}

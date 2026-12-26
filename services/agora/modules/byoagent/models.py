@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -18,7 +18,11 @@ class ByoAgent(Base, IdMixin, TimestampMixin):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(String(1000), default="")
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | revoked
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # posting.py: when a tool last gave it text by other members, and whether its owner lets it post on its own after that.
+    read_members_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    post_after_reading: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class ByoToken(Base, IdMixin):
@@ -81,6 +85,21 @@ class OAuthClient(Base, IdMixin, TimestampMixin):
     client_uri: Mapped[str] = mapped_column(String(500), default="")
     redirect_uris: Mapped[list] = mapped_column(JSONType, default=list)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # CIMD cache time
+    # Token endpoint authentication (client_auth.py): methods the client may use ("none" = public client with PKCE,
+    # "private_key_jwt"; NULL = ["none"]) and the public keys it signs with.
+    auth_methods: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    jwks_uri: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    jwks: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    jwks_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthAssertion(Base, IdMixin):
+    """A signed client assertion that was already used (RFC 7523 `jti`, sha256 only): each one works once."""
+
+    __tablename__ = "byoagent_oauth_assertions"
+
+    jti_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class OAuthRequest(Base, IdMixin, TimestampMixin):
@@ -107,6 +126,7 @@ class OAuthGrant(Base, IdMixin, TimestampMixin):
     """A member's standing permission for one AI app. One agent identity per (member, app)."""
 
     __tablename__ = "byoagent_oauth_grants"
+    __table_args__ = (Index("uq_byoagent_oauth_grants_owner_client", "owner_id", "client_id", unique=True),)
 
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     client_id: Mapped[str] = mapped_column(String(500), index=True)
@@ -119,7 +139,8 @@ class OAuthGrant(Base, IdMixin, TimestampMixin):
 
 
 class OAuthRefresh(Base, IdMixin):
-    """Refresh token (sha256 only). Rotated on every use; reusing an old one revokes the whole family."""
+    """Refresh token (sha256 only). Rotated on every use; reusing an old one revokes the whole family. The one
+    exception is a retry whose answer was lost: see oauth._retry_lost_answer (`replaced_by_id` = the live successor)."""
 
     __tablename__ = "byoagent_oauth_refresh"
 
@@ -134,6 +155,7 @@ class OAuthRefresh(Base, IdMixin):
     grant_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

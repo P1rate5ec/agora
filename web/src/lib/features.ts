@@ -7,7 +7,6 @@
  * `{id}` in item actions (the item's `id`, or `itemKey`). Matched to each module's router.py on 2026-12-05.
  */
 import { WAVE2_FEATURES } from "./features-wave2";
-import { extendFeatures } from "./features-more";
 
 export type NavGroup = "Discover" | "Groups" | "Research tools" | "Trust and deals" | "AI" | "Publishing" | "Settings";
 export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "Trust and deals", "AI", "Publishing", "Settings"];
@@ -78,10 +77,10 @@ export interface Section {
   list?: string;
   /** Wraps a single object response for display instead of a list. */
   single?: boolean;
-  /** Dedicated section body instead of the generic list. */
-  component?: "anomaly-matches";
   titleKeys?: string[];
   metaKeys?: string[];
+  /** Other members wrote these items: the "<module>:<key>" to report one (ReportContent). */
+  report?: string;
   /** Key of the list item that fills `{id}` in item actions (default "id"; e.g. "invite_id"). */
   itemKey?: string;
   /** The list answers an object: show this key of it as the list (an object = one item, null = none). */
@@ -111,7 +110,8 @@ export interface Feature {
   flagged?: boolean;
   /** Show the "Get a second opinion" button with this context kind. */
   secondOpinion?: string;
-  /** Dedicated page instead of the generic screen. */
+  /** Has its own folder under src/app/(app). Its `sections` are never drawn: they are the sample requests that
+   * services/tests/webcontract replays against the real API, and the first list is the feature-flag probe. */
   custom?: boolean;
   sections: Section[];
 }
@@ -119,7 +119,6 @@ export interface Feature {
 const T = ["title", "name", "text", "identifier", "kind"];
 // Buttons only where the API accepts them (review 736d350 #20: buttons showed regardless of status and 409'd).
 const OPEN = { key: "status", values: ["open"] };
-const LIVE_ENTRY = { key: "status", values: ["unconfirmed", "confirmed", "disputed"] };
 
 const WAVE1_FEATURES: Feature[] = [
   {
@@ -128,33 +127,20 @@ const WAVE1_FEATURES: Feature[] = [
     notices: ["A timestamp proves existence, it is not a patent and not legal advice."], sections: [],
   },
   {
-    slug: "seals", label: "Seals", group: "Trust and deals", module: "seal",
-    description: "Hash-only timestamps that prove a file existed no later than a given time.",
+    slug: "seals", label: "Seals", group: "Trust and deals", module: "seal", custom: true,
+    description: "Show later that you had exactly this file at a certain time, without showing it now. Opening rules and proof files included.",
     notices: ["A seal is evidence of existence, not a patent and not legal advice."],
-    sections: [{ title: "My seals", list: "/seal/mine", titleKeys: ["kind"], metaKeys: ["released", "sha256", "created_at"] }],
+    sections: [],
   },
   {
-    slug: "ip-registry", label: "IP registry", group: "Trust and deals", module: "ipregistry",
-    description: "Timestamped records of who contributed what, with a licence.",
+    slug: "ip-registry", label: "IP registry", group: "Trust and deals", module: "ipregistry", custom: true,
+    description: "A page for what you made: when it existed, who worked on it, shares, and what others may do with it.",
     notices: ["Not legal advice and not a patent. A record documents contributions; it does not grant rights."],
-    sections: [
-      {
-        title: "My records", list: "/ipregistry/records", titleKeys: T, metaKeys: ["kind", "license", "visibility"],
-        create: { label: "New record", path: "/ipregistry/records", fields: [
-          { name: "kind", label: "Kind", type: "select", options: ["idea", "dataset", "code", "result"], required: true },
-          { name: "title", label: "Title", required: true },
-          { name: "description", label: "Description", type: "textarea" },
-          { name: "sha256", label: "The work (a file)", type: "file-sha256", required: true, hint: "Only its SHA-256 fingerprint is sent; the file stays on your device." },
-          { name: "license", label: "Licence", type: "select", options: ["CC-BY-4.0", "CC0-1.0", "MIT", "Apache-2.0"], required: true },
-          { name: "visibility", label: "Visibility", type: "select", options: ["private", "public"] },
-        ] },
-      },
-      { title: "Public registry", list: "/ipregistry/public", titleKeys: T, metaKeys: ["kind", "license"] },
-    ],
+    sections: [],
   },
   {
-    slug: "missing-piece", label: "Missing Piece", group: "Research tools", module: "missingpiece",
-    description: "Post a blocker; people with the skill are pinged. Answer requests in your inbox.",
+    slug: "missing-piece", label: "Missing Piece", group: "Research tools", module: "missingpiece", custom: true,
+    description: "Stuck on one thing? We ask the few people who may know.",
     sections: [
       {
         title: "My requests", list: "/missingpiece/requests/mine", titleKeys: T, metaKeys: ["status", "skills"],
@@ -178,8 +164,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "opportunities", label: "Opportunities", group: "Discover", module: "missingpiece",
-    description: "Grants, calls and prizes matched to teams.",
+    slug: "opportunities", label: "Opportunities", group: "Discover", module: "missingpiece", custom: true,
+    description: "Grants, calls and jobs, closest to your work first, and a team for them.",
     sections: [
       {
         title: "Opportunities", list: "/missingpiece/opportunities", titleKeys: T, metaKeys: ["kind", "deadline", "fields"],
@@ -202,8 +188,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "replicate", label: "Replicate This", group: "Research tools", module: "missingpiece",
-    description: "Challenge a result to be replicated; independent teams post outcomes.",
+    slug: "replicate", label: "Replicate This", group: "Research tools", module: "missingpiece", custom: true,
+    description: "Ask others to repeat a finding, or repeat one and report what came out.",
     sections: [{
       title: "Replication challenges", list: "/missingpiece/replications", titleKeys: T, metaKeys: ["status", "subject_kind", "required_agreeing"],
       create: { label: "New challenge", path: "/missingpiece/replications", fields: [
@@ -217,42 +203,10 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "ledger", label: "Contribution ledger", group: "Groups", module: "ledger", needsGroup: true,
+    slug: "ledger", label: "Contribution ledger", group: "Groups", module: "ledger", custom: true,
     description: "Who did what in a group, reviewed by peers, with CRediT role export and collaboration agreements.",
     notices: ["Collaboration agreements are templates, not legal advice."],
-    sections: [
-      {
-        title: "Contributions", list: "/ledger/groups/{group_id}/contributions", titleKeys: ["description", "kind"], metaKeys: ["kind", "status", "credit_roles", "date"],
-        actions: [
-          { label: "Confirm", path: "/ledger/contributions/{id}/review", body: { verdict: "confirm" }, showIf: LIVE_ENTRY },
-          { label: "Dispute", path: "/ledger/contributions/{id}/review", body: { verdict: "dispute" }, prompt: { key: "note", label: "Why?" }, showIf: LIVE_ENTRY },
-        ],
-        create: { label: "Log a contribution", path: "/ledger/contributions", fields: [
-          { name: "group_id", label: "Group", fixed: "{group_id}" },
-          { name: "subject_id", label: "Project or paper", required: true },
-          { name: "kind", label: "Kind", type: "select", options: ["code", "data", "writing", "analysis", "review", "idea", "other"], required: true },
-          { name: "description", label: "Description", type: "textarea" },
-          { name: "credit_roles", label: "CRediT roles", type: "multi", example: ["Software", "Formal analysis"],
-            options: ["Conceptualization", "Data curation", "Formal analysis", "Funding acquisition", "Investigation", "Methodology",
-              "Project administration", "Resources", "Software", "Supervision", "Validation", "Visualization",
-              "Writing - original draft", "Writing - review & editing"],
-            hint: "Leave all unticked to use the usual roles for the kind you picked." },
-          { name: "links", label: "Links (comma separated)", type: "list", example: ["https://example.org/commit/1"] },
-        ] },
-      },
-      { title: "CRediT summary (export)", list: "/ledger/groups/{group_id}/summary", single: true },
-      {
-        title: "Collaboration agreements", list: "/ledger/groups/{group_id}/agreements", titleKeys: T, metaKeys: ["status", "current_version"],
-        actions: [
-          { label: "Propose", path: "/ledger/agreements/{id}/propose", body: {}, showIf: { key: "status", values: ["draft"] } },
-          { label: "Sign", path: "/ledger/agreements/{id}/sign", body: {}, showIf: { key: "status", values: ["proposed"] } },
-        ],
-        create: { label: "Draft from template", path: "/ledger/agreements", fields: [
-          { name: "group_id", label: "Group", fixed: "{group_id}" },
-          { name: "title", label: "Title" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "governance", label: "Governance", group: "Groups", module: "governance", needsGroup: true,
@@ -266,7 +220,7 @@ const WAVE1_FEATURES: Feature[] = [
         ] },
       },
       {
-        title: "Proposals", list: "/governance/groups/{group_id}/proposals", titleKeys: T, metaKeys: ["status", "action", "closes_at"],
+        title: "Proposals", list: "/governance/groups/{group_id}/proposals", report: "governance:proposal", titleKeys: T, metaKeys: ["status", "action", "closes_at"],
         actions: [
           { label: "Vote yes", path: "/governance/proposals/{id}/vote", body: { choice: "yes" }, showIf: OPEN },
           { label: "Vote no", path: "/governance/proposals/{id}/vote", body: { choice: "no" }, showIf: OPEN },
@@ -280,7 +234,7 @@ const WAVE1_FEATURES: Feature[] = [
         ] },
       },
       {
-        title: "My disputes", list: "/governance/disputes", titleKeys: ["statement", "subject_kind"], metaKeys: ["status", "subject_kind"],
+        title: "My disputes", list: "/governance/disputes", report: "governance:dispute", titleKeys: ["statement", "subject_kind"], metaKeys: ["status", "subject_kind"],
         actions: [
           { label: "Accept resolution", path: "/governance/disputes/{id}/respond", body: { accept: true }, showIf: { key: "status", values: ["mediation"] } },
           { label: "Reject resolution", path: "/governance/disputes/{id}/respond", body: { accept: false }, showIf: { key: "status", values: ["mediation"] } },
@@ -311,8 +265,8 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "paper-rooms", secondOpinion: "paper_room", label: "Paper Rooms", group: "Research tools", module: "paperrooms",
-    description: "A room per paper: AI summary (labelled), discussion, and journal clubs that schedule themselves.",
+    slug: "paper-rooms", secondOpinion: "paper_room", label: "Paper Rooms", group: "Research tools", module: "paperrooms", custom: true,
+    description: "Talk about a paper with the people you know, and run a journal club that finds a time for everyone.",
     notices: ["Summaries are AI-generated and labelled as such; check them against the paper."],
     sections: [
       {
@@ -321,11 +275,11 @@ const WAVE1_FEATURES: Feature[] = [
         actions: [{ label: "Leave", path: "/paperrooms/{id}/leave", body: {} }],
         create: { label: "Open a room", path: "/paperrooms", fields: [
           { name: "identifier", label: "DOI or arXiv id", required: true, example: "10.1234/agora.contract", hint: "e.g. 10.1038/s41586-020-2649-2 or 2301.01234" },
-          { name: "audience", label: "Audience", type: "select", options: ["mine", "network"] },
+          { name: "audience", label: "Who can join", type: "select", options: ["mine", "network"] },
         ] },
       },
       {
-        title: "Start a journal club", create: { label: "Create journal club", path: "/paperrooms/clubs", fields: [
+        title: "Start a journal club", list: "/paperrooms/clubs", titleKeys: ["name"], metaKeys: ["group_name", "cadence"], create: { label: "Create journal club", path: "/paperrooms/clubs", fields: [
           { name: "group_id", label: "Group", type: "group", required: true },
           { name: "name", label: "Name", required: true },
           { name: "cadence", label: "Cadence", type: "select", options: ["weekly", "biweekly", "monthly"] },
@@ -334,8 +288,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agents", secondOpinion: "agent", label: "AI agents", group: "AI", module: "agents",
-    description: "Your personal agent and the approvals queue. Agents are always labelled and never act without your approval.",
+    slug: "agents", secondOpinion: "agent", label: "My AI", group: "AI", module: "agents", custom: true,
+    description: "Your own assistant, its drafts and AI study rooms. AI is always labelled and off until you turn it on.",
     notices: ["Everything here is AI-generated and labelled. Nothing is sent until you approve it."],
     sections: [
       { title: "Personal agent", list: "/agents/personal", single: true, create: { label: "Set up my agent", path: "/agents/personal", fields: [{ name: "name", label: "Agent name" }] } },
@@ -356,8 +310,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true,
-    description: "Ask the group's AI assistant. Answers are labelled AI; posting to the group needs approval.",
+    slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true, custom: true,
+    description: "Ask a group's AI assistant. Answers are always labelled AI.",
     notices: ["AI answers are labelled and may be wrong."],
     sections: [
       { title: "Enable for this group", create: { label: "Enable assistant", path: "/agents/groups/{group_id}/assistant", fields: [{ name: "enabled", label: "Enabled", type: "checkbox" }] } },
@@ -365,35 +319,17 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true,
-    description: "Install bots in a group. Bots are labelled and limited to the commands they declare.",
+    slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true, custom: true,
+    description: "Bots in your groups, and the ones you build. Bots are always labelled.",
     sections: [
       { title: "Installed in this group", list: "/bots/groups/{group_id}", titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "commands"], actions: [{ label: "Remove", method: "DELETE", path: "/bots/groups/{group_id}/{id}", danger: true }] },
       { title: "Directory", list: "/bots/directory", titleKeys: ["name", "handle"], metaKeys: ["kind", "commands"], actions: [{ label: "Install in group", path: "/bots/groups/{group_id}", body: { bot_id: "{id}" } }] },
     ],
   },
   {
-    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", needsGroup: true,
-    description: "Group wallet ledger and monthly split plans. Checkout happens on the web only.",
-    notices: ["Sandbox payments: no real money moves. Agora never holds funds; the payment processor does."],
-    sections: [
-      { title: "My wallet", list: "/payments/me/wallet", single: true },
-      { title: "Group wallet", list: "/payments/groups/{group_id}/wallet", single: true },
-      {
-        title: "Split plans", list: "/payments/groups/{group_id}/plans", titleKeys: ["name"], metaKeys: ["mode", "monthly_amount_minor", "active"],
-        itemKey: "plan_id",
-        actions: [{ label: "Delete", method: "DELETE", path: "/payments/plans/{id}", danger: true }],
-        create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
-          { name: "name", label: "Name" },
-          { name: "mode", label: "Mode", type: "select", options: ["equal", "single", "custom"], required: true, hint: "equal: every member pays the same share; single: one member pays; custom: shares you set below" },
-          { name: "shares_bps", label: "Shares (custom mode only)", type: "json", hint: "Member id to share in hundredths of a percent; the shares must add up to 10000. Example: {\"<member id>\": 6000, \"<member id>\": 4000}" },
-          { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
-          { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
-          { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
-        ] },
-      },
-      { title: "Contributions due", list: "/payments/groups/{group_id}/contributions", titleKeys: ["period", "user_id"], metaKeys: ["status", "amount_minor"], itemKey: "contribution_id", actions: [{ label: "Pay (sandbox checkout)", path: "/payments/contributions/{id}/checkout", body: { method: "card" }, openUrl: "url", showIf: { key: "status", values: ["open"] } }] },
-    ],
+    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", custom: true,
+    description: "Your wallet, your groups' wallets, and monthly costs shared fairly. Every movement is on a statement.",
+    sections: [],
   },
   {
     slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true, custom: true,
@@ -427,7 +363,7 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "escrow", label: "Escrow deals", group: "Trust and deals", module: "escrow", custom: true,
+    slug: "escrow", label: "Deals", group: "Trust and deals", module: "escrow", custom: true,
     description: "Deal Cards: parties, deliverable, check, price, milestones, licence, arbiter, state and actions.",
     notices: ["Sandbox payments. Agora never holds deal money: the card processor holds funds until acceptance. Not legal advice."],
     sections: [],
@@ -458,14 +394,9 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, needsGroup: true,
-    description: "Agent skills signed by their author, tested, endorsed and revocable.",
-    notices: ["Skills are run by AI agents, which are always labelled and need your approval to act."],
-    sections: [
-      { title: "Skills", list: "/signedskills/skills", titleKeys: ["name"], metaKeys: ["status", "author_id"] },
-      { title: "My skills", list: "/signedskills/skills/mine", titleKeys: ["name"], metaKeys: ["status"] },
-      { title: "Installed in this group", list: "/signedskills/installs?target_kind=group&target_id={group_id}", titleKeys: ["name", "skill_id"], metaKeys: ["version", "sha256"], itemKey: "install_id", actions: [{ label: "Uninstall", method: "DELETE", path: "/signedskills/installs/{id}", danger: true }] },
-    ],
+    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, custom: true,
+    description: "Instructions for AI assistants, written and signed by verified experts.",
+    sections: [],
   },
   {
     slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", custom: true, flagged: true,
@@ -480,11 +411,8 @@ const WAVE1_FEATURES: Feature[] = [
   },
 ];
 
-/** The registry: the entries above plus the per-item detail flows in src/lib/features-more (publishing, workspaces,
- * exams, validation and the other item pages). */
-/** The registry before the per-item flows are added (the backend replay fixtures are built from these). */
-export const BASE_FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
-export const FEATURES: Feature[] = extendFeatures(BASE_FEATURES);
+/** The registry: every member-facing tool. */
+export const FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
 
 /** A list path that needs no placeholder, to probe whether a flagged feature is enabled (404 "feature not enabled"). */
 export function probePath(f: Feature): string | undefined {

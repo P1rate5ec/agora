@@ -1,0 +1,30 @@
+[
+ {
+  "author_name": null,
+  "compare_meaning": false,
+  "comparing": "waiting",
+  "conditions": "Water at 18 C, in the dark",
+  "created_at": "2026-12-25T20:25:41.893445",
+  "direction": "up",
+  "expected": "The heart slows down in cold water",
+  "free_text": "note",
+  "group_id": null,
+  "hints": [],
+  "id": "9529426ad7544b91bc04155d1506b343",
+  "label": "Cold water puzzle",
+  "magnitude": "30%",
+  "method": "Counting beats in microscope videos",
+  "mine": true,
+  "mode": "server",
+  "observed": "The heart sped up within a minute and stayed fast",
+  "other_names": "Danio rerio",
+  "quantity": "Heart rate",
+  "sealed_at": "2026-12-25T20:25:41.894977+00:00",
+  "seek_match": true,
+  "sha256": "71af6a8afa9f4f15d520d6af2beb932b8baffac7e3ac515b3d057c71cabc9eb5",
+  "status": "active",
+  "system": "Zebrafish embryos, 2 days old",
+  "tags": [],
+  "updated_at": "2026-12-25T20:25:41.901284"
+ }
+]

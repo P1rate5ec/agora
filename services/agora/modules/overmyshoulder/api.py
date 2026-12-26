@@ -1,35 +1,17 @@
 """Functions other modules may call (import lazily)."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from . import service
-from .models import Helper, HelpRequest, Ping, Rating
+from .models import HelpRequest, Ping, Rating
+from .views import helper_view, request_view
 
-
-def request_view(req: HelpRequest, viewer_id: str | None = None) -> dict[str, Any]:
-    full = viewer_id is None or viewer_id in (req.requester_id, req.helper_id)
-    return {
-        "id": req.id, "state": req.state, "instrument": req.instrument, "instrument_tags": req.instrument_tags,
-        "problem": req.problem, "urgency": req.urgency, "languages": req.languages, "wave": req.wave,
-        "requester_id": req.requester_id if full else None, "helper_id": req.helper_id if full else None,
-        "you_are_helper": viewer_id is not None and viewer_id == req.helper_id,
-        "next_wave_at": req.next_wave_at.isoformat() if req.next_wave_at else None,
-        "recording_allowed": service.recording_allowed(req), "fallback": req.fallback if full else {},
-        "notices": service.NOTICES, "created_at": req.created_at.isoformat() if req.created_at else None,
-    }
-
-
-def helper_view(h: Helper) -> dict[str, Any]:
-    return {"user_id": h.user_id, "skills_text": h.skills_text, "instruments": h.instruments, "evidence": h.evidence,
-            "languages": h.languages, "timezone": h.timezone, "windows": h.windows, "active": h.active,
-            "on_call_until": h.on_call_until.isoformat() if h.on_call_until else None,
-            "sessions": h.sessions_count, "no_shows": h.no_show_count,
-            "rating": round(h.rating_sum / h.rating_count, 2) if h.rating_count else None}
+KEEP_DAYS = 90
 
 
 def request_help(db: Session, requester_id: str, instrument: str, problem: str, urgency: str = "normal",
@@ -46,7 +28,7 @@ def status(db: Session, request_id: str) -> dict[str, Any]:
 
 
 def advance_due(db: Session, now: datetime | None = None) -> int:
-    """Worker hook: send the next wave for requests whose wave timed out."""
+    """Worker hook: send due waves and close sessions left open too long."""
     return service.advance_due(db, now)
 
 
@@ -65,21 +47,48 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 
 def delete_user_data(db: Session, user_id: str) -> None:
-    h = service.get_helper(db, user_id)
-    if h:
-        db.delete(h)
+    from .safety import stop_user
+
+    stop_user(db, user_id)
+    service.remove_helper(db, user_id)
     for r in db.execute(select(HelpRequest).where(HelpRequest.requester_id == user_id)).scalars():
-        r.problem, r.instrument = "[deleted]", "[deleted]"
-        if r.state in ("dispatching", "matched"):
-            r.state, r.next_wave_at = "cancelled", None
-    for r in db.execute(select(HelpRequest).where(HelpRequest.helper_id == user_id, HelpRequest.state == "matched")).scalars():
-        r.state = "cancelled"
-    for p in db.execute(select(Ping).where(Ping.helper_id == user_id, Ping.status == "pinged")).scalars():
-        p.status = "closed"
-    for rt in db.execute(select(Rating).where(Rating.rater_id == user_id)).scalars():
-        rt.note = ""
+        for p in db.execute(select(Ping).where(Ping.request_id == r.id)).scalars():
+            service.withdraw(db, p.helper_id, r.id)
+        r.problem, r.instrument, r.instrument_tags, r.room_name = "[deleted]", "[deleted]", [], None
+    for p in db.execute(select(Ping).where(Ping.helper_id == user_id)).scalars():
+        db.delete(p)
+    for rt in db.execute(select(Rating).where(or_(Rating.rater_id == user_id, Rating.ratee_id == user_id))).scalars():
+        if rt.rater_id == user_id:
+            rt.note, rt.rater_id = "", _nobody(rt.id)
+        else:
+            rt.ratee_id = _nobody(rt.id)
+    for r in db.execute(select(HelpRequest).where(or_(HelpRequest.requester_id == user_id, HelpRequest.helper_id == user_id))).scalars():
+        if r.requester_id == user_id:
+            r.requester_id = _nobody(r.id)
+        if r.helper_id == user_id:
+            r.helper_id = _nobody(r.id)
+        r.recording_consent = {k: v for k, v in (r.recording_consent or {}).items() if k != user_id}
+        r.camera_ack = {k: v for k, v in (r.camera_ack or {}).items() if k != user_id}
     db.flush()
 
 
-# Picked up by agora.worker: send the next wave when a wave times out.
-PERIODIC_JOBS = [("overmyshoulder.advance_due", advance_due, 30)]
+def _nobody(row_id: str) -> str:
+    """Stands where a deleted member's id was: says that someone was there, never who."""
+    return f"erased:{row_id}"[:64]
+
+
+def purge_expired(db: Session, now: datetime | None = None) -> int:
+    """Daily job `overmyshoulder.purge_expired` (runs even while the module is off): finished requests go after
+    KEEP_DAYS with their pings and ratings. A helper's totals live on the helper row and stay."""
+    cut = (now or datetime.now(UTC)) - timedelta(days=KEEP_DAYS)
+    ids = list(db.scalars(select(HelpRequest.id).where(HelpRequest.state.in_(("completed", "unanswered", "cancelled")),
+                                                       HelpRequest.updated_at < cut).limit(1000)))
+    if ids:
+        for model, col in ((Ping, Ping.request_id), (Rating, Rating.request_id), (HelpRequest, HelpRequest.id)):
+            db.execute(delete(model).where(col.in_(ids)).execution_options(synchronize_session=False))
+        db.flush()
+    return len(ids)
+
+
+# Picked up by agora.worker: next waves and stale sessions; old requests once a day.
+PERIODIC_JOBS = [("overmyshoulder.advance_due", advance_due, 30), ("overmyshoulder.purge_expired", purge_expired, 86400)]

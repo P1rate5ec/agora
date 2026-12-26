@@ -52,7 +52,7 @@ def test_a_model_that_does_not_answer_is_not_a_missing_match(client, world, fake
     fake_llm.responder = down
     agree(client, me)
     r = report(client, me)
-    assert "did not answer" in r["error"] and r["state"] == "none" and r["runs_left"] == 3
+    assert "AI is not available right now" in r["error"] and r["state"] == "none" and r["runs_left"] == 3
     assert fake.calls == [], "nothing is sent out for a report that cannot be written"
 
 

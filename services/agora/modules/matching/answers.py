@@ -146,7 +146,9 @@ def _check(texts: list[str]) -> None:
 
     allowed, reasons = moderation.check_text("\n".join(texts))
     if not allowed:
-        raise BadRequest("this text is not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("this text is not allowed: " + plain_reasons(reasons))
 
 
 def save(db: Session, user_id: str, data: MatchAnswersIn) -> dict:

@@ -42,8 +42,8 @@
   "attributes": {
     "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (X-Agora-Timestamp + X-Agora-Signature HMAC, see infra/keycloak/README.md); then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
-    "agoraStaffMfaNote": "Staff (admin, moderator) need a WebAuthn passkey or TOTP on every login: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-post-broker (shared with the engine gate) (third-pass audit N10). The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok). Untested against a running Keycloak.",
-    "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."
+    "agoraStaffMfaNote": "Staff (admin, moderator) need a security key (WebAuthn) or TOTP on every login and password reset: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-post-broker (third-pass audit N10), resets via flow agora-reset-credentials. The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok).",
+    "agoraSecurityNote": "New members set up an authenticator app at first sign-in (CONFIGURE_TOTP default action). A second step a member has (app, security key, passkey or recovery codes) is asked after a password, after Google/Apple/ORCID and during a password reset; a passkey sign-in counts as both steps. The requiredActions list replaces Keycloak's own, so every page it may show (VERIFY_EMAIL included) has to be in it. See infra/keycloak/CHANGES-security.md; running realms: infra/keycloak/apply_signin.py."
   },
   "smtpServer": {
     "host": "${SMTP_HOST}",
@@ -94,14 +94,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://app.${AGORA_DOMAIN}/*"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/*"
       ],
       "webOrigins": [
-        "https://app.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://app.${AGORA_DOMAIN}/*"
+        "post.logout.redirect.uris": "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/*"
       },
       "defaultClientScopes": [
         "web-origins",
@@ -159,7 +159,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "org.agora.app:/oauth2redirect",
-        "https://app.${AGORA_DOMAIN}/mobile/callback"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/mobile/callback"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
@@ -221,10 +221,10 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://chat.${AGORA_DOMAIN}/complete/oidc/"
+        "https://${AGORA_HOST_PREFIX}chat.${AGORA_DOMAIN}/complete/oidc/"
       ],
       "webOrigins": [
-        "https://chat.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}chat.${AGORA_DOMAIN}"
       ],
       "defaultClientScopes": [
         "acr",
@@ -244,10 +244,10 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://social.${AGORA_DOMAIN}/auth/auth/openid_connect/callback"
+        "https://${AGORA_HOST_PREFIX}social.${AGORA_DOMAIN}/auth/auth/openid_connect/callback"
       ],
       "webOrigins": [
-        "https://social.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}social.${AGORA_DOMAIN}"
       ],
       "defaultClientScopes": [
         "acr",
@@ -266,14 +266,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://admin.${AGORA_DOMAIN}/*"
+        "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}/*"
       ],
       "webOrigins": [
-        "https://admin.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://admin.${AGORA_DOMAIN}/*",
+        "post.logout.redirect.uris": "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}/*",
         "access.token.lifespan": "120",
         "client.session.idle.timeout": "900",
         "client.session.max.lifespan": "28800"
@@ -460,6 +460,8 @@
   "accessCodeLifespan": 60,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeoutRememberMe": 604800,
+  "ssoSessionMaxLifespanRememberMe": 2592000,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "webAuthnPolicyRpEntityName": "Agora",
@@ -486,9 +488,12 @@
   "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "otpPolicyType": "totp",
-  "otpPolicyAlgorithm": "HmacSHA256",
+  "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
   "authenticationFlows": [
     {
       "alias": "agora-browser",
@@ -734,7 +739,7 @@
     },
     {
       "alias": "agora-reset-credentials",
-      "description": "Built-in reset credentials plus the engine gate (last, so it reveals nothing)",
+      "description": "Reset by e-mail; whoever has a second step shows it before choosing a new password; then the engine gate (last, so it reveals nothing)",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -754,18 +759,32 @@
           "priority": 20
         },
         {
+          "flowAlias": "agora-reset-mfa-admin",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 22
+        },
+        {
+          "flowAlias": "agora-reset-mfa-moderator",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 24
+        },
+        {
+          "flowAlias": "agora-reset-member-step",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 26
+        },
+        {
           "authenticator": "reset-password",
           "requirement": "REQUIRED",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
           "priority": 30
-        },
-        {
-          "flowAlias": "agora-reset-credentials conditional otp",
-          "requirement": "CONDITIONAL",
-          "userSetupAllowed": false,
-          "autheticatorFlow": true,
-          "priority": 40
         },
         {
           "flowAlias": "agora-engine-gate reset",
@@ -777,8 +796,106 @@
       ]
     },
     {
-      "alias": "agora-reset-credentials conditional otp",
-      "description": "Ask for the OTP when the user has one (copy of the built-in one)",
+      "alias": "agora-reset-mfa-admin",
+      "description": "Password reset: only for users with realm role admin",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "cond-role-admin-reset"
+        },
+        {
+          "flowAlias": "agora-reset-factor-admin",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-factor-admin",
+      "description": "Security key (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk-reset-admin"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "amr-otp-reset-admin"
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-mfa-moderator",
+      "description": "Password reset: only for users with realm role moderator",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "cond-role-moderator-reset"
+        },
+        {
+          "flowAlias": "agora-reset-factor-moderator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-factor-moderator",
+      "description": "Security key (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk-reset-moderator"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "amr-otp-reset-moderator"
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-member-step",
+      "description": "Password reset: a member who has a second step (app, security key, passkey or recovery codes) shows it before choosing a new password; without one the reset goes on",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
@@ -791,21 +908,125 @@
           "priority": 10
         },
         {
-          "authenticator": "reset-otp",
+          "authenticator": "conditional-user-role",
           "requirement": "REQUIRED",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
-          "priority": 20
+          "priority": 20,
+          "authenticatorConfig": "cond-not-admin-reset"
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30,
+          "authenticatorConfig": "cond-not-moderator-reset"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 40
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "webauthn-authenticator-passwordless",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 70
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker-member-step",
+      "description": "After a Google/Apple/ORCID sign-in: a member who has a second step (app, security key, passkey or recovery codes) shows it, as after a password",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "cond-not-admin-post-broker"
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30,
+          "authenticatorConfig": "cond-not-moderator-post-broker"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 40
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "webauthn-authenticator-passwordless",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 70
         }
       ]
     },
     {
       "alias": "agora-post-broker",
-      "description": "After every Google/Apple/ORCID sign-in: the engine gate (third-pass N1) and, for staff, a passkey or TOTP (third-pass N10). One flow, because an identity provider has a single post-broker flow.",
+      "description": "After every Google/Apple/ORCID sign-in: the second step (staff: security key or TOTP; members: when they have one) and the engine gate. One flow, because an identity provider has a single post-broker flow.",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
+        {
+          "authenticator": "allow-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 5
+        },
         {
           "flowAlias": "agora-post-broker-mfa-admin",
           "requirement": "CONDITIONAL",
@@ -819,6 +1040,13 @@
           "userSetupAllowed": false,
           "autheticatorFlow": true,
           "priority": 20
+        },
+        {
+          "flowAlias": "agora-post-broker-member-step",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 25
         },
         {
           "flowAlias": "agora-engine-gate post-broker",
@@ -966,7 +1194,7 @@
     },
     {
       "alias": "agora-member-otp",
-      "description": "Member two-step sign-in, only if the member configured a factor (authenticator app, security key or recovery codes); staff are handled by agora-staff-mfa-* (no double prompt)",
+      "description": "Member two-step sign-in, only if the member configured a factor (authenticator app, security key, passkey or recovery codes) and did not just sign in with a passkey; staff are handled by agora-staff-mfa-* (no double prompt)",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
@@ -995,6 +1223,14 @@
           "priority": 30
         },
         {
+          "authenticator": "conditional-credential",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 35,
+          "authenticatorConfig": "cond-no-passkey-used"
+        },
+        {
           "authenticator": "auth-otp-form",
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
@@ -1009,11 +1245,18 @@
           "priority": 50
         },
         {
-          "authenticator": "auth-recovery-authn-code-form",
+          "authenticator": "webauthn-authenticator-passwordless",
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
           "priority": 60
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 70
         }
       ]
     },
@@ -1214,9 +1457,94 @@
         "condUserRole": "agora-member",
         "negate": "true"
       }
+    },
+    {
+      "alias": "cond-role-admin-reset",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "amr-hwk-reset-admin",
+      "config": {
+        "default.reference.value": "hwk",
+        "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "amr-otp-reset-admin",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "cond-role-moderator-reset",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "amr-hwk-reset-moderator",
+      "config": {
+        "default.reference.value": "hwk",
+        "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "amr-otp-reset-moderator",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "cond-not-admin-reset",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-moderator-reset",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-admin-post-broker",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-moderator-post-broker",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-no-passkey-used",
+      "config": {
+        "credentials": "webauthn-passwordless",
+        "included": "false"
+      }
     }
   ],
   "requiredActions": [
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 50
+    },
     {
       "alias": "webauthn-register",
       "name": "Webauthn Register",

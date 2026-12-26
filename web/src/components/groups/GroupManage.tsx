@@ -15,6 +15,7 @@ import { ArchiveGroupSheet, LeaveGroupSheet } from "./GroupActions";
 import { GroupRecognition } from "./GroupRecognition";
 import { AI_POLICY_CHIP } from "./InboxRows";
 import { AiPolicyForm } from "./GroupAi";
+import { ConnectedAiPanel } from "@/components/connectai/ConnectedAiPanel";
 import "@/styles/chats.css";
 
 export type ManageSheet = "links" | "invite" | "requests" | "members" | "bans" | "privacy" | "ai" | "recognition";
@@ -84,6 +85,7 @@ export function GroupManage({ group, members, agentsOn, reputationOn = false, in
         {open === "recognition" && <GroupRecognition groupId={group.id} />}
         {open === "ai" && <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit
           onSaved={(p: AiPolicy) => onGroupChange({ ai_policy: p })} />}
+        {open === "ai" && <ConnectedAiPanel groupId={group.id} />}
       </BottomSheet>
       <LeaveGroupSheet group={group} open={leaving} onClose={() => setLeaving(false)} />
       <ArchiveGroupSheet group={group} open={archiving} onClose={() => setArchiving(false)} />

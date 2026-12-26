@@ -7,6 +7,7 @@ import { Glyph } from "@/components/Glyph";
 import { When } from "@/lib/format/When";
 import { assists, kindLabel, type Shown } from "./api";
 import { LinkOut, Words } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 /** The thank-yous a member chose to show (GET /assists/user/{id}). Renders nothing when there are none. */
 export function ProfileBlock({ userId }: { userId: string }) {
@@ -38,6 +39,7 @@ export function ProfileBlock({ userId }: { userId: string }) {
               {a.can_verify && <> · <Link href={`/assists/${encodeURIComponent(a.id)}`}>Check the seal</Link></>}
             </p>
             <LinkOut link={a.link} />
+            <div className="row"><ReportContent surface="assists:assist" id={a.id} what="this thank-you" mine={me.data?.user_id === a.giver_id} /></div>
           </li>
         ))}
       </ul>

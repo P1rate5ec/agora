@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from agora.fieldlimits import CODE, ITEMS, Text
 
+from .stages import canonical
+
 Level = Literal["public", "followers", "matches", "private"]
 SHORT = Field(default=None, max_length=80)
 
@@ -45,6 +47,11 @@ class ProfileIn(BaseModel):
     def _lists(cls, v):
         return _clean_list(v)
 
+    @field_validator("career_stage")
+    @classmethod
+    def _stage(cls, v):
+        return None if v is None else canonical(v)
+
     @field_validator("open_questions")
     @classmethod
     def _questions(cls, v):
@@ -82,7 +89,7 @@ class OnboardingIn(BaseModel):
 
 
 class PersonaIn(BaseModel):
-    pen_name: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{2,59}$")
+    pen_name: str = Field(min_length=2, max_length=120)  # the rules for new names are in handles.py
     enabled: bool = True
     show_badges: list[Literal['orcid', 'career', 'industry']] = Field(default_factory=list, max_length=ITEMS)
 

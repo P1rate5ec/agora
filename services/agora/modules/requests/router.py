@@ -14,6 +14,7 @@ from agora.fieldlimits import ID
 
 from . import service
 from .models import ConnectRequest, Interview
+from .video import shown_link
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -54,7 +55,7 @@ def _req(r: ConnectRequest, viewer_id: str | None = None) -> dict:
 
 
 def _iv(iv: Interview) -> dict:
-    return {"id": iv.id, "kind": iv.kind, "conversation_id": iv.conversation_id, "jitsi_url": iv.jitsi_url,
+    return {"id": iv.id, "kind": iv.kind, "conversation_id": iv.conversation_id, "jitsi_url": shown_link(iv.jitsi_url),
             "rate_due_at": iv.rate_due_at, "group_id": iv.group_id, "newcomer_id": iv.newcomer_id,
             "decision": iv.decision, "status": iv.status}
 

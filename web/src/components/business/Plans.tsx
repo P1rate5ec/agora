@@ -19,6 +19,7 @@ export function PlanCards({ info }: { info: PlansInfo }) {
         <article key={p.id} className={`${s.plan} ${p.id === "business" ? s.planFeatured : ""}`} aria-label={`${p.label} plan`}>
           <div className={s.cardHead}><span className={s.cardName}>{p.label}</span><span className={s.meta}>{p.kinds.join(" · ")}</span></div>
           <div className={s.price}>{priceLabel(p)}</div>
+          {!!p.price_minor && !!p.annual_price_minor && <div className={s.meta}>or {priceLabel(p, p.annual_price_minor)}, paid yearly</div>}
           <p className="small" style={{ margin: 0 }}>{p.summary}</p>
           <ul className={s.planList}>
             <li>{p.seats} seats</li>
@@ -41,7 +42,7 @@ export function PlansSection() {
           <PlanCards info={info} />
           <p className="small muted" style={{ marginTop: "var(--space-4)" }}>
             Annual billing: pay for {info.annual_months_charged} months, get 12. Universities and non-profits use department licences instead.
-            Prices may change; current plans keep their price until renewal.
+            Prices may change; current plans keep their price until renewal. No card is taken here: Agora sends an invoice and then switches the plan on.
           </p>
         </>
       )}

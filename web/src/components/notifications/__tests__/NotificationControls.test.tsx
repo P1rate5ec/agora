@@ -38,7 +38,7 @@ describe("NotificationExtrasSection", () => {
     const { container } = render(<NotificationExtrasSection />);
     expect(container.querySelector("section#notification-extras.card")).not.toBeNull();
     expect(await screen.findByText(mockDb().me.email!)).toBeInTheDocument();
-    expect(screen.getByText(/Daily digest is on for 1 kind/)).toBeInTheDocument();
+    expect(screen.getByText(/The digest is on for 1 kind/)).toBeInTheDocument();
     await chooseOption(screen.getByLabelText("Pause for"), "8h", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(await screen.findByText(/paused for (8 h|7 h 59 min) more/)).toBeInTheDocument();

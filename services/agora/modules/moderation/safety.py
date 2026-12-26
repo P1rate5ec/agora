@@ -5,7 +5,7 @@ None of these remove anyone's speech: they only change what the member who set t
 from __future__ import annotations
 
 import logging
-import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, or_, select
@@ -17,7 +17,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import teen
+from . import teen, textfold
 from .models import Block, ContactPrefs, Mute, MutedWord, Restrict
 
 log = logging.getLogger("agora.moderation.safety")
@@ -96,6 +96,17 @@ def may_reach(db: Session, a: str, b: str) -> bool:
 
     return (reach.is_reachable(db, a) and reach.is_reachable(db, b) and not service.is_blocked(db, a, b)
             and teen_pair_allowed(db, a, b))
+
+
+def may_deliver(db: Session, actor: str, other: str) -> bool:
+    """`may_reach`, without looking at a block that `actor` made themselves. For features where `other` is still unnamed
+    to `actor`: an answer that changes when you block someone tells you that it is them."""
+    if actor == other:
+        return True
+    from . import reach
+
+    return (reach.is_reachable(db, actor) and reach.is_reachable(db, other) and not _blocked_by(db, other, actor)
+            and teen_pair_allowed(db, actor, other))
 
 
 # ---------------------------------------------------------------- mutes and restricts
@@ -214,13 +225,16 @@ def muted_words(db: Session, user_id: str) -> list[str]:
 
 
 def text_is_muted(words: list[str], text: str) -> bool:
-    """Case-insensitive whole-word (or whole-phrase) match."""
-    low = (text or "").lower()
-    return any(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", low) for w in words if w)
+    """Whole-word (or whole-phrase) match in any script, whatever the case or the way accents are encoded. Accents
+    count: muting "resume" does not hide "r\u00e9sum\u00e9"."""
+    if not words or not text:
+        return False
+    folded = textfold.plain(text)
+    return any(textfold.contains(folded, textfold.plain(w)) for w in words if w)
 
 
 def add_muted_word(db: Session, user_id: str, phrase: str, duration: str = "forever") -> MutedWord:
-    phrase = " ".join((phrase or "").split()).lower()[:100]
+    phrase = " ".join(textfold.visible(unicodedata.normalize("NFC", phrase or "")).split()).lower()[:100]
     if not phrase:
         raise BadRequest("enter a word or phrase")
     if duration not in DURATIONS:
@@ -286,16 +300,18 @@ def set_contact_prefs(db: Session, user_id: str, allow: str, outside: str) -> di
     return contact_prefs(db, user_id)
 
 
-def can_request(db: Session, sender: str, target: str) -> tuple[bool, str]:
+def can_request(db: Session, sender: str, target: str, own_block: bool = True) -> tuple[bool, str]:
     """May `sender` send `target` a connect request, and where does it go.
 
     (False, "blocked" | "teen_protection" | "not_accepting") = refuse; (True, "filtered") = deliver silently to the
     filtered folder; (True, "ok") = normal inbox. A younger member's limit on other people (share a group or be
-    connected) cannot be widened by their own preferences.
+    connected) cannot be widened by their own preferences. `own_block=False` leaves out a block `sender` made (see
+    `may_deliver`).
     """
     from . import reach, service
 
-    if service.is_blocked(db, sender, target) or not (reach.is_reachable(db, sender) and reach.is_reachable(db, target)):
+    blocked = service.is_blocked(db, sender, target) if own_block else _blocked_by(db, target, sender)
+    if blocked or not (reach.is_reachable(db, sender) and reach.is_reachable(db, target)):
         return False, "blocked"  # one neutral answer: a block, a ban, a closed or paused account
     if is_minor(db, target) and not is_minor(db, sender) and not teen_pair_allowed(db, sender, target):
         return False, "teen_protection"  # a younger member may still send requests to adults themselves

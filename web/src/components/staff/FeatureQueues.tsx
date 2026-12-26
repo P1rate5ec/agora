@@ -7,20 +7,28 @@ import { QUEUE_MODULES, STAFF_JOBS, type QueueModule } from "@/lib/api/staffQueu
 import { isEnabled } from "@/lib/release";
 import { useFeatures } from "@/lib/useFeatures";
 import { EmptyState, ErrorState, Skeleton, TabPanel, Tabs } from "@/components/kit";
-import { BusinessQueue, DeskQueue, FavorQueue, FolkloreQueue, ProamQueue, SkillQueue, SurveyQueue } from "./queues/CommunityQueues";
-import { BudgetTool, JobQueue, JournalQueue, LabQueue, PaymentQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
+import { BusinessQueue, DeskQueue, FavorQueue, FolkloreQueue, ProamQueue, RecordQueue, SkillQueue, SurveyQueue, TickleQueue } from "./queues/CommunityQueues";
+import { BudgetTool, JobQueue, JournalQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
+import { PaymentQueues } from "./queues/PaymentQueues";
+import { LabQueue } from "./queues/LabQueue";
+import { OutsideEarQueue } from "./queues/OutsideEarQueue";
 import { useStaffRole } from "./staffKit";
+import { BotReview } from "./queues/BotReview";
 
 interface Queue { module: QueueModule; label: string; admin?: boolean; view: (admin: boolean) => ReactNode }
 const QUEUES: Queue[] = [
   { module: "business", label: "Business", view: (a) => <BusinessQueue admin={a} /> },
   { module: "surveys", label: "Surveys", view: () => <SurveyQueue /> },
+  { module: "tickles", label: "Tickles", view: () => <TickleQueue /> },
+  { module: "settleit", label: "Settle It", view: () => <RecordQueue /> },
   { module: "frontdesk", label: "Desks", view: () => <DeskQueue /> },
   { module: "folklore", label: "Folklore", view: () => <FolkloreQueue /> },
   { module: "favorloops", label: "Favors", view: () => <FavorQueue /> },
   { module: "proam", label: "Requests", view: () => <ProamQueue /> },
-  { module: "payments", label: "Payments", admin: true, view: () => <PaymentQueue /> },
+  { module: "outsideear", label: "Outside Ear", view: (a) => <OutsideEarQueue admin={a} /> },
+  { module: "payments", label: "Payments", admin: true, view: () => <PaymentQueues /> },
   { module: "workspaces", label: "Servers", admin: true, view: () => <WorkspaceQueue /> },
+  { module: "bots", label: "Bots", view: () => <BotReview /> },
   { module: "agents", label: "AI limits", admin: true, view: () => <BudgetTool /> },
   { module: "signedskills", label: "Skills", admin: true, view: () => <SkillQueue /> },
   { module: "publishing", label: "Journals", admin: true, view: () => <JournalQueue /> },
