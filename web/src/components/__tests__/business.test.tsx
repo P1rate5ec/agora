@@ -32,7 +32,7 @@ describe("Business hub", () => {
     await user.type(within(brief).getByLabelText(/Note to them/), "I run a bog lab");
     await user.click(within(brief).getByRole("button", { name: "Raise my hand" }));
     expect(await within(brief).findByText(/pen name and this note/)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "My contacts (1)" }));
+    await user.click(screen.getByRole("tab", { name: /My contacts.*1/ }));
     await user.click(await screen.findByRole("button", { name: "Stop all business intros" }));
     expect(await screen.findByText("All business intros stopped.")).toBeInTheDocument();
     expect((await business.me()).optin).toEqual({ categories: [], paused: true, muted: [] });

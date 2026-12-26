@@ -111,8 +111,8 @@ describe("Glyph", () => {
 
   it("prefixes known statuses with an icon and shows an empty state with a faint icon", () => {
     const { container } = render(<><StatusTag status="pending" /><StatusTag status="odd_one" /><EmptyState /></>);
-    expect(screen.getByText("pending").querySelector("svg.glyph")).toHaveAttribute("data-icon", "hourglass_empty");
-    expect(screen.getByText("pending").textContent).toBe("pending");
+    expect(screen.getByText("Pending").querySelector("svg.glyph")).toHaveAttribute("data-icon", "hourglass_empty");
+    expect(screen.getByText("Pending").textContent).toBe("Pending");
     expect(screen.getByText("odd one").querySelector(".glyph")).toBeNull();
     expect(container.querySelector(".empty-glyph")?.getAttribute("data-icon")).toBe("inbox");
     expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();

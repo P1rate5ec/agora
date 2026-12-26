@@ -19,7 +19,7 @@ const card = async (label: string) => (await screen.findByText(label, { selector
 describe("Favor Loops: loops", () => {
   it("draws who does what for whom without naming strangers", async () => {
     const { container } = render(<FavorLoops />);
-    const proposed = await card("Your answer is needed");
+    const proposed = await card("Waiting for you");
     const steps = within(within(proposed).getByRole("list", { name: "Who does what for whom" })).getAllByRole("listitem");
     expect(steps.map((s) => s.querySelector("strong")!.textContent)).toEqual([
       "You help Person A: Check my analysis script", "Person A helps Person B", "Person B helps you: Proofread a chapter",
@@ -35,7 +35,7 @@ describe("Favor Loops: loops", () => {
     const respond = vi.spyOn(favorApi, "respond");
     const user = userEvent.setup();
     render(<FavorLoops />);
-    await user.click(within(await card("Your answer is needed")).getByRole("button", { name: "Accept" }));
+    await user.click(within(await card("Waiting for you")).getByRole("button", { name: "Accept" }));
     const waiting = await card("Waiting for the others");
     expect(respond).toHaveBeenLastCalledWith("fl_1", true);
     await user.click(within(waiting).getByRole("button", { name: "Take back and decline" }));
@@ -91,7 +91,7 @@ describe("Favor Loops: loops", () => {
     vi.spyOn(favorApi, "respond").mockRejectedValue(new ApiError(409, "this loop is no longer open for answers"));
     const user = userEvent.setup();
     render(<FavorLoops />);
-    await user.click(within(await card("Your answer is needed")).getByRole("button", { name: "Accept" }));
+    await user.click(within(await card("Waiting for you")).getByRole("button", { name: "Accept" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("no longer open");
   });
 

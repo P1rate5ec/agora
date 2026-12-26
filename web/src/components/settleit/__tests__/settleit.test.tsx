@@ -21,7 +21,7 @@ describe("Settle It", () => {
   it("lists disagreements with whose turn it is, and starts one by picking a person by name", async () => {
     render(<SettleList />);
     expect(await screen.findByText("Do late bloomers lose more seed in warm springs?")).toBeInTheDocument();
-    expect(screen.getAllByText("Your turn.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Your turn").length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole("combobox"));
     await userEvent.click(await screen.findByRole("option", { name: "Lin Haoran" }));
     await type("What do you disagree about?", "Heat changes the yield");
