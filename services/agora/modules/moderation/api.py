@@ -151,7 +151,9 @@ def contact_prefs(db: Session, user_id: str) -> dict[str, Any]:
 def can_request(db: Session, sender: str, target: str, own_block: bool = True) -> tuple[bool, str]:
     """(False, blocked|teen_protection|not_accepting) refuse; (True, filtered) silent filtered folder; (True, ok).
     `own_block=False`: as if `sender` had not blocked `target` (see `may_deliver`)."""
-    return _safety.can_request(db, sender, target, own_block)
+    if own_block:
+        return _safety.can_request(db, sender, target)
+    return _safety.can_request(db, sender, target, own_block=False)
 
 
 TEEN_MESSAGE = _safety.TEEN_MESSAGE
