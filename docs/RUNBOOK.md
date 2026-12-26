@@ -254,6 +254,12 @@ the worker first (`infra/deploy/small-server/update.sh` does): tables stay locke
 is built `CONCURRENTLY`. Allow about two minutes per 100,000 members, groups, posts and works on a small server; nearly
 all of that is the keyword search indexes, once. The database needs `max_locks_per_transaction=256` (both compose files set
 it): a new install locks about 5,500 tables and indexes at once. After an update across many steps, run `ANALYZE` once.
+
+**"row busy" in the API log.** Somebody waited 30 seconds (`AGORA_DB_LOCK_TIMEOUT`, 0 = no limit) for a row another request
+holds, or Postgres broke a deadlock. The member sees "Busy right now" and nothing was saved. One now and then is normal; many
+in a row mean a transaction that never ends: find it with `SELECT pid, now() - xact_start, state, query FROM pg_stat_activity
+WHERE xact_start IS NOT NULL ORDER BY 2 DESC` and end it with `SELECT pg_terminate_backend(<pid>)`. Migrations wait without limit.
+
 Zulip and Mastodon are pinned to exact upstream releases. We run upstream images; if we fork, keep patches minimal and
 rebase onto each release tag.
 1. Read the release notes (Zulip: docker-zulip releases + zulip release notes; Mastodon: GitHub release, especially "Upgrade notes").

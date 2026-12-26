@@ -178,7 +178,22 @@ def _sqlite_savepoints(engine: Engine) -> None:
             dbapi.execute("BEGIN")
 
 
-def make_engine(url: str) -> Engine:
+def lock_wait_options(url: str) -> dict[str, Any]:
+    """The app and the worker wait at most AGORA_DB_LOCK_TIMEOUT seconds (default 30, 0 = no limit) for a row another
+    transaction holds. Postgres itself waits for ever, and a few such requests would use up the whole pool. Migrations
+    and tests build their engine without it. Options already in the URL win. main.py answers 503 to the loser."""
+    seconds = max(0, _env_int("AGORA_DB_LOCK_TIMEOUT", 30))
+    if not url.startswith("postgresql") or "options=" in url or not seconds:
+        return {}
+    return {"options": f"-c lock_timeout={seconds}s"}
+
+
+def is_lock_failure(exc: BaseException) -> bool:
+    """Postgres gave up waiting for a lock (55P03) or ended one side of a deadlock (40P01): nothing was saved."""
+    return getattr(getattr(exc, "orig", None), "sqlstate", None) in ("55P03", "40P01")
+
+
+def make_engine(url: str, connect_args: dict[str, Any] | None = None) -> Engine:
     if url.startswith("sqlite"):
         kwargs: dict[str, Any] = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url or url.endswith("://"):
@@ -187,7 +202,7 @@ def make_engine(url: str) -> Engine:
         _sqlite_savepoints(sqlite_engine)
         return sqlite_engine
     global PGVECTOR
-    engine = create_engine(url, pool_pre_ping=True, **pool_options())
+    engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args or {}, **pool_options())
     if engine.dialect.name == "postgresql":
         PGVECTOR = _probe_pgvector(engine)
     return engine
@@ -196,7 +211,8 @@ def make_engine(url: str) -> Engine:
 def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
-        _engine = make_engine(get_settings().database_url)
+        url = get_settings().database_url
+        _engine = make_engine(url, lock_wait_options(url))
         _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
     return _engine
 

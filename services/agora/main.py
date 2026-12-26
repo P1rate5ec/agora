@@ -175,7 +175,19 @@ def _install_engine_busy_handler(app: FastAPI) -> None:
         log.error("engine call failed: %s", exc)
         return JSONResponse(status_code=502, content={"detail": "Something went wrong. Try again."})
 
-    from sqlalchemy.exc import DataError
+    from sqlalchemy.exc import DataError, OperationalError
+
+    from agora.core.db import is_lock_failure
+
+    @app.exception_handler(OperationalError)
+    async def _row_busy(_: Request, exc: OperationalError):
+        """Two people changed the same thing and this request lost (lock wait over, or a deadlock Postgres broke):
+        nothing was saved and trying again works. Any other database failure stays a 500."""
+        if not is_lock_failure(exc):
+            raise exc
+        log.warning("row busy: %s", type(exc.orig).__name__)
+        return JSONResponse(status_code=503, headers={"Retry-After": "2"},
+                            content={"detail": "Busy right now. Try again in a moment."})
 
     @app.exception_handler(DataError)
     async def _unstorable(_: Request, exc: DataError):

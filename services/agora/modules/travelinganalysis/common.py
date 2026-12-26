@@ -61,6 +61,8 @@ def lock(db: Session, pkg_id: str, wait: bool = False) -> AnalysisPackage:
     q = (select(AnalysisPackage).where(AnalysisPackage.id == pkg_id).with_for_update()
          .execution_options(populate_existing=True))
     if wait or db.get_bind().dialect.name != "postgresql":
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(text("SET LOCAL lock_timeout = 0"))  # longer than the app's usual limit (core/db.py)
         p = db.execute(q).scalar_one_or_none()
     else:
         try:
