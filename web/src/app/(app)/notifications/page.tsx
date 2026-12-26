@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { notifications } from "@/lib/api";
-import type { Notification } from "@/lib/api/notifications";
+import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
 import { ActionItem, ActionSheet, EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast, useInfiniteScroll } from "@/components/kit";
@@ -33,6 +34,12 @@ export default function NotificationsPage() {
     return page.items;
   });
   const [err, setErr] = useState<string | null>(null);
+  // From a push: straight on to what it is about. The API says where that is, for this member, now.
+  const router = useRouter();
+  const opened = useSearchParams()?.get("open") ?? null;
+  useEffect(() => {
+    if (opened) notifications.markRead(opened).then((n) => router.replace(notificationLink(n) ?? "/notifications"), () => router.replace("/notifications"));
+  }, [opened, router]);
   const [more, setMore] = useState(false);
   const items = list.data ?? [];
 

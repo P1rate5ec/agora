@@ -5,6 +5,22 @@ Status: 2026-12-06, design plus config. **Nothing here has been run against real
 loader) and the alert rules were checked for structure and bracket balance by script, not by `promtool check rules`.
 Config lives in `infra/monitoring/`. Placeholders (`*.mgmt.invalid`, `*.example.invalid`) are not real hosts.
 
+## 0. What runs on the one small server (light version, 2026-12-25)
+
+The stack below (Prometheus, Loki, Vector, a telemetry host) does not fit a 2 CPU / 8 GB machine and stays the design
+for a larger set-up. On the small server:
+
+| Need | How | Where |
+|---|---|---|
+| Tell the owner within minutes | `watchdog.py`, systemd timer every 2 minutes; e-mail and/or webhook on change of state | `infra/deploy/small-server/README.md` |
+| Server entirely down | `watchdog.py outside` on another machine, or a dead man's switch (`WATCH_PING_URL`) | same |
+| Errors in members' apps | `POST /v1/support/crash`: app, release, screen pattern, code; opt-out in both apps | `modules/support/README.md` |
+| Slow routes, error rate, queues | hourly counts in the database (`core/metrics.py`, 35 days), staff "Health" tab | `modules/staffaudit/README.md` |
+| First week of a new feature | keyed member hashes for 7 days, then ranges of five only | same |
+
+Not covered by the light version: log shipping off the server, a tamper-proof event store, alerts on sign-in failure
+spikes or tripwire hits (the tripwire module tells admins in the app itself).
+
 ## 1. Principles
 - Telemetry leaves the production hosts **already redacted** and lands on a separate telemetry host that production
   admins do not control alone (TARGET_ARCHITECTURE.md, telemetry zone). An attacker who owns the app host must not

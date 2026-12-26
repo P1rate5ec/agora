@@ -1,7 +1,7 @@
 """Functions other modules may call (If We Vanish)."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Text, cast, or_, select
@@ -27,6 +27,21 @@ def deposit_status(db: Session, deposit_id: str) -> dict:
 def check_heartbeats(db: Session, now: datetime | None = None) -> list[dict]:
     """Job (hourly): reminders, missed check-ins, waiting periods that ended, cancellations. Idempotent (watch.py)."""
     return watch.check_heartbeats(db, now)
+
+
+def on_switched_on(db: Session, off_since: datetime, now: datetime) -> None:
+    """Nobody could check in or object while this was off, and the first notices after a pause are quiet (in the app
+    only), which is no fair warning before a release. So the switch counts as a check-in, and a waiting period that was
+    running starts again; every later reminder goes out as usual (core/release_resume.py)."""
+    for deposit_id in db.scalars(select(IwvDeposit.id).where(IwvDeposit.state.in_(("active", "release_pending")))
+                                 .order_by(IwvDeposit.id)).all():
+        d = locked(db, deposit_id)
+        if d.state == "active":
+            d.last_heartbeat_at = now
+        elif d.state == "release_pending":
+            d.challenge_until = now + timedelta(days=d.challenge_days)
+        d.warned_at, d.notices = None, []
+    db.flush()
 
 
 def record_verification(db: Session, deposit_id: str, ok: bool, source: str) -> dict:

@@ -115,6 +115,21 @@ Rate limits and sign-in budgets count per visitor address, so every service must
   proxies only. `infra/caddy/test/visitor-test.sh` checks both modes, with visitors who send false headers.
 - In the Cloudflare dashboard leave "Remove visitor IP headers" and "Pseudo IPv4: Overwrite headers" off.
 
+## Switching a feature on or off
+
+Everything beyond the launch core is installed but off. `feature.sh` switches one at a time, in about a minute:
+
+```sh
+sudo infra/deploy/small-server/feature.sh list               # every feature and what it still needs
+sudo infra/deploy/small-server/feature.sh status vault       # the full check for one
+sudo infra/deploy/small-server/feature.sh on vault           # staff and invited testers; "on vault ga" = everybody
+sudo infra/deploy/small-server/feature.sh off vault          # takes it back; nothing is deleted
+```
+
+It refuses when something is missing, and puts the settings back by itself when Agora is not healthy afterwards. The
+settings from before the last switch are kept in `/var/lib/agora-rollback/feature`. The weekly routine: `docs/RELEASE.md`.
+Video calls are not on this server, so features that are a call (Over My Shoulder) stay blocked here.
+
 ## Backups
 
 Every night (02:10) `backup.sh` stores, encrypted: the four databases (Agora, sign-in, chat, feed), uploaded photos and
@@ -258,6 +273,46 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
   the compose files (`dc ps` shows them).
 - Database migrations: `infra/deploy/small-server/dc run --rm migrate` (Alembic `upgrade head`; `install.sh` runs it).
   Going back: `update.sh --rollback`.
+
+## Being told when something breaks (watchdog)
+
+A small program on the server (`watchdog.py`, no extra containers) looks every 2 minutes at: API, website, sign-in,
+chat, feed, the certificate (and the tunnel, in tunnel mode), every container, the database and its connections, the
+background worker's heartbeat, failing jobs, stuck deliveries, disk, memory, swap and the age of the newest backup.
+
+It sends **one message when something changes**, not one per look: a check must fail twice in a row (about 4 minutes),
+and "recovered" follows after two good looks. A problem that lasts is repeated once a day, never more than 6 messages
+an hour. A message that could not be sent is tried again. Messages hold names of checks and numbers, nothing about
+members.
+
+Turn it on (5 minutes), in `infra/.env`, one or both:
+```
+WATCH_EMAIL=you@example.org            # needs a real mail relay (SMTP_*); the on-server mail catcher does not count
+WATCH_WEBHOOK_URL=https://ntfy.sh/<a long random topic name>   # or any address that takes a plain-text POST
+```
+then `sudo infra/deploy/small-server/watchdog.py setup` and `sudo infra/deploy/small-server/watchdog.py test`.
+`watchdog.py status` looks once and prints, sending nothing. History: `journalctl -u agora-watchdog`.
+
+E-mail leaves through the same relay as Agora's own mail: if the relay is the thing that broke, only the webhook
+reaches you. Set both.
+
+### The outside check (the server cannot report its own death)
+
+Pick at least one; none needs GitHub. Agora signs you up for nothing.
+
+1. **Another computer you have** (a home machine, a second small server): copy `watchdog.py` and `watchdog_checks.py`
+   there and run every 5 minutes (cron, or launchd on a Mac):
+   ```sh
+   WATCH_WEBHOOK_URL=https://ntfy.sh/<topic> python3 watchdog.py outside https://Papi.D/healthz https://Papp.D/signin
+   ```
+   For e-mail there, pass `--env-file` with `WATCH_EMAIL` and `SMTP_*`, and keep `services/agora/smtp.py` at the same
+   relative path (a copy of the repository does).
+2. **A "dead man's switch"** (for example healthchecks.io, free tier, or a self-hosted one): put its address in
+   `WATCH_PING_URL`. The watchdog opens it after every run; the service tells you when the pings stop.
+3. **A free uptime monitor** of your choice, pointed at `https://Papi.D/healthz` (answers `{"status":"ok"}`).
+
+Staff also see a "Health" tab under Operations in the web app: status in plain words, slowest API routes, error rate,
+queues, and each new feature's first week.
 
 ## Outside services called
 

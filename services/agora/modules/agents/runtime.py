@@ -49,6 +49,8 @@ _BUDGET_TEXT = {"owner": "You have used your AI allowance for {when}.", "group":
 class BudgetExceeded(HTTPException):
     """429. `scope` and `period` ("daily" | "monthly") say which limit; `detail` is a sentence for the member."""
 
+    reason = "budget"
+
     def __init__(self, period: str, scope: str = "owner"):
         self.period, self.scope = period, scope
         when = "this month" if period == "monthly" else "today"
@@ -57,6 +59,8 @@ class BudgetExceeded(HTTPException):
 
 
 class RateLimited(HTTPException):
+    reason = "rate_limit"
+
     def __init__(self, why: str = "That was a lot of AI requests in a short time. Please try again in a minute."):
         super().__init__(status_code=429, detail=why)
 

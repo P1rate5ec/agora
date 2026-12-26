@@ -95,7 +95,8 @@ function initDb(): Fixtures {
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
-  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "",
+    action: "remove_content", reason: "harassment", label: "Post", created_at: new Date(Date.now() - 72_000_000).toISOString(), needs_other: false },
 ];
 let staffAppeals = freshAppeals();
 let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
@@ -317,6 +318,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["GET", /^\/requests\/connections$/, (_m, _b, q) => (q.detail ? db.connections.map((id) => ({
     user_id: id, display_name: db.profiles[id]?.display_name ?? id, conversation_id: "dm:12,31,99" })) : db.connections)],
+  ["DELETE", /^\/requests\/connections\/([^/]+)$/, ([id]) => { db.connections = db.connections.filter((x) => x !== id); return null; }],
   ["POST", /^\/requests\/([^/]+)\/(accept|decline|withdraw)$/, ([id, action]) => {
     const r = db.requests.find((x) => x.id === id) ?? notFound();
     r.status = action === "accept" ? "accepted" : action === "decline" ? "declined" : "withdrawn";
@@ -417,7 +419,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/notifications\/([^/]+)\/read$/, ([id]) => {
     db.notifications = db.notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
-    return { ok: true };
+    return db.notifications.find((n) => n.id === id) ?? { ok: true };
   }],
   ["GET", /^\/notifications\/preferences$/, () => db.prefs],
   ["PUT", /^\/notifications\/preferences$/, (_m, body) => {
@@ -488,6 +490,20 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
   return answer<T>(method, path, body, query);
 }
 
+/** One mock per module, asked in this order; each answers only its own paths (src/lib/__tests__/client-routes.test.ts). */
+export const featureMocks = [
+  launchMock, staffSafetyMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock,
+  blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock,
+  staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock,
+  businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock,
+  supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock,
+  coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock,
+  nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock,
+  assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock,
+  overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock,
+  cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock, governanceMock,
+];
+
 async function answer<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const { ApiError, reportApiError } = await import("../http");
   const rc = feedReconnectGate(method, path);
@@ -532,7 +548,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffSafetyMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock, governanceMock]) {
+  for (const special of featureMocks) {
     const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);

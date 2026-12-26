@@ -51,7 +51,7 @@ describe("rooms", () => {
   it("says so when the feature is switched off", async () => {
     vi.spyOn(ng, "rooms").mockRejectedValue(new ApiError(404, "feature not enabled"));
     render(<NeutralGround roomId={null} />);
-    expect(await screen.findByText(/not enabled on this server/)).toBeInTheDocument();
+    expect(await screen.findByText(/not available yet/)).toBeInTheDocument();
   });
 
   it("proposes a room to a public group picked from a list, approvals on by default", async () => {

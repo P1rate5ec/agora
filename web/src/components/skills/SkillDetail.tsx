@@ -12,6 +12,7 @@ import { PublishSteps, runAllTests } from "./PublishSteps";
 import { SignSheet } from "./SignSheet";
 import { SkillFindings, SkillTests, SkillTrust } from "./SkillTrust";
 import { Problem, SkillFacts, SkillStatus, skillHref, useAction, useMyKey } from "./shared";
+import { ReportContent } from "@/components/ReportContent";
 
 /** Everything else a tool note holds, as "name: value" lines: a reader sees all the text that was signed. */
 function otherText(tool: Record<string, unknown>): string[] {
@@ -97,6 +98,7 @@ function Body({ v, onChange, reload }: { v: SkillVersion; onChange: (v: SkillVer
       {v.content && (
         <section className="card stack" aria-labelledby="text-h">
           <h2 id="text-h">What it tells the assistant</h2>
+          <div><ReportContent surface="signedskills:version" id={v.version_id} what="this skill" /></div>
           <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "68ch", lineHeight: 1.6 }}>{v.content.instructions}</p>
           {v.content.tools.length > 0 && <div><h3>Written for these tools</h3><ul>{v.content.tools.map((t, i) => <li key={i}>{t.name}{t.description && `: ${t.description}`}{otherText(t).map((x, n) => <span key={n} className="small muted" style={{ display: "block", overflowWrap: "anywhere" }}>{x}</span>)}</li>)}</ul></div>}
         </section>

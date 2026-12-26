@@ -43,7 +43,7 @@ def test_failed_calls_count_and_the_window_slides(db):
     assert db.query(RateHit).count() == rt.RATE_LIMIT_PER_MINUTE  # a refused request is not recorded
     for h in db.query(RateHit):
         h.created_at = h.created_at - timedelta(minutes=2)
-    db.flush()
+    db.commit()
     ratelimit.take(db, "owner:u1")
 
 

@@ -7,6 +7,7 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 import { formatDate } from "@/lib/format";
 import { CameraGate, message, openCall } from "./JoinCall";
 import { RateForm, ReportPing } from "./RateForm";
+import { ReportContent } from "@/components/ReportContent";
 
 /** One sentence for where the request stands, from the viewer's side. */
 export function statusText(r: HelpRequest): string {
@@ -113,6 +114,7 @@ export function RequestCard({ request: r, onChanged, onAskAgain }: {
 
       {r.state === "completed" && r.role !== "pinged" && !r.rated && <RateForm request={r} onDone={onChanged} />}
 
+      <ReportContent surface="overmyshoulder:request" id={r.id} what="this request" />
       {(live || r.state === "completed") && otherId && otherName && <BlockReport targetId={otherId} userId={otherId} name={otherName} />}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
     </li>

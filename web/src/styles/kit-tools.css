@@ -7,12 +7,14 @@
 .tool-intro-what { font-size: 15px; line-height: 1.5; }
 .tool-intro-when { margin-top: var(--space-1) !important; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .tool-intro-when span { color: var(--primary); }
+.tool-intro-acts { display: flex; flex-direction: column; align-items: center; gap: var(--space-1) var(--space-4); }
+.tool-intro-help { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; }
 .tool-intro-when span::after { content: ":"; }
 .tool-about { margin: var(--space-6) 0 0; }
 .tool-about .btn { color: var(--muted); padding-inline: 0; }
 @media (max-width: 680px) {
   .tool-intro { grid-template-columns: auto minmax(0, 1fr); margin-bottom: var(--space-4); }
-  .tool-intro > .btn { grid-column: 2; justify-self: start; }
+  .tool-intro-acts { grid-column: 2; flex-direction: row; }
 }
 
 .tag-new-tool { padding: 0 7px; font-size: 11px; line-height: 1.6; font-weight: 600; border-color: transparent;

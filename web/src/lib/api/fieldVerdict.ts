@@ -9,7 +9,7 @@ export interface Standing {
 export interface MyQuestion {
   id: string; field: string; status: "active" | "paused" | "retired"; is_gold: boolean; retire_at: string; created_at: string; text: string; votes: number;
 }
-export interface MatchUp { matchup_id: string; field: string; question: string; answer_a: string; answer_b: string; yours: boolean }
+export interface MatchUp { matchup_id: string; question_id: string; field: string; question: string; answer_a: string; answer_b: string; yours: boolean }
 export type Choice = "A" | "B" | "tie";
 export type SkipReason = "cannot_judge" | "unclear" | "identifies_someone";
 export interface RankedModel { rank: number; rank_range: [number, number]; model: string; vendor: string; rating: number; ci: [number, number]; votes: number; voters: number }

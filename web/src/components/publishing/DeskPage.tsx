@@ -8,6 +8,7 @@ import { Decisions } from "./JournalPanel";
 import { Reader } from "./Reader";
 import { Doi, Problem, ReviewCard, useAct } from "./parts";
 import { SUBMISSION } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 type Choice = "accept" | "revise" | "reject";
 const CHOICES: { id: Choice; label: string; text: string }[] = [
@@ -61,6 +62,7 @@ export function DeskPage({ d, reload }: { d: Desk; reload: () => void }) {
           <SectionHeading glyph="read">The paper</SectionHeading>
           <p className="pub-label">Abstract</p><p className="pub-plain">{d.paper.abstract}</p>
           <Reader content={d.paper.content} format={d.paper.format} label="Paper" />
+          <div><ReportContent surface="publishing:manuscript" id={d.paper.manuscript_id} what="this paper" /></div>
           {d.paper.references.length > 0 && <details><summary>References ({d.paper.references.length})</summary><ol>{d.paper.references.map((r, i) => <li key={i}>{r}</li>)}</ol></details>}
         </section>
         <div className="stack">

@@ -26,7 +26,7 @@ function Folklore() {
       <PageHeader title="Folklore File" actions={<PreviewTag />} showSubtitleOnPhone
         subtitle="What insiders all know and nobody writes down: shown only after enough of them confirm it." />
       <p className="notice">These are shared impressions, not established facts. Report anything that is wrong or harmful.</p>
-      {reviews.data === null ? <p className="card">This feature is not open on this server yet.</p> : (
+      {reviews.data === null ? <p className="card">This is not available yet.</p> : (
         <>
           <Tabs base="folklore" label="Folklore File" value={tab} onChange={(t) => setTab(t as Tab)}
             items={[{ id: "browse", label: "Browse" }, { id: "review", label: "To check", count: reviews.data?.length }, { id: "mine", label: "Mine" }]} />

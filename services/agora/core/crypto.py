@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import os
 import re
 import secrets as _secrets
@@ -23,6 +24,12 @@ from cryptography.fernet import Fernet
 from .config import get_settings
 
 PREFIX = "enc:v1:"
+
+
+def same_secret(given: str | None, expected: str) -> bool:
+    """Constant-time comparison of a secret or signature from outside with the right one. `hmac.compare_digest` raises
+    TypeError on text that is not ASCII, which a stranger can send: that must be a plain "no", not a server error."""
+    return hmac.compare_digest((given or "").encode("utf-8", "replace"), expected.encode("utf-8", "replace"))
 
 
 def _fernet() -> Fernet:

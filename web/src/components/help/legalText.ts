@@ -1,5 +1,4 @@
 import type { Block } from "@/content/help/types";
-import type { LegalDoc } from "@/content/legal/types";
 
 /** M56: members never see the lawyer's "[TBD by lawyer: ...]" placeholders. The full list stays in
  * src/content/legal/*.ts (and docs/NEEDS_HUMAN.md) for the lawyer; the page shows one calm notice instead.
@@ -36,10 +35,6 @@ export function finalText(text: string): string {
     }
   }
   return out.replace(TBD, "").replace(/\s+([.,;])/g, "$1").trim();
-}
-
-export function hasPlaceholders(doc: LegalDoc): boolean {
-  return JSON.stringify(doc).includes("[TBD");
 }
 
 /** The blocks as members see them: placeholders out, emptied paragraphs and list items dropped. */

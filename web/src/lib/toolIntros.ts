@@ -78,6 +78,20 @@ export const TOOL_INTROS: Record<string, ToolIntro> = {
   business: { what: "Pages for startups and companies, and a way for members to choose which may contact them.", when: "You represent a company, or you are open to hearing from one." },
 };
 
+/** Help articles that have another name than their tool. Every other tool's article has the tool's own name; the articles
+ * themselves are not imported here, because the app shell loads this file. A test keeps this true. */
+const HELP_NAMES: Record<string, string> = {
+  vault: "idea-vault", opportunities: "missing-piece", replicate: "missing-piece", ledger: "contribution-ledger", agents: "ai-assistants",
+  "group-assistant": "ai-assistants", payments: "wallet-and-split-plans", escrow: "deals", rosetta: "blind-spot-report", "pro-am": "pro-am-bridge",
+  references: "lab-references", folklore: "folklore-file", "own-agent": "connect-your-ai", "making-of": "the-making-of",
+  "human-hand": "human-hand-record", secure: "secure-messages", business: "organisations", "connect-ai": "connect-your-ai",
+};
+const NO_HELP = ["governance", "dead-ends"];
+/** The help article with the common questions about a tool, or null. */
+export function toolHelp(slug: string): string | null {
+  return Object.hasOwn(TOOL_INTROS, slug) && !NO_HELP.includes(slug) ? `/help/${HELP_NAMES[slug] ?? slug}` : null;
+}
+
 /** The tool whose front page this is ("/seals"), or null on any other page ("/seals/abc", "/home"). */
 export function toolRoot(pathname: string | null | undefined): string | null {
   const m = /^\/([a-z0-9-]+)\/?$/.exec(pathname ?? "");

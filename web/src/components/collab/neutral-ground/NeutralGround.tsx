@@ -45,7 +45,7 @@ function Rooms({ onPropose }: { onPropose: () => void }) {
   const [older, setOlder] = useState<Room[]>([]);
   const [more, setMore] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  if (off) return <div className="card"><p className="muted">This feature is not enabled on this server yet.</p></div>;
+  if (off) return <div className="card"><p className="muted">This is not available yet.</p></div>;
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />;
   if (!state.data) return <Skeleton variant="card" count={2} label="Loading rooms" />;
   const rooms = [...state.data, ...older.filter((o) => !state.data!.some((r) => r.session_id === o.session_id))];

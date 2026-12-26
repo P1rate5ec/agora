@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { BottomSheet, EmptyState, SegmentedControl, toast } from "@/components/kit";
+import { ReportContent } from "@/components/ReportContent";
 import { Async, Tags } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { ListInput } from "@/components/ListInput";
@@ -51,6 +52,7 @@ function Row({ d, onEdit, onGone }: { d: DeadEnd; onEdit: () => void; onGone: ()
         <span className="row small"><Person id={d.author_id} /><span className="muted"><When at={d.created_at} /></span></span>
         {own && <span className="row"><button type="button" className="btn btn-sm" onClick={onEdit}>Edit</button>
           <ConfirmButton label="Delete" question="Delete this for good?" yesLabel="Delete" onConfirm={async () => { if (await a.run(() => deadends.remove(d.id))) onGone(); }} /></span>}
+        <ReportContent surface="feed:dead_end" id={d.id} what="this entry" mine={own} />
       </div>
       {a.error && <p role="alert" className="alert alert-error">{a.error}</p>}
     </li>

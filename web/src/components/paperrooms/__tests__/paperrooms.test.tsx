@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { setMockFeatures } from "@/lib/api/mock/features";
 import { resetMock } from "@/lib/api/mock/router";
 import { setMockMode } from "@/lib/api/http";
 import { paperrooms } from "@/lib/api/paperrooms";
@@ -17,7 +18,7 @@ import { RoomPage } from "../RoomPage";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }), usePathname: () => "/paper-rooms", useSearchParams: () => new URLSearchParams() }));
 
-beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); });
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ paperrooms: "ga", agents: "ga" }); push.mockReset(); });
 
 describe("finding a paper and opening a room", () => {
   it("shows what was found and opens a private room by default", async () => {
@@ -32,6 +33,19 @@ describe("finding a paper and opening a room", () => {
     await user.click(screen.getByRole("button", { name: "Open a room" }));
     expect(spy).toHaveBeenCalledWith({ identifier: "https://doi.org/10.1234/x", audience: "mine", ai_summary: true });
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/paper-rooms\/pr_/)));
+  });
+
+  it("offers no AI summary while AI is switched off on Agora", async () => {
+    setMockFeatures({ paperrooms: "ga" });
+    const user = userEvent.setup();
+    render(<OpenRoom />);
+    await user.type(screen.getByLabelText(/Link to the paper/), "https://doi.org/10.1234/x");
+    await user.click(screen.getByRole("button", { name: "Find" }));
+    expect(await screen.findByText(/A paper about 10.1234\/x/)).toBeInTheDocument();
+    expect(screen.queryByText("AI summary")).toBeNull();
+    const spy = vi.spyOn(paperrooms, "create");
+    await user.click(screen.getByRole("button", { name: "Open a room" }));
+    expect(spy).toHaveBeenCalledWith({ identifier: "https://doi.org/10.1234/x", audience: "mine", ai_summary: false });
   });
 
   it("offers to type a paper nobody can find, and says plainly what it could not read", async () => {
@@ -158,7 +172,7 @@ describe("journal clubs", () => {
     await user.click(vote);
     await waitFor(() => expect(screen.getByRole("button", { name: /Vote for When hierarchical/ })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByRole("link", { name: "Join the video call" })).toHaveAttribute("href", "/meet/journalclub/cs_1");
-    await user.click(screen.getByRole("button", { name: "Set a meeting" }));
+    await user.click(screen.getByRole("button", { name: "Set another meeting" }));
     const form = await screen.findByRole("form", { name: "Pick a time" });
     const times = await within(form).findByRole("group", { name: /Times that suit/ });
     await user.click(within(times).getAllByRole("button")[0]!);
@@ -174,7 +188,7 @@ describe("journal clubs", () => {
   it("a member sees no organiser buttons", async () => {
     render(<ClubPage id="jc_2" />);
     expect(await screen.findByText("Agora will plan the next meeting soon.")).toBeInTheDocument();
-    for (const name of ["Set a meeting", "Settings", "Let Agora pick"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Set a meeting", "Set another meeting", "Settings", "Let Agora pick"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("a missing club says so", async () => {

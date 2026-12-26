@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { requests } from "@/lib/api";
 import type { ConnectRequest } from "@/lib/api/requests";
 import { useQuery, type ApiState } from "@/lib/useApi";
@@ -16,7 +17,8 @@ type Tab = "incoming" | "sent" | "connections";
 const errText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 export default function RequestsPage() {
-  const [tab, setTab] = useState<Tab>("incoming");
+  const asked = useSearchParams()?.get("tab");  // a notification about a new connection opens Connections
+  const [tab, setTab] = useState<Tab>(asked === "sent" || asked === "connections" ? asked : "incoming");
   const incoming = useQuery(["requests", "incoming"], () => requests.list("incoming"));
   const outgoing = useQuery(["requests", "outgoing"], () => requests.list("outgoing"));
   const connections = useQuery(["connections"], () => requests.connections());

@@ -5,7 +5,7 @@ import pytest
 from agora.core import sideeffects
 from agora.core.config import get_settings
 from agora.core.ids import utcnow
-from agora.modules.publishing import clients, deposits
+from agora.modules.publishing import api, clients, deposits
 from agora.modules.publishing.models import PubDeposit
 from tests.publishing.helpers import Api, notes
 
@@ -188,3 +188,18 @@ def test_zenodo_get_deposition_contract():
     z = clients.HttpZenodo("tok", transport=httpx.MockTransport(handler))
     assert z.get_deposition("7") == {"id": 7, "bucket": "https://b", "submitted": True, "doi": "10.5072/zenodo.7"}
     assert seen == [("GET", "/api/deposit/depositions/7")]
+
+
+def test_a_deposit_from_before_a_long_pause_waits_for_the_author(db, final, archive):
+    archive.fail["upload"] = httpx.ReadTimeout("down")
+    final.ada.post(f"/manuscripts/{final.mid}/preprint", 201)
+    db.expire_all()
+    dep = db.query(PubDeposit).one()
+    assert dep.status == "sending"
+    api.on_late_side_effect(db, deposits.KIND, {"deposit_id": dep.id})
+    db.commit()
+    archive.fail.clear()
+    _retry(db)
+    assert db.query(PubDeposit).one().status == "failed" and archive.published == 0
+    final.ada.post(f"/manuscripts/{final.mid}/preprint", 201)  # "try again" still works
+    assert archive.published == 1

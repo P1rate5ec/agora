@@ -129,6 +129,41 @@ class VaultCode extends StatelessWidget {
     child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFamily: 'JetBrains Mono'))));
 }
 
+/// Hides [child] while the app is not in front: the picture in the list of recent apps must not show it. What is typed in
+/// it, and the keyboard, stay.
+class VaultCover extends StatefulWidget {
+  const VaultCover({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<VaultCover> createState() => _VaultCoverState();
+}
+
+class _VaultCoverState extends State<VaultCover> with WidgetsBindingObserver {
+  bool _covered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+    setState(() => _covered = state != AppLifecycleState.resumed);
+
+  @override
+  Widget build(BuildContext context) => Visibility(visible: !_covered, maintainState: true, maintainAnimation: true,
+    maintainSize: true, maintainFocusability: true, child: widget.child);
+}
+
 /// Pushes [screen] and returns what it was closed with.
 Future<T?> openVault<T>(BuildContext context, Widget screen) =>
   Navigator.of(context).push(MaterialPageRoute<T>(builder: (_) => screen));

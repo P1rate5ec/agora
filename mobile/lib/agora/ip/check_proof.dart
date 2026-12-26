@@ -83,6 +83,7 @@ class _CheckProofViewState extends State<CheckProofView> {
 
   @override
   void dispose() {
+    _file?.file.discard();
     _code.dispose();
     super.dispose();
   }
@@ -100,6 +101,8 @@ class _CheckProofViewState extends State<CheckProofView> {
         setState(() => _problem = e is FormatException && e.message.contains('proof') ? e.message
           : 'This is not a proof file. Choose the .json file you downloaded from Agora.');
       }
+    } finally {
+      await f.discard();
     }
     await _check();
   }

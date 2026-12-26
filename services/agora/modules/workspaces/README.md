@@ -167,7 +167,7 @@ sign-off first). Member files live under `files/`; other prefixes (e.g. `houseex
 | GET | `/{id}/storage` | member: usage, quota, backend |
 | GET | `/{id}/storage/objects?prefix&limit&cursor` | member: a page and `next_cursor` |
 | POST | `/{id}/storage/upload-url` `{key, size, expires?, overwrite?}` | member: presigned PUT (413 over quota, 409 when `overwrite` is false and the name is taken) |
-| POST | `/{id}/storage/download-url` `{key, expires?}` | member: presigned GET |
+| POST | `/{id}/storage/download-url` `{key, expires?}` | member: presigned GET, signed so that the storage server always sends the file as a download, never as a page |
 | DELETE | `/{id}/storage/objects?key=` | group admin |
 
 All storage routes are for people only (no AI agents). The browser sends files straight to the storage server, so its
@@ -182,6 +182,7 @@ address must be allowed in the web app's `connect-src` and in the storage server
 - `finish_ended(db, now=None) -> int` (job, also while the module is off: finishes wipes a group asked for, cuts off
   revoked devices; never bills or rents)
 - `delete_user_data(db, user_id)`
+- `on_late_side_effect(db, kind, payload)`: a server ordered before a long pause is not rented; an admin can try again.
 - `export_user_data(db, user_id) -> dict` (keys, export requests, actions; never workspace contents)
 
 ## Events and side effects

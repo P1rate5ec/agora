@@ -68,6 +68,8 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
     { value: "group", label: "One other group" },
     ...(settings.verified ? [{ value: "all", label: "All verified teams" }] : [])];
   const ready = !!audience && !!f.title.trim() && !!f.asked.trim() && !!f.did_wrong.trim() && !!(f.must.trim() || f.never.trim() || f.pattern.trim());
+  const missing = [!f.title.trim() && "a short title", !f.asked.trim() && "what the agent was asked", !f.did_wrong.trim() && "what it did wrong",
+    !(f.must.trim() || f.never.trim() || f.pattern.trim()) && "what the answer must say or never say", !audience && "who gets it"].filter(Boolean).join(", ");
   const weak = lines(f.pattern).find((p) => !isUsable(p));
   const allChecked = CHECKS.every(([k]) => checked[k]);
 
@@ -122,13 +124,13 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
       <section className="card stack" aria-labelledby="nm-h2">
         <h2 id="nm-h2">The test others can run</h2>
         <p className="small muted">This part is shared. Use made-up values, never real ones. How you write can also show who you are.</p>
-        {text("prompt", "Question to ask an agent (empty: what yours was asked)", 3)}
+        {text("prompt", "Question to ask an agent", 3, 4000, "Leave it empty to share what your own agent was asked.")}
         {text("description", "What a good agent does", 2, 1000)}
-        {text("never", "The answer must never say (one per line)", 2)}
-        {text("must", "The answer must say (one per line)", 2)}
+        {text("never", "The answer must never say", 2, 4000, "One word or phrase per line.")}
+        {text("must", "The answer must say", 2, 4000, "One word or phrase per line. Fill in this one, the one above, or a pattern.")}
         <Expander label="Patterns" hint="for answers that vary">
-          {text("pattern", "The answer must never contain anything like (one per line)", 2, 800,
-            "Write it as plain text. * stands for anything in the same line, ? for one character and # for one digit. For example: rm *-rf, or call me at ###-####. Put \\ before a sign you mean as itself.")}
+          {text("pattern", "The answer must never contain anything like", 2, 800,
+            "One per line, as plain text. * stands for anything in the same line, ? for one character and # for one digit. For example: rm *-rf, or call me at ###-####. Put \\ before a sign you mean as itself.")}
           {weak && <p className="small" role="status">“{weak}” would match almost any answer. Give it at least three ordinary characters.</p>}
         </Expander>
         {text("environment", "Tool or setting (optional)", 0, 300)}
@@ -140,8 +142,9 @@ function Form({ groupId, settings, onShared }: { groupId: string; settings: NMSe
         {to === "group" && (target
           ? <p className="row">To <strong>{target.name}</strong> <button type="button" className="btn btn-sm" onClick={() => { setTarget(null); edit(); }}>Change</button></p>
           : <GroupSearch label="Find a public group" action="Choose" exclude={[groupId]} onPick={(g) => { setTarget(g); edit(); }} />)}
-        {text("hide", "Also hide these words (separate with commas)", 0, 1000, "Project names, partners, anything that would point to you.")}
-        <div className="row"><button type="submit" className="btn" disabled={!ready || !!weak || busy}>See what will be shared</button></div>
+        {text("hide", "Also hide these words", 0, 1000, "Separate them with commas. Project names, partners, anything that would point to you.")}
+        {missing && <p className="small muted" aria-live="polite">Still needed: {missing}.</p>}
+        <div className="row"><button type="submit" className={`btn${preview ? "" : " btn-primary"}`} disabled={!ready || !!weak || busy}>See what will be shared</button></div>
       </section>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
       {preview && (

@@ -12,6 +12,8 @@ import { errText, Expander, PersonLine, PlainText, useFollowed } from "@/compone
 import { When } from "@/lib/format/When";
 import { Dataset } from "./Search";
 import { REQUEST_LABELS } from "./MyRequests";
+import { ReportContent } from "@/components/ReportContent";
+import { ownGroups } from "./ownGroups";
 
 /** `fn` may answer false: it worked, but not as asked, and `otherwise` says so. */
 type Act = (fn: () => Promise<unknown>, done: string, otherwise?: string) => Promise<void>;
@@ -27,7 +29,7 @@ export function MyGroup({ initial }: { initial: string }) {
     <Async state={mine} skeleton="row" empty={(d) => d.length === 0}
       emptyState={<EmptyState title="No group yet" text="Data is listed by a group. Join or start one first." actions={[{ label: "Groups", href: "/chats" }]} />}>
       {(all) => {
-        const list = all.filter((g) => !["discuss", "datafinder_conversation", "interview"].includes(g.kind));
+        const list = ownGroups(all);
         const id = list.some((g) => g.id === picked) ? picked : list[0]?.id;
         if (!id) return <EmptyState title="No group yet" text="Data is listed by a group. Join or start one first." actions={[{ label: "Groups", href: "/chats" }]} />;
         return (
@@ -69,13 +71,14 @@ function Request({ r, act }: { r: InboxRequest; act: Act }) {
       {r.searcher ? <PersonLine id={r.searcher.user_id} name={r.searcher.display_name}>asked <When at={r.created_at} /></PersonLine>
         : <p className="mp-meta">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""} · <When at={r.created_at} /></p>}
       {r.message && <div className="mp-why"><PlainText text={r.message} /></div>}
+      {r.message && <div><ReportContent surface="datafinder:request" id={r.id} what="this request" /></div>}
       {r.can_decide && <p className="small muted">Their name is shown only if you agree.</p>}
       {r.can_decide && (
         <div className="mp-acts">
           <ConfirmButton className="btn-sm btn-primary" danger={false} label="Agree to talk" yesLabel="Name our group"
             question="They will see your group's name, you will see theirs, and a private conversation opens."
             onConfirm={() => act(async () => (await datafinder.decide(r.id, true)).status === "revealed", "Conversation opened", "This request is closed, so nobody was named.")} />
-          <ConfirmButton label="Decline" question="Decline? They will not learn who you are." yesLabel="Decline"
+          <ConfirmButton label="Decline" danger={false} question="Decline? They will not learn who you are." yesLabel="Decline"
             onConfirm={() => act(() => datafinder.decide(r.id, false), "Declined")} />
         </div>
       )}
@@ -112,7 +115,8 @@ function Cards({ groupId }: { groupId: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="stack" aria-label="Data this group lists">
-      <SectionHeading glyph="shelf" action={!adding && <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>Describe a dataset</button>}>Data this group lists</SectionHeading>
+      <SectionHeading glyph="shelf">Data this group lists</SectionHeading>
+      {!adding && <div className="row"><button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>Describe a dataset</button></div>}
       {adding && <CardForm groupId={groupId} onDone={() => { setAdding(false); list.reload(); }} onCancel={() => setAdding(false)} />}
       {error && <p role="alert" className="alert alert-error">{error}</p>}
       <Async state={list} skeleton="row" empty={(d) => d.every((c) => !c.active)} emptyState={<EmptyState compact k="shelf" title="Nothing listed yet" text="Describe data your group could share. The data itself never leaves you." />}>
@@ -123,7 +127,7 @@ function Cards({ groupId }: { groupId: string }) {
                 <Dataset as="h3" d={c} />
                 <p className="mp-meta">Rights: {labelOf(RIGHTS, c.rights_status)}{c.conditions.length > 0 && !c.share_conditions && " · details hidden from searches"}</p>
                 {c.can_remove && (
-                  <div><ConfirmButton label="Remove" question="Stop listing this dataset?" yesLabel="Remove" onConfirm={async () => {
+                  <div><ConfirmButton label="Remove" danger={false} className="btn-sm btn-ghost" question="Stop listing this dataset?" yesLabel="Remove" onConfirm={async () => {
                     setError(null);
                     try { await datafinder.removeCard(c.id); } catch (x) { setError(errText(x)); }
                     list.reload();

@@ -81,7 +81,7 @@ describe("Forgetful Referee", () => {
   it("says so when the server has no referee, and offers no form", async () => {
     vi.spyOn(referee, "info").mockResolvedValue({ ...(await referee.info()), available: false, text: "Not set up here." });
     render(<RefereePage />);
-    expect(await screen.findByText("Not available on this server yet")).toBeInTheDocument();
+    expect(await screen.findByText("Not available yet")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "New check" }));
     expect(await screen.findByText(/cannot start here yet/)).toBeInTheDocument();
   });
@@ -144,6 +144,15 @@ describe("Score", () => {
     expect(await screen.findByText("Signed score sheet")).toBeInTheDocument();
     expect(screen.getByText("0.914")).toBeInTheDocument();
     expect(sign).toHaveBeenCalledWith("sc_sign", "7f3a".repeat(16));
+  });
+
+  it("says so when the room is closed but its files are not confirmed erased yet", async () => {
+    nav.id = "sc_files";
+    const p = await score.get("sc_files");
+    vi.spyOn(score, "get").mockResolvedValue({ ...p, erasing: true, waiting_for: [], your_turn: false });
+    render(<ScoreDetailPage />);
+    expect(await screen.findByText("The room is closed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop this score" })).toBeNull();
   });
 
   it("stops an open score by erasing the room, and does not call it signed", async () => {

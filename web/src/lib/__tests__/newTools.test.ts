@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANNOUNCED, benefitOf, NEW_DAYS, newTools, remember } from "../newTools";
-import { TOOL_INTROS, toolRoot } from "../toolIntros";
+import { TOOL_INTROS, toolHelp, toolRoot } from "../toolIntros";
+import { findArticle } from "@/content/help";
 import type { Channel, FeatureSet } from "../api/features";
 
 const set = (modules: Record<string, Channel>): FeatureSet => ({ modules, staff: false });
@@ -52,4 +53,12 @@ describe("first-visit words", () => {
     expect(toolRoot("/seals/abc")).toBeNull();
     expect(toolRoot("/constructor")).toBeNull();
   });
+});
+
+it("the help link of a tool opens an article about that tool, which is there while the tool is on", () => {
+  for (const t of ANNOUNCED) {
+    const link = toolHelp(t.slug);
+    if (link) expect(findArticle(link.replace("/help/", ""))?.module, t.slug).toBe(t.module);
+  }
+  expect(ANNOUNCED.filter((t) => !toolHelp(t.slug)).map((t) => t.slug)).toEqual(["governance", "dead-ends"]);
 });

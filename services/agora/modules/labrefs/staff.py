@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal
 from agora.core.errors import NotFound
+from agora.core.ids import utcnow
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service
-from .conversations import is_open
+from .conversations import forgotten, is_open, kept
 from .models import Affiliation, Barred, Inquiry, Lab, Message, Thread
 from .timing import aware
 
@@ -21,14 +22,15 @@ FEW = 3
 
 
 def _reported(db: Session, thread_id: str) -> Thread:
-    t = db.get(Thread, thread_id)
+    t = next(iter(kept(db, Thread.id == thread_id)), None)
     if t is None or t.reported_at is None:  # a conversation nobody reported is nobody's business
         raise NotFound(service.NOT_FOUND)
     return t
 
 
 def reported(db: Session) -> list[dict[str, Any]]:
-    rows = db.execute(select(Thread).where(Thread.reported_at.is_not(None)).order_by(Thread.reported_at.desc()).limit(100)).scalars()
+    rows = db.execute(select(Thread).where(Thread.reported_at.is_not(None), ~forgotten(utcnow()))
+                      .order_by(Thread.reported_at.desc()).limit(100)).scalars()
     return [{"id": t.id, "reported_on": aware(t.reported_at).date().isoformat(), "status": "open" if is_open(t) else "closed"}
             for t in rows]
 

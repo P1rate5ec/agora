@@ -2,11 +2,12 @@
 // The words a member sees the first time they open a tool: what it is and when to use it. The app shell provides them
 // for the page on screen, PageHeader shows them under the title (in place of its one-line description), and "Got it"
 // puts them away on this device. "What is this?" at the foot of the page brings them back.
+import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { Glyph } from "@/components/Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { ANNOUNCED, markMet, markOpened, meetAgain, useToolMemory } from "@/lib/newTools";
-import { TOOL_INTROS, toolRoot } from "@/lib/toolIntros";
+import { TOOL_INTROS, toolHelp, toolRoot } from "@/lib/toolIntros";
 
 interface IntroState { slug: string; open: boolean }
 const Ctx = createContext<IntroState | null>(null);
@@ -38,6 +39,7 @@ export function ToolIntroProvider({ pathname, ready, children }: { pathname: str
 export function ToolIntroCard({ slug }: { slug: string }) {
   const intro = TOOL_INTROS[slug];
   if (!intro) return null;
+  const help = toolHelp(slug);
   return (
     <aside className="tool-intro" aria-label={`About ${nameOf(slug)}`}>
       <Glyph k={ROUTE_GLYPHS[`/${slug}`] ?? "tool"} size="lg" className="tool-intro-glyph" />
@@ -45,7 +47,10 @@ export function ToolIntroCard({ slug }: { slug: string }) {
         <p className="tool-intro-what">{intro.what}</p>
         <p className="tool-intro-when"><span>Good when</span> {intro.when}</p>
       </div>
-      <button type="button" className="btn btn-sm" onClick={() => markMet(slug)}>Got it</button>
+      <div className="tool-intro-acts">
+        <button type="button" className="btn btn-sm" onClick={() => markMet(slug)}>Got it</button>
+        {help && <Link href={help} className="tool-intro-help">Common questions</Link>}
+      </div>
     </aside>
   );
 }

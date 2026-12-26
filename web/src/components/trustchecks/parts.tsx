@@ -34,7 +34,7 @@ export function WhereItRuns({ info, standIn }: { info: { available: boolean; tex
   if (!info.available) {
     return (
       <div className="card stack" role="note">
-        <h2 className="kit-card-title">Not available on this server yet</h2>
+        <h2 className="kit-card-title">Not available yet</h2>
         <p>{info.text}</p>
         <p className="muted small">You can still read anything you took part in before.</p>
       </div>

@@ -1,4 +1,4 @@
-/** In-memory mock of /v1/rulebooks (and the vote and ledger calls its screen makes) for the group g_bayes. */
+/** In-memory mock of /v1/rulebooks (and the vote call its screen makes) for the group g_bayes; ledger calls go to ./ledger. */
 type Obj = Record<string, unknown>;
 type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
 

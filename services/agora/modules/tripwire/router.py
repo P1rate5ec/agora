@@ -46,6 +46,7 @@ def put_switch(name: str, body: SwitchIn, db: Session = Depends(get_db), p: Prin
     if name not in switches.SWITCHES:
         raise HTTPException(status_code=404, detail="unknown kill switch")
     switches.set_switch(db, name, body.on, body.reason, p.user_id)
+    staffaudit.record(db, p, "tripwire.switch", resource=("switch", name), reason=body.reason)
     return next(s for s in switches.status(db) if s["name"] == name)
 
 
@@ -57,6 +58,7 @@ def _token_out(t: TripwireHoneytoken) -> dict:
 @router.post("/honeytokens", status_code=201)
 def mint(body: MintIn, db: Session = Depends(get_db), p: Principal = Depends(admin_human)) -> dict:
     row, secret = honeytokens.mint(db, body.kind, body.placement, p.user_id)
+    staffaudit.record(db, p, "tripwire.token_mint", resource=("tripwire_token", row.id))
     return {**_token_out(row), "secret": secret,
             "notice": "Shown once. Agora stores only a SHA-256. Place it only where described in DECEPTION.md."}
 
@@ -73,7 +75,7 @@ def retire(token_id: str, db: Session = Depends(get_db), p: Principal = Depends(
     if t is None:
         raise HTTPException(status_code=404, detail="not found")
     t.active = False
-    db.flush()
+    staffaudit.record(db, p, "tripwire.token_retire", resource=("tripwire_token", t.id))
     return _token_out(t)
 
 
@@ -89,9 +91,11 @@ def list_hits(limit: int = 100, db: Session = Depends(get_db), p: Principal = De
 @router.put("/decoy-groups/{group_id}")
 def mark_decoy(group_id: str, body: DecoyIn, db: Session = Depends(get_db), p: Principal = Depends(admin_human)) -> dict:
     row = decoys.mark(db, group_id, body.label, p.user_id)
+    staffaudit.record(db, p, "tripwire.decoy_mark", resource=("group", group_id))
     return {"group_id": row.group_id, "label": row.label}
 
 
 @router.delete("/decoy-groups/{group_id}")
 def unmark_decoy(group_id: str, db: Session = Depends(get_db), p: Principal = Depends(admin_human)) -> dict:
+    staffaudit.record(db, p, "tripwire.decoy_unmark", resource=("group", group_id))
     return {"group_id": group_id, "removed": decoys.unmark(db, group_id, p.user_id)}

@@ -3,7 +3,6 @@
  * append to the matching list, item actions record a status. Used when no explicit route in router.ts matches.
  */
 import { FEATURES, type Section } from "@/lib/features";
-import { ITEM_PAGES } from "@/lib/features-more";
 
 type Obj = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -45,9 +44,8 @@ function patternOf(p: string): RegExp {
 }
 
 export function genericMock(method: string, path: string, body: unknown, me: string): { hit: boolean; out?: unknown } {
-  // Every section at any depth (the per-item flows of src/lib/features-more) and the hand-built item pages.
   const deep = (list: Section[]): Section[] => list.flatMap((x) => [x, ...deep(x.detail ?? [])]);
-  const sections = [...deep(FEATURES.flatMap((f) => f.sections)), ...deep(Object.values(ITEM_PAGES).flat())];
+  const sections = deep(FEATURES.flatMap((f) => f.sections));
   if (method === "GET") {
     if (path in store) return { hit: true, out: store[path] };
     const s = sections.find((x) => x.list && patternOf(x.list).test(path));

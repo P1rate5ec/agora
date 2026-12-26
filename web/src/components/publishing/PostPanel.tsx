@@ -28,7 +28,7 @@ export function PostForm({ m, onChange }: PanelProps) {
           <label key={t.id} className="pub-choice"><input type="radio" name="target" checked={target === t.id} onChange={() => setTarget(t.id)} /><span><strong>{t.name}</strong><span>{t.text}</span></span></label>
         ))}
       </fieldset>
-      {!m.zenodo_ready && <p className="hint">Posting straight from Agora is not connected on this server yet, so you upload the prepared files yourself.</p>}
+      {!m.zenodo_ready && <p className="hint">Posting straight from Agora is not connected yet, so you upload the prepared files yourself.</p>}
       {!own && <label className="check"><input type="checkbox" checked={feed} onChange={(e) => setFeed(e.target.checked)} /> Also tell my followers in the feed</label>}
       <Problem text={error} />
       <div className="row">

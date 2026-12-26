@@ -11,6 +11,7 @@ import { CaseText } from "@/components/escrow/CaseText";
 import { bpsOf, money, percent } from "@/components/escrow/words";
 import { formatAbsolute } from "@/lib/format";
 import { timeAgo } from "@/components/ui";
+import { FailedRefunds } from "./EscrowRefunds";
 import { Id, StaffAction, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "./staffKit";
 
 export function EscrowStaff() {
@@ -28,6 +29,7 @@ export function EscrowStaff() {
         note="The partner refused or returned these, or they failed too often. Fix the cause with the partner first.">
         {(d) => <StaffRows label="Payouts that stopped">{d.payouts.map((x) => <Payout key={x.milestone_id} x={x} onDone={q.reload} />)}</StaffRows>}
       </StaffPanel>
+      <FailedRefunds q={q} />
     </div>
   );
 }

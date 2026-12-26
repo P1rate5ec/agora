@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { BottomSheet, EmptyState, Select } from "@/components/kit";
+import { ReportContent } from "@/components/ReportContent";
+import { getSession } from "@/lib/auth/session";
 import { StateTag } from "@/components/kit/Now";
 import { Async } from "@/components/ui";
 import { usePeople } from "@/components/evidence/PeoplePicker";
@@ -62,6 +64,7 @@ function Vote({ p, by, names, onVoted }: { p: Proposal; by: string; names: Map<s
       {r && <p className="small">{r.yes} yes, {r.no} no, {r.abstain} abstained. {r.voted} of {r.eligible} voted.</p>}
       {did && <p className="small">{did}</p>}
       {a.error && <p role="alert" className="alert alert-error">{a.error}</p>}
+      <ReportContent surface="governance:proposal" id={p.id} what="this vote" mine={p.proposer_id === getSession()?.userId} />
     </li>
   );
 }

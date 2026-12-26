@@ -1,6 +1,8 @@
 "use client";
+import { ReportContent } from "@/components/ReportContent";
 import { Select } from "@/components/kit/Select";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { probePath, type Feature, type Section } from "@/lib/features";
 import { fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
 import { groups } from "@/lib/api";
@@ -129,7 +131,7 @@ function ListSection({ section, vars, nested = false }: { section: Section; vars
       )}
       {notReady ? <p className="muted">Choose a group first.</p>
         : !section.list ? null
-        : state.error === "feature not enabled" ? <p className="muted" role="status">This feature is not enabled on this server yet.</p>
+        : state.error === "feature not enabled" ? <p className="muted" role="status">This is not available yet.</p>
         : state.error ? <p role="alert" className="alert alert-error">{state.error} <button type="button" className="btn btn-sm btn-ghost" onClick={state.reload}>Try again</button></p>
                 // null: the placeholder from before a group was picked, while the real list loads (useApi keeps old data).
         : state.loading || state.data == null ? <Skeleton variant="row" count={3} />
@@ -152,12 +154,13 @@ function ListSection({ section, vars, nested = false }: { section: Section; vars
                         {(item.label === "AI" || item.is_ai === true) && <span className="tag tag-ai">AI</span>}
                       </div>
                     </div>
-                    {(section.actions || section.detail) && (
+                    {(section.actions || section.detail || section.report) && (
                       <div className="row">
                         {section.detail && id && (
                           <button type="button" className="btn btn-sm" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : id)}>{isOpen ? "Close" : "Open"}</button>
                         )}
                         {(section.actions ?? []).map((a) => <ActionButton key={a.label} a={a} id={id} item={item} vars={vars} onDone={state.reload} />)}
+                        {section.report && <ReportContent surface={section.report} id={id} what={pick(item, section.titleKeys)} />}
                       </div>
                     )}
                   </div>
@@ -185,7 +188,7 @@ export function ItemSections({ sections, id, label }: { sections: Section[]; id:
 }
 
 export function FeatureScreen({ feature }: { feature: Feature }) {
-  const [groupId, setGroupId] = useState("");
+  const [groupId, setGroupId] = useState(useSearchParams()?.get("group") ?? "");  // a notification names its group
   const flagProbe = useApi(
     () => {
       const probe = feature.flagged ? probePath(feature) : undefined;
@@ -199,7 +202,7 @@ export function FeatureScreen({ feature }: { feature: Feature }) {
       <PageHeader title={feature.label} subtitle={feature.description} actions={<div className="row"><PreviewTag />{feature.secondOpinion && <SecondOpinionButton contextKind={feature.secondOpinion} groupId={groupId || undefined} />}</div>} />
       <Notices items={feature.notices} />
       {flagProbe.data === false ? (
-        <div className="card"><p className="muted">This feature is not enabled on this server yet.</p></div>
+        <div className="card"><p className="muted">This is not available yet.</p></div>
       ) : (
         <>
           {feature.needsGroup && <GroupPicker value={groupId} onChange={setGroupId} />}

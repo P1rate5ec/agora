@@ -1,4 +1,4 @@
-"""The Deal Card: every term of a deal on one object, who may see it, and deals an AI agent drafts."""
+"""The Deal Card: every term of a deal on one object, and who may see it."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from agora.core.errors import BadRequest, Forbidden, NotFound
+from agora.core.errors import BadRequest, NotFound
+from agora.core.release_gate import FeatureUnavailable
 
 from . import compliance, fees, titlemove
 from .arbiter import (  # noqa: F401 - re-exported: the named arbiter's steps live in arbiter.py
@@ -89,49 +90,6 @@ def update_card(db: Session, deal_id: str, user_id: str, card: dict[str, Any]) -
     return deal
 
 
-class AgentNeedsHuman(Forbidden):
-    """Refused, and passport queued an approval for the owner. The route must answer 403 WITHOUT rolling back,
-    or the owner would never see the request (nothing else has been written at that point)."""
-
-    def __init__(self, approval_id: str):
-        super().__init__("this agent's spending allowance does not cover this deal; a human must approve")
-        self.approval_id = approval_id
-
-
-def _passport_agent_id(db: Session, agent_id: str) -> str:
-    """Escrow knows the acting agent by its User id (the principal); passport's allowance is keyed by the agent id.
-    passport.api.agent_id_for_user maps one to the other for bring-your-own AND built-in agents. Humans, unknown
-    and ambiguous ids pass through unchanged, and passport denies them."""
-    from agora.core.models import User
-
-    user = db.get(User, agent_id)
-    if user is None or not user.is_agent:
-        return agent_id
-    try:
-        from agora.modules.passport import api as passport
-
-        return passport.agent_id_for_user(db, agent_id) or agent_id
-    except (ImportError, AttributeError):
-        return agent_id
-
-
-def authorize_agent(db: Session, agent_id: str, amount_minor: int, currency: str, purpose: str,
-                    counterparty_id: str | None = None) -> None:
-    """Agent-initiated deals must pass passport.api.authorize_spend; without that module a human must act."""
-    try:
-        from agora.modules.passport import api as passport
-
-        fn = passport.authorize_spend
-    except (ImportError, AttributeError) as exc:
-        raise Forbidden("an AI agent cannot open a paid deal on its own; a human must approve") from exc
-    res = fn(db, _passport_agent_id(db, agent_id), amount_minor, f"escrow:{purpose}:{currency}", counterparty_id)
-    allowed = res.get("allowed") if isinstance(res, dict) else bool(res)
-    if not allowed and isinstance(res, dict) and res.get("needs_human") and res.get("approval_id"):
-        raise AgentNeedsHuman(str(res["approval_id"]))
-    if not allowed:
-        raise Forbidden("this agent's spending allowance does not cover this deal; a human must approve")
-
-
 # --- the card object -------------------------------------------------------------------------------
 def viewer_role(db: Session, deal: EscrowDeal, user_id: str) -> str:
     role = role_of(db, deal, user_id)
@@ -170,10 +128,11 @@ def _licence_records(db: Session, ids: list[str], viewer_id: str) -> list[dict]:
     out = []
     try:
         from agora.modules.ipregistry import api as ipregistry
-    except ImportError:
+
+        found = {rid: ipregistry.get_record(db, rid, viewer_id) for rid in ids}
+    except (ImportError, FeatureUnavailable):
         return [{"record_id": i, "found": None} for i in ids]
-    for rid in ids:
-        rec = ipregistry.get_record(db, rid, viewer_id)
+    for rid, rec in found.items():
         out.append({"record_id": rid, "found": rec is not None,
                     "title": (rec or {}).get("title"), "license": (rec or {}).get("license"),
                     "sha256": (rec or {}).get("sha256")})

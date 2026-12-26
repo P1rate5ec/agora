@@ -8,7 +8,7 @@ import { escrow, type Deal } from "@/lib/api/escrow";
 import EscrowPage from "@/app/(app)/escrow/page";
 import { DealCard } from "../DealCard";
 import { feeHow } from "../Fees";
-import { fromDeal, problemsOf, toApi } from "../terms";
+import { fromDeal, problemsOf, toApi } from "../termsDraft";
 import { valueWords } from "../words";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/escrow", useSearchParams: () => new URLSearchParams() }));

@@ -109,3 +109,14 @@ def storage_delete(db: Session, group_id: str, workspace_id: str, key: str) -> N
     from .storage import get_storage
 
     get_storage().delete(_group_ws(db, group_id, workspace_id), key)
+
+
+def on_late_side_effect(db: Session, kind: str, payload: dict) -> None:
+    """A server asked for before workspaces were switched off for a long time is not rented on its own any more: an
+    admin presses "try again", which uses the period already paid (core/release_resume.py)."""
+    from . import provision
+
+    ws = db.get(Workspace, str(payload.get("workspace_id", ""))) if kind == provision.CREATE_EFFECT else None
+    # With `create_attempted_at` set the provider was asked already and a server may exist: the tick looks for that one.
+    if ws is not None and ws.state == "provisioning" and not ws.instance_id and ws.create_attempted_at is None:
+        provision._failed(db, ws, "paused")

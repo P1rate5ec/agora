@@ -59,7 +59,9 @@ def _check_text(*texts: str) -> None:
         if t:
             ok, reasons = check_text(t)
             if not ok:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def _rate(db: Session, user_id: str, action: str) -> None:

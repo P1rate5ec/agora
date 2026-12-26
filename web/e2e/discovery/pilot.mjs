@@ -1,5 +1,5 @@
 // Pilot Match: a lab admin opts in, a maker offers a tool, the lab accepts the terms, checks in and publishes a verdict.
-export default {
+const flows = {
   async "Pilot Match"(h) {
     const [ada, cy] = [await h.member("ada"), await h.member("cy")];
     const title = `Fungi image segmentation tool ${h.width}`;
@@ -41,9 +41,10 @@ export default {
       await h.see(cy, /the maker can see your check-in/i);
     });
     await h.step("lab gives a public verdict", async () => {
+      await h.click(cy, /^finish the pilot$/i);
       await cy.getByRole("switch", { name: /publish a short verdict/i }).or(cy.getByRole("checkbox", { name: /publish a short verdict/i })).first().click();
       await h.fill(cy, /verdict for everyone/i, "Saved us a day of manual outlining.");
-      await h.click(cy, /finish the pilot/i);
+      await h.click(cy, /^send the verdict$/i);
       await h.see(cy, "Saved us a day of manual outlining.");
     });
     await h.step("maker sees the lab name, check-in and verdict", async () => {
@@ -55,3 +56,5 @@ export default {
     });
   },
 };
+
+export default flows;

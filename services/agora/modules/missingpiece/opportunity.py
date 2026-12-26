@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from functools import lru_cache
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora.core import groups
@@ -168,6 +168,11 @@ def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], na
     contact.lock_budgets(db)
     said_yes = set(db.scalars(select(OpportunityAsk.user_id).where(
         OpportunityAsk.opportunity_id == o.id, OpportunityAsk.asker_id == creator_id, OpportunityAsk.status == "interested")))
+    archived = select(Group.id).where(Group.status == "archived")
+    if db.scalar(select(TeamInvite.id).where(  # one open invite at a time, and a no is final for this opportunity
+            TeamInvite.opportunity_id == o.id, TeamInvite.inviter_id == creator_id, TeamInvite.user_id.in_(selected),
+            (TeamInvite.status == "declined") | ((TeamInvite.status == "invited") & TeamInvite.group_id.not_in(archived))).limit(1)):
+        raise Conflict("someone you picked was already invited for this opportunity")
     for uid in selected:  # asked again now: someone may have blocked, muted or opted out since the list was shown
         if uid in said_yes:
             if not contact.mod().may_reach(db, creator_id, uid):
@@ -198,6 +203,10 @@ def answer_invite(db: Session, invite_id: str, user_id: str, accept: bool) -> di
     if accept and not contact.mod().may_reach(db, inv.inviter_id, user_id):
         raise NotFound("invite not found")
     inv.status = "accepted" if accept else "declined"
+    if not accept:  # a no to the team takes back the "I'm interested" that led to it
+        db.execute(update(OpportunityAsk).where(
+            OpportunityAsk.opportunity_id == inv.opportunity_id, OpportunityAsk.asker_id == inv.inviter_id,
+            OpportunityAsk.user_id == user_id, OpportunityAsk.status == "interested").values(status="declined"))
     if accept:
         try:
             mp.groups_api().admit(db, inv.group_id, user_id, via="invite", by_user_id=inv.inviter_id)

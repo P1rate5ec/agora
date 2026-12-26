@@ -107,10 +107,11 @@ def require_group_member(db: Session, ms: PubManuscript, user_id: str) -> None:
         raise NotFound("manuscript not found")
 
 
-def require_reader(db: Session, ms: PubManuscript, user_id: str) -> None:
-    """Group members, and listed authors who have left the group (they must be able to confirm or step down)."""
+def require_reader(db: Session, ms: PubManuscript, user_id: str, what: str = "manuscript") -> None:
+    """Group members, and listed authors who have left the group (they must be able to confirm or step down).
+    `what`: the thing that was asked for, so that the refusal reads the same as for one that does not exist."""
     if not groups.is_member(db, ms.group_id, user_id) and not is_author(db, ms.id, user_id):
-        raise NotFound("manuscript not found")
+        raise NotFound(f"{what} not found")
 
 
 def authors_of(db: Session, manuscript_id: str) -> list[PubAuthor]:

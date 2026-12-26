@@ -23,6 +23,10 @@ A party as runner skips `lab_pending`.
 - Runner: one of the two (both agree, no fee), or a third person both approve, who must accept. Third persons are checked for
   blocks, connections, shared groups and shared co-authors with either side (again at acceptance). The asker is told only their
   own ties; the other side's ties appear as "could not be confirmed as independent".
+- Someone one side knows (`circle.py`): with private profiles a search finds nobody, so each side can also ask a person from their
+  own connections and groups (`from_circle`). The other side is told that the proposer knows them; the proposer is never told
+  about the other side's ties. The other side turns the person down, or agrees and, when they know them too, says so
+  (`know_them`). Blocks and shared papers still rule a person out, and the record says who knew the runner (`runner_known_to`).
 - Optional fee (third person only; needs `escrow` running): a **draft** deal on acceptance, proposer pays. Agora holds no money.
 - Result: only the runner; needs notes, an http(s) link or a data-file fingerprint. 14 days to acknowledge or contest (with a
   reason); silence shows as `no_answer`, never as agreement. One short response each.
@@ -34,7 +38,8 @@ A party as runner skips `lab_pending`.
 ## Routes (`/v1/settleit`)
 `POST /disputes`, `GET /disputes?limit&offset`, `GET /disputes/{id}`; `POST /disputes/{id}/respond|withdraw|keep-running`;
 `PUT /disputes/{id}/claim`; `POST /disputes/{id}/tests`; `POST|DELETE /disputes/{id}/sign`;
-`GET /disputes/{id}/lab-candidates?q=`; `POST /disputes/{id}/lab`, `/lab/approve`, `/lab/reject`, `/lab/answer`, `/lab/step-down`;
+`GET /disputes/{id}/lab-candidates?q=`, `GET /disputes/{id}/lab-circle?q=` (one's own circle only);
+`POST /disputes/{id}/lab {lab_user_id, amount_minor?, from_circle?}`, `/lab/approve {know_them}`, `/lab/reject`, `/lab/answer`, `/lab/step-down`;
 `POST /disputes/{id}/result`, `/result/answer`, `/responses`; `PUT /disputes/{id}/publish`; `GET /public/{id}`; `POST /reports/{id} {details}`;
 staff: `GET /moderation/reported`, `POST /moderation/{id} {action: take_down|keep, reason}` (audited).
 Every dispute answer carries `you`, `names`, `turn`, `waiting_on` and `actions` (what this viewer can do now), so screens

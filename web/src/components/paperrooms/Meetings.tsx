@@ -43,7 +43,7 @@ export function Meetings({ club, running, reload }: { club: Club; running: boole
               <div className="row">
                 <Link className={`btn btn-sm${soon(m, now) ? " btn-primary" : ""}`} href={link(m)}>Join the video call</Link>
                 {organise && <button type="button" className="btn btn-sm" onClick={() => setPicking(m)}>Move or change</button>}
-                {organise && <ConfirmButton label="Cancel it" question="Cancel this meeting? Everyone is told." yesLabel="Cancel the meeting" onConfirm={() => act.run(() => paperrooms.cancelMeeting(m.id)).then(done)} />}
+                {organise && <ConfirmButton label="Cancel it" danger={false} className="btn-sm btn-ghost" question="Cancel this meeting? Everyone is told." yesLabel="Cancel the meeting" onConfirm={() => act.run(() => paperrooms.cancelMeeting(m.id)).then(done)} />}
               </div>
             </li>
           ))}
@@ -51,7 +51,7 @@ export function Meetings({ club, running, reload }: { club: Club; running: boole
       )}
       {organise && (
         <div className="row">
-          <button type="button" className={`btn${coming.length ? "" : " btn-primary"}`} onClick={() => setPicking("new")}>Set a meeting</button>
+          <button type="button" className={`btn${coming.length ? "" : " btn-primary"}`} onClick={() => setPicking("new")}>{coming.length ? "Set another meeting" : "Set a meeting"}</button>
           {coming.length === 0 && <button type="button" className="btn" disabled={act.busy} onClick={() => void act.run(async () => {
             const r = await paperrooms.scheduleFair(club.id);
             if (!r.session_id) throw new Error("No time suits enough people. Please pick one yourself.");

@@ -37,11 +37,15 @@ STANDARD_RETENTION_ENV = "AGORA_LLM_STANDARD_RETENTION_OK"  # 1: the operator ac
 
 
 class Paused(HTTPException):
+    reason = "paused"  # `reason` is for code in other modules; the text is for people and may change
+
     def __init__(self) -> None:
         super().__init__(status_code=503, detail="paused by operator")
 
 
 class ProviderRefused(HTTPException):
+    reason = "policy"
+
     def __init__(self, why: str) -> None:
         super().__init__(status_code=503, detail=why)
 

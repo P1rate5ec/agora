@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Select } from "@/components/kit";
 import { sha256Hex } from "@/lib/browserCrypto";
 import { humanhand, type Evidence, type HumanRecord, type Pickables } from "@/lib/api/humanhand";
+import { formatDay } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 
@@ -12,7 +13,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function EvidencePicker({ picks, value, onChange }: { picks: Pickables; value: Evidence[]; onChange: (v: Evidence[]) => void }) {
   const [busy, setBusy] = useState(false);
   const options = [
-    ...picks.seals.map((s) => ({ value: `seal:${s.id}`, label: `Seal: ${s.kind}, ${s.sealed_at.slice(0, 10)}` })),
+    ...picks.seals.map((s) => ({ value: `seal:${s.id}`, label: `Seal: ${s.kind}, ${formatDay(s.sealed_at)}` })),
     ...picks.titles.map((t) => ({ value: `ipregistry:${t.id}`, label: `Registered item: ${t.title}` })),
   ];
   const addSaved = (key: string) => {

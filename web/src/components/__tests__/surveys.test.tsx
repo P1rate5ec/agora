@@ -140,7 +140,14 @@ describe("Owner view", () => {
     vi.spyOn(surveys, "publish").mockRejectedValue(new ApiError(402, "Request failed (402)", { status: "payment_required", survey_id: "sv_x", message: "top up",
       price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: { checkout_id: "co_1", url: "http://api.test/payments/practice/fake_1" } }));
     render(<SurveyManage survey={draft} onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "My wallet" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay and publish" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Pay 5\.00\sCAD$/ }));
+    // A card payment goes straight to its page; from the wallet, the member is first told how much is missing.
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/payments/practice/fake_1"));
+    push.mockClear();
+    await userEvent.click(screen.getByText("My wallet"));
+    await userEvent.click(await screen.findByRole("button", { name: "Pay and publish" }));
     await userEvent.click(await screen.findByRole("button", { name: /^Pay 5\.00\sCAD$/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Top up the wallet" }));
     expect(push).toHaveBeenCalledWith("/payments/practice/fake_1");

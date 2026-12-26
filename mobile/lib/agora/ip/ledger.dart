@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/json_http.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/loader.dart';
@@ -66,7 +67,7 @@ class AgreementRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+  Widget build(BuildContext context) => Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     child: ListTile(leading: const AgoraGlyph('promise'), title: Text(str(agreement['title'])), onTap: onTap,
       subtitle: Text(agreementState(agreement))));
 }
@@ -104,8 +105,8 @@ class _AgreementsTabState extends State<AgreementsTab> {
           }))),
         padded(small(context, 'You start from a short plain-language template. Nothing counts until everyone in the group '
           'has signed.')),
-        if (all.isEmpty) padded(const Text('No agreements yet. Agree early on goals, authorship, data and code. It is '
-          'easier before there is a result to argue about.')),
+        if (all.isEmpty) const EmptyNote(glyph: 'ledger', title: 'No agreements yet',
+          text: 'Agree early on goals, authorship, data and code. It is easier before there is a result to argue about.'),
         for (final a in [...all]..sort((a, b) => (boolean(b['my_turn']) ? 1 : 0) - (boolean(a['my_turn']) ? 1 : 0)))
           AgreementRow(a, onTap: () => open(str(a['id']))),
         ...widget.more,

@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { BottomSheet, EmptyState, SectionHeading, Select, SwitchRow, toast } from "@/components/kit";
+import { ReportContent } from "@/components/ReportContent";
 import { NowBox, StateTag } from "@/components/kit/Now";
 import { Async } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
@@ -55,6 +56,7 @@ function Dispute({ d, onChange }: { d: GovDispute; onChange: () => void }) {
         {a.error && <p role="alert" className="alert alert-error">{a.error}</p>}
       </NowBox>
       {d.you_mediate && d.status === "mediation" && <Mediate d={d} onChange={onChange} />}
+      <ReportContent surface="governance:dispute" id={d.id} what="this dispute" />
     </li>
   );
 }

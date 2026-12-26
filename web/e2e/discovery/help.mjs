@@ -1,5 +1,5 @@
 // Second Opinion: ask, a teammate claims it and answers, the asker accepts.
-export default {
+const flows = {
   async "Second Opinion"(h) {
     const [ada, bea] = [await h.member("ada"), await h.member("bea")];
     const q = `How should we correct soil fungi counts for root autofluorescence? (${h.seed.tag})`;
@@ -38,3 +38,5 @@ export default {
     });
   },
 };
+
+export default flows;

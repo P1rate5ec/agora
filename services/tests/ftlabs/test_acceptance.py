@@ -3,6 +3,7 @@ import pytest
 
 from agora.modules.ftlabs import training
 from agora.modules.ftlabs.storage import PracticeStore
+from agora.modules.houseexam.models import ExamRun
 from tests.conftest import auth
 
 
@@ -10,16 +11,17 @@ def _eval(w, run, **kw):
     return w.post(f"/engagements/{w.eid}/evals", {"run_id": run["id"], **kw})
 
 
-def test_only_a_full_run_of_the_agreed_exam_on_this_model_counts(w):
+def test_only_a_full_run_of_the_agreed_exam_on_this_model_counts(w, db):
     w.make_exam()
     w.add_question("3+3", "6")
     tag = w.trained(exam=True)["model_tag"]
     assert tag.endswith(w.job["result"]["weights_sha256"][:12])
     assert "tag" in _eval(w, w.run_exam("4", "another model")).json()["detail"]
-    # results sent for one easy question only
-    item = w.client.get(f"/v1/houseexam/exams/{w.exam['id']}/items", headers=w.member_h).json()[0]
-    part = w.client.post(f"/v1/houseexam/exams/{w.exam['id']}/runner-results", headers=w.member_h, json={
-        "model_label": tag, "results": [{"item_id": item["id"], "score": 1}]}).json()
+    # a run that lost an answer (House Exam itself refuses uploads that leave questions out)
+    part = w.run_exam("4", tag)
+    row = db.get(ExamRun, part["id"])
+    row.results = row.results[:1]
+    db.commit()
     assert "every question" in _eval(w, part).json()["detail"]
     # an easy exam made afterwards
     other = w.client.post("/v1/houseexam/exams", json={"group_id": w.group.id, "title": "Easy"}, headers=w.member_h).json()

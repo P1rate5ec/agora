@@ -39,6 +39,9 @@ class JsonHttp {
   final TokenProvider tokens;
   final http.Client _client;
 
+  /// Sent with every request (the Agora client names itself here; see api/agora_client.dart).
+  final Map<String, String> headers = {};
+
   /// Called when the server answers that this account has not passed the sign-up age check
   /// (403 "finish the age check first"), so the app can show the age step (app.dart).
   void Function()? onAgeCheckRequired;
@@ -75,6 +78,7 @@ class JsonHttp {
   Future<Object?> upload(String path, {required List<int> bytes, required String fileName,
       Map<String, String> fields = const {}}) => _answer(() async {
     final req = http.MultipartRequest('POST', url(path))
+      ..headers.addAll(headers)
       ..headers['Accept'] = 'application/json'
       ..fields.addAll(fields)
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
@@ -85,7 +89,7 @@ class JsonHttp {
 
   /// A file behind the member's sign-in (a profile picture), as it is. [path] may carry its own query.
   Future<Uint8List> bytes(String path) async => (await _checked(() async {
-    final req = http.Request('GET', url(path));
+    final req = http.Request('GET', url(path))..headers.addAll(headers);
     final token = await tokens.accessToken();
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
     return http.Response.fromStream(await _client.send(req));
@@ -110,7 +114,7 @@ class JsonHttp {
 
   Future<http.Response> _once(
       String method, String path, Object? body, Map<String, Object?>? query) async {
-    final req = http.Request(method, url(path, query));
+    final req = http.Request(method, url(path, query))..headers.addAll(headers);
     req.headers['Accept'] = 'application/json';
     final token = await tokens.accessToken();
     if (token != null) req.headers['Authorization'] = 'Bearer $token';

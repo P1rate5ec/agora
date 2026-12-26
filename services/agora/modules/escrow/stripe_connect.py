@@ -35,6 +35,8 @@ from typing import Any
 
 import httpx
 
+from agora.core.crypto import same_secret
+
 Transport = Callable[[str, str, dict[str, Any], dict[str, str]], dict]
 TOLERANCE_SECONDS = 300
 MAX_LOOKUP_PAGES = 20
@@ -93,7 +95,7 @@ def verify_signature(secret: str, body: bytes, header: str, now: float | None = 
     if ts is None or not sigs:
         raise ValueError("malformed Stripe-Signature")
     expected = compute_signature(secret, ts, body)
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    if not any(same_secret(s, expected) for s in sigs):
         raise ValueError("bad webhook signature")
     if abs((time.time() if now is None else now) - ts) > tolerance:
         raise ValueError("stale webhook")

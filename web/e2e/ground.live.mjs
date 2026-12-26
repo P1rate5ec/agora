@@ -482,7 +482,7 @@ async function noProviderWalk() {
     await step(`${slug}: without a sealed place it says so and offers no form`, async () => {
       const m = await person("ada", env.GROUND_NONE_API_URL);
       await m.go(`/${slug}`);
-      await m.see("Not available on this server yet");
+      await m.see("Not available yet");
       await m.page.getByRole("tab", { name: tab }).click();
       check(!(await m.btn(forbidden).count()), "a form is offered anyway");
       await m.shot(`${slug}-none`);

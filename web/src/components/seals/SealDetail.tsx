@@ -15,6 +15,7 @@ import { useApi } from "@/lib/useApi";
 import { ProofChecks } from "./CheckProof";
 import { SealState } from "./SealList";
 import { nextText, ruleText, stampText } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 function CompareSheet({ x, open, onClose }: { x: SealView; open: boolean; onClose: () => void }) {
   const [file, setFile] = useState<HashedFile | null>(null);
@@ -94,6 +95,7 @@ export function SealDetail({ x, onChange }: { x: SealView; onChange: (x: SealVie
         </div>
         {x.is_owner && !x.code_kept && blinded && !x.has_ciphertext && <p className="small muted flush">This copy of the proof has no secret code in it. Use the file you saved when sealing.</p>}
         <Technical rows={[["Sealed value (SHA-256)", x.sha256], ["Seal number", x.seal_id]]} />
+        <div><ReportContent surface="seal:seal" id={x.seal_id} what="this seal" mine={x.is_owner} /></div>
       </section>
       <Approvers x={x} onChange={onChange} />
       {x.is_owner && x.origin === "member" && (

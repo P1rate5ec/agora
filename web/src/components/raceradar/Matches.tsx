@@ -40,11 +40,11 @@ export function Matches({ groupId, admin }: { groupId: string; admin: boolean })
                   {admin ? (
                     <div className="mp-acts">
                       {m.your_consent !== true && (
-                        <ConfirmButton label="Agree to share our name" danger={false} yesLabel="Yes, agree"
+                        <ConfirmButton label="Agree to share our name" danger={false} className="btn-sm btn-primary" yesLabel="Yes, agree"
                           question="If the other group also agrees, you will see each other’s group name and admins."
                           onConfirm={() => answer(m, true)} />
                       )}
-                      <ConfirmButton label="No thanks" question="Close this match? They will not be told who you are."
+                      <ConfirmButton label="No thanks" danger={false} question="Close this match? They will not be told who you are."
                         yesLabel="Yes, close it" onConfirm={() => answer(m, false)} />
                     </div>
                   ) : <p className="small muted">A group admin answers this.</p>}

@@ -108,7 +108,9 @@ def scopes() -> dict:
 
 @router.post("/agents", status_code=201)
 def create_agent(body: AgentIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return service.saved(db, _agent_out(service.create_agent(db, p.user_id, body.name, body.description)))
+    from agora.modules.moderation.api import check_name
+
+    return service.saved(db, _agent_out(service.create_agent(db, p.user_id, check_name(body.name), body.description)))
 
 
 @router.get("/agents")

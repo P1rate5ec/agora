@@ -47,7 +47,6 @@ const I = "/ideamarket/ideas";
 const M = "/ideamarket/matches";
 /** The server's words (services/agora/modules/ideamarket/terms.py), for the form of a new idea. */
 export const PUBLIC_WARNING = "Everyone on Agora can read the title, teaser, fields and offered terms. Making something about an invention public can end the chance of a patent on it, in many countries at once and for good; taking it down later does not undo that. If a patent is possible, talk to a patent attorney or your institution first. This is a general note, not legal advice. Confirm that you have read it to go on.";
-export const DEFAULT_TERMS: IdeaTerms = { revenue_share_pct: 5, years: 5 };
 export const TERM_LIMITS = { pct: 25, years: 20, amountMinor: 1_000_000, currencies: ["USD", "EUR", "GBP", "CAD"] } as const;
 
 export const ideaMarket = {

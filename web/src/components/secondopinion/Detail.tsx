@@ -85,7 +85,7 @@ function Requester({ esc, act }: { esc: Escalation; act: Act }) {
   return (
     <>
       <Question esc={esc} />
-      {!["expired", "cancelled"].includes(esc.state) && (
+      {(open || esc.state === "answered") && (
         <ol className="so-steps" aria-label="Progress">
           {timeline(esc).filter((s) => s.status !== "skipped").map((s) => (
             <li key={s.label} data-status={s.status} aria-current={s.status === "now" ? "step" : undefined}>{s.label}</li>
@@ -166,7 +166,7 @@ function Helper({ esc, act }: { esc: Escalation; act: Act }) {
         <>
           {esc.step_deadline && <p className="small" role="status">Answer by {formatAbsolute(esc.step_deadline)}.</p>}
           <AnswerForm id={esc.id} act={act} />
-          <ConfirmButton label="Give it back" question="Let someone else answer?" yesLabel="Give it back" onConfirm={() => act(() => secondopinion.release(esc.id), "Given back")} />
+          <ConfirmButton label="Give it back" danger={false} className="btn-sm btn-ghost" question="Let someone else answer?" yesLabel="Give it back" onConfirm={() => act(() => secondopinion.release(esc.id), "Given back")} />
         </>
       )}
       {esc.role === "helper" && esc.answer && <AnswerCard a={esc.answer} mine />}

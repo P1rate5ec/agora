@@ -5,8 +5,6 @@ Invariant: `full_text` leaves this module only through `read_full_text`, which a
 whose match is `signed` (both humans signed the Idea Agreement). Every builder read is logged."""
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 import secrets
 from typing import Any
@@ -21,6 +19,7 @@ from agora.core.notify import notify
 
 from . import leak, priorart, terms
 from .models import Idea, IdeaMatch, IdeaReveal, IdeaScore
+from .sealing import _seal, local_seal_id, public_fingerprint, sealed_value  # noqa: F401 - long-standing names
 
 log = logging.getLogger("agora.ideamarket")
 MAX_ACTIVE_IDEAS = 100
@@ -70,34 +69,6 @@ def _blocked(db: Session, a: str, b: str) -> bool:
     except Exception:  # noqa: BLE001 - moderation failure must not open a path: treat as blocked
         log.error("moderation.is_blocked failed")
         return True
-
-
-def sealed_value(full_text: str, salt: str) -> str:
-    """What is sealed and shown: only somebody with the text AND its secret code can recompute it, so a guess of the
-    text cannot be tested. The same formula as a blinded seal (seal/README.md)."""
-    content = hashlib.sha256(full_text.encode()).digest()
-    return hmac.new(bytes.fromhex(salt), b"agora-seal/v2|commit|" + content, hashlib.sha256).hexdigest()
-
-
-def local_seal_id() -> str:
-    return f"local:{secrets.token_hex(16)}"
-
-
-def _seal(db: Session, owner_id: str, value: str, salt: str) -> str:
-    try:
-        from agora.modules.seal import api as seal
-    except ImportError:
-        return local_seal_id()
-    args = (db, owner_id, value, "ideamarket.idea", {"module": "ideamarket"})
-    try:
-        return str(seal.seal_hash(*args, commit_alg=seal.COMMIT_SALTED, salt=salt)["seal_id"])
-    except seal.KeyUnavailable:  # no seal key on this server: the code stays here only (`detail` gives it to the owner)
-        return str(seal.seal_hash(*args, commit_alg=seal.COMMIT_SALTED)["seal_id"])
-
-
-def public_fingerprint(idea: Idea) -> str:
-    """The sealed value if it may be shown and signed; "" for an old idea that was sealed without a secret code."""
-    return idea.sha256 if idea.salt_enc else ""
 
 
 def _read_warning(acknowledged: bool) -> None:

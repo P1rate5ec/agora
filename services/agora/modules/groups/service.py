@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from types import ModuleType
 from typing import Any
 
 from fastapi import HTTPException
@@ -48,6 +49,19 @@ def is_blocked(db: Session, a: str, b: str) -> bool:
     return bool(fn(db, a, b))
 
 
+def _mod_api() -> ModuleType:
+    try:
+        from agora.modules.moderation import api
+    except ImportError as exc:
+        raise _moderation_unavailable() from exc
+    return api
+
+
+def limit(db: Session, user_id: str, action: str, per_day: int) -> None:
+    if not _mod_api().allow_action(db, user_id, f"groups.{action}", per_day, 86400):
+        raise HTTPException(status_code=429, detail="you have done this many times today; try again tomorrow")
+
+
 def _check_text_ok(*texts: str) -> None:
     try:
         from agora.modules.moderation.api import check_text
@@ -56,7 +70,9 @@ def _check_text_ok(*texts: str) -> None:
     for t in texts:
         ok, reasons = check_text(t)
         if not ok:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
+            from agora.modules.moderation.api import plain_reasons
+
+            raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def max_members(group: Group) -> int:
@@ -123,7 +139,9 @@ def create_group(db: Session, creator_id: str, name: str, description: str = "",
     cap = cap or DEFAULT_MAX_MEMBERS
     if not 2 <= cap <= HARD_MAX_MEMBERS:
         raise BadRequest(f"max_members must be between 2 and {HARD_MAX_MEMBERS}")
+    name = _mod_api().check_name(name)
     _check_text_ok(name, description)
+    limit(db, creator_id, "create", 20)
     others = [m for m in dict.fromkeys(member_ids or []) if m != creator_id]
     if len(others) + 1 > cap:
         raise Conflict(f"group is full (limit {cap})")
@@ -182,9 +200,13 @@ def list_members(db: Session, group_id: str, viewer_id: str | None = None) -> li
 
 def update_group(db: Session, group: Group, name: str | None, description: str | None, cap: int | None,
                  visibility: str | None = None) -> Group:
+    if name and name != group.name:
+        name = _mod_api().check_name(name)
     _check_text_ok(*(t for t in (name, description) if t))
     if visibility is not None:
         discovery.set_visibility(group, visibility)
+    if discovery.is_public(group) and (visibility is not None or (name and name != group.name)):
+        discovery.refuse_twin(db, group, name or group.name)
     if name:
         group.name = name
     if description is not None:
@@ -308,6 +330,7 @@ def request_join(db: Session, group_id: str, user_id: str, note: str = "") -> Gr
         GroupJoinRequest.status == "declined").order_by(GroupJoinRequest.updated_at.desc()).limit(1)).scalar()
     if last_no is not None and ms._aware(last_no) > utcnow() - JOIN_RETRY_AFTER:
         raise Conflict("your last request to join was declined; you can ask again later")
+    limit(db, user_id, "join_request", 30)
     req = GroupJoinRequest(group_id=group_id, user_id=user_id, note=note[:500])
     db.add(req)
     db.flush()

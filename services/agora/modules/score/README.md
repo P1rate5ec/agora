@@ -24,7 +24,8 @@ open-weight models only, fixed score-sheet templates.
 5. `/sign` by an admin of each side (one person cannot act for both; the body's `sheet_sha256` binds the signature to
    the sheet that is held). On the second signature the sheet is read back, validated and hash-checked again,
    released (`GET /score/public/{id}` if public) and the room is wiped. A sheet that no longer matches is never shown
-   (`failed`). `/wipe` ends it at any time and destroys an unreleased sheet; if the room cannot be destroyed it says so.
+   (`failed`). `/wipe` ends it at any time and destroys an unreleased sheet; if the room cannot be destroyed yet it stays
+   closed (`erasing: true`) and Neutral Ground's job tries again until it is.
 - **Caps per pair of groups**, checked under a lock at approval and at every run: `AGORA_SCORE_MAX_RUNS_PER_PAIR` (3)
   sheets and `AGORA_SCORE_MAX_ATTEMPTS_PER_PAIR` (10) runs. A failed run still says *how* it failed, so it counts; it
   answers 409 and is saved.

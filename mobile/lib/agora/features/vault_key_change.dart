@@ -14,6 +14,8 @@ const vaultReauthText = 'For your safety, replacing your vault key needs a fresh
 
 const recoveryReauthText = 'For your safety, changing your recovery key needs a fresh sign-in. Sign in again, then it goes on here.';
 
+const contactsReauthText = 'For your safety, changing your trusted contacts needs a fresh sign-in. Sign in again, then it goes on here.';
+
 const differentMemberText = 'You signed in as a different member, so nothing was changed and you were signed out. '
   'Sign in again as the member who owns this vault.';
 

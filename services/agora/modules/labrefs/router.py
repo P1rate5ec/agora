@@ -203,7 +203,7 @@ def report(thread_id: str, body: ReportIn, p: Principal = Depends(require_human)
 # ---------------------------------------------------------------- staff
 @router.get("/admin/threads")
 def staff_list(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)):
-    return staff.reported(db)
+    return staffaudit.audited(db, p, "labrefs.report_queue", staff.reported(db), ("labrefs_threads", None))
 
 
 @router.get("/admin/threads/{thread_id}")

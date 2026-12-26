@@ -6,7 +6,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 ## Routes (`/v1/moderation`)
 - `GET /policy` (public): rules summary, `contact_email` (`AGORA_SAFETY_CONTACT_EMAIL`, "" when unset), `contact_page` (the web contact page: use it when there is no address), `minimum_age: 18`.
 - `POST /blocks/{user_id}`, `DELETE /blocks/{user_id}`, `GET /blocks`. Block mutes on Zulip (`set_muted`; Zulip has no per-pair block, Agora itself refuses DMs, requests and calls) and blocks on Mastodon (`SocialBridge.block`) through the side-effect outbox (`moderation.chat_block` / `moderation.feed_block`, state-based handlers in handlers.py, retried by the worker), publishes `moderation.blocked`. Suspend/ban queue `moderation.chat_deactivate` / `moderation.feed_suspend` the same way. `api.reconcile_engine_blocks(db)` (nightly, reconcile module) queues fixes where the engines disagree.
-- `POST /reports` `{kind, target_id, reason, details, evidence_ids, target_user_id?}`. kinds: user, chat_message, feed_status, profile, group, agent, other. reasons: spam, harassment, hate, sexual, violence, self_harm, impersonation, scam, minor, other. 20/hour per user. For non-user kinds pass `target_user_id` so a moderator can act on the owner.
+- `POST /reports` `{kind, target_id, reason, details, evidence_ids, target_user_id?}`. kinds: user, chat_message, feed_status, profile, group, agent, question, question_post, content (target `<module>:<key>:<row id>`, see Reportable), other. reasons: spam, harassment, hate, sexual, violence, self_harm, impersonation, scam, minor, other. 20/hour per user. For non-user kinds pass `target_user_id` so a moderator can act on the owner.
 - Moderators: `GET /queue?status=open|assigned|resolved|pending`, `POST /queue/{id}/assign`, `POST /queue/{id}/resolve {action: dismiss|warn|remove_content|suspend|ban, note}`, `GET /audit`, `POST /users/{id}/unban`, `GET /appeals`, `POST /appeals/{id}/decide {overturn, note}`.
 - Staff (`staff_routes.py`): `GET /freeze`, `POST /users/{id}/freeze {reason}`, `POST /users/{id}/unfreeze {note}`; `POST /queue/{id}/keep {reason}`; admins: `GET /evidence`, `POST /evidence/{id}/read {reason, grant_id?}`, `POST /evidence/{id}/extend {days, reason}`. See below. `resolve` also takes `without_copy`.
 - Users: `GET /me/actions` (adds `expires_at` for a freeze, `reason_category` from the linked report, `content` {kind, target_id} | null, `appeal` {id, status, decision_note} | null), `POST /actions/{action_id}/appeal` (one per action).
@@ -24,6 +24,23 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `waiting(d
 `contact_prefs(db, uid) -> {allow, outside, limited}`, `can_request(db, sender, target) -> (bool, code)` (False: blocked | teen_protection | not_accepting; True: filtered | ok),
 `check_image(user_id, data, surface)` (every picture upload, before it is stored; raises 400/503), `before_delete(db, kind, target_id, trigger="member_deleted", item=None)` (before a member's own content is deleted for good; never raises), `evidence_held_back(db, user_id) -> set[str]` (staffaudit),
 `is_minor(db, uid) -> bool` (the one place this rule lives), `share_group(db, a, b)`, `teen_pair_allowed(db, a, b)`, `TEEN_MESSAGE`.
+
+`check_name(name) -> str` (a name somebody chose, without invisible characters; 400 when it poses as Agora or its staff, `names.py`; used by profiles, groups, communities, AI agents), `plain_reasons(reasons) -> str` (the filter's reason codes as words: use it in every refusal), `new_account_cap(db, uid, action) -> int | None`.
+For the staff "Today" screen: `second_person(db, viewer)`, `feature_work(db, admin)`, `safeguards(db)`.
+
+## Reportable (`content.py`, one `reportable.py` per module)
+Everything a member can write and somebody else can read is a `Surface` in the owning module's `reportable.py`: the table, its text
+columns, who wrote it, and where needed how sealed text is read. From that one declaration the member can report it (kind `content`), staff
+read it in the queue (`GET /queue/{id}/content`, each opening is logged), "Remove content" replaces the text with a mark, and a
+granted appeal within 30 days puts it back from an encrypted copy that is deleted after that (job `moderation.purge_removed`).
+Authors who wrote without a name stay unnamed to staff, and still get the notice and the appeal.
+A new table with member text needs an entry: `tests/moderation/test_reportable.py` fails until it is listed as a surface or in its
+`NOT_SHOWN` with the reason, and `web/src/lib/__tests__/reportable.test.ts` fails until a screen offers `<ReportContent surface=...>`.
+`waiting` in the same file lists the rows a feature leaves for staff; they show with count and age on the "Today" screen.
+
+## New accounts (`newcomers.py`)
+For the first `AGORA_NEW_ACCOUNT_HOURS` (72; 0 = off) actions that reach many people have a lower daily limit. `allow_action` applies it by
+itself; safety actions (report, block, mute) are never slowed down.
 
 ## Events
 Publishes: `moderation.blocked`/`moderation.unblocked` {blocker_id, blocked_id}, `user.banned` {user_id, kind: suspend|ban|freeze, action_id, by},

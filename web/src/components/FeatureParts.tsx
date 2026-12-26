@@ -167,7 +167,7 @@ export function RequestForm({ label: title, method, path, fields, vars, base, on
 
 /** Words for the two answers every feature route can give that are not about the member's input. */
 export function plain(message: string): string {
-  if (message === "feature not enabled") return "This feature is not enabled on this server yet.";
+  if (message === "feature not enabled") return "This is not available yet.";
   if (/^Missing (pid|ppid|id|group_id)$/.test(message)) return "Choose an item first.";
   const m = /^Missing (\w+)$/.exec(message);
   if (m) return `Fill in: ${m[1]!.replace(/_/g, " ")}.`;

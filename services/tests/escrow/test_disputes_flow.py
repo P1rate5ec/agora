@@ -8,7 +8,7 @@ import pytest
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.groups import add_member, create_group
 from agora.core.ids import utcnow
-from agora.modules.escrow import agreement, dealcard, disputes, payout, rules, service, settlement, views
+from agora.modules.escrow import agreement, api, dealcard, disputes, payout, rules, service, settlement, views
 from agora.modules.escrow.models import EscrowDispute
 from tests.escrow import flow
 from tests.escrow.flow import calls, cfg, delivered, funded, hold, hook, pay, states
@@ -310,3 +310,16 @@ def test_a_partial_loss_goes_to_staff(db, two):
     with pytest.raises(Forbidden):
         disputes.withdraw_dispute(db, did, two[0].id)
     assert payout.is_card(deal)
+
+
+# --- escrow was switched off for a while (core/release_resume.py) --------------------------------------------------
+def test_time_the_feature_was_off_is_nobodys_silence(db, two):
+    now = utcnow()
+    waiting = delivered(db, *two)  # the buyer could not look at it
+    owed = funded(db, *two, card={"delivery_deadline": (now + timedelta(hours=1)).isoformat(), "grace_hours": 0})
+    back = now + timedelta(days=120)
+    api.on_switched_on(db, now, back)
+    rules.tick(db, back)
+    assert states(db, waiting) == ["delivered"] and states(db, owed) == ["pending"]
+    rules.tick(db, back + timedelta(days=30))  # the usual time-outs still apply afterwards
+    assert states(db, waiting) != ["delivered"] and states(db, owed) != ["pending"]
