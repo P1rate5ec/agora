@@ -139,7 +139,12 @@ jobs:
   # the bash 3.2 and BSD tools every Mac has (no Docker on these runners, so the container jobs stay on Linux).
   mac:
     runs-on: macos-latest
-    timeout-minutes: 90
+    # Two machines side by side: together the server and web checks outgrew 90 minutes, so a slow Mac never reached the web.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [server, web]
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -153,14 +158,17 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: helper scripts on this Mac's own bash and tools
+        if: matrix.part == 'server'
         timeout-minutes: 10
         run: /bin/bash scripts/ci_local.sh portable && /bin/bash infra/caddy/test/log-cleanup-test.sh
       - name: install (hashed lock, then the package without resolving)
         working-directory: services
         run: pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
       - name: ruff + pytest per folder (SQLite)
+        if: matrix.part == 'server'
         run: CI_PY="$(dirname "$(command -v python)")" CI_PARALLEL=3 /bin/bash scripts/ci_local.sh lint services-sqlite
       - name: web contract, install, lint, types, tests, build
+        if: matrix.part == 'web'
         run: CI_PY="$(dirname "$(command -v python)")" /bin/bash scripts/ci_local.sh web
 
   compose:
