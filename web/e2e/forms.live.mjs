@@ -286,10 +286,6 @@ const cases = [
   ["over-my-shoulder: go on call", bea, { slug: "over-my-shoulder", form: "I'm on call", values: { minutes: 30 } }],
   ["outside-ear: set a pen name (PUT)", ada, { slug: "outside-ear", form: "Set pen name", method: "PUT", values: { pen_name: `Heron ${RUN}` } }],
   ["outside-ear: ask (topics)", ada, { slug: "outside-ear", form: "Ask for an outside ear", values: { situation: "My supervisor wants authorship on work they did not do.", topics: "authorship" } }],
-  ["traveling-analysis: submit a package (code SHA-256, manifest)", ada, { slug: "traveling-analysis", form: "Submit a package", values: { owner_group_id: () => st.beaGroup, title: `Count by site ${RUN}`, data_ref: "soil-2026" }, files: { code_sha256: FILE } }],
-  ["house-exam: create exam", ada, { slug: "house-exam", form: "Create exam", values: { group_id: G.ada, title: `Exam ${RUN}` } }],
-  ["score: propose a scoring (metrics, sheet)", ada, { slug: "score", form: "Propose a scoring", values: { model_group_id: G.ada, data_group_id: () => st.beaGroup, title: `Score ${RUN}`, metrics: "accuracy" } }],
-  ["outside-testers: create programme (domain, field, finding)", ada, { slug: "outside-testers", form: "Create programme", values: { owner_group_id: G.solo, title: `Bounty ${RUN}`, model_label: "soil-model-1", field: "ecology", finding_definition: "A wrong calculation in an answer.", scope: "Calculations about soil water.", rules: "No personal data.", arbiter_id: () => bea.id } }],
   ["if-we-vanish: create deposit (encrypted in the browser)", ada, { slug: "if-we-vanish", form: "Create deposit", values: { title: `Model weights ${RUN}`, ciphertext_location: "https://example.org/deposit.enc", release_agents: () => `${bea.id}, ${cy.id}` }, files: { artifact_sha256: FILE } }],
   ["favor-loops: add an offer", ada, { slug: "favor-loops", form: "Add an offer or ask", values: { title: `Proofread a methods section ${RUN}` } }],
   ["anomaly-drawer: file an anomaly", ada, { slug: "anomaly-drawer", form: "File an anomaly", values: { system: "Arabidopsis roots", method: "Confocal imaging of root hairs", conditions: "Drought for 10 days at 22 C", expected: "Shorter root hairs under drought", observed: "Root hairs grew twice as long under drought" } }],
@@ -299,10 +295,8 @@ const cases = [
 const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
   governance: "governance", "paper-rooms": "paperrooms", workspaces: "workspaces", assists: "assists", "neutral-ground": "neutralground",
   "many-hands": "manyhands", "settle-it": "settleit", "pro-am": "proam", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear",
-  "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score", "outside-testers": "outsidetesters",
   "if-we-vanish": "ifwevanish", "favor-loops": "favorloops", "anomaly-drawer": "anomaly",
-  "cold-read": "coldread", "missing-piece": "missingpiece", "near-miss": "nearmiss", publishing: "publishing",
-  "making-of": "makingof", "signed-skills": "signedskills" };
+  "cold-read": "coldread", "missing-piece": "missingpiece", "near-miss": "nearmiss", "signed-skills": "signedskills" };
 const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
 const skipped = [];
 async function offOrRun(name, slug, run) {
@@ -318,7 +312,23 @@ for (const [name, who, spec] of cases) {
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
 for (const [name, slug, run] of own) await offOrRun(name, slug, () => run(ada));
-for (const slug of ["near-miss", "publishing", "making-of", "signed-skills"])
+// Features with their own screens (no generic form): hidden while off, and the page opens without an error while on.
+const OWN_SCREEN = { publishing: "publishing", "making-of": "makingof", rosetta: "rosetta", folklore: "folklore", "forgetful-referee": "referee",
+  score: "score", "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", "field-verdict": "fieldverdict",
+  "blind-validation": "blindvalidation", "outside-testers": "outsidetesters" };
+Object.assign(MODULE, OWN_SCREEN);
+for (const slug of Object.keys(OWN_SCREEN))
+  await offOrRun(`${slug}: its screen opens`, slug, async () => {
+    const bad = [];
+    const on = (r) => { if (r.url().startsWith(API) && r.status() >= 500) bad.push(`${r.status()} ${r.url().slice(API.length)}`); };
+    ada.page.on("response", on);
+    await ada.page.goto(`${WEB}/${slug}`);
+    await ada.page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 20000 });
+    await ada.page.waitForLoadState("networkidle");
+    ada.page.off("response", on);
+    check(bad.length === 0, bad.join(", "));
+  });
+for (const slug of ["near-miss", "signed-skills"])
   await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
 await browser.close();

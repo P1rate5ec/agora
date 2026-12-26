@@ -1,5 +1,6 @@
 from agora.modules.publishing import api, crossref_xml
 from tests.conftest import auth
+from tests.publishing.helpers import confirm
 
 
 def test_ledger_authors_credit_and_confirmation_gate(client, world, _fake_clients, social):
@@ -14,11 +15,11 @@ def test_ledger_authors_credit_and_confirmation_gate(client, world, _fake_client
     r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={})
     assert r.status_code == 403
     assert _fake_clients.zenodo.depositions == {}
-    client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h1, json={"orcid_consent": True})
+    confirm(client, mid, h1, {"orcid_consent": True})
     assert client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={}).status_code == 403
     # a non-author member cannot confirm
-    assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(world.m), json={}).status_code == 403
-    client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h2, json={})
+    assert confirm(client, mid, auth(world.m)).status_code == 403
+    confirm(client, mid, h2)
     r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={})
     assert r.status_code == 201 and r.json()["doi"].startswith("10.5072/")
     from agora.core import db as core_db
@@ -53,7 +54,7 @@ def test_arxiv_is_a_package_not_a_submission(client, world):
     client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={"manual": [
         {"user_id": world.a1.id, "roles": ["Writing - original draft"]}]})
     client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1)
-    client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h1, json={})
+    confirm(client, mid, h1)
     r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={"target": "arxiv"}).json()
     assert r["status"] == "package_prepared" and r["doi"] is None
     assert "the author submits" in r["package"]["checklist"][0]
@@ -79,7 +80,7 @@ def test_agent_cannot_confirm(client, world, make_user, db):
     groups.add_member(db, world.g.id, bot.id)
     db.commit()
     mid = client.post("/v1/publishing/manuscripts", headers=auth(world.a1), json={"group_id": world.g.id, "title": "T"}).json()["id"]
-    assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(bot), json={}).status_code == 403
+    assert confirm(client, mid, auth(bot)).status_code == 403
 
 
 def test_versions_hash_and_freeze(client, world):

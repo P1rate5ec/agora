@@ -2,6 +2,7 @@ import pytest
 
 from agora.core import groups
 from agora.modules.publishing import clients
+from tests.publishing.helpers import confirm
 
 
 @pytest.fixture(autouse=True)
@@ -42,8 +43,8 @@ def posted(client, db, world):
     mid = r.json()["id"]
     assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={}).status_code == 200
     assert client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1).status_code == 200
-    client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h1, json={"orcid_consent": True})
-    client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h2, json={})
+    confirm(client, mid, h1, {"orcid_consent": True})
+    confirm(client, mid, h2)
     r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={"target": "zenodo"})
     assert r.status_code == 201, r.text
     world.mid = mid

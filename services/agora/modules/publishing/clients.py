@@ -1,7 +1,9 @@
 """External services behind small client interfaces: Zenodo, ORCID, DOI registration (Crossref), integrity screens.
 
-Defaults are in-memory fakes; nothing here touches the network unless real adapters are explicitly
-configured (`AGORA_PUBLISHING_REAL=1` plus tokens), and even then Zenodo defaults to the SANDBOX base URL.
+Defaults on a developer's machine and in tests are in-memory fakes; nothing here touches the network unless real
+adapters are explicitly configured (`AGORA_PUBLISHING_REAL=1` plus tokens), and even then Zenodo defaults to the
+SANDBOX base URL. Anywhere else (AGORA_ENV not dev or test) an unconfigured service is None: callers must say that it
+is not connected and never show a made-up result.
 Real adapters take an injectable `httpx.BaseTransport`; tests never call them over the network.
 
 VERIFICATION STATUS: no live API was ever called (no accounts). The adapters are contract-tested in
@@ -22,6 +24,7 @@ TEST_PREFIX = "10.5555"  # Crossref's documented test prefix; never a real regis
 
 
 class ZenodoClient(Protocol):
+    def get_deposition(self, record_id: str) -> dict[str, Any]: ...  # {"id", "bucket", "submitted", "doi"}
     def create_deposition(self) -> dict[str, Any]: ...  # {"id", "bucket"}
     def upload(self, deposition: dict[str, Any], filename: str, data: bytes) -> None: ...
     def set_metadata(self, deposition: dict[str, Any], metadata: dict[str, Any]) -> None: ...
@@ -48,6 +51,7 @@ class IntegrityScreen(Protocol):
 
 @dataclass
 class FakeZenodo:
+    offline = True  # no network: may run inside the request
     depositions: dict[int, dict[str, Any]] = field(default_factory=dict)
     _ids: Any = field(default_factory=lambda: itertools.count(1000))
 
@@ -55,6 +59,11 @@ class FakeZenodo:
         i = next(self._ids)
         self.depositions[i] = {"files": {}, "metadata": None, "published": False}
         return {"id": i, "bucket": f"fake://bucket/{i}"}
+
+    def get_deposition(self, record_id):
+        d = self.depositions[int(record_id)]
+        return {"id": int(record_id), "bucket": f"fake://bucket/{record_id}", "submitted": d["published"],
+                "doi": f"10.5072/zenodo.{record_id}" if d["published"] else ""}
 
     def upload(self, deposition, filename, data):
         self.depositions[deposition["id"]]["files"][filename] = data
@@ -70,6 +79,7 @@ class FakeZenodo:
 
 @dataclass
 class FakeOrcid:
+    offline = True
     works: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     reviews: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
@@ -84,6 +94,7 @@ class FakeOrcid:
 
 @dataclass
 class FakeDoi:
+    offline = True
     registered: list[dict[str, Any]] = field(default_factory=list)
 
     def register(self, kind, metadata):
@@ -107,6 +118,11 @@ class ClientError(Exception):
     def __init__(self, service: str, status: int, message: str):
         super().__init__(f"{service} error {status}: {message}")
         self.service, self.status, self.message = service, status, message
+
+    @property
+    def transient(self) -> bool:
+        """Worth trying again later (busy or down), as opposed to refused."""
+        return self.status in (408, 425, 429) or self.status >= 500
 
 
 def _check(service: str, r: Any) -> Any:
@@ -140,6 +156,13 @@ class HttpZenodo:
     def create_deposition(self):
         j = _check("zenodo", self._c.post("/deposit/depositions", json={})).json()
         return {"id": j["id"], "bucket": j["links"]["bucket"]}
+
+    def get_deposition(self, record_id):
+        """GET /deposit/depositions/{id}: `submitted` tells whether it was already published (a retry must not publish
+        twice)."""
+        j = _check("zenodo", self._c.get(f"/deposit/depositions/{record_id}")).json()
+        return {"id": j["id"], "bucket": (j.get("links") or {}).get("bucket", ""), "submitted": bool(j.get("submitted")),
+                "doi": j.get("doi") or ""}
 
     def upload(self, deposition, filename, data):
         _check("zenodo", self._c.put(f"{deposition['bucket']}/{filename}", content=data,
@@ -231,6 +254,7 @@ class CrossrefDoi:
     def register(self, kind, metadata):
         from . import crossref_xml
 
+        # Callers pass a suffix made from the row id: a counter starts again after a restart and would reuse a DOI.
         suffix = metadata.get("suffix") or f"agora.{kind}.{next(self._n)}"
         doi = f"{self.prefix}/{suffix}"
         xml = crossref_xml.build(kind, doi, metadata, self.depositor)
@@ -260,24 +284,32 @@ def _real() -> bool:
     return os.environ.get("AGORA_PUBLISHING_REAL", "0") == "1"
 
 
-def get_zenodo() -> ZenodoClient:
+def fakes_allowed() -> bool:
+    """In-memory stand-ins are for a developer's machine and tests only."""
+    from agora.core.config import get_settings
+
+    return get_settings().env in ("dev", "test")
+
+
+def get_zenodo() -> ZenodoClient | None:
     global _zenodo
     if _zenodo is None:
         import os
 
         tok = os.environ.get("AGORA_ZENODO_TOKEN", "")
-        _zenodo = HttpZenodo(tok, os.environ.get("AGORA_ZENODO_URL", ZENODO_SANDBOX)) if _real() and tok else FakeZenodo()
+        _zenodo = HttpZenodo(tok, os.environ.get("AGORA_ZENODO_URL", ZENODO_SANDBOX)) if _real() and tok else (
+            FakeZenodo() if fakes_allowed() else None)
     return _zenodo
 
 
-def get_orcid() -> OrcidClient:
+def get_orcid() -> OrcidClient | None:
     global _orcid
-    if _orcid is None:
+    if _orcid is None and fakes_allowed():
         _orcid = FakeOrcid()  # real ORCID push needs per-user tokens: see docs/NEEDS_HUMAN.md
     return _orcid
 
 
-def get_doi() -> DoiClient:
+def get_doi() -> DoiClient | None:
     global _doi
     if _doi is None:
         import os
@@ -285,7 +317,7 @@ def get_doi() -> DoiClient:
         pre, login, pw = (os.environ.get(k, "") for k in ("AGORA_CROSSREF_PREFIX", "AGORA_CROSSREF_LOGIN", "AGORA_CROSSREF_PASSWORD"))
         _doi = (CrossrefDoi(pre, login, pw, {"name": "Agora", "email": os.environ.get("AGORA_CROSSREF_EMAIL", "")},
                             os.environ.get("AGORA_CROSSREF_URL", CROSSREF_TEST))
-                if _real() and pre and login else FakeDoi())
+                if _real() and pre and login else (FakeDoi() if fakes_allowed() else None))
     return _doi
 
 

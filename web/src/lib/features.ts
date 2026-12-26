@@ -389,10 +389,9 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "rosetta", label: "Blind Spot Report", group: "Discover", module: "rosetta",
+    slug: "rosetta", label: "Blind Spot Report", group: "Discover", module: "rosetta", custom: true,
     description: "Rosetta: work from neighbouring fields you may be missing.",
-    notices: ["AI-assisted report, labelled; verify before citing."],
-    sections: [{ title: "Your report", list: "/rosetta/report", single: true, create: { label: "Regenerate", path: "/rosetta/report/regenerate", fields: [] } }],
+    notices: ["AI-assisted report, labelled; verify before citing."], sections: [],
   },
   {
     slug: "neutral-ground", label: "Neutral Ground", group: "Trust and deals", module: "neutralground", flagged: true,

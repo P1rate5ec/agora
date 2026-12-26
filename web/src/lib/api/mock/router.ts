@@ -22,12 +22,23 @@ import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { paymentsMock, resetPayments } from "./payments";
+import { publishingMock, resetPublishing } from "./publishing";
+import { houseExamMock, resetHouseExam } from "./houseExam";
+import { fieldVerdictMock, resetFieldVerdict } from "./fieldVerdict";
+import { blindValidationMock, resetBlindValidation } from "./blindvalidation";
+import { outsideTestersMock, resetOutsideTesters } from "./outsidetesters";
+import { resetRosetta, rosettaMock } from "./rosetta";
+import { makingofMock, resetMakingof } from "./makingof";
+import { folkloreMock, resetFolklore } from "./folklore";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
 import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
+import { refereeMock, resetReferee } from "./referee";
+import { resetScore, scoreMock } from "./score";
+import { resetTraveling, travelingMock } from "./traveling";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
@@ -83,6 +94,14 @@ export function resetMock(): void {
   resetBusiness();
   resetSurveys();
   resetPayments();
+  resetPublishing();
+  resetHouseExam();
+  resetFieldVerdict();
+  resetBlindValidation();
+  resetOutsideTesters();
+  resetRosetta();
+  resetMakingof();
+  resetFolklore();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -99,6 +118,9 @@ export function resetMock(): void {
   resetLedger();
   resetIpregistry();
   resetCleantitle();
+  resetReferee();
+  resetScore();
+  resetTraveling();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -440,7 +462,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);

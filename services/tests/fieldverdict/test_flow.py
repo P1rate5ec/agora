@@ -1,101 +1,91 @@
-import random
+"""The whole way over HTTP: questions, answers, blind votes, the public ranking."""
+from __future__ import annotations
 
-from agora.modules.fieldverdict import service
+import pytest
+
 from agora.modules.houseexam.runners import FakeRunner
 from tests.conftest import auth
 
-FIELD = "structural biology"
-
-
-def _verify(monkeypatch, users):
-    ids = {u.id for u in users}
-    monkeypatch.setattr(service, "verified_fields", lambda db, uid: {FIELD} if uid in ids else set())
-
-
-def _models(client, admin):
-    out = []
-    for label, vendor, dom in (("Alpha", "AlphaAI", "alpha.ai"), ("Beta", "BetaCo", "beta.co")):
-        out.append(client.post("/v1/fieldverdict/admin/models", json={"label": label, "vendor": vendor,
-                               "vendor_domains": [dom], "provider": f"fake:{label}", "zero_retention": True},
-                               headers=auth(admin, "admin")).json())
-    client.post("/v1/fieldverdict/admin/models", json={"label": "Leaky", "vendor": "L", "provider": "fake:Leaky"},
-                headers=auth(admin, "admin"))
-    return out
+from .helpers import FIELD, V, add_model, answers, ask, collect, draw, verify, vote
 
 
 def test_end_to_end(db, make_user, client, monkeypatch):
     monkeypatch.setenv("AGORA_FIELDVERDICT_MIN_VOTERS", "2")
     monkeypatch.setenv("AGORA_FIELDVERDICT_MIN_VOTES", "2")
-    admin = make_user("Admin")
-    p1, p2, p3 = make_user("P1"), make_user("P2"), make_user("P3")
-    stranger, vendor_emp = make_user("S"), make_user("V", email="v@alpha.ai")
-    _verify(monkeypatch, [p1, p2, p3, vendor_emp])
-    _models(client, admin)
-    assert client.post("/v1/fieldverdict/questions", json={"field": FIELD, "text": "Q?"},
-                       headers=auth(stranger)).status_code == 403
+    admin, p1, p2, p3 = (make_user(n) for n in ("Admin", "P1", "P2", "P3"))
+    stranger, employee = make_user("S"), make_user("V", email="v@research.alpha.ai")
+    verify(monkeypatch, p1, p2, p3, employee)
+    add_model(client, admin, "Alpha", "AlphaAI", ["alpha.ai"])
+    add_model(client, admin, "Beta", "BetaCo")
+    add_model(client, admin, "Leaky", "L", zero_retention=False)
+    assert client.post(f"{V}/questions", json={"field": FIELD, "text": "Q?"}, headers=auth(stranger)).status_code == 403
+    assert draw(client, stranger).status_code == 403
     for i in range(3):
-        assert client.post("/v1/fieldverdict/questions", json={"field": FIELD, "text": f"secret q {i}"},
-                           headers=auth(p1)).status_code == 200
+        ask(client, p1, f"secret q {i}")
     leaky = FakeRunner(default="leaky")
-    service.set_runner_override("fake:Alpha", FakeRunner(default="great answer"))
-    service.set_runner_override("fake:Beta", FakeRunner(default="weak answer"))
-    service.set_runner_override("fake:Leaky", leaky)
-    try:
-        assert client.post(f"/v1/fieldverdict/admin/fields/{FIELD}/collect", headers=auth(admin, "admin")).json() == \
-            {"answers_created": 6}
-    finally:
-        for k in ("fake:Alpha", "fake:Beta", "fake:Leaky"):
-            service.set_runner_override(k, None)
-    assert leaky.seen == []  # never sent to a provider without zero-retention terms
-    # owner does not get their own questions by default
-    assert client.get(f"/v1/fieldverdict/fields/{FIELD}/matchup", headers=auth(p1)).status_code == 404
-    # vendor employee (email domain) gets nothing involving Alpha
-    assert client.get(f"/v1/fieldverdict/fields/{FIELD}/matchup", headers=auth(vendor_emp)).status_code == 404
-    for voter in (p2, p3):
-        for _ in range(3):
-            m = client.get(f"/v1/fieldverdict/fields/{FIELD}/matchup", headers=auth(voter)).json()
-            assert "Alpha" not in str(m) and "AlphaAI" not in str(m)
-            choice = "A" if m["answer_a"] == "great answer" else "B"
-            assert client.post(f"/v1/fieldverdict/matchups/{m['matchup_id']}/vote", json={"choice": choice},
-                               headers=auth(voter)).status_code == 200
-    board = client.get(f"/v1/fieldverdict/leaderboard/{FIELD}").json()
-    assert board["published"] and board["models"][0]["model"] == "Alpha"
-    assert "secret" not in str(board)
+    from agora.modules.fieldverdict import runners
+    with answers(Alpha="great answer", Beta="weak answer"):
+        runners.set_runner_override("fake:Leaky", leaky)
+        try:
+            r = client.post(f"{V}/admin/fields/{FIELD}/collect", headers=auth(admin, "admin"))
+        finally:
+            runners.set_runner_override("fake:Leaky", None)
+    assert r.json() == {"answers_created": 6}
+    assert leaky.seen == []  # its maker's terms do not promise zero retention
+    assert draw(client, p1).status_code == 404  # only their own questions are there
+    assert draw(client, employee).status_code == 404  # e-mail at the maker (also a subdomain)
+    assert client.get(f"{V}/me", headers=auth(employee)).json()["conflicts"] == [
+        {"vendor": "AlphaAI", "source": "email", "ends_at": None}]
+    for judge in (p2, p3):
+        for n in range(3):
+            m = draw(client, judge).json()
+            assert set(m) == {"matchup_id", "field", "question", "answer_a", "answer_b", "yours"}
+            r = vote(client, judge, m["matchup_id"], "A" if m["answer_a"] == "great answer" else "B")
+            assert r.status_code == 200 and r.json()["left_today"] == 59 - n
+            assert vote(client, judge, m["matchup_id"]).status_code == 409
+        assert draw(client, judge).status_code == 404  # each pair once
+    board = client.get(f"{V}/leaderboard/{FIELD}").json()  # public: no sign-in
+    assert board["published"] and [m["model"] for m in board["models"]] == ["Alpha", "Beta"]
+    assert board["voters"] == 2 and board["votes"] == 6 and "secret" not in str(board) and p2.id not in str(board)
+    assert client.get(f"{V}/leaderboard").json()[0]["field"] == FIELD
+    me = client.get(f"{V}/me", headers=auth(p2)).json()
+    assert me["fields"] == [{"field": FIELD, "your_votes": 3, "live_questions": 3}]
+    assert [q["votes"] for q in client.get(f"{V}/questions/mine", headers=auth(p1)).json()] == [2, 2, 2]
 
 
-def test_unpublished_below_minimum_and_gold(db, make_user, client, monkeypatch):
-    p1, p2 = make_user("P1"), make_user("P2")
-    admin = make_user("Admin")
-    _verify(monkeypatch, [p1, p2])
-    _models(client, admin)
-    r = client.post("/v1/fieldverdict/questions", json={"field": FIELD, "text": "gold q", "is_gold": True,
-                                                       "decoy": "obviously wrong"}, headers=auth(p1))
-    assert r.status_code == 200
-    service.set_runner_override("fake:Alpha", FakeRunner(default="ok"))
-    service.set_runner_override("fake:Beta", FakeRunner(default="ok2"))
-    try:
-        service.collect_answers(db, FIELD)
-    finally:
-        service.set_runner_override("fake:Alpha", None)
-        service.set_runner_override("fake:Beta", None)
-    m = service.next_matchup(db, p2.id, FIELD, rng=random.Random(1))
-    wrong = "A" if m["answer_a"] == "obviously wrong" else "B"
-    mu = service.vote(db, p2.id, m["matchup_id"], wrong)
-    assert mu.gold_passed is False
-    assert service.voter_quality(db, FIELD)[p2.id] == 0.0
-    assert client.get(f"/v1/fieldverdict/leaderboard/{FIELD}").json()["published"] is False
+def test_who_may_do_what(db, make_user, client, monkeypatch):
+    admin, p1, p2 = make_user("Admin"), make_user("P1"), make_user("P2")
+    bot = make_user("Bot", is_agent=True)
+    verify(monkeypatch, p1, p2, bot)
+    add_model(client, admin, "Alpha", "A")
+    add_model(client, admin, "Beta", "B")
+    qid = ask(client, p1)
+    collect(db, Alpha="one", Beta="two")
+    mid = draw(client, p2).json()["matchup_id"]
+    robot = auth(bot)
+    for method, path, body in (("get", "/questions/mine", None), ("post", "/questions", {"field": FIELD, "text": "x"}),
+                               ("get", f"/fields/{FIELD}/matchup", None), ("post", f"/matchups/{mid}/vote", {"choice": "A"}),
+                               ("post", f"/matchups/{mid}/skip", {"reason": "unclear"}), ("post", "/conflicts", {"vendor": "A"}),
+                               ("delete", f"/questions/{qid}", None)):
+        kw = {"json": body} if body else {}
+        assert getattr(client, method)(V + path, **kw).status_code in (401, 403), path
+        assert getattr(client, method)(V + path, headers=robot, **kw).status_code == 403, path
+    # another member cannot vote with, skip, retire or delete what is not theirs
+    assert vote(client, p1, mid).status_code == 404
+    assert client.post(f"{V}/matchups/{mid}/skip", json={"reason": "unclear"}, headers=auth(p1)).status_code == 404
+    assert client.post(f"{V}/questions/{qid}/retire", headers=auth(p2)).status_code == 404
+    assert client.delete(f"{V}/questions/{qid}", headers=auth(p2)).status_code == 404
+    for method, path in (("get", "/admin/models"), ("post", "/admin/rotate"), ("post", f"/admin/fields/{FIELD}/collect")):
+        assert getattr(client, method)(V + path, headers=auth(p1)).status_code == 403
+    assert client.post(f"{V}/matchups/{mid}/vote", json={"choice": "C"}, headers=auth(p2)).status_code == 422
 
 
-def test_declared_conflict_and_export_delete(db, make_user, client, monkeypatch):
-    from agora.core import events
+def test_while_the_feature_is_off_nothing_runs(db, monkeypatch):
+    """The routes answering 404 is covered for every module by tests/release; this is the job and the functions."""
+    from agora.core.release_gate import FeatureUnavailable
     from agora.modules.fieldverdict import api
 
-    p1 = make_user("P1")
-    _verify(monkeypatch, [p1])
-    client.post("/v1/fieldverdict/conflicts", json={"vendor": "BetaCo"}, headers=auth(p1))
-    assert "betaco" in client.get("/v1/fieldverdict/me", headers=auth(p1)).json()["conflicted_vendors"]
-    client.post("/v1/fieldverdict/questions", json={"field": FIELD, "text": "mine"}, headers=auth(p1))
-    assert api.export_user_data(db, p1.id)["questions"][0]["text"] == "mine"
-    events.publish(db, "user.deleted", {"user_id": p1.id})
-    db.flush()
-    assert api.export_user_data(db, p1.id)["questions"] == []
+    monkeypatch.setenv("AGORA_FEATURE_FIELDVERDICT", "off")
+    with pytest.raises(FeatureUnavailable):
+        api.leaderboard(db, FIELD)
+    api.export_user_data(db, "someone")  # a member's own copy keeps working

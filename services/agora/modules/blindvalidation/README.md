@@ -1,44 +1,59 @@
-# blindvalidation — Blind Validation
+# blindvalidation: Blind Validation
 
-An AI team pays a real lab to test its prediction. The prediction is sealed before the experiment; the lab's
-result is sealed before the lab ever sees the prediction; both open together once both are in.
-Source: `docs/spec/locked-ideas.md` → "Features built on escrow and IP" #2. It is a paid job with an audit trail,
-not a prediction game.
+A team seals its prediction. An independent lab runs an agreed protocol without knowing it. Both open together, and the
+outcome is published whatever it is. Paid (through escrow) or unpaid.
 
-**Payment rule:** the lab is paid on **valid submission** of a result that follows the agreed protocol (right
-protocol hash, before the deadline, funded deal), **never on whether the prediction was right**. Mechanically the
-escrow milestone's check is `seal_unsealed` on the prediction seal, which this module releases only when a valid
-result arrives and both seals open together.
+**Payment rule:** the lab is paid on **valid submission** of a result that follows the agreed protocol (right protocol
+hash, before the deadline, funded deal), **never on whether the prediction was right**. The escrow milestone's check is
+`seal_unsealed` on the prediction seal, which this module releases only when a valid result arrives. A price of 0 is an
+unpaid study: no deal, no money module needed. Paid studies are refused while escrow is off.
 
-**Feature flag:** `AGORA_FLAG_BLINDVALIDATION=1` (off by default). Universities often require formal service
-agreements: legal review of the terms needed before launch.
+**Feature flag:** `AGORA_FLAG_BLINDVALIDATION=1` (off by default). Every action needs an adult human (`AdultHuman`);
+AI agents may only read. Universities often require formal service agreements: legal review needed before launch.
 
-## Flow and routes (`/v1/blindvalidation`)
-| Step | Route | Who |
-|---|---|---|
-| create | `POST /studies {title, field, price_minor, currency, result_deadline?}` | team (human) |
-| seal prediction | `POST /studies/{id}/prediction {payload_b64}` → `seal.api.seal_payload` (all_of [team]) | team |
-| match lab | `POST /studies/{id}/lab {lab_id}` — conflict check: connection, shared group, shared co-authors (`integrations.api.coauthor_keys`), block | team |
-| lab accepts | `POST /studies/{id}/lab/accept` | lab |
-| protocol | `POST /studies/{id}/protocol {payload_b64}` (sealed, timestamped); `GET .../protocol` both read it | team / both |
-| agree | `POST /studies/{id}/protocol/agree` → escrow deal created (team buyer, lab seller), lab signs | lab |
-| fund | `POST /studies/{id}/fund` → team signs, card checkout ("payment on acceptance") | team |
-| result | `POST /studies/{id}/result {payload_b64, protocol_sha256}` → result sealed (all_of [lab, team]); both seals released in one savepoint; payment released; outcome record sealed | lab |
-| read | `GET /studies/{id}`, `GET /studies/{id}/opened` (only after opening) | team, lab |
-| publish | `POST /studies/{id}/publish` (needs both); `GET /public/{id}` | team + lab / anyone signed in |
+## Who holds the key to the prediction (`custody`)
+- `agora`: the server encrypts it (seal module, server-side, not end to end) and opens it by itself with the result.
+- `team`: the browser encrypts it (AES-256-GCM, 12-byte IV first, AAD `agora-blindvalidation/v1|prediction`). The server
+  holds ciphertext and `commitment` = hex HMAC-SHA256(salt, `agora-vault/v2|commit|` + plaintext). The opening key is
+  base64(32-byte key + 32-byte salt). The result then waits (`result_in`) and stays hidden from the team until the team
+  opens. After 7 days it opens anyway and the record says the prediction was withheld; the team may still open late.
 
-Outsiders get 404 on every study route.
+The web client pads and salts the contents before they are sealed. The lab never sees the prediction's seal id, hash
+or size; protocol and result are encrypted on the server.
+
+## States
+`draft -> prediction_sealed -> lab_invited -> lab_accepted -> protocol_sealed -> protocol_agreed -> [result_in] -> opened`
+- Lab declines, team withdraws the invitation, 14 days without an answer, or the lab leaves before the protocol is
+  agreed: back to `prediction_sealed` (same lab cannot be asked twice; the prediction can no longer be replaced).
+- `cancelled`: by the team, until the experiment starts. `withdrawn`: by the lab, with a reason. `expired`: no result by
+  the deadline (default 60 days after agreement). Funded money goes back in all three; `payment_state` says how far it is.
+- `opened`: each side adds its reading (held / did not hold / unclear). Published when both agree, else by itself after
+  14 days. Neither side can stop it; both accept this when they create or accept a study.
+
+## Routes (`/v1/blindvalidation`; outsiders get 404 on every study route)
+`GET /options`, `GET|POST /studies`, `GET /studies/{id}`, and under `/studies/{id}`: `POST prediction`,
+`GET lab-candidates?q=`, `POST lab`, `lab/accept`, `lab/decline`, `lab/withdraw-invitation`, `lab/withdraw`, `cancel`,
+`deadline`, `POST|GET protocol`, `POST protocol/agree`, `protocol/request-changes`, `fund`, `result`, `open`,
+`GET opened`, `POST reading`, `publish`. Published records: `GET /public`, `GET /public/{id}` (no price or payment).
+`protocol/agree` names the text and the date the lab read, and is refused when either changed. Each study carries `your_role`, `waiting_on` and `actions` (exactly what the viewer can do now).
+
+## Independence (`people.py`)
+A lab may not be connected to the team, share or have shared a group with it, or share co-authors. A block, a closed
+account and similar all read "is not available for this study". Checked at the invitation and again when the lab accepts.
+
+## Code
+`service.py` draft to protocol and money, `opening.py` result, opening, publication, `lifecycle.py` leaving, job, escrow
+events, deletion, `views.py` what each side sees, `people.py`, `common.py`.
 
 ## api.py
-- `study_status(db, study_id) -> dict` (no permission check), `lab_conflicts(db, team_id, lab_id) -> list[str]`,
-  `delete_user_data(db, user_id)`, `PAYMENT_RULE`.
+`study_status(db, study_id)` (no permission check), `lab_conflicts(db, team_id, lab_id)`, `advance_due(db, now=None)`
+(job, every 15 minutes), `export_user_data`, `delete_user_data`, `PAYMENT_RULE`.
 
 ## Events
-Publishes `blindvalidation.created|prediction_sealed|lab_invited|lab_accepted|protocol_sealed|protocol_agreed|opened|published`.
-Consumes `user.deleted`.
+Publishes `blindvalidation.` + `created|prediction_sealed|lab_invited|lab_declined|invitation_withdrawn|invitation_expired|
+lab_accepted|lab_withdrew|protocol_sealed|protocol_changes_requested|protocol_agreed|result_in|opened|published|cancelled|
+withdrawn|expired` (ids and state only). Consumes `user.deleted`, `escrow.funded`, `escrow.cancelled`.
 
-## Limits / stubbed
-- Lab matching is by invitation (no expert search yet); "verified lab" status is not checked.
-- Seals are server-encrypted (not end-to-end). The team is an approver of its own prediction seal, so it could
-  reveal it early through the seal routes; that only hurts the team.
-- Experiments failing for mundane reasons: handled by the escrow dispute/arbiter path, not here.
+## Limits
+Agora does not check a lab's accreditation or whether the experiment was done well: a poor result is a matter for the
+escrow dispute path. With custody `agora`, whoever operates the server and its key could read the prediction.

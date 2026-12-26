@@ -169,6 +169,15 @@ def _install_engine_busy_handler(app: FastAPI) -> None:
         log.error("engine call failed: %s", exc)
         return JSONResponse(status_code=502, content={"detail": "Something went wrong. Try again."})
 
+    from sqlalchemy.exc import DataError
+
+    @app.exception_handler(DataError)
+    async def _unstorable(_: Request, exc: DataError):
+        """Postgres refuses the value itself (a NUL character in text or an id): the sender's mistake, not a crash.
+        The value is never logged or echoed."""
+        log.warning("value refused by the database: %s", type(exc.orig).__name__)
+        return JSONResponse(status_code=400, content={"detail": "That text has characters that cannot be stored."})
+
 
 def safe_validation_errors(errors: list[dict]) -> list[dict]:
     """Pen test #5: 422 bodies keep only {loc: [where, field name], msg, type}. FastAPI's default echoes the submitted

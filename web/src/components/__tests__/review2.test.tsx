@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { tools } from "@/lib/api/tools";
 import { feed } from "@/lib/api/feed";
 import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { BlindSpotCard, bridgeText } from "../Wave2Cards";
+import { rosetta, type Report } from "@/lib/api/rosetta";
 import HomePage from "@/app/(app)/home/page";
 
 const params = vi.hoisted(() => ({ userId: "u_ada" }));
@@ -19,6 +19,8 @@ const n = (kind: string, data: Record<string, unknown> = {}, source: Notificatio
 describe("notification links (review 736d350 #14)", () => {
   it("links every common kind to its screen", () => {
     expect(notificationLink(n("connect_request", { request_id: "r1" }))).toBe("/requests");
+    expect(notificationLink(n("houseexam.run_finished", { exam_id: "ex 1", run_id: "r1" }))).toBe("/house-exam/ex%201?run=r1");
+    expect(notificationLink(n("fieldverdict.question_paused", { question_id: "q1" }))).toBe("/field-verdict?tab=questions");
     expect(notificationLink(n("escrow_funded", { deal_id: "deal_1" }))).toBe("/escrow/deal_1");
     expect(notificationLink(n("escrow_arbiter_nominated", { deal_id: "d 2" }))).toBe("/escrow/d%202");
     expect(notificationLink(n("chat.message", { group_id: "g1" }, "chat"))).toBe("/chats/g1");
@@ -27,6 +29,13 @@ describe("notification links (review 736d350 #14)", () => {
     expect(notificationLink(n("group_invite", { group_id: "g9" }))).toBe("/chats/g9");
     expect(notificationLink(n("secondopinion.answered"))).toMatch(/^\/[a-z-]+$/);
     expect(notificationLink(n("publishing.review_invitation"))).toBe("/publishing");
+    expect(notificationLink(n("publishing.review_invitation", { invitation_id: "i1", manuscript_id: "m1" }))).toBe("/publishing/reviews/i1");
+    expect(notificationLink(n("publishing.confirm_authorship", { manuscript_id: "m1" }))).toBe("/publishing/m1");
+    expect(notificationLink(n("publishing.review_submitted", { manuscript_id: "m1", review_id: "r1" }))).toBe("/publishing/m1?tab=reviews");
+    expect(notificationLink(n("publishing.journal_decision", { manuscript_id: "m1", submission_id: "s1" }))).toBe("/publishing/m1?tab=journal");
+    expect(notificationLink(n("publishing.submission_new", { journal_id: "j1", submission_id: "s1" }))).toBe("/publishing/journals/j1/papers/s1");
+    expect(notificationLink(n("publishing.board_invitation", { journal_id: "j1" }))).toBe("/publishing/journals/j1");
+    expect(notificationLink(n("publishing.draft_deleted", { manuscript_id: "m1" }))).toBe("/publishing");
     expect(notificationLink(n("x", { link: "/vault" }))).toBe("/vault");
     expect(notificationLink(n("nothing_known"))).toBeNull();
   });
@@ -34,12 +43,13 @@ describe("notification links (review 736d350 #14)", () => {
 
 describe("Blind Spot card (review 736d350 #4)", () => {
   it("renders the report's real item shape", async () => {
+    await rosetta.consent(true);
     render(<BlindSpotCard />);
     expect(await screen.findByText(/Tracking cells across frames → Economics: "Optimal transport/)).toBeInTheDocument();
     expect(bridgeText({ problem: "p" })).toEqual({ head: "p", detail: "" });
   });
   it("asks for AI opt-in instead of showing blank bullets", async () => {
-    vi.spyOn(tools, "get").mockResolvedValue({ items: [], needs_ai_opt_in: true });
+    vi.spyOn(rosetta, "report").mockResolvedValue({ items: [], needs_ai_opt_in: true } as unknown as Report);
     render(<BlindSpotCard />);
     expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings/feed#ai-h");
   });

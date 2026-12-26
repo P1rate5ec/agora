@@ -57,7 +57,7 @@ describe("generic mock covers every registered list path", () => {
   it("create appends to the list (including body-scoped group lists)", async () => {
     await tools.send("POST", "/missingpiece/requests", { title: "Need a statistician" });
     expect((await tools.list("/missingpiece/requests/mine")).map((i) => i.title)).toContain("Need a statistician");
-    await tools.send("POST", "/publishing/manuscripts", { group_id: "g_lab", title: "Draft" });
-    expect(await tools.list("/publishing/manuscripts?group_id=g_lab")).toHaveLength(1);
+    await tools.send("POST", "/nearmiss/circles", { group_id: "g_lab", name: "Draft" });
+    expect(await tools.list("/nearmiss/circles?group_id=g_lab")).toHaveLength(1);
   });
 });

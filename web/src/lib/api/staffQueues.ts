@@ -16,7 +16,11 @@ export interface LedgerCheck { ok: boolean; problems: Record<string, string[]>; 
 export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string; detail?: string; /** Only for a refund that did not arrive: what can be done with the money. */ choices?: RefundChoice[] }
 export type RefundChoice = "retry" | "paid_by_hand" | "dismiss";
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
-export interface VerdictModels { models: { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean }[]; fields: { field: string; active_questions: number }[] }
+/** `problem`: why the model cannot answer right now, in plain words ("" when it can). */
+export interface VerdictModel { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean; provider?: string; has_key?: boolean; problem?: string }
+export interface VerdictCollection { id: string; field: string; status: "queued" | "done" | "failed"; answers: number; note: string; created_at: string }
+export interface VerdictModels { models: VerdictModel[]; fields: { field: string; active_questions: number }[]; collections?: VerdictCollection[] }
+export interface NewVerdictModel { label: string; vendor: string; provider: string; zero_retention: boolean; vendor_domains?: string[]; api_style?: "openai" | "anthropic"; base_url?: string; model_name?: string; api_key?: string }
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean; /** "open": the bank is checking the payment; "lost": it gave the money back. */ payment_hold?: string }
 export interface ReportedTickle { target: "tickle" | "proposal" | "canon" | "evidence"; target_id: string; reports: number; reason: string; text: string; visibility: "public" | "private"; author_id: string; created_at: string }
 export interface ReportedRecord { id: string; topic: string; reports: number; words: string[] }
@@ -60,8 +64,9 @@ export const staffQueues = {
   addBoard: (id: string, user_id: string, role: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/board`, { user_id, role }),
   activateJournal: (id: string, issn: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/activate`, issn ? { issn } : {}),
   verdictModels: () => http.get<VerdictModels>("/fieldverdict/admin/models"),
-  addVerdictModel: (m: { label: string; vendor: string; provider: string; zero_retention: boolean }) => http.post<unknown>("/fieldverdict/admin/models", m),
-  collectVerdicts: (field: string) => http.post<{ answers_created: number }>(`/fieldverdict/admin/fields/${e(field)}/collect`),
+  addVerdictModel: (m: NewVerdictModel) => http.post<unknown>("/fieldverdict/admin/models", m),
+  changeVerdictModel: (id: string, change: { active?: boolean; zero_retention?: boolean }) => http.patch<VerdictModel>(`/fieldverdict/admin/models/${e(id)}`, change),
+  collectVerdicts: (field: string) => http.post<{ answers_created: number; queued?: number; problems?: string[] }>(`/fieldverdict/admin/fields/${e(field)}/collect`),
   rotateVerdicts: () => http.post<{ retired: number }>("/fieldverdict/admin/rotate"),
   reportedSurveys: () => http.get<ReportedSurvey[]>("/surveys/moderation/queue"),
   moderateSurvey: (id: string, action: "restore" | "remove", note: string) => http.post<unknown>(`/surveys/${e(id)}/moderate`, { action, note }),

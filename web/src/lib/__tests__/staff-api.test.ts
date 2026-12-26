@@ -48,7 +48,7 @@ const QUEUES: Calls<typeof staffQueues> = {
   resolveWebhook: () => staffQueues.resolveWebhook("wh_2", "credit_reported", WHY), poolRequests: () => staffQueues.poolRequests(), decidePool: () => staffQueues.decidePool("ct_ask", true, WHY), ledgerCheck: () => staffQueues.ledgerCheck(),
   webhooks: () => staffQueues.webhooks("dead"), retryWebhook: () => staffQueues.retryWebhook("wh_1"), journals: () => staffQueues.journals(), createJournal: () => staffQueues.createJournal("Agora Notes", "Ecology"),
   addBoard: () => staffQueues.addBoard("jo_1", "u_lin", "editor_in_chief"), activateJournal: () => staffQueues.activateJournal("jo_1", "1234-5678"), verdictModels: () => staffQueues.verdictModels(),
-  addVerdictModel: () => staffQueues.addVerdictModel({ label: "B", vendor: "Lab", provider: "builtin:standard", zero_retention: false }), collectVerdicts: () => staffQueues.collectVerdicts("Ecology"), rotateVerdicts: () => staffQueues.rotateVerdicts(),
+  addVerdictModel: () => staffQueues.addVerdictModel({ label: "B", vendor: "Lab", provider: "builtin:standard", zero_retention: false }), changeVerdictModel: () => staffQueues.changeVerdictModel("vm_1", { active: false }), collectVerdicts: () => staffQueues.collectVerdicts("Ecology"), rotateVerdicts: () => staffQueues.rotateVerdicts(),
   reportedSurveys: () => staffQueues.reportedSurveys(), moderateSurvey: () => staffQueues.moderateSurvey("sv_r1", "remove", WHY), skills: () => staffQueues.skills(), revokeSkill: () => staffQueues.revokeSkill("sk_1", WHY),
   operatorTasks: () => staffQueues.operatorTasks(), completeTask: () => staffQueues.completeTask("ot_1", { status: "running", main_ip: "192.0.2.1" }), poolGrant: () => staffQueues.poolGrant("ws_1", 500, WHY),
   labs: () => staffQueues.labs(), createLab: () => staffQueues.createLab({ name: "New lab", field: "Ecology", capacity: 2 }), addLabStaff: () => staffQueues.addLabStaff("lab_1", "u_lin", "expert"),
@@ -64,7 +64,7 @@ afterEach(() => { resetFeatures(); setMockMode(null); vi.restoreAllMocks(); });
 
 describe("staff API calls", () => {
   it.each(ALL)("%s matches the API", async (_name, call) => {
-    const spies = (["get", "post", "put", "del"] as const).map((m) => [m, vi.spyOn(http, m).mockResolvedValue({ tasks: [] })] as const);
+    const spies = (["get", "post", "put", "patch", "del"] as const).map((m) => [m, vi.spyOn(http, m).mockResolvedValue({ tasks: [] })] as const);
     await call();
     const hit = spies.find(([, s]) => s.mock.calls.length);
     expect(hit).toBeDefined();
