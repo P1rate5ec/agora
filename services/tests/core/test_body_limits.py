@@ -33,6 +33,7 @@ def test_defaults():
         r"^/v1/travelinganalysis/packages/[^/]+/archive$",
         r"^/v1/travelinganalysis/datasets/[^/]+/files$",
         r"^/v1/score/proposals/[^/]+/inputs$",
+        r"^/v1/neutralground/sessions/[^/]+/inputs$",
     ]
 
 

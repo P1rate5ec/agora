@@ -1,4 +1,4 @@
-"""VPS provider interface, the in-memory fake (default) and the manual (FlokiNET-style) provider.
+"""VPS provider interface and the in-memory fake (dev and tests). The operator-run provider is in manual.py.
 
 Nothing here provisions a real server. `VultrProvider` (vultr.py) is the only network client and is
 used only when explicitly configured with an API key; tests and dev never use it.
@@ -6,11 +6,13 @@ used only when explicitly configured with an API key; tests and dev never use it
 from __future__ import annotations
 
 import itertools
+import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import ClassVar
 
 from sqlalchemy.orm import Session
+
+from agora.core.config import get_settings
 
 
 @dataclass
@@ -48,12 +50,15 @@ class Snapshot:
 
 
 class ProviderError(RuntimeError):
-    pass
+    """`ambiguous`: the call may have worked anyway (timeout, provider 5xx, unreadable answer)."""
+
+    ambiguous: bool = False
 
 
 class VpsProvider(ABC):
     name: str = "abstract"
     automatic: bool = True  # False: a human operator does the work (manual provider)
+    windows: bool = False  # rents Windows servers too
 
     @abstractmethod
     def list_regions(self) -> list[Region]: ...
@@ -62,8 +67,9 @@ class VpsProvider(ABC):
     def list_plans(self) -> list[Plan]: ...
 
     @abstractmethod
-    def create_instance(self, region: str, plan: str, user_data: str, label: str) -> str:
-        """Create a server from cloud-init `user_data`; return the provider's instance id."""
+    def create_instance(self, region: str, plan: str, user_data: str, label: str, os_kind: str = "linux") -> str:
+        """Create a server from cloud-init `user_data`; return the provider's instance id. A ProviderError with
+        `ambiguous` set means the server may exist: look it up by label before trying again."""
 
     @abstractmethod
     def find_by_label(self, label: str) -> str | None:
@@ -117,6 +123,7 @@ class FakeVpsProvider(VpsProvider):
     """In-memory provider. Instances become `running` after `boot_after_polls` status checks."""
 
     name = "fake"
+    windows = True
 
     def __init__(self, boot_after_polls: int = 1, fail_create: bool = False):
         self.instances: dict[str, dict] = {}
@@ -132,12 +139,12 @@ class FakeVpsProvider(VpsProvider):
     def list_plans(self) -> list[Plan]:
         return [Plan(**{**p.__dict__, "regions": [r.id for r in _FAKE_REGIONS]}) for p in _FAKE_PLANS]
 
-    def create_instance(self, region: str, plan: str, user_data: str, label: str) -> str:
+    def create_instance(self, region: str, plan: str, user_data: str, label: str, os_kind: str = "linux") -> str:
         self.calls.append(("create", region, plan, label))
         if self.fail_create:
             raise ProviderError("fake create failure")
         iid = f"fake-i-{next(self._ids)}"
-        self.instances[iid] = {"region": region, "plan": plan, "user_data": user_data, "label": label,
+        self.instances[iid] = {"region": region, "plan": plan, "user_data": user_data, "label": label, "os": os_kind,
                                "status": "pending", "polls": 0, "ip": f"203.0.113.{len(self.instances) + 10}"}
         return iid
 
@@ -188,83 +195,6 @@ class FakeVpsProvider(VpsProvider):
         self.snapshots.pop(snapshot_id, None)
 
 
-class ManualProvider(VpsProvider):
-    """FlokiNET-style hosting with no API: every action becomes a task for a human operator.
-
-    Tasks are rows in `workspaces_operator_tasks`; staff complete them through the admin routes
-    (filling in the instance id / IP). Status is read from the latest completed task.
-    """
-
-    name = "manual"
-    automatic = False
-
-    REGIONS: ClassVar[list[Region]] = [Region("is-rey", "Reykjavik", "IS", "Europe"), Region("ro-buh", "Bucharest", "RO", "Europe"),
-               Region("nl-ams", "Amsterdam", "NL", "Europe"), Region("fi-hel", "Helsinki", "FI", "Europe")]
-    # Rough FlokiNET-like price points (spec: "from about EUR 8/month"); placeholders until a deal exists.
-    PLANS: ClassVar[list[Plan]] = [Plan("manual-small", 1, 2048, 40, 1000), Plan("manual-medium", 2, 4096, 80, 2000)]
-
-    def __init__(self, db: Session, workspace_id: str | None = None):
-        self.db = db
-        self.workspace_id = workspace_id
-
-    def _task(self, action: str, details: dict) -> str:
-        from .models import OperatorTask
-
-        task = OperatorTask(workspace_id=self.workspace_id or "", provider="manual", action=action, details=details)
-        self.db.add(task)
-        self.db.flush()
-        return task.id
-
-    def list_regions(self) -> list[Region]:
-        return list(self.REGIONS)
-
-    def list_plans(self) -> list[Plan]:
-        return [Plan(**{**p.__dict__, "regions": [r.id for r in self.REGIONS]}) for p in self.PLANS]
-
-    def create_instance(self, region: str, plan: str, user_data: str, label: str) -> str:
-        # The operator pastes user_data into the provider's panel; it contains no secrets (see templates.py).
-        task_id = self._task("create", {"region": region, "plan": plan, "label": label, "user_data": user_data})
-        return f"manual:{task_id}"
-
-    def find_by_label(self, label: str) -> str | None:
-        from sqlalchemy import select
-
-        from .models import OperatorTask
-
-        rows = self.db.execute(select(OperatorTask).where(OperatorTask.workspace_id == (self.workspace_id or ""),
-                                                          OperatorTask.action == "create")).scalars().all()
-        return next((f"manual:{t.id}" for t in rows if (t.details or {}).get("label") == label), None)
-
-    def get_status(self, instance_id: str) -> InstanceStatus:
-        from .models import OperatorTask
-
-        task_id = instance_id.removeprefix("manual:")
-        task = self.db.get(OperatorTask, task_id)
-        if task is None:
-            return InstanceStatus(instance_id, "destroyed")
-        if task.status != "done":
-            return InstanceStatus(instance_id, "pending")
-        return InstanceStatus(instance_id, task.result.get("status", "running"), task.result.get("main_ip"))
-
-    def snapshot(self, instance_id: str, description: str) -> str:
-        return f"manual:{self._task('snapshot', {'instance_id': instance_id, 'description': description})}"
-
-    def halt(self, instance_id: str) -> None:
-        self._task("halt", {"instance_id": instance_id})
-
-    def resume(self, instance_id: str) -> None:
-        self._task("resume", {"instance_id": instance_id})
-
-    def destroy(self, instance_id: str) -> None:
-        self._task("destroy", {"instance_id": instance_id})
-
-    def list_snapshots(self, instance_id: str | None = None) -> list[Snapshot]:
-        return []  # tracked in the workspace row; the operator holds the provider-side list
-
-    def delete_snapshot(self, snapshot_id: str) -> None:
-        self._task("delete_snapshot", {"snapshot_id": snapshot_id})
-
-
 _fake_singleton: FakeVpsProvider | None = None
 _override: VpsProvider | None = None
 
@@ -278,18 +208,30 @@ def set_provider(provider: VpsProvider | None) -> None:
 def get_provider(name: str, db: Session, workspace_id: str | None = None) -> VpsProvider:
     global _fake_singleton
     if name == "manual":
+        from .manual import ManualProvider
+
         return ManualProvider(db, workspace_id)
     if _override is not None:
         return _override
     if name == "vultr":
-        import os
-
         key = os.environ.get("AGORA_WORKSPACES_VULTR_API_KEY", "")
         if key and os.environ.get("AGORA_WORKSPACES_ENABLE_REAL_PROVIDER") == "1":
             from .vultr import VultrProvider
 
             return VultrProvider(key)
         raise ProviderError("Vultr is not enabled (needs API key and AGORA_WORKSPACES_ENABLE_REAL_PROVIDER=1)")
+    if name != "fake":
+        raise ProviderError("unknown provider")
+    if get_settings().is_production:  # nobody may pay for a server that does not exist
+        raise ProviderError("the fake provider is for dev and tests only")
     if _fake_singleton is None:
         _fake_singleton = FakeVpsProvider()
     return _fake_singleton
+
+
+def __getattr__(name: str):  # `providers.ManualProvider` stays importable without a circular import
+    if name == "ManualProvider":
+        from .manual import ManualProvider
+
+        return ManualProvider
+    raise AttributeError(name)

@@ -8,12 +8,12 @@ import re
 
 _RULES: dict[str, str] = {
     "human_samples": r"\b(human|patient|donor|clinical)\b.{0,40}\b(sample|samples|tissue|blood|serum|plasma|dna|cells?|biopsy|specimen)s?\b",
-    "controlled_substances": r"\b(controlled substance|opioid|fentanyl|ketamine|cocaine|amphetamine|psilocybin|cannabis|lsd)\b",
-    "select_agents": r"\b(select agent|anthrax|ebola|smallpox|botulinum|ricin|pathogen(?:ic)?|live virus|toxin)\b",
-    "radioactive": r"\b(radioactive|radioisotope|fissile|enriched uranium|isotope source)\b",
-    "export_controlled": r"\b(export[- ]controlled|itar|ear99|dual[- ]use|missile|munition|weapon|explosive|nerve agent)\b",
-    "money": r"\b(pay(?:ment)?|cash|bitcoin|crypto|per hour rate|invoice|\$\s?\d+)\b",
-    "animal_or_endangered": r"\b(live animals?|cites|endangered)\b",
+    "controlled_substances": r"\b(controlled substance|opioid|fentanyl|ketamine|cocaine|amphetamine|psilocybin|cannabis|lsd)s?\b",
+    "select_agents": r"\b(select agent|anthrax|ebola|smallpox|botulinum|ricin|pathogen(?:ic|s)?|live virus(?:es)?|toxins?)\b",
+    "radioactive": r"\b(radioactive|radioisotopes?|fissile|enriched uranium|isotope sources?)\b",
+    "export_controlled": r"\b(export[- ]controlled|itar|ear99|dual[- ]use|missiles?|munitions?|weapons?|explosives?|nerve agents?)\b",
+    "money": r"\b(pay(?:ments?|ing|s)?|paid (?:work|service)|cash|bitcoin|crypto|per hour rate|invoices?)\b|[$€£]\s?\d",
+    "animal_or_endangered": r"\b(live animals?|CITES[- ]listed|endangered)\b",
 }
 _COMPILED = {k: re.compile(v, re.IGNORECASE | re.DOTALL) for k, v in _RULES.items()}
 

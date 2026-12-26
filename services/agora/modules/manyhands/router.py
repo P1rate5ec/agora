@@ -3,30 +3,39 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_member_human
 from agora.core.db import get_db
-from agora.core.errors import Forbidden, NotFound
+from agora.core.errors import Conflict, NotFound
+from agora.core.ids import utcnow
 from agora.fieldlimits import HASH, ID, ITEMS, ROWS, TEXT, Text
 
+from . import labs as lab_svc
+from . import release as rel
 from . import service as svc
-from .models import MHInvite, MHLab, MHStudy, MHSubmission
+from . import views
+from .common import OPEN, display_names, lab_for, may_reach, my_group_ids, submissions, visible
+from .models import MHInvite, MHLab, MHStudy
+from .terms import DISCLAIMER, RULES
 
 router = APIRouter(prefix="/manyhands", tags=["manyhands"])
+MINE_CAP = 100
 
 
 class StudyIn(BaseModel):
     title: str = Field(max_length=300)
     summary: str = Field(default="", max_length=3000)
     protocol: str = Field(default="", max_length=20000)
-    materials: list[str] = Field(default_factory=list, max_length=50)
-    required_methods: list[str] = Field(default_factory=list, max_length=20)
+    materials: list[Text] = Field(default_factory=list, max_length=50)
+    required_methods: list[Text] = Field(default_factory=list, max_length=20)
     data_schema: dict[str, Any] = Field(default_factory=dict)
     target_labs: int = Field(default=20, ge=2, le=200)
+    min_labs: int = Field(default=2, ge=2, le=200)
+    ethics_required: bool = False
     deadline: datetime | None = None
     authorship_rule: str = Field("alphabetical_by_lab", max_length=TEXT)
     authorship_terms: str = Field(default="", max_length=3000)
@@ -41,9 +50,12 @@ class StudyPatch(BaseModel):
     required_methods: list[Text] | None = Field(None, max_length=ITEMS)
     data_schema: dict[str, Any] | None = None
     target_labs: int | None = Field(default=None, ge=2, le=200)
+    min_labs: int | None = Field(default=None, ge=2, le=200)
+    ethics_required: bool | None = None
     deadline: datetime | None = None
     authorship_rule: str | None = Field(None, max_length=TEXT)
     authorship_terms: str | None = Field(default=None, max_length=3000)
+    group_id: str | None = Field(None, max_length=ID)
 
 
 class RecruitIn(BaseModel):
@@ -51,167 +63,225 @@ class RecruitIn(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
 
 
+class EthicsIn(BaseModel):
+    status: str = Field("pending", max_length=16)
+    reference: str = Field(default="", max_length=200)
+
+
 class JoinIn(BaseModel):
     group_id: str = Field(max_length=ID)
     terms_hash: str = Field(max_length=HASH)
     signed_name: str = Field(min_length=2, max_length=200)
+    ethics: EthicsIn = Field(default_factory=EthicsIn)
 
 
-class SubmitIn(BaseModel):
+class RowsIn(BaseModel):
     data: list[dict[str, Any]] = Field(max_length=ROWS)
+
+
+class SubmitIn(RowsIn):
     protocol_version: int
-    deviations: list[str] = Field(max_length=50)  # required; use [] to declare "no deviations"
+    deviations: list[Text] = Field(max_length=50)  # required; use [] to declare "no deviations"
 
 
-class DropIn(BaseModel):
+class ReasonIn(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+class DeadlineIn(BaseModel):
+    deadline: datetime
+
+
 def _mine(db: Session, sid: str, p: Principal) -> MHStudy:
-    s = svc.get_study(db, sid)
-    if s.proposer_id != p.user_id:
+    """The proposer's study, locked. Anyone else gets the same 404 as for a study that does not exist."""
+    s = db.scalars(select(MHStudy).where(MHStudy.id == sid, MHStudy.proposer_id == p.user_id)
+                   .with_for_update()).first()
+    if s is None:
         raise NotFound("study not found")
     return s
 
 
-def _visible(db: Session, sid: str, p: Principal) -> MHStudy:
-    """Frozen studies are discoverable by any signed-in human; drafts only by the proposer."""
-    s = svc.get_study(db, sid)
-    if s.status == "draft" and s.proposer_id != p.user_id:
-        raise NotFound("study not found")
-    return s
+def _my_lab(db: Session, sid: str, p: Principal) -> tuple[MHStudy, MHLab]:
+    s = visible(db, sid, p.user_id, lock=True)
+    lab = lab_for(db, s, p.user_id)
+    if lab is None:
+        raise NotFound("you are not a lab in this study")
+    return s, lab
+
+
+def _view(db: Session, s: MHStudy, p: Principal) -> dict:
+    return views.study_view(db, s, p.user_id)
 
 
 @router.get("/terms-template")
 def terms_template() -> dict:
-    return {"rules": svc.RULES, "text": "Every participating lab that returns valid data is an author; the order rule is stated up front.",
-            "disclaimer": svc.DISCLAIMER}
+    return {"rules": RULES, "text": "Every participating lab that returns valid data by the deadline is an author; "
+            "the order rule is stated up front.", "disclaimer": DISCLAIMER}
 
 
 @router.post("/studies", status_code=201)
-def create(body: StudyIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    s = svc.create_study(db, p.user_id, body.model_dump())
-    return svc.public_view(db, s)
+def create(body: StudyIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.create_study(db, p.user_id, body.model_dump()), p)
 
 
 @router.get("/studies")
-def list_open(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.execute(select(MHStudy).where(MHStudy.status == "recruiting").order_by(MHStudy.created_at.desc()).limit(50)).scalars()
-    return [svc.public_view(db, s) for s in rows if not svc._blocked(db, s.proposer_id, p.user_id)]
+def list_open(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10_000),
+              p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.scalars(select(MHStudy).where(MHStudy.status == "recruiting", MHStudy.deadline > utcnow(),
+                                            MHStudy.proposer_id != p.user_id)
+                      .order_by(MHStudy.created_at.desc(), MHStudy.id).offset(offset).limit(limit)).all()
+    rows = [s for s in rows if may_reach(db, s.proposer_id, p.user_id)]
+    places = lab_svc.places_taken(db, [s.id for s in rows])
+    names = display_names(db, {s.proposer_id for s in rows})
+    return [views.summary(s, places.get(s.id, 0), names.get(s.proposer_id, "")) for s in rows]
 
 
 @router.get("/mine")
 def mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    prop = db.execute(select(MHStudy).where(MHStudy.proposer_id == p.user_id)).scalars().all()
-    labs = db.execute(select(MHLab).where(MHLab.rep_user_id == p.user_id)).scalars().all()
-    inv = db.execute(select(MHInvite).where(MHInvite.user_id == p.user_id, MHInvite.status == "invited")).scalars().all()
-    return {"proposed": [{"id": s.id, "title": s.title, "status": s.status} for s in prop],
-            "labs": [{"study_id": lab.study_id, "lab_id": lab.id, "status": lab.status} for lab in labs],
-            "invites": [{"study_id": i.study_id, "why": i.why} for i in inv]}
+    prop = db.scalars(select(MHStudy).where(MHStudy.proposer_id == p.user_id)
+                      .order_by(MHStudy.created_at.desc()).limit(MINE_CAP)).all()
+    joined = db.execute(select(MHLab, MHStudy).join(MHStudy, MHStudy.id == MHLab.study_id)
+                        .where(or_(MHLab.rep_user_id == p.user_id, MHLab.group_id.in_(my_group_ids(db, p.user_id))),
+                               MHStudy.proposer_id != p.user_id)
+                        .order_by(MHLab.signed_at.desc()).limit(MINE_CAP)).all()
+    inv = db.execute(select(MHInvite, MHStudy).join(MHStudy, MHStudy.id == MHInvite.study_id)
+                     .where(MHInvite.user_id == p.user_id, MHInvite.status == "invited", MHStudy.status == "recruiting")
+                     .order_by(MHInvite.created_at.desc()).limit(MINE_CAP)).all()
+    inv = [(i, s) for i, s in inv if may_reach(db, s.proposer_id, p.user_id)]
+    places = lab_svc.places_taken(db, [s.id for s in prop])
+    return {
+        "proposed": [{"id": s.id, "title": s.title, "status": s.status, "deadline": views._iso(s.deadline),
+                      "labs_signed": places.get(s.id, 0), "target_labs": s.target_labs} for s in prop],
+        "labs": [{"study_id": s.id, "lab_id": lab.id, "status": lab.status, "lab_name": lab.lab_name,
+                  "title": s.title, "study_status": s.status, "deadline": views._iso(s.deadline),
+                  "signer": lab.rep_user_id == p.user_id} for lab, s in joined],
+        "invites": [{"study_id": s.id, "why": i.why, "title": s.title, "deadline": views._iso(s.deadline)}
+                    for i, s in inv],
+    }
 
 
 @router.get("/studies/{sid}")
 def get(sid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    return svc.public_view(db, _visible(db, sid, p))
+    return _view(db, visible(db, sid, p.user_id), p)
 
 
 @router.patch("/studies/{sid}")
-def patch(sid: str, body: StudyPatch, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    s = _mine(db, sid, p)
-    return svc.public_view(db, svc.edit_study(db, s, body.model_dump(exclude_unset=True)))
+def patch(sid: str, body: StudyPatch, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.edit_study(db, _mine(db, sid, p), body.model_dump(exclude_unset=True)), p)
+
+
+@router.delete("/studies/{sid}", status_code=204)
+def delete(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> None:
+    svc.delete_draft(db, _mine(db, sid, p))
 
 
 @router.post("/studies/{sid}/freeze")
-def freeze(sid: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    return svc.public_view(db, svc.freeze(db, _mine(db, sid, p)))
+def freeze(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.freeze(db, _mine(db, sid, p)), p)
+
+
+@router.post("/studies/{sid}/close-signups")
+def close_signups(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.close_signups(db, _mine(db, sid, p)), p)
+
+
+@router.post("/studies/{sid}/reopen-signups")
+def reopen_signups(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.reopen_signups(db, _mine(db, sid, p)), p)
+
+
+@router.post("/studies/{sid}/deadline")
+def deadline(sid: str, body: DeadlineIn, p: Principal = Depends(require_member_human),
+             db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.extend_deadline(db, _mine(db, sid, p), body.deadline), p)
+
+
+@router.post("/studies/{sid}/cancel")
+def cancel(sid: str, body: ReasonIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, svc.cancel(db, _mine(db, sid, p), body.reason), p)
 
 
 @router.post("/studies/{sid}/recruit")
 def recruit(sid: str, body: RecruitIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return {"invited": svc.recruit(db, _mine(db, sid, p), body.query, body.limit)}
+    found = lab_svc.recruit(db, _mine(db, sid, p), body.query, body.limit)
+    names = display_names(db, {x["user_id"] for x in found})
+    return {"invited": [{**x, "name": names.get(x["user_id"], "A member")} for x in found]}
 
 
 @router.post("/studies/{sid}/join", status_code=201)
 def join(sid: str, body: JoinIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    lab = svc.join(db, s, p.user_id, body.group_id, body.terms_hash, body.signed_name)
+    s = visible(db, sid, p.user_id, lock=True)
+    lab = lab_svc.join(db, s, p.user_id, body.group_id, body.terms_hash, body.signed_name,
+                       (body.ethics.status, body.ethics.reference))
     return {"lab_id": lab.id, "status": lab.status, "signed_at": lab.signed_at.isoformat()}
 
 
 @router.post("/studies/{sid}/decline")
-def decline(sid: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    inv = db.execute(select(MHInvite).where(MHInvite.study_id == sid, MHInvite.user_id == p.user_id)).scalar_one_or_none()
-    if inv is None:
-        raise NotFound("no invitation")
-    inv.status = "declined"
+def decline(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    lab_svc.decline(db, sid, p.user_id)
     return {"status": "declined"}
 
 
 @router.get("/studies/{sid}/labs")
 def labs(sid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    s = _visible(db, sid, p)
-    if not svc.is_participant(db, s, p.user_id):
-        raise NotFound("study not found")
-    return [{"lab_id": lab.id, "lab_name": lab.lab_name, "status": lab.status, "signed_at": lab.signed_at.isoformat()}
-            for lab in svc.labs_of(db, sid)]  # statuses only: no data until release
+    return views.lab_list(db, visible(db, sid, p.user_id), p.user_id)
+
+
+@router.post("/studies/{sid}/ethics")
+def ethics(sid: str, body: EthicsIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    s, lab = _my_lab(db, sid, p)
+    lab = lab_svc.set_ethics(db, s, lab, p.user_id, body.status, body.reference)
+    return {"ethics_status": lab.ethics_status}
 
 
 @router.post("/studies/{sid}/dropout")
-def dropout(sid: str, body: DropIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    lab = svc.get_lab_for(db, s, p.user_id)
-    if lab is None:
-        raise NotFound("you are not a lab in this study")
-    return {"status": svc.dropout(db, s, lab, body.reason).status}
+def dropout(sid: str, body: ReasonIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    s, lab = _my_lab(db, sid, p)
+    return {"status": lab_svc.dropout(db, s, lab, p.user_id, body.reason).status}
+
+
+@router.post("/studies/{sid}/submissions/check")
+def check(sid: str, body: RowsIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """Validate rows without storing or sealing them."""
+    s, _ = _my_lab(db, sid, p)
+    if s.status not in OPEN:
+        raise Conflict("the study no longer accepts data")
+    errs = lab_svc.check_rows(s, body.data)
+    return {"ok": not errs, "rows": len(body.data), "errors": errs}
 
 
 @router.post("/studies/{sid}/submissions", status_code=201)
-def submit(sid: str, body: SubmitIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    lab = svc.get_lab_for(db, s, p.user_id)
-    if lab is None:
-        raise NotFound("you are not a lab in this study")
-    sub = svc.submit(db, s, lab, p.user_id, body.data, body.protocol_version, body.deviations)
+def submit(sid: str, body: SubmitIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    s, lab = _my_lab(db, sid, p)
+    sub = lab_svc.submit(db, s, lab, p.user_id, body.data, body.protocol_version, body.deviations)
     return {"submission_id": sub.id, "sha256": sub.sha256, "seal_id": sub.seal_id, "late": sub.late}
 
 
 @router.get("/studies/{sid}/submissions/mine")
 def my_submission(sid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    lab = svc.get_lab_for(db, s, p.user_id)
-    sub = db.execute(select(MHSubmission).where(MHSubmission.lab_id == lab.id)).scalar_one_or_none() if lab else None
-    if sub is None:
-        raise NotFound("no submission")
-    return {"submission_id": sub.id, "sha256": sub.sha256, "seal_id": sub.seal_id, "late": sub.late, "rows": sub.rows,
-            "deviations": sub.deviations}
+    return views.my_submission(db, visible(db, sid, p.user_id), p.user_id)
 
 
 @router.get("/studies/{sid}/progress")
 def progress(sid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    if not svc.is_participant(db, s, p.user_id):
-        raise NotFound("study not found")
-    labs_ = svc.labs_of(db, sid)
-    ok, why = svc.release_ready(db, s)
-    return {"signed": len(labs_), "submitted": len([x for x in labs_ if x.status == "submitted"]),
-            "dropped": len([x for x in labs_ if x.status == "dropped"]), "release_ready": ok, "reason": why}
+    return views.progress(db, visible(db, sid, p.user_id), p.user_id)
 
 
 @router.post("/studies/{sid}/release")
-def release(sid: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    return {"status": svc.release(db, _mine(db, sid, p)).status}
+def release(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return {"status": rel.release(db, _mine(db, sid, p)).status}
+
+
+@router.post("/studies/{sid}/retry")
+def retry(sid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return _view(db, rel.retry(db, _mine(db, sid, p)), p)
 
 
 @router.get("/studies/{sid}/results")
 def results(sid: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    s = _visible(db, sid, p)
-    if not svc.is_participant(db, s, p.user_id):
-        raise NotFound("study not found")
-    if s.status != "released":
-        ok, _ = svc.release_ready(db, s)
-        if ok and svc.submissions(db, sid):
-            svc.release(db, s)  # lazy auto-release once the deadline has passed or all labs are in
-    if s.status != "released":
-        raise Forbidden("results stay blinded until the deadline or until all labs are in")
-    return {"pooled": s.pooled, "released_at": s.released_at.isoformat() if s.released_at else None,
-            "manuscript_id": s.manuscript_id}
+    s = visible(db, sid, p.user_id)
+    taking_part = s.proposer_id == p.user_id or lab_for(db, s, p.user_id) is not None
+    # Released on first look once due (the worker job does the same).
+    if taking_part and s.status in OPEN and rel.readiness(db, s)[0] and submissions(db, sid):
+        s = rel.release(db, s)
+    return views.results(db, s, p.user_id)

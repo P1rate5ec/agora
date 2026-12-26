@@ -14,6 +14,11 @@ def propose(db: Session, group_id: str, proposer_id: str, action: str, payload: 
     return service.proposal_dict(db, service.propose(db, group_id, proposer_id, action, payload, title))
 
 
+def cancel_proposal(db: Session, proposal_id: str, action: str) -> bool:
+    """For the module that opened the vote (same `action`): end it without a result. Who may do so is its own rule."""
+    return service.cancel_proposal(db, proposal_id, action)
+
+
 def vote_result(db: Session, proposal_id: str) -> dict[str, Any]:
     return service.vote_result(db, proposal_id)
 

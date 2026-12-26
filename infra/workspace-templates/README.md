@@ -12,7 +12,8 @@ encrypted to the group admins' X25519 (`age`) public keys. Tests check the rende
   (code-server), `mix` (all three), labs: `lab-datascience` (Jupyter Python+R + Nextcloud), `lab-latex`
   (code-server + TeX Live), `lab-git` (Forgejo).
 - `scripts/`: `agora-setup` (first boot), `agora-unlock` (after reboot/resume), `agora-upload-hook` (group
-  rules: ClamAV, mat2, best-effort redaction; runs on the server only), `agora-set-rules`, `agora-export`.
+  rules: ClamAV, mat2, best-effort redaction; runs on the server only), `agora-set-rules`, `agora-rekey` (a new recovery bundle for
+  the current admins), `agora-export`. `agora-setup` never formats a volume that already holds data.
 
 **Unverified:** every image tag and package version (marked in the files); none of this has been booted on a real
 VM. The Caddy hostnames need DNS records that Agora does not create yet. A human must test on a throwaway VM.

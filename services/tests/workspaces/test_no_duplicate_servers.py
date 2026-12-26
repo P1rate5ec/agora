@@ -9,7 +9,7 @@ from agora import jobs as jobs_mod
 from agora import worker
 from agora.core import sideeffects
 from agora.core.db import session_factory
-from agora.modules.workspaces import lifecycle, service
+from agora.modules.workspaces import lifecycle, service, states
 from agora.modules.workspaces.models import Workspace, WorkspaceEvent
 
 from .conftest import pubkey
@@ -37,7 +37,7 @@ def _tick_job() -> list[jobs_mod.Job]:
 def _break_flush_after_create(monkeypatch, vps, db_error: bool = True):
     """After the fake provider rented the server, the next write in that transaction fails with a real DB error
     (duplicate primary key on the audit row)."""
-    real_audit = lifecycle.audit
+    real_audit = states.audit
     state = {"armed": True}
 
     def audit(db, ws, action, *a, **kw):
@@ -48,7 +48,7 @@ def _break_flush_after_create(monkeypatch, vps, db_error: bool = True):
             db.flush()  # IntegrityError: a genuine database error, not a Python exception
         return real_audit(db, ws, action, *a, **kw)
 
-    monkeypatch.setattr(lifecycle, "audit", audit)
+    monkeypatch.setattr(states, "audit", audit)
     return state
 
 
@@ -158,6 +158,7 @@ def test_wipe_finds_an_unrecorded_server_by_label(db, team, pay, vps):
     db.flush()
     service.request_end(db, ws, team["admin"].id)
     service.confirm_end(db, ws, team["admin"].id, "Lab Group")
+    sideeffects.drain(db)
     assert ws.state == "ended" and not vps.instances
 
 

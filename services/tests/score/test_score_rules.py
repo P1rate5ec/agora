@@ -205,9 +205,17 @@ def test_room_time_limit_ends_the_score_and_drops_an_unsigned_sheet(db, make_use
 def test_wipe_says_so_when_the_room_could_not_be_destroyed(db, make_user, client, monkeypatch):
     ma, da, _o, _gm, _gd, pid = _setup(db, make_user, client)
     client.post(f"{P}/{pid}/approve", headers=auth(da))
-    monkeypatch.setattr(type(provider.get_provider()), "destroy", lambda self, ref: {"destroyed": False})
-    assert client.post(f"{P}/{pid}/wipe", headers=auth(ma)).status_code == 409
-    assert client.get(f"{P}/{pid}", headers=auth(ma)).json()["status"] == "open"
+    with monkeypatch.context() as m:
+        m.setattr(type(provider.get_provider()), "destroy", lambda self, ref: {"destroyed": False})
+        for _ in range(2):  # asking again tries again and still never claims the files are gone
+            r = client.post(f"{P}/{pid}/wipe", headers=auth(ma))
+            assert r.status_code == 200 and r.json()["erasing"] is True and r.json()["status"] == "open"
+    v = client.get(f"{P}/{pid}", headers=auth(ma)).json()
+    assert v["status"] == "open" and v["erasing"] is True and v["waiting_for"] == [] and v["your_turn"] is False
+    assert ng.expire_due(db) == 1  # the job tries again, and Score hears that it worked
+    db.commit()
+    v = client.get(f"{P}/{pid}", headers=auth(ma)).json()
+    assert v["status"] == "wiped" and v["erasing"] is False
 
 
 def test_released_sheet_that_does_not_match_the_signature_is_not_shown(client, db, make_user, tmp_path, monkeypatch):

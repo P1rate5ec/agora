@@ -12,8 +12,6 @@ const LEGAL = "Not legal advice.";
 const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a drought in three grassland sites. "
   + "Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. "
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
-const MANY_HANDS_SCHEMA = JSON.stringify({ fields: { effect_size: { type: "number", required: true }, n: { type: "integer", required: true, min: 1 } } }, null, 1);
-const PRO_AM_FORMAT = JSON.stringify({ fields: { region: { type: "string" }, observed_at: { type: "string" }, value: { type: "number" } } }, null, 1);
 const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { min: 1000 } }, { kind: "columns_include", params: { columns: ["id", "value"] } }], null, 1);
 
 export const WAVE2_FEATURES: Feature[] = [
@@ -59,8 +57,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "favor-loops", label: "Favor Loops", group: "Discover", module: "favorloops",
-    description: "Offer and ask for small favours; loops of three or more are proposed for everyone to accept.",
+    slug: "favor-loops", label: "Favor Loops", group: "Discover", module: "favorloops", custom: true,
+    description: "Offer and ask for small favours; loops of two to four people are proposed for everyone to accept.",
     sections: [
       {
         title: "My offers and asks", list: "/favorloops/items/mine", titleKeys: ["title"], metaKeys: ["kind", "category", "status"],
@@ -106,23 +104,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "many-hands", label: "Many Hands", group: "Research tools", module: "manyhands",
+    slug: "many-hands", label: "Many Hands", group: "Research tools", module: "manyhands", custom: true,
     description: "Multi-lab studies: one protocol, many labs, shared authorship rules.",
-    sections: [
-      { title: "Open studies", list: "/manyhands/studies", titleKeys: T2(), metaKeys: ["status", "target_labs", "deadline"] },
-      {
-        title: "Mine", list: "/manyhands/mine", titleKeys: T2(), metaKeys: ["status"],
-        create: { label: "Propose a study", path: "/manyhands/studies", fields: [
-          { name: "title", label: "Title", required: true },
-          { name: "summary", label: "Summary", type: "textarea", required: true },
-          { name: "protocol", label: "Protocol", type: "textarea", required: true },
-          { name: "required_methods", label: "Required methods (comma separated)", type: "list" },
-          { name: "target_labs", label: "Target labs (2 to 200)", type: "number", initial: "20" },
-          { name: "data_schema", label: "Data each lab returns (JSON)", type: "json", required: true, initial: MANY_HANDS_SCHEMA,
-            hint: "fields: name -> {type: number|integer|string|boolean|enum, required, min, max, values}" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit",
@@ -139,22 +123,9 @@ export const WAVE2_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam",
+    slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam", custom: true,
     description: "Skilled amateurs with equipment take on data requests from researchers.",
-    sections: [
-      { title: "Open requests", list: "/proam/requests", titleKeys: ["title"], metaKeys: ["kind", "region", "deadline"] },
-      {
-        title: "My requests", list: "/proam/requests/mine", titleKeys: ["title"], metaKeys: ["status"],
-        create: { label: "Post a request", path: "/proam/requests", fields: [
-          { name: "title", label: "Title", required: true },
-          { name: "kind", label: "Kind", type: "select", options: ["observation", "build", "data_collection", "field_recording"], required: true },
-          { name: "specs", label: "Specs", type: "textarea", required: true, hint: "At least 10 characters" },
-          { name: "data_format", label: "Metadata to return (JSON)", type: "json", required: true, initial: PRO_AM_FORMAT },
-          { name: "region", label: "Region (coarse, e.g. CA-ON)", example: "CA-ON" },
-        ] },
-      },
-      { title: "My amateur profile", list: "/proam/profile", single: true },
-    ],
+    sections: [],
   },
   {
     slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder",
@@ -288,9 +259,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agent-passport", label: "Agent Passport", group: "AI", module: "passport",
-    description: "A signed passport for your agent and a spending allowance it cannot exceed.",
-    notices: [SANDBOX, "Agents never act for you without approval beyond the allowance you set."],
+    slug: "agent-passport", label: "Agent Passport", group: "AI", module: "passport", custom: true,
+    description: "Show who answers for your AI agent, and set what it may spend without asking you.",
+    notices: [SANDBOX, "Anything outside the allowance you set waits for your approval."],
     sections: [{ title: "Signing keys", list: "/passport/keys", single: true }],
   },
   {
@@ -317,8 +288,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "co-op-model", label: "Co-op Model", group: "AI", module: "coopmodel", flagged: true,
-    description: "Groups pool data to train a shared model under a rulebook.",
+    slug: "co-op-model", label: "Co-op Model", group: "AI", module: "coopmodel", custom: true, flagged: true,
+    description: "Several groups train one model together, under rules they all agreed to.",
     sections: [{ title: "My co-ops", list: "/coopmodel/coops/mine", titleKeys: ["name"], metaKeys: ["status", "base_model"] }],
   },
   {
@@ -360,19 +331,10 @@ export const WAVE2_FEATURES: Feature[] = [
     notices: [SANDBOX], sections: [],
   },
   {
-    slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true,
+    slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true, custom: true,
     description: "An encrypted deposit released to named beneficiaries if your group stops checking in.",
     notices: [LEGAL],
-    sections: [{ title: "New deposit", create: { label: "Create deposit", path: "/ifwevanish/deposits", fields: [
-      { name: "title", label: "Title", required: true },
-      { name: "artifact_sha256", label: "File to deposit", type: "file-sha256", required: true, encryptKeyField: "key_b64",
-        hint: "Encrypted in your browser; you download the encrypted copy and store it. Agora keeps its hash and seals the key." },
-      { name: "key_b64", label: "Key", type: "key-b64" },
-      { name: "ciphertext_location", label: "Where you will store the encrypted copy (URL)", required: true, wrapKey: "uri", example: "https://example.org/deposit.enc" },
-      { name: "heartbeat_days", label: "Check-in every (days)", type: "number", required: true, initial: "30" },
-      { name: "k", label: "Release agents needed (k, at least 2)", type: "number", required: true, initial: "2", example: 2 },
-      { name: "release_agents", label: "Release agents (user ids, comma separated, at least 2)", type: "list", required: true, example: ["$user", "$user2"] },
-    ] } }],
+    sections: [],
   },
   {
     slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", flagged: true,
@@ -390,17 +352,11 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", flagged: true, needsGroup: true,
-    description: "Pick a rulebook template for how your group shares data, credit and money.",
-    sections: [
-      { title: "Templates", list: "/rulebooks/templates", titleKeys: ["name", "key"], metaKeys: ["description"] },
-      { title: "This group's rulebook", list: "/rulebooks/groups/{group_id}", single: true },
-    ],
+    slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", custom: true, flagged: true,
+    description: "Your group votes on default ownership shares for what it makes. Not legal advice.",
+    sections: [],
   },
   { slug: "tickles", label: "Tickles", group: "Groups", module: "tickles", custom: true, description: "Hypotheticals, world-building and \u201cis sci-fi becoming real?\u201d: your group votes proposals into a shared canon.", sections: [] },
   { slug: "idea-market", label: "Idea Market", group: "Trust and deals", module: "ideamarket", custom: true, flagged: true, description: "Post a sealed idea with a public teaser and match it with a builder.", notices: [LEGAL], sections: [] },
 ];
 
-function T2(): string[] {
-  return ["title", "name"];
-}

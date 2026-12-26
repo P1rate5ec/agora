@@ -4,7 +4,9 @@ Real modules through the HTTP API; nothing but the standard fakes."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 
+from agora.modules.tally import api as tally
 from tests.conftest import auth
 
 DRAFT = ("Sparse mixture of experts routing improves protein structure prediction with equivariant transformers "
@@ -31,7 +33,15 @@ def _register(client, admin, gid: str, text: str, blind: bool):
                        json={**rc.fingerprint(text), "categories": ["cs.LG"], "label": "draft", "blind": blind})
 
 
-def test_radar_overlap_reveal_then_anonymous_tally(client, make_user):
+def _tally_job(db, days: float = 0) -> None:
+    """The tally worker job, `days` from now: it sends questions out and makes the daily tallies."""
+    db.expire_all()
+    tally.tick(db, datetime.now(UTC) + timedelta(days=days))
+    db.commit()
+
+
+def test_radar_overlap_reveal_then_anonymous_tally(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_TALLY_MIN_GROUP_AGE_DAYS", "0")  # the groups below were made a moment ago
     (a, ga), (b, gb), (c, gc), (d, gd) = (_group(client, make_user, n) for n in ("Alpha", "Beta", "Gamma", "Delta"))
     staff, bot = make_user("Staff"), make_user("AI", is_agent=True)
 
@@ -67,6 +77,7 @@ def test_radar_overlap_reveal_then_anonymous_tally(client, make_user):
     r = client.post("/v1/tally/questions", json={"text": QUESTION, "tags": ["routing"], "k": 3}, headers=auth(a))
     assert r.status_code == 200, r.text
     qid = r.json()["id"]
+    _tally_job(db)
     assert client.get(f"/v1/tally/questions/{qid}", headers=auth(b)).status_code == 404  # asker only
     assert client.get(f"/v1/tally/groups/{ga}/inbox", headers=auth(a)).json() == []  # never the asker's own group
     assert client.get(f"/v1/tally/groups/{gb}/inbox", headers=auth(c)).status_code in (403, 404)
@@ -88,6 +99,8 @@ def test_radar_overlap_reveal_then_anonymous_tally(client, make_user):
         assert client.post(f"/v1/tally/inbox/{did}/respond", json={"choice": "count"},
                            headers=auth(admin)).status_code in (400, 409)
 
+    assert client.get(f"/v1/tally/questions/{qid}", headers=auth(a)).json()["released"] is False  # not at that moment
+    _tally_job(db, days=2)
     t = client.get(f"/v1/tally/questions/{qid}", headers=auth(a)).json()
     assert t["released"] is True and t["responded"] == 3 and t["tried"] == 2 and t["just_counted"] == 1
     assert t["outcomes"]["could_not_reproduce"] == 1 and t["outcomes"]["worked"] == 1

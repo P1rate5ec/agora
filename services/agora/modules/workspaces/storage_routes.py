@@ -1,42 +1,26 @@
 """Workspace storage routes (included by router.py). Behind `AGORA_FLAG_WORKSPACE_STORAGE=1` (OFF by default).
 
-Members get presigned URLs, so file bytes go between the browser and the storage server, never through this API.
+Members get presigned URLs, so file bytes go between the browser and the storage server, never through this API. A
+link works for whoever has it until it expires, so links last minutes, not hours.
 Member files live under `files/`; other prefixes are reserved for Agora features (e.g. `houseexam/`, encrypted).
 """
 from __future__ import annotations
 
-import os
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, require_human
 from agora.core.db import get_db
-from agora.core.errors import BadRequest, NotFound
+from agora.core.errors import BadRequest, Conflict, NotFound
 
-from . import service
-from .models import Workspace
-from .storage import NotFoundInStorage, QuotaExceeded, StorageError, check_key, get_storage
+from .access import member_ws, outside_services, storage_on
+from .storage import AlreadyThere, NotFoundInStorage, QuotaExceeded, StorageError, check_key, get_storage
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(storage_on)])
 USER_PREFIX = "files/"
-
-
-def _off() -> JSONResponse | None:
-    if os.environ.get("AGORA_FLAG_WORKSPACE_STORAGE", "0") != "1":
-        return JSONResponse({"detail": "feature not enabled"}, status_code=404)
-    return None
-
-
-def _live(db: Session, workspace_id: str, user_id: str, admin: bool = False) -> Workspace:
-    ws = service.get_workspace(db, workspace_id)
-    (groups.require_group_admin if admin else groups.require_member)(db, ws.group_id, user_id)
-    if ws.state not in service.LIVE_STATES:
-        raise NotFound("workspace is not live")
-    return ws
+LINK_SECONDS, LINK_MAX = 300, 900
 
 
 def _key(key: str) -> str:
@@ -49,61 +33,66 @@ def _key(key: str) -> str:
 class UploadIn(BaseModel):
     key: str = Field(max_length=500)
     size: int = Field(ge=0)
-    expires: int = Field(default=900, ge=60, le=3600)
+    expires: int = Field(default=LINK_SECONDS, ge=60, description=f"seconds; at most {LINK_MAX} are given")
+    overwrite: bool = Field(True, description="false: answer 409 when a file with this name exists")
 
 
 class DownloadIn(BaseModel):
     key: str = Field(max_length=500)
-    expires: int = Field(default=900, ge=60, le=3600)
+    expires: int = Field(default=LINK_SECONDS, ge=60, description=f"seconds; at most {LINK_MAX} are given")
 
 
 @router.get("/{workspace_id}/storage")
-def storage_usage(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    if (off := _off()) is not None:
-        return off
-    ws = _live(db, workspace_id, p.user_id)
-    return {**get_storage().usage(ws.id).as_dict(), "backend": get_storage().kind,
-            "note": "Agora's backend holds this storage's credentials: it is not covered by the encrypted volume."}
+def storage_usage(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    ws = member_ws(db, workspace_id, p.user_id, live=True)
+    with outside_services():
+        st = get_storage()
+        return {**st.usage(ws.id).as_dict(), "backend": st.kind,
+                "note": "Agora's backend holds this storage's credentials: it is not covered by the encrypted volume."}
 
 
 @router.get("/{workspace_id}/storage/objects")
-def list_objects(workspace_id: str, prefix: str = "", db: Session = Depends(get_db),
-                 p: Principal = Depends(get_principal)):
-    if (off := _off()) is not None:
-        return off
-    ws = _live(db, workspace_id, p.user_id)
-    items = get_storage().list(ws.id, USER_PREFIX + prefix.removeprefix(USER_PREFIX))
-    return {"objects": [{"key": o["key"].removeprefix(USER_PREFIX), "size": o["size"]} for o in items]}
+def list_objects(workspace_id: str, prefix: str = Query("", max_length=500), limit: int = Query(200, ge=1, le=1000),
+                 cursor: str = Query("", max_length=512), db: Session = Depends(get_db),
+                 p: Principal = Depends(require_human)):
+    ws = member_ws(db, workspace_id, p.user_id, live=True)
+    after = USER_PREFIX + cursor if cursor else ""
+    with outside_services():
+        items, more = get_storage().page(ws.id, USER_PREFIX + prefix.removeprefix(USER_PREFIX), limit, after)
+    return {"objects": [{"key": o["key"].removeprefix(USER_PREFIX), "size": o["size"]} for o in items],
+            "next_cursor": more.removeprefix(USER_PREFIX) if more else None}
 
 
 @router.post("/{workspace_id}/storage/upload-url")
 def upload_url(workspace_id: str, body: UploadIn, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    if (off := _off()) is not None:
-        return off
-    ws = _live(db, workspace_id, p.user_id)
-    try:
-        url = get_storage().presign_put(ws.id, _key(body.key), body.size, body.expires)
-    except QuotaExceeded as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=413)
-    return {"url": url, "method": "PUT", "headers": {"Content-Length": str(body.size)}, "expires_in": body.expires}
+    ws = member_ws(db, workspace_id, p.user_id, live=True)
+    key, seconds = _key(body.key), min(body.expires, LINK_MAX)
+    with outside_services():
+        try:
+            url = get_storage().presign_put(ws.id, key, body.size, seconds, overwrite=body.overwrite)
+        except QuotaExceeded:
+            return JSONResponse({"detail": "not enough free space in the shared storage"}, status_code=413)
+        except AlreadyThere as exc:
+            raise Conflict(str(exc)) from None
+    return {"url": url, "method": "PUT", "headers": {"Content-Length": str(body.size)}, "expires_in": seconds}
 
 
 @router.post("/{workspace_id}/storage/download-url")
 def download_url(workspace_id: str, body: DownloadIn, db: Session = Depends(get_db),
-                 p: Principal = Depends(get_principal)):
-    if (off := _off()) is not None:
-        return off
-    ws = _live(db, workspace_id, p.user_id)
-    try:
-        return {"url": get_storage().presign_get(ws.id, _key(body.key), body.expires), "expires_in": body.expires}
-    except NotFoundInStorage:
-        raise NotFound("object not found") from None
+                 p: Principal = Depends(require_human)):
+    ws = member_ws(db, workspace_id, p.user_id, live=True)
+    key, seconds = _key(body.key), min(body.expires, LINK_MAX)
+    with outside_services():
+        try:
+            return {"url": get_storage().presign_get(ws.id, key, seconds), "expires_in": seconds}
+        except NotFoundInStorage:
+            raise NotFound("object not found") from None
 
 
 @router.delete("/{workspace_id}/storage/objects")
-def delete_object(workspace_id: str, key: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
-    if (off := _off()) is not None:
-        return off
-    ws = _live(db, workspace_id, p.user_id, admin=True)
-    get_storage().delete(ws.id, _key(key))
+def delete_object(workspace_id: str, key: str = Query(max_length=512), db: Session = Depends(get_db),
+                  p: Principal = Depends(require_human)):
+    ws = member_ws(db, workspace_id, p.user_id, admin=True, live=True)
+    with outside_services():
+        get_storage().delete(ws.id, _key(key))
     return {"deleted": key}
