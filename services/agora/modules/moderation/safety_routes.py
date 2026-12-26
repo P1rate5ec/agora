@@ -12,7 +12,7 @@ from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.models import User
 
-from . import safety, service
+from . import content, safety, service
 from .models import Appeal, ModAction, Report
 
 router = APIRouter()
@@ -122,7 +122,7 @@ def put_prefs(body: ContactPrefsIn, p: Principal = Depends(require_member_human)
 @router.get("/reports/mine")
 def my_reports(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
     rows = db.execute(select(Report).where(Report.reporter_id == p.user_id).order_by(Report.created_at.desc()).limit(200)).scalars()
-    return [{"id": r.id, "kind": r.target_kind, "target_id": r.target_id, "reason": r.reason, "status": STATUS.get(r.status, r.status),
+    return [{"id": r.id, "kind": r.target_kind, "label": content.label(r.target_kind, r.target_id), "target_id": r.target_id, "reason": r.reason, "status": STATUS.get(r.status, r.status),
              "outcome": OUTCOMES.get(r.resolution or "") if r.status == "resolved" else None, "created_at": r.created_at}
             for r in rows]
 
@@ -131,10 +131,10 @@ def action_detail(db: Session, a: ModAction) -> dict:
     """An action against me, with its reason category, the content affected (if any) and my appeal's status."""
     rep = db.get(Report, a.report_id) if a.report_id else None
     ap = db.execute(select(Appeal).where(Appeal.action_id == a.id)).scalar_one_or_none()
-    content = None
+    about = None
     if rep is not None and rep.target_kind not in _USER_KINDS and not rep.target_id.startswith("image:"):
-        content = {"kind": rep.target_kind, "target_id": rep.target_id}
+        about = {"kind": rep.target_kind, "target_id": rep.target_id, "label": content.label(rep.target_kind, rep.target_id)}
     return {"id": a.id, "kind": a.kind, "reason": a.reason, "active": a.active, "created_at": a.created_at,
             "expires_at": a.expires_at if a.active else None,
-            "reason_category": rep.reason if rep is not None else "other", "content": content,
+            "reason_category": rep.reason if rep is not None else "other", "content": about,
             "appeal": {"id": ap.id, "status": ap.status, "decision_note": ap.decision_note} if ap is not None else None}

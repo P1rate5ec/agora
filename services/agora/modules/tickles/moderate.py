@@ -48,7 +48,7 @@ def report(db: Session, user_id: str, target: str, target_id: str, reason: str, 
     if not mod.allow_action(db, user_id, f"tickles.rep.{target_id[:40]}", 1, 86400):
         return ""  # the same person, the same thing, the same day: already in the queue
     _count(db, t, target, target_id, reason)
-    rid = mod.report(db, user_id, "other", target_id, reason, body)
+    rid = mod.report(db, user_id, "other", f"tickles:{target}:{target_id}", reason, body)
     for uid in groups.member_ids(db, t.group_id, humans_only=True):
         if uid != user_id and access.is_admin(db, t.group_id, uid):
             notify(db, uid, "tickles.reported", "Something in a tickle was reported", f"In \"{t.title}\".",

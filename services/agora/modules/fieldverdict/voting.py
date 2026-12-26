@@ -123,7 +123,7 @@ def _show(db: Session, mu: Matchup, q: Question) -> dict | None:
     text = dec(q.nonce, q.ciphertext, q.id)
     if not (a and b and text):
         return None
-    return {"matchup_id": mu.id, "field": mu.field, "question": text, "answer_a": a, "answer_b": b,
+    return {"matchup_id": mu.id, "question_id": q.id, "field": mu.field, "question": text, "answer_a": a, "answer_b": b,
             "yours": q.owner_id == mu.voter_id}
 
 

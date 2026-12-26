@@ -2,8 +2,8 @@
 
 - Who a report is about is decided by the server from the reported object, never by the reporter:
   user/profile/agent -> that account (it must exist); feed_status -> the post's author, read from the feed engine;
-  question/question_post -> the author stored by the questions module (also for anonymous posts);
-  chat_message, group, other -> no target until a moderator sets one after looking at the content (`target_set_by`).
+  question/question_post/group/content -> the author stored by the module that owns it (content.py; also for anonymous
+  posts); chat_message, other -> no target until a moderator sets one after looking at the content (`target_set_by`).
   The id a reporter names is kept as `claimed_user_id`: shown to staff as unverified, never acted on.
 - A staff member cannot act (other than dismiss) on a report they filed, or on a report about themselves.
 - Suspend and ban take two people: the first staff member proposes (status `awaiting_second`), a different staff member
@@ -48,11 +48,17 @@ def bind_target(db: Session, kind: str, target_id: str) -> str | None:
         from sqlalchemy import select
 
         return db.execute(select(User.id).where(User.mastodon_account_id == acct)).scalar_one_or_none()
-    if kind in ("question", "question_post"):
-        from agora.modules.questions import api as questions
+    from . import content
 
-        return questions.author_of(db, kind, target_id)
-    return None
+    return content.bind(db, kind, target_id)
+
+
+def _unsigned(db: Session, rep: Report) -> bool:
+    """Content that is known but keeps no author (an answer given without a name): it can still be taken down."""
+    from . import content
+
+    found = content.find(db, rep.target_kind, rep.target_id)
+    return found is not None and found[1] is not None
 
 
 def _is_admin(db: Session, user_id: str | None) -> bool:
@@ -76,7 +82,7 @@ def resolve(db: Session, rep: Report, actor_id: str, action: str, note: str = ""
                 raise NotFound("user not found")
             rep.target_user_id, rep.target_set_by = target_user_id, actor_id
             service.audit(db, actor_id, "report.set_target", "report", rep.id, {"target_user_id": target_user_id})
-        if not rep.target_user_id:
+        if not rep.target_user_id and not (action == "remove_content" and _unsigned(db, rep)):
             raise BadRequest("this report has no target user to act on")
         if rep.target_user_id == actor_id:
             raise Forbidden("you cannot act on a report about yourself")

@@ -260,7 +260,7 @@ def helpers(db: Session, request_id: str, author_id: str) -> list[dict]:
 
     linked, waiting = set(req_api.connections_of(db, author_id)), req_api.pending_with(db, author_id)
     return [{"user_id": r.user_id, "display_name": names[r.user_id], "note": r.note, "why": r.why, "source": r.source,
-             "referred_by_name": names.get(r.referred_by or ""), "responded_at": r.responded_at,
+             "reply_id": r.id, "referred_by_name": names.get(r.referred_by or ""), "responded_at": r.responded_at,
              "connection": "connected" if r.user_id in linked else "pending" if r.user_id in waiting else "none"}
             for r in rows if r.user_id in names]
 

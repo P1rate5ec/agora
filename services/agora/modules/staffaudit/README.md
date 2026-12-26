@@ -40,6 +40,8 @@ Shows staff whether the closed alpha works, without following anybody.
 - `GET /launch/health` (staff): failed set-ups, mail, stuck deliveries, page errors, open reports, appeals, tickets, privacy
   requests and feedback with the oldest time. Live, from the sources the other staff screens use. These count problems, and
   staff see the same exact numbers there, so they are not ranges.
+- `GET /today` (staff, `today.py`; web: Today, the first staff screen): `{checked_at, queues, urgent, features, second_person, staff, report_hours,
+  safeguards}`: every queue with its count, oldest item and whether it is late, what needs a second person, and which safeguards are off.
 - `POST /launch/export` (staff): the figures as CSV; writes `staffaudit.launch_export`; stopped by the `exports` switch.
 - Job `staffaudit.launch_figures`: runs hourly, counts once a day, up to the end of the last full UTC day. Table
   `staffaudit_launch_counts` (scope, bucket, metric, low): no member id and no exact number of people.
