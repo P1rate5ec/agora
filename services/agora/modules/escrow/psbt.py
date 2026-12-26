@@ -119,7 +119,10 @@ class MultisigPsbtCoordinator:
         keys = {r: k for r, k in (keys or {}).items() if k}
         if len(keys) != 3 or not witness_script or not address:
             raise SpendError("the deal needs all three public keys and its escrow address")
-        ws = bitcoin.sorted_multisig_script(list(keys.values()))
+        try:  # refuses two roles sharing one key: that key alone would reach 2-of-3
+            ws = bitcoin.sorted_multisig_script(list(keys.values()))
+        except bitcoin.InvalidKey as exc:
+            raise SpendError(f"escrow keys: {exc}") from exc
         if ws.hex() != witness_script or bitcoin.p2wsh_address(ws, self.network) != address:
             raise SpendError("escrow script does not match the registered keys")
         wanted = {r: int(a) for r, a in outputs.items() if int(a) > 0}
@@ -229,7 +232,11 @@ class MultisigPsbtCoordinator:
         tx = tx_m.Transaction.parse(p.tx.serialize())
         ws = bytes.fromhex(s.witness_script)
         order = [ec.PublicKey.parse(ws[2 + 34 * k: 2 + 34 * k + 33]) for k in range(3)]  # BIP-67 sorted keys
+        if len(set(order)) != 3:
+            raise PermissionError("the escrow script must hold three different keys")
         signer_pubs = {ec.PublicKey.parse(bytes.fromhex(s.keys[r])) for r in s.sigs}
+        if len(signer_pubs) < 2:
+            raise PermissionError("the two signatures must come from two different keys")
         for i, inp in enumerate(p.inputs):
             sigs = [inp.partial_sigs[k] for k in order if k in signer_pubs and k in inp.partial_sigs][:2]
             if len(sigs) < 2:

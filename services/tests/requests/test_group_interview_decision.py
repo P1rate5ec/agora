@@ -121,3 +121,35 @@ def test_no_interview_for_a_group_that_cannot_admit(client, db, lab, change):
         g.meta = {"max_members": 2}
     db.commit()
     assert _start(client, lab).status_code == 409
+
+
+def test_invited_people_take_part_only_after_they_accept(client, db, make_user):
+    """Pen test 3: everyone invited was listed as a participant, so they had the video call before saying yes."""
+    admin, mate, new = make_user("Admin"), make_user("Mate"), make_user("New")
+    g = groups.create_group(db, "Lab", admin.id, [mate.id])
+    db.commit()
+    iid = client.post(GI, json={"group_id": g.id, "newcomer_id": new.id}, headers=auth(admin)).json()["id"]
+    assert set(db.get(Interview, iid).participant_ids) == {admin.id, mate.id}
+
+    def sees(who) -> tuple[bool, int]:
+        listed = client.get("/v1/requests/interviews", headers=auth(who)).json()
+        return iid in {i["id"] for i in listed}, client.get(f"/v1/meet/interview/{iid}", headers=auth(who)).status_code
+
+    assert sees(new) == (False, 404) and sees(mate)[0]
+    assert client.post(f"/v1/requests/interviews/{iid}/rate", json={"good_fit": True}, headers=auth(new)).status_code == 404
+    inv = client.get("/v1/groups/invites/mine", headers=auth(new)).json()[0]
+    assert client.post(f"/v1/groups/invites/{inv['id']}/accept", headers=auth(new)).status_code == 200
+    db.expire_all()
+    assert sees(new)[0] and sees(new)[1] != 404
+    assert db.get(Interview, iid).participant_ids.count(new.id) == 1
+
+
+def test_an_older_interview_that_listed_the_invited_gives_them_no_call(client, db, make_user):
+    admin, new = make_user("Admin"), make_user("New")
+    g = groups.create_group(db, "Lab", admin.id, [])
+    db.commit()
+    iid = client.post(GI, json={"group_id": g.id, "newcomer_id": new.id}, headers=auth(admin)).json()["id"]
+    iv = db.get(Interview, iid)
+    iv.participant_ids = [*iv.participant_ids, new.id]
+    db.commit()
+    assert client.get(f"/v1/meet/interview/{iid}", headers=auth(new)).status_code == 404

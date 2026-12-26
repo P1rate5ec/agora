@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from agora.core import groups
 from agora.core.ids import utcnow
-from agora.modules.ifwevanish import release, service, watch
+from agora.modules.ifwevanish import material, release, service, watch
 from agora.modules.ifwevanish.material import Protection
 from agora.modules.seal import api as seal
 from agora.modules.seal.models import Seal
@@ -385,3 +385,31 @@ def test_deleting_the_person_behind_a_personal_deposit_keeps_the_promise(db, mak
     for a in (w.a1, w.a2):
         release.approve_release(db, w.d.id, a.id)
     assert base64.b64decode(release.key_for(db, w.d.id, w.cust.id)["key_b64"]) == KEY
+
+
+def _older_seal(db, w):
+    old = seal.seal_payload(db, w.admin.id, KEY, "ifwevanish_key", {}, True,
+                            {"type": "k_of_n", "approvers": [a.id for a in w.agents], "k": 2})
+    w.d.key_seal_id = old["seal_id"]
+    db.commit()
+
+
+@pytest.mark.parametrize("older", [False, True])
+def test_the_key_only_opens_for_the_right_person_after_k_approvals(db, make_user, older):
+    """Pen test 1: opening the key recorded every approval itself and trusted its caller for all the rest."""
+    w = world(db, make_user)
+    if older:
+        _older_seal(db, w)
+    everyone = [w.admin, w.a1, w.cust]
+    for p in everyone:  # no release process at all
+        refused(403, material.open_server_key, db, w.d, p.id)
+    to_releasable(db, w)
+    release.approve_release(db, w.d.id, w.a1.id)  # one of two
+    for p in everyone:
+        refused(403, material.open_server_key, db, w.d, p.id)
+    assert not seal.is_released(db, w.d.key_seal_id)
+    release.approve_release(db, w.d.id, w.a3.id)
+    assert w.d.state == "released"
+    assert material.open_server_key(db, w.d, w.cust.id) == KEY
+    for p in (w.admin, w.a1, make_user("Stranger")):
+        refused(403, material.open_server_key, db, w.d, p.id)

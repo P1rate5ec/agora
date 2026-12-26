@@ -116,3 +116,31 @@ def test_policy_limits():
                        address=OUT["address"], addresses=bad)
     with pytest.raises(SpendError):
         _build(_coord(), {"nobody": 1_000})  # no payout address for that role
+
+
+@pytest.mark.parametrize("twin", [("buyer", "seller"), ("buyer", "arbiter"), ("seller", "arbiter")])
+def test_one_key_never_fills_two_roles(twin):
+    """Pen test 2: a key registered for two roles would reach 2-of-3 with one signature."""
+    keys = {**PUBS, twin[1]: PUBS[twin[0]]}
+    coord = _coord()
+    with pytest.raises(SpendError, match="distinct"):
+        coord.build(OUT["descriptor"], {"seller": 100_000}, keys=keys, witness_script=OUT["witness_script"],
+                    address=OUT["address"], addresses=PAY)
+    assert not coord.spends
+
+
+def test_two_roles_with_one_key_cannot_finish_a_spend():
+    coord = _coord()
+    pid = _build(coord, {"seller": 100_000})
+    coord.add_signature(pid, "buyer", _signed(coord, pid, "buyer"))
+    s = coord.spends[pid]
+    s.keys["seller"] = s.keys["buyer"]
+    s.sigs.add("seller")
+    with pytest.raises(PermissionError, match="different keys"):
+        coord.finalize(pid)
+    a, b = (bytes.fromhex(PUBS[r]) for r in ("buyer", "arbiter"))
+    s.witness_script = (b"\x52" + b"".join(b"\x21" + k for k in (a, a, b)) + b"\x53\xae").hex()
+    s.keys["seller"], s.keys["arbiter"] = PUBS["arbiter"], PUBS["arbiter"]
+    with pytest.raises(PermissionError, match="three different keys"):
+        coord.finalize(pid)
+    assert coord.watcher.sent == []

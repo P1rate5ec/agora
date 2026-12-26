@@ -221,7 +221,7 @@ def test_teen_newcomer_interview_leaves_out_adult_members_who_may_not_reach_them
     assert stranger.id not in iv.participant_ids
     assert core.is_member(db, iv.interview_group_id, kid.id) and core.is_member(db, iv.interview_group_id, admin.id)
     assert not core.is_member(db, iv.interview_group_id, friend.id)  # invited, not added
-    assert friend.id in iv.participant_ids
+    assert friend.id not in iv.participant_ids  # takes part once they accept, not before
     invs = client.get("/v1/groups/invites/mine", headers=auth(friend)).json()
     assert iv.interview_group_id in {i["group_id"] for i in invs}
     assert client.get("/v1/groups/invites/mine", headers=auth(stranger)).json() == []

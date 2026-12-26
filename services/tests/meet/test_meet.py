@@ -5,6 +5,7 @@ import jwt
 import pytest
 
 from agora.core import groups, meetings
+from agora.core.errors import NotFound
 from tests.conftest import auth
 
 
@@ -79,6 +80,11 @@ def test_group_interview_newcomer_not_moderator(client, db, make_user, signing):
     iv = service.start_group_interview(db, g.id, newcomer.id, admin.id)
     db.commit()
     assert "jwt" not in iv.jitsi_url
+    with pytest.raises(NotFound):  # only invited so far: no call before they accept
+        meetings.issue(db, "interview", iv.id, newcomer.id)
+    inv = client.get("/v1/groups/invites/mine", headers=auth(newcomer)).json()[0]
+    assert client.post(f"/v1/groups/invites/{inv['id']}/accept", headers=auth(newcomer)).status_code == 200
+    db.expire_all()
     assert meetings.issue(db, "interview", iv.id, newcomer.id)["moderator"] is False
     assert meetings.issue(db, "interview", iv.id, member.id)["moderator"] is True
 

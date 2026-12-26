@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from agora.core import events, meetings, sideeffects
+from agora.core import events, groups, meetings, sideeffects
 from agora.core.bridge import get_social_bridge
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import new_id, utcnow
@@ -270,6 +270,9 @@ def _meeting_access(db: Session, interview_id: str, viewer_id: str) -> meetings.
     if iv is None or viewer_id not in (iv.participant_ids or []):
         return None
     if _blocked_from_call(db, iv, viewer_id):
+        return None
+    # interviews opened before 2026-12-26 also listed people who were only invited: the room's members decide
+    if iv.kind == "group" and iv.interview_group_id and not groups.is_member(db, iv.interview_group_id, viewer_id):
         return None
     moderator = not (iv.kind == "group" and viewer_id == iv.newcomer_id)
     return meetings.MeetingAccess(room=meetings.room_for_ref(MEETING_KIND, iv.id), moderator=moderator)
