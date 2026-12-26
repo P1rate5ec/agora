@@ -83,7 +83,7 @@ void main() {
 
   group('tools without a phone screen', () {
     test('every module of the list is one the Tools button counts', () {
-      check(Feature.tools).containsAll({for (final t in webTools) t.module});
+      check({for (final t in webTools) t.module}.difference(Feature.tools)).isEmpty();
       check({for (final t in webTools) t.path}).length.equals(webTools.length);
     });
 

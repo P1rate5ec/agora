@@ -18,7 +18,7 @@ void onMore(FakeBackend fake) {
   void on(String path, Object? body) => fake.on('GET $path', body);
   on('/v1/integrations/works', [{'id': 'w1', 'title': 'Soil fungi in a warmer world', 'year': 2024, 'doi': '10.1/x',
     'source': 'orcid'}]);
-  on('/v1/integrations/verified', {'orcid': '0000-0002-1825-0097', 'verified': true});
+  on('/v1/integrations/verified', {'orcid': '0000-0002-1825-0097', 'available': true});
   on('/v1/integrations/identity', {'claim': null});
   on('/v1/reputation/me', {...reputationOfU2, 'user_id': 'u1',
     'rank': {'name': 'Bright Nova', 'step': 8, 'steps': 25, 'radiants': 420, 'parsecs': 0, 'next_at': 600,

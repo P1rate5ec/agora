@@ -8,7 +8,6 @@ import '../features/features_hub.dart' show AssistsBadge;
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
-import '../widgets/errors.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/post_list.dart';
 import 'avatar_builder.dart';

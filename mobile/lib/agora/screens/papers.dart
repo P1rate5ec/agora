@@ -5,7 +5,6 @@ import '../api/papers.dart';
 import '../features/feature_parts.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
-import '../widgets/loader.dart';
 import '../widgets/parts.dart';
 
 /// Settings > Papers: bring in the member's own papers, which matching works from, and see what is there. The same

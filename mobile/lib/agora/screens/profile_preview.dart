@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../features/feature_forms.dart' show Choice;
+import '../features/feature_parts.dart' show EmptyNote;
 import '../services.dart';
 import '../widgets/loader.dart';
-import '../widgets/parts.dart';
 import 'profile.dart' show ProfileDetails;
 
 /// Who may be looking (`POST /v1/profile/onboarding/preview`), in words.
