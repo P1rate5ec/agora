@@ -7,6 +7,7 @@ describe("route layout (S10 widths, full-screen editors)", () => {
     expect(widthFor("/questions/ask")).toBe("form");
     expect(widthFor("/chats/g_1")).toBe("feed");
     expect(widthFor("/tools")).toBe("wide");
+    expect(widthFor("/missing-piece/new")).toBe("tool");
   });
 
   it("marks only the full-screen editors, where phones hide the bottom nav", () => {

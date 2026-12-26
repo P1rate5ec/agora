@@ -2,6 +2,7 @@
 import { score, type ScoreProposal, type ScoreSide } from "@/lib/api/score";
 import { useApi } from "@/lib/useApi";
 import { When } from "@/lib/format/When";
+import { moneyText } from "@/lib/money";
 import { ConfirmButton } from "@/components/Confirm";
 import { Async } from "@/components/ui";
 import { ActionError, Deadline, Fingerprint, Steps, Turn, useAction } from "@/components/trustchecks/parts";
@@ -32,7 +33,7 @@ export function ScoreDetail({ p, onChange }: Props) {
           <Measured metrics={p.metrics} />
           <SheetTable fields={p.schema.fields} sheet={null} />
           <p className="small muted">All these numbers together can carry at most {p.max_bits} bits of information, about {Math.max(1, Math.ceil(p.max_bits / 8))} letters&apos; worth, even if a program tried to hide something in them. Once signed, {p.visibility === "public" ? "anyone with the link can see them." : "only the two groups see them."}</p>
-          {p.price_minor > 0 && <p>Price: {new Intl.NumberFormat("en", { style: "currency", currency: p.currency }).format(p.price_minor / 100)}, paid by the model&apos;s side to the admin who approved for the data&apos;s group, as a person.</p>}
+          {p.price_minor > 0 && <p>Price: {moneyText(p.price_minor, p.currency)}, paid by the model&apos;s side to the admin who approved for the data&apos;s group, as a person.</p>}
         </section>
       )}
       {active && (

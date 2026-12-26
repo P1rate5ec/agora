@@ -49,7 +49,7 @@ export function CheckProof() {
           <span className={s.legend} id={`${id}-l`}>1. Proof file</span>
           <input id={id} type="file" accept="application/json,.json" className="sr-only" aria-labelledby={`${id}-l`} onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
           <label htmlFor={id} className="btn btn-sm">{proof ? "Choose another proof" : "Choose the proof"}</label>
-          <span className="small" role="status">{proof ? <><span className={s.fileName}>{proof.name}</span> <State tone="ok" k="done">read</State></> : "The .json file someone downloaded from a seal or a record."}</span>
+          <span className="small" role="status">{proof ? <><span className={s.fileName}>{proof.name}</span> <State tone="ok" k="done">read</State></> : "The proof file someone downloaded from a seal or a record."}</span>
         </div>
         <FilePick label="2. The original file" value={file} onChange={setFile} hint="Exactly the file that was sealed, not a newer version or an export." />
       </div>

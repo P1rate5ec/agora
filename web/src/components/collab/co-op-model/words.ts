@@ -74,9 +74,7 @@ export function hundredths(s: string): number | null {
   const m = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(s.trim());
   return m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : null;
 }
-export function money(minor: number, currency: string): string {
-  return `${formatNumber(Math.floor(minor / 100))}.${String(minor % 100).padStart(2, "0")} ${currency}`;
-}
+export { moneyText as money } from "@/lib/money";
 export const records = (n: number) => `${formatNumber(n)} ${n === 1 ? "record" : "records"}`;
 export const sentence = (s: string) => (s ? `${s[0]!.toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}` : s);
 export const groupName = (coop: Coop, id: string | null | undefined) =>

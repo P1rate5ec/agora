@@ -4,6 +4,7 @@ import { money } from "@/lib/api/surveys";
 import { settleit, type Dispute } from "@/lib/api/settleit";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
+import { NowBox } from "@/components/kit";
 import { ConfirmButton } from "@/components/Confirm";
 import { formatDay } from "@/lib/format";
 import { Claims } from "./ClaimStep";
@@ -59,8 +60,7 @@ export function DisputeView({ d, reload }: { d: Dispute; reload: () => void }) {
   return (
     <div className="stack">
       <Stepper d={d} />
-      <section className="card stack" aria-labelledby="si-next">
-        <h2 id="si-next">{CLOSED.includes(d.status) ? STATUS_LABEL[d.status] : turnText(d)}</h2>
+      <NowBox title={CLOSED.includes(d.status) ? STATUS_LABEL[d.status] : turnText(d).replace(/\.$/, "")} tone={CLOSED.includes(d.status) ? "wait" : d.turn === "you" || d.turn === "either" ? "turn" : "wait"}>
         <p>{nextText(d)}</p>
         <p className="small muted">{d.names.A} and {d.names.B}{d.runner_is === "third" && d.names.runner ? ` · runner: ${d.names.runner}` : ""}
           {d.fee ? ` · fee ${money(d.fee.amount_minor, d.fee.currency)}` : ""}
@@ -74,7 +74,7 @@ export function DisputeView({ d, reload }: { d: Dispute; reload: () => void }) {
         )}
         {problem}
         <Controls d={d} reload={reload} />
-      </section>
+      </NowBox>
       {d.status === "running" && d.actions.includes("submit_result") && <RecordResult d={d} reload={reload} />}
       {page.result && <ResultStep d={d} reload={reload} />}
       {(d.status === "sealed" || d.status === "lab_pending") && <RunnerStep d={d} reload={reload} />}

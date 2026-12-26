@@ -6,7 +6,7 @@ import { groups } from "@/lib/api";
 import { useQuery } from "@/lib/useApi";
 import { Async, EmptyState, PageHeader } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
-import { TabPanel, Tabs } from "@/components/kit";
+import { StateTag, TabPanel, Tabs } from "@/components/kit";
 import "@/styles/anomaly.css";
 import { COMPARING, day, directionLabel, entryTitle, matchStatus, needsMe } from "./words";
 
@@ -69,7 +69,7 @@ function MatchRow({ m }: { m: AnomalyMatch }) {
           <span className="small muted">Your entry: {m.my_entry_label ?? "deleted"}</span>
         </span>
         <span className="an-row-side small muted">
-          <span className={`tag${needsMe(m) ? " tag-new" : ""}`}>{matchStatus(m)}</span>
+          <StateTag tone={needsMe(m) ? "turn" : "quiet"}>{matchStatus(m)}</StateTag>
           <span>{day(m.created_on)}</span>
         </span>
       </Link>

@@ -32,7 +32,7 @@ describe("numbers", () => {
     expect([percent(3333), percent(10_000), percent(1250), percent(5)]).toEqual(["33.33%", "100%", "12.5%", "0.05%"]);
     expect([hundredths("1200.5"), hundredths("0,29"), hundredths("1e3"), hundredths("-1"), hundredths("1.234")]).toEqual([120050, 29, null, null, null]);
     expect([parsePercent("100"), parsePercent("100.01"), parsePercent("")]).toEqual([10_000, null, null]);
-    expect(money(120050, "CAD")).toMatch(/200\.50 CAD$/);
+    expect(money(120050, "CAD")).toMatch(/200\.50\sCAD$/);
   });
   it("refuses rules the server would refuse, and keeps the ones it sends whole", () => {
     const d = draftOf(DEFAULT_RULES);

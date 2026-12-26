@@ -88,7 +88,7 @@ export function SealDetail({ x, onChange }: { x: SealView; onChange: (x: SealVie
             question="Approve? You can take this back until it opens." onConfirm={() => void change(() => seals.approve(x.seal_id), "Approved")} />}
           {x.my_approval && !x.released && <button type="button" className="btn" disabled={busy} onClick={() => void change(() => seals.takeBack(x.seal_id), "Approval taken back")}>Take my approval back</button>}
           {x.is_owner && x.release_policy?.type === "inactivity" && !x.released && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void change(() => seals.checkIn(x.seal_id), "Checked in")}>I am here: check in</button>}
-          {x.can_open && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void open()}>Download the content</button>}
+          {x.can_open && <button type="button" className={x.is_owner ? "btn" : "btn btn-primary"} disabled={busy} onClick={() => void open()}>Download the content</button>}
           {x.sha256 && <><button type="button" className="btn" disabled={busy} onClick={() => void saveProof()}>Download the proof</button>
           <button type="button" className="btn" onClick={() => setCompare(true)}>Check a file</button></>}
         </div>

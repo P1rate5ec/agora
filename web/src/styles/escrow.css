@@ -4,12 +4,7 @@
 .esc-page { display: flex; flex-direction: column; gap: var(--space-4); }
 .esc-page .card + .card { margin-top: 0; }
 .esc-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
-.esc-top h1 { font-size: 24px; margin: 0 0 4px; overflow-wrap: anywhere; }
 .esc-price { font-size: 20px; font-weight: 600; white-space: nowrap; }
-.esc-next { border: 1px solid var(--line-2); border-left: 4px solid var(--border-strong); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); }
-.esc-next.is-mine { border-left-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); }
-.esc-next strong { display: block; font-size: 16px; }
-.esc-next p { margin: 4px 0 0; }
 .esc-path { display: flex; gap: 6px; padding: 0; margin: 0; list-style: none; }
 .esc-path li { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); border-top: 3px solid var(--line-2); padding-top: 6px; overflow-wrap: anywhere; }
 .esc-path li.is-done { border-top-color: var(--green); }
@@ -73,7 +68,4 @@
   .esc-row-side { text-align: left; }
 }
 .esc-share { max-width: 140px; }
-.esc-page input[type="file"], .esc-sheet input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; color: var(--muted); }
-.esc-page input[type="file"]::file-selector-button, .esc-sheet input[type="file"]::file-selector-button { font: inherit; min-height: var(--touch-min); padding: 0 var(--space-3); margin-right: var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: transparent; color: var(--text); cursor: pointer; }
-.esc-back { margin-bottom: var(--space-4); }
 @media (min-width: 481px) { .esc-row > .esc-amount { justify-self: end; } }

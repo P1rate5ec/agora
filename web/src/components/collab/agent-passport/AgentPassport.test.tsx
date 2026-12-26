@@ -23,7 +23,7 @@ describe("small rules", () => {
   it("reads and writes money without rounding", () => {
     expect(["12", "12.5", "12,50", " 0.07 "].map(parseMoney)).toEqual([1200, 1250, 1250, 7]);
     for (const bad of ["", "-1", "1.234", "abc", "1e3", "$5"]) expect(parseMoney(bad)).toBeNull();
-    expect(money(1205, "CAD")).toBe("CAD 12.05");
+    expect(money(1205, "CAD")).toBe("12.05\u00a0CAD");
   });
   it("only reads links that lead to this Agora", () => {
     const api = "https://api.example.test";
@@ -161,7 +161,7 @@ describe("approvals", () => {
     render(<AgentPassport start="approvals" />);
     vi.spyOn(passport, "reject").mockRejectedValueOnce(new ApiError(409, "already decided"));
     const again = vi.spyOn(passport, "waiting");
-    await user.click(await screen.findByRole("button", { name: /Say no to USD 80.00/ }));
+    await user.click(await screen.findByRole("button", { name: /Say no to 80\.00\sUSD/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("already decided");
     await waitFor(() => expect(again).toHaveBeenCalled());
   });

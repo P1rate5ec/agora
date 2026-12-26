@@ -28,6 +28,5 @@
 .fx fieldset.fx-question > legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-3); font-size: 15px; letter-spacing: 0; text-transform: none; }
 .fx fieldset.fx-question > legend + * { clear: both; }
 .fx input[type="file"] { max-width: 100%; font: inherit; font-size: 13px; color: var(--muted); }
-.fx input[type="file"]::file-selector-button { min-height: 44px; margin-right: var(--space-3); padding: 0 var(--space-4); border: 1px solid var(--line-3); border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .fx details:not([open]) > summary { margin-bottom: 0; }
 .fx .row:has(> .field + .field) { align-items: flex-start; }

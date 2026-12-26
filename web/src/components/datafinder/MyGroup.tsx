@@ -65,7 +65,7 @@ function Inbox({ groupId }: { groupId: string }) {
 function Request({ r, act }: { r: InboxRequest; act: Act }) {
   return (
     <li className="card mp-card">
-      <Dataset as="h3" d={r.dataset} status={<StatusTag status={r.status} label={REQUEST_LABELS[r.status]} />} />
+      <Dataset as="h3" d={r.dataset} status={<StatusTag status={r.status} label={r.status === "pending" ? "Waiting for your group" : REQUEST_LABELS[r.status]} />} />
       {r.searcher ? <PersonLine id={r.searcher.user_id} name={r.searcher.display_name}>asked <When at={r.created_at} /></PersonLine>
         : <p className="mp-meta">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""} · <When at={r.created_at} /></p>}
       {r.message && <div className="mp-why"><PlainText text={r.message} /></div>}

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/Confirm";
-import { EmptyState, ErrorState, SectionHeading, Skeleton, toast } from "@/components/kit";
+import { EmptyState, ErrorState, SectionHeading, Skeleton, StateTag, toast } from "@/components/kit";
 import { Tags } from "@/components/ui";
 import { formatDay } from "@/lib/format";
 import { tally, type Question, type QuestionState } from "./client";
@@ -41,7 +41,7 @@ function QuestionCard({ q, onChange, onGone, onReword }: { q: Question; onChange
   return (
     <li className="card stack" aria-label={q.text}>
       <div className="row">
-        <span className={`tag${q.released ? " tag-accent" : ""}`}>{STATE[q.state]}</span>
+        <StateTag tone={q.released ? "good" : "quiet"}>{STATE[q.state]}</StateTag>
         <span className="small muted">Asked {formatDay(q.created_at)}{q.ends_on && ` · ${open ? "ends" : "ended"} ${day(q.ends_on)}`}{q.updated_on && ` · tally from ${day(q.updated_on)}`}</span>
       </div>
       <p style={{ margin: 0, overflowWrap: "anywhere" }}>{q.text}</p>

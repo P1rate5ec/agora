@@ -3,7 +3,7 @@
 // thing, a people picker (nobody types an id), and the box that says what happens now.
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useApi } from "@/lib/useApi";
-import { ErrorState, Skeleton, toast } from "@/components/kit";
+import { ErrorState, NowBox, Skeleton, toast } from "@/components/kit";
 import { formatDay } from "@/lib/format";
 import css from "./trust.module.css";
 
@@ -44,7 +44,7 @@ export function Steps({ steps, label }: { steps: Step[]; label: string }) {
 
 /** The box at the top of a detail page: what happens now, and the one thing to do about it. */
 export function NowCard({ title, children }: { title: string; children?: ReactNode }) {
-  return <section className={`card ${css.now}`} aria-label="What happens now"><h2>{title}</h2>{children}</section>;
+  return <NowBox title={title} tone={/^(your turn|you )|\byour\b/i.test(title) ? "turn" : "wait"}>{children}</NowBox>;
 }
 
 /** Runs one action: shows its error in place, says when it worked. Returns true when it did. */

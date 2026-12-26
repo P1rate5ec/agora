@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { SCOPE_KINDS, folklore, type ScopeKind } from "@/lib/api/folklore";
 import { useApi } from "@/lib/useApi";
 import { Select } from "@/components/kit/Select";
-import { Async, EmptyState } from "@/components/ui";
+import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { useAction } from "@/components/story/useAction";
 import { ActionStatus } from "@/components/story/ActionStatus";
@@ -58,7 +58,7 @@ export function MyStatements() {
               <li key={s.id} className="card stack">
                 <div className="spread">
                   <span className="small muted">{scopeLabel(s.scope)}</span>
-                  <span className="tag">{STATUS[s.status].label}</span>
+                  <StatusTag status={s.status} label={STATUS[s.status].label} />
                 </div>
                 <p style={{ margin: 0, overflowWrap: "anywhere" }}>{s.text}</p>
                 <p className="small muted" style={{ margin: 0 }}>

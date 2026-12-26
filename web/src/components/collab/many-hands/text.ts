@@ -11,7 +11,7 @@ export const endOfDay = (day: string) => `${day}T23:59:00Z`;
 
 export function day(iso: string | null | undefined): string {
   if (!iso) return "no date yet";
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 }
 
 export function timeLeft(iso: string | null, now = Date.now()): string {

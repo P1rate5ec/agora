@@ -44,7 +44,7 @@ export function InviteDetail({ id }: { id: string }) {
       <PageHeader title={v.pilot.title} topBarTitle="Pilot invite" showTitleOnPhone back={BACK} />
       <section className="card mp-card" aria-label="The pilot">
         <div className="mp-card-head"><PersonLine id={v.maker_id} name={v.maker_name}>made this and invites {v.group_name}</PersonLine>
-          <StatusTag status={v.status === "invited" ? "pending" : v.status} label={INVITE_LABELS[v.status]} /></div>
+          <StatusTag status={v.status === "invited" ? "pending" : v.status} label={v.status === "invited" && v.i_can_answer ? "Waiting for you" : INVITE_LABELS[v.status]} /></div>
         {running && v.agreement ? <><PlainText text={v.pilot.tool_description} /><AgreementView a={v.agreement} dealId={v.escrow_deal_id} paymentSetUp={v.payment_set_up} /></> : <PilotTermsView p={v.pilot} />}
       </section>
       {v.status === "invited" && <Answer v={v} reload={state.reload} />}

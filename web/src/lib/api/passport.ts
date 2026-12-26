@@ -1,5 +1,6 @@
 // Agent passports, spending limits, spend approvals and standing terms (/v1/passport).
 import { config } from "@/lib/config";
+import { moneyText, plainAmount } from "@/lib/money";
 import { http } from "./http";
 
 export type OwnerDisplay = "name" | "pen_name";
@@ -75,9 +76,7 @@ export const passport = {
   withdrawTerms: (kind: TermsKind, id: string) => http.del<void>(termsPath(kind, id)),
 };
 
-export function money(minor: number, currency: string): string {
-  return `${currency ? `${currency} ` : ""}${(minor / 100).toFixed(2)}`;
-}
+export const money = (minor: number, currency: string): string => (currency ? moneyText(minor, currency) : plainAmount(minor, ""));
 
 /** "12", "12.5" or "12,50" -> minor units; null when it is not an amount of money. */
 export function parseMoney(text: string): number | null {

@@ -49,7 +49,7 @@ export function VerifyAssist({ id }: { id: string }) {
                   {p.sealed_at ? `Sealed ${formatAbsolute(p.sealed_at)}.` : "No time stamp is available for this one; only the fingerprint was checked."}
                 </p>
                 <Words text={sealedText(p)} />
-                <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>Fingerprint (SHA-256): {p.sha256}</p>
+                <details className="small muted"><summary>Technical details</summary><p style={{ margin: 0, overflowWrap: "anywhere" }}>Fingerprint (SHA-256): {p.sha256}</p></details>
                 <p className="small muted" style={{ margin: 0 }}>{p.statement}</p>
               </section>
               <form className="card stack" onSubmit={check} aria-label="Compare a copy">

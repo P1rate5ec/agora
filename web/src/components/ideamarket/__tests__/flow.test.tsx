@@ -167,7 +167,7 @@ describe("the builder", () => {
     m1.unmount();
     mockBuilderMoves();
     const m2 = render(<MatchView id={id} />);
-    expect(await screen.findByText(/€500\.00 EUR/, { selector: "h2,h3,p,strong,span" })).toBeInTheDocument();
+    expect(await screen.findByText(/500\.00\sEUR/, { selector: "h2,h3,p,strong,span" })).toBeInTheDocument();
     const form = await screen.findByRole("form", { name: "Overlap check" });
     await user.type(within(form).getByRole("textbox"), "My 2024 notes on waterproof paper.");
     await user.click(within(form).getByRole("button", { name: "Run overlap check" }));

@@ -1,4 +1,5 @@
 "use client";
+import { StatusTag } from "@/components/ui";
 import { useState, type FormEvent } from "react";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
@@ -51,7 +52,7 @@ function Title({ t, onChange }: { t: RuledTitle; onChange: () => void }) {
   }
   return (
     <li className="stack">
-      <div className="spread"><h3 style={{ margin: 0 }}>{t.title}</h3><span className="tag">{STATUS[t.status]}</span></div>
+      <div className="spread"><h3 style={{ margin: 0 }}>{t.title}</h3><StatusTag status={t.status} label={STATUS[t.status]} /></div>
       <p className="small muted">Registered by {t.created_by_name}{t.version ? ` under version ${t.version}` : ""}.</p>
       <ul aria-label={`Shares of ${t.title}`} style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {t.owners.map((o) => <li key={o.user_id ?? o.name} className="spread"><span>{o.name}</span><strong>{percent(o.share_bps)}</strong></li>)}

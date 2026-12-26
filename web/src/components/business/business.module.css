@@ -1,19 +1,6 @@
-/* Business area: Japanese-minimal layout (lots of space, thin rules, single-icon section marks) on Agora Dusk tokens. */
-.hero { padding: var(--space-6) 0 calc(var(--space-6) * 1.5); border-bottom: 1px solid var(--border); margin-bottom: var(--space-6);
-  display: grid; grid-template-columns: 1fr auto; gap: var(--space-5); align-items: end; }
-.eyebrow { font-size: 0.75rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--space-3); }
-.title { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 var(--space-4); }
-.title em { font-style: normal; color: var(--primary); }
-.lede { max-width: 56ch; color: var(--muted); margin: 0; }
-.mark { font-size: clamp(4rem, 10vw, 7rem); line-height: 1; color: color-mix(in srgb, var(--primary) 35%, transparent);
-  user-select: none; }
-.section { display: grid; grid-template-columns: 56px 1fr; gap: var(--space-5); padding: var(--space-6) 0; border-bottom: 1px solid var(--border); }
-.sectionMark { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); color: var(--muted); }
-.sectionMark .icon { font-size: 1.6rem; color: var(--pink); }
-.sectionMark .num { font-size: 0.7rem; letter-spacing: 0.2em; }
-.sectionMark .rule { width: 1px; flex: 1; min-height: 40px; background: var(--border); }
-.sectionTitle { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; margin: 0 0 var(--space-2); }
-.sectionLede { color: var(--muted); margin: 0 0 var(--space-5); max-width: 64ch; }
+/* Business area: cards, briefs and plans. Headers and section headings are the kit's. */
+.section { padding: 0 0 var(--space-6); }
+.sectionLede { color: var(--muted); margin: 0 0 var(--space-4); max-width: 64ch; }
 .promise { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
 .promise li { display: flex; gap: var(--space-3); align-items: baseline; }
 .promise li::before { content: "×"; color: var(--danger); font-weight: 700; }
@@ -38,10 +25,3 @@
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { display: inline-flex; gap: var(--space-2); align-items: center; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.85rem; }
 .chip input { margin: 0; }
-@media (max-width: 720px) {
-  .hero { grid-template-columns: 1fr; }
-  .mark { display: none; }
-  .section { grid-template-columns: 1fr; }
-  .sectionMark { flex-direction: row; }
-  .sectionMark .rule { height: 1px; min-height: 0; width: auto; }
-}

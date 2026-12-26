@@ -1,4 +1,5 @@
 "use client";
+import { StatusTag } from "@/components/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { handover, type Offer } from "@/lib/api/handover";
@@ -20,7 +21,7 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
     <div className="stack">
       <div className="spread">
         <strong>{o.title ?? o.teaser}</strong>
-        <span className="tag">{STATUS[o.status]}</span>
+        <StatusTag status={o.status} label={STATUS[o.status]} />
       </div>
       {o.summary && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{o.summary}</p>}
       <p className="small muted" style={{ margin: 0 }}>{[o.status !== "agreed" && `Credit offered: ${o.credit_offered}`, o.group_name].filter(Boolean).join(" · ")}</p>

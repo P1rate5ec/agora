@@ -1,4 +1,5 @@
 "use client";
+import { StatusTag } from "@/components/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { handover, type Match, type Project } from "@/lib/api/handover";
@@ -66,7 +67,7 @@ function MatchRow({ p, m, onDone }: { p: Project; m: Match; onDone: () => void }
   return (
     <li className="stack">
       <div className="spread">
-        <span><Link href={`/profile/${m.user_id}`}>{m.name}</Link> <span className="tag">{MATCH_STATUS[m.status]}</span></span>
+        <span><Link href={`/profile/${m.user_id}`}>{m.name}</Link> <StatusTag status={m.status} label={MATCH_STATUS[m.status]} /></span>
         {live && p.can_manage && (
           <span className="row">
             <button type="button" className="btn btn-sm btn-primary" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
@@ -103,7 +104,7 @@ function ProjectCard({ p, onDone }: { p: Project; onDone: () => void }) {
     <div className="stack">
       <div className="spread">
         <h3 style={{ margin: 0 }}>{p.title}</h3>
-        <span className="tag">{PROJECT_STATUS[p.status]}</span>
+        <StatusTag status={p.status} label={PROJECT_STATUS[p.status]} />
       </div>
       {p.summary && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{p.summary}</p>}
       <p className="small muted" style={{ margin: 0 }}>

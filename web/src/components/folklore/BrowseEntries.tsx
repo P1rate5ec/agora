@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { SCOPE_KINDS, folklore } from "@/lib/api/folklore";
+import { formatMonth } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { Select } from "@/components/kit/Select";
 import { Async, EmptyState } from "@/components/ui";
@@ -42,7 +43,7 @@ export function BrowseEntries() {
                   <span className="small muted">{scopeLabel(e.scope)}</span>
                   <p style={{ margin: 0, overflowWrap: "anywhere" }}>{e.text}</p>
                   <div className="spread">
-                    <span className="small muted">Confirmed by {e.confirmations} insiders{e.last_confirmed ? `, last in ${e.last_confirmed}` : ""}</span>
+                    <span className="small muted">Confirmed by {e.confirmations} insiders{e.last_confirmed ? `, last in ${formatMonth(e.last_confirmed, { short: true })}` : ""}</span>
                     {e.reported ? <span className="tag">You reported this</span> : (
                       <AskButton label="Report" prompt="What is wrong with it?" submitLabel="Report" required maxLength={200}
                         onSubmit={async (reason) => {

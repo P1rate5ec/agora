@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { When } from "@/lib/format/When";
 import { formatDay } from "@/lib/format";
+import { moneyText } from "@/lib/money";
 import { Facts, PlainText } from "@/components/missingpiece/common";
 import type { Agreement, CheckinStatus, Evaluation, InviteStatus, PilotOffers, PilotOutcome, PilotTerms } from "@/lib/api/pilotmatch";
 
@@ -15,7 +16,7 @@ export const CHECKIN_LABELS: Record<CheckinStatus, string> = { on_track: "Going 
 export const PILOT_OUTCOMES: Record<PilotOutcome, string> = { worked: "It worked", partly: "It partly worked", did_not: "It did not work" };
 export const PILOT_STATUS = { draft: "Draft", open: "Looking for labs", closed: "Closed" } as const;
 
-export const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+export const money = (cents: number) => moneyText(cents, "USD");
 
 export function offerText(o: Partial<PilotOffers>): string {
   return [o.free_access && "Free access to the tool", o.coauthorship && "Co-authorship, if there is a paper", o.payment_minor ? `${money(o.payment_minor)} per lab` : "", o.support]

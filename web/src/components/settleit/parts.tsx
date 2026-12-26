@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { StateTag } from "@/components/kit";
 import "@/styles/settle.css";
 import type { Dispute, SettleStatus, Slot } from "@/lib/api/settleit";
 
@@ -25,7 +26,7 @@ export function turnText(d: Dispute): string {
 }
 
 export function TurnBadge({ d }: { d: Dispute }) {
-  return <span className={d.turn === "you" || d.turn === "either" ? "tag tag-accent" : "tag"}>{turnText(d)}</span>;
+  return <StateTag tone={d.turn === "you" || d.turn === "either" ? "turn" : "quiet"}>{turnText(d).replace(/\.$/, "")}</StateTag>;
 }
 
 const STEPS = ["Invite", "Claims", "Agree the test", "Who runs it", "Result", "Both answer"];

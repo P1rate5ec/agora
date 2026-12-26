@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { YourTurn } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import type { Idea, IdeaMatch, IdeaScores } from "@/lib/api/ideamarket";
 import { money, Person, usePersonName } from "@/components/deals/parts";
@@ -33,7 +34,7 @@ export function MatchCard({ m, showIdea = true }: { m: IdeaMatch; showIdea?: boo
     <article className="card deal-card">
       <H><Link href={`/idea-market/matches/${encodeURIComponent(m.id)}`}>{showIdea ? m.idea?.title ?? "Idea" : other}</Link></H>
       <div className="row small">
-        {myTurn(m) && <span className="tag tag-accent">Your turn</span>}
+        {myTurn(m) && <YourTurn />}
         <span className="tag tag-status">{matchStatus(m)}</span>
         {showIdea && <span className="muted">{m.role === "owner" ? "Builder" : "Originator"}: {other}</span>}
       </div>

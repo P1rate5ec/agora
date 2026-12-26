@@ -90,7 +90,7 @@ describe("order a rented server", () => {
     const order = vi.spyOn(workspaces, "order");
     const { user, container } = open("new=g_bayes");
     await user.click(await button("Next"));  // rented Linux is the first choice
-    await user.click(await screen.findByRole("radio", { name: /USD 24.00 a month/ }));
+    await user.click(await screen.findByRole("radio", { name: /24\.00\sUSD a month/ }));
     await user.click(await button("Next"));
     await user.click(screen.getByRole("checkbox", { name: /Check new files for malware/ }));
     expect(screen.getByRole("switch", { name: /Agent firewall/ })).toBeChecked();
@@ -123,7 +123,7 @@ describe("order a rented server", () => {
     const { user } = open("new=g_bayes");
     await user.click(await screen.findByRole("radio", { name: /^Windows/ }));
     await user.click(await button("Next"));
-    expect(screen.getByRole("radio", { name: /USD 14.40 a month/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /14\.40\sUSD a month/ })).toBeChecked();
     expect(screen.getByText(/^These prices are .* plus 20%/)).toBeInTheDocument();
     await user.click(await button("Next"));
     await user.type(screen.getByLabelText(/Or paste a public key/), OWN_KEY);

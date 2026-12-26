@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
-import { EmptyState, ErrorState, SectionHeading, Select, Skeleton, toast } from "@/components/kit";
+import { EmptyState, ErrorState, SectionHeading, Select, Skeleton, StateTag, toast } from "@/components/kit";
 import { AiLabel, Tags } from "@/components/ui";
 import { AnswerForm } from "./AnswerForm";
 import { tally, type InboxItem, type MyGroup } from "./client";
@@ -83,7 +83,7 @@ function Item({ item, aiReads, onChange }: { item: InboxItem; aiReads: boolean; 
   return (
     <li className="card stack" aria-label={item.question}>
       <div className="row">
-        <span className={`tag${item.status === "pending" && item.open ? " tag-accent" : ""}`}>{item.status === "pending" && item.open ? "Waiting for your group" : DECIDED[item.status]}</span>
+        <StateTag tone={item.status === "pending" && item.open ? "turn" : "quiet"}>{item.status === "pending" && item.open ? "Waiting for your group" : DECIDED[item.status]}</StateTag>
         <span className="small muted">Arrived {day(item.received_on)}{item.ends_on && ` · ${item.open ? "ends" : "ended"} ${day(item.ends_on)}`}</span>
       </div>
       <p style={{ margin: 0, overflowWrap: "anywhere" }}>{item.question}</p>

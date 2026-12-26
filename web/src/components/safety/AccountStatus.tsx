@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Async, StatusTag, timeAgo } from "@/components/ui";
 import { Glyph } from "@/components/Glyph";
 import "@/styles/settings.css";
+import { formatAbsolute } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import {
   ACTION_LABELS, APPEAL_LABELS, OUTCOME_LABELS, REASON_LABELS, REPORT_STATUS_LABELS, safety, type MyAction, type MyReport,
@@ -69,7 +70,7 @@ function ActionItem({ a, onChange }: { a: MyAction; onChange: (a: MyAction) => v
       {a.content && <p className="small" style={{ margin: 0 }}>Affected: {CONTENT_LABELS[a.content.kind] ?? "Your content"}</p>}
       {a.reason && <p className="small muted" style={{ margin: 0 }}>Note from moderators: {a.reason}</p>}
       {a.kind === "freeze" && a.active && a.expires_at && (
-        <p className="small" style={{ margin: 0 }}>Ends by itself on {new Date(a.expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}. Nothing you made was deleted.</p>
+        <p className="small" style={{ margin: 0 }}>Ends by itself on {formatAbsolute(a.expires_at)}. Nothing you made was deleted.</p>
       )}
       {a.appeal ? (
         <div className="row">

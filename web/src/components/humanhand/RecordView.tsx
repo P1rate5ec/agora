@@ -7,7 +7,7 @@ import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { StatusTag } from "@/components/ui";
 import { downloadJson } from "@/components/vault/download";
 import { humanhand, publicCheck, type Contribution, type Evidence, type HumanRecord } from "@/lib/api/humanhand";
-import { formatAbsolute } from "@/lib/format";
+import { formatAbsolute, formatDay } from "@/lib/format";
 import { AiUseForm, ContributionForm } from "./ContributionForm";
 
 const evidenceText = (e: Evidence): string => {
@@ -65,7 +65,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
       {mine.map((c) => (
         <section key={c.id} className="card stack" aria-label="Confirm your part">
           <h2>Confirm your part</h2>
-          <p>{record.created_by_name} recorded this about you: <strong>{c.category_label}</strong>, {c.happened_at}. {c.summary}</p>
+          <p>{record.created_by_name} recorded this about you: <strong>{c.category_label}</strong>, {formatDay(`${c.happened_at}T12:00:00`)}. {c.summary}</p>
           {c.state === "disputed" && <p className="small">You disputed this{c.dispute_note ? `: ${c.dispute_note}` : "."}</p>}
           <div className="row">
             <button type="button" className="btn btn-primary" onClick={() => void run(() => humanhand.confirm(c.id))}>Yes, that is right</button>
@@ -82,9 +82,9 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
             <li key={c.id} className="stack">
               <div className="spread">
                 <strong>{c.name}{c.is_me ? " (you)" : ""}</strong>
-                <span className="tag">{STATE_LABEL[c.state]}</span>
+                <StatusTag status={c.state} label={c.state === "waiting" && c.is_me ? "Waiting for you" : STATE_LABEL[c.state]} />
               </div>
-              <span className="small">{c.category_label}, {c.happened_at}</span>
+              <span className="small">{c.category_label}, {formatDay(`${c.happened_at}T12:00:00`)}</span>
               {c.summary && <span>{c.summary}</span>}
               {c.state === "disputed" && c.dispute_note && <span className="small">Their reason: {c.dispute_note}</span>}
               {c.evidence.length > 0 && <span className="small">Evidence: {c.evidence.map(evidenceText).join(", ")}</span>}

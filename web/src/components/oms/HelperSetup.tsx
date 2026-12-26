@@ -8,6 +8,7 @@ import { ErrorState, Skeleton } from "@/components/kit";
 import { Select } from "@/components/kit/Select";
 import { SwitchRow } from "@/components/kit/Controls";
 import { TimeField } from "@/components/kit/TimeField";
+import { formatClock } from "@/lib/format";
 import { message } from "./JoinCall";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -21,7 +22,6 @@ function zones(current: string): string[] {
   const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
   return [...new Set([current, deviceZone(), "UTC", ...all])];
 }
-const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 function OnCall({ profile, onChange }: { profile: HelperProfile; onChange: (p: HelperProfile) => void }) {
   const [err, setErr] = useState<string | null>(null);
@@ -36,7 +36,7 @@ function OnCall({ profile, onChange }: { profile: HelperProfile; onChange: (p: H
   return (
     <div className="stack" role="group" aria-label="On call">
       <p role="status">
-        {profile.on_call && profile.on_call_until ? `You are on call until ${clock(profile.on_call_until)}.`
+        {profile.on_call && profile.on_call_until ? `You are on call until ${formatClock(profile.on_call_until)}.`
           : "You are not on call. You are still asked during your usual hours."}
       </p>
       <div className="row">

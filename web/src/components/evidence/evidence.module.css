@@ -10,7 +10,6 @@
 .title a:hover, .title a:focus-visible { text-decoration: underline; }
 .meta { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 .text { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.next { margin: 0; padding: var(--space-2) var(--space-3); border-left: 2px solid var(--primary); font-size: 14px; }
 .state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
 .ok { color: color-mix(in srgb, var(--green) 78%, var(--text)); }
 .warn { color: var(--warning); }

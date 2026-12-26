@@ -128,7 +128,11 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; cu
 .content[data-width="feed"] > * { max-width: 640px; }
 .content[data-width="rail"] > * { max-width: calc(640px + 300px + var(--space-6)); }
 .content[data-width="form"] > * { max-width: 720px; }
+.content[data-width="tool"] > * { max-width: 720px; }
 .content[data-width="wide"] > * { max-width: 1100px; }
+/* Tools share one left edge: a screen that is narrower than the others must not slide its title to the middle. */
+.content:is([data-width="tool"], [data-width="wide"]) > :is(.page-fade, *) { margin-inline: max(0px, calc((100% - 1100px) / 2)) auto; }
+.content[data-width="wide"] .kit-page { margin-inline: 0 auto; }
 /* One column anchor on desktop (design review): where Home and Q&A show their side rail, a single-column page puts its
    640px column on the same left edge (inside the same frame) instead of centring it, so titles line up page to page. */
 @media (min-width: 1100px) {

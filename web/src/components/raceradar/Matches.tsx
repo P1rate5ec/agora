@@ -30,7 +30,7 @@ export function Matches({ groupId, admin }: { groupId: string; admin: boolean })
         <><ul className="mp-list" aria-label="Matches">
           {rows.map((m) => (
             <li key={m.id} className="card mp-card">
-              <CardHead title={m.draft_label || "One of your drafts"} status={<StatusTag status={STATE[m.status][0]} label={STATE[m.status][1]} />} />
+              <CardHead title={m.draft_label || "One of your drafts"} status={<StatusTag status={STATE[m.status][0]} label={m.status === "pending" && admin && m.your_consent !== true ? "Waiting for you" : STATE[m.status][1]} />} />
               <p className="mp-meta">Found {formatDay(m.detected_at)}</p>
               {m.status === "pending" && (
                 <>

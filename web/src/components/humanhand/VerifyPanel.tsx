@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { humanhand, type Lookup } from "@/lib/api/humanhand";
 import { checkExport, MAX_FILE_BYTES, type LocalCheck } from "@/lib/humanhand/verify";
-import { formatAbsolute } from "@/lib/format";
+import { formatAbsolute, formatDay } from "@/lib/format";
 
 type Result = { local: LocalCheck; server: Lookup | null };
 
@@ -75,7 +75,7 @@ export function VerifyPanel({ lookup = humanhand.lookup }: { lookup?: typeof hum
               <ul>
                 {body.contributions.map((c) => {
                   const o = result.local.openings[String(c.n)];
-                  return <li key={c.n}><strong>{o?.name ?? "Name removed"}</strong>: {c.category_label}, {c.happened_at}. {o?.summary}{o?.evidence?.some((e) => e?.label) ? ` Evidence: ${o.evidence.flatMap((e) => (e?.label ? [e.label] : [])).join(", ")}.` : ""}</li>;
+                  return <li key={c.n}><strong>{o?.name ?? "Name removed"}</strong>: {c.category_label}, {formatDay(`${c.happened_at}T12:00:00`)}. {o?.summary}{o?.evidence?.some((e) => e?.label) ? ` Evidence: ${o.evidence.flatMap((e) => (e?.label ? [e.label] : [])).join(", ")}.` : ""}</li>;
                 })}
                 {body.ai_involvement.map((a, i) => <li key={`ai${i}`}>AI use: <strong>{a.agent_or_model}</strong> ({a.tasks.join(", ") || "tasks not listed"})</li>)}
               </ul>

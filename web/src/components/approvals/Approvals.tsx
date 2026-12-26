@@ -7,7 +7,7 @@ import { agents } from "@/lib/api";
 import type { Approval } from "@/lib/api/agents";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
-import { AiLabel, Async } from "@/components/ui";
+import { AiLabel, Async, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { EmptyState, TabPanel, Tabs } from "@/components/kit";
 
@@ -42,7 +42,7 @@ export function Approvals() {
         <Async state={list} empty={(d) => d.length === 0}
           emptyState={tab === "pending"
             ? <EmptyState glyph="proxy" title="Nothing is waiting" text="When an AI writes a draft for you, it appears here. Nothing is sent without you." />
-            : <EmptyState glyph="quiet" title="Nothing decided yet" />}>
+            : <EmptyState glyph="done" title="Nothing decided yet" text="Drafts you approve or reject are listed here." />}>
           {(items) => (
             <ul className="plain stack">
               {items.map((a) => <ApprovalCard key={a.id} item={a} onDone={(msg) => { setResult(msg); list.reload(); }} onStale={list.reload} />)}
@@ -78,7 +78,7 @@ function ApprovalCard({ item: a, onDone, onStale }: { item: Approval; onDone: (m
     <li className="card stack" aria-labelledby={`${id}-h`}>
       <div className="spread">
         <h2 id={`${id}-h`} className="flush">{a.action_label}</h2>
-        {!pending && <span className="tag">{STATUS_WORDS[a.status]}</span>}
+        {!pending && <StatusTag status={a.status} label={STATUS_WORDS[a.status]} />}
       </div>
       <p className="small flush"><AiLabel /> Written by {a.agent.name}{a.agent.is_external ? " (an AI app you connected)" : " (your Agora assistant)"}</p>
       {to && <p className="small flush"><strong>Goes to:</strong> {to}</p>}

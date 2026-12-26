@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { makingof, type Claim, type Story } from "@/lib/api/makingof";
 import { useApi } from "@/lib/useApi";
 import { formatDay } from "@/lib/format";
-import { Async, PageHeader } from "@/components/ui";
+import { Async, PageHeader, StatusTag } from "@/components/ui";
+import { NowBox } from "@/components/kit";
 import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { useAction } from "@/components/story/useAction";
 import { ActionStatus } from "@/components/story/ActionStatus";
@@ -40,8 +41,8 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
   return (
     <div className="stack">
       <PageHeader title={s.title} back={{ href: "/making-of", label: "The Making Of" }} showTitleOnPhone
-        subtitle={s.group_name} actions={<span className="tag">{STATUS_LABEL[s.status]}</span>} />
-      <p className="notice" aria-live="polite">{nextStep(s)}</p>
+        subtitle={s.group_name} actions={<StatusTag status={s.status} label={STATUS_LABEL[s.status]} />} />
+      <div aria-live="polite"><NowBox title={nextStep(s)} tone={s.can.approve ? "turn" : s.status === "published" ? "good" : "wait"} /></div>
       {AI_NOTE[s.ai_note] && <p className="small muted">{AI_NOTE[s.ai_note]}</p>}
       {s.missing_sources.length > 0 && <p className="small muted">Some records could not be read when this was drafted, so it may be incomplete. Draft it again later.</p>}
       <ActionStatus error={action.error} done={action.done} />
@@ -90,7 +91,7 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
           {s.people.map((p) => (
             <li key={p.user_id} className="spread">
               <span>{p.name}{p.me ? " (you)" : ""}{p.declined && p.note ? <span className="small muted"> said: {p.note}</span> : null}</span>
-              <span className="tag">{p.approved ? "Approved" : p.declined ? "Said no" : "Waiting"}</span>
+              <StatusTag status={p.approved ? "approved" : p.declined ? "declined" : "pending"} label={p.approved ? "Approved" : p.declined ? "Said no" : "Waiting"} />
             </li>
           ))}
         </ul>

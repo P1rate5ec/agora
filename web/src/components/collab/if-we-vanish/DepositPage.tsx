@@ -1,5 +1,5 @@
 "use client";
-import { Async, PageHeader } from "@/components/ui";
+import { Async, PageHeader, StatusTag } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { toast } from "@/components/kit";
 import { ifwevanish, type Deposit } from "@/lib/api/ifwevanish";
@@ -55,7 +55,7 @@ function Status({ d, ours, onChange }: { d: Deposit; ours: boolean; onChange: Ch
   }
   return (
     <section className="card stack" aria-label="Status">
-      <span className="tag" style={{ alignSelf: "flex-start" }}>{STATE[d.state]}</span>
+      <StatusTag status={d.state} label={STATE[d.state]} />
       {d.state === "active" && d.next_due_at && (
         <div>
           <p className="muted small" style={{ margin: 0 }}>Next check-in</p>

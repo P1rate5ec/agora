@@ -34,7 +34,7 @@ export function loopState(l: Loop): { label: string; next: string } {
     case "proposed":
       return l.my_answer
         ? { label: "Waiting for the others", next: `You accepted. ${people} people have said yes so far.` }
-        : { label: "Your answer is needed", next: `Accept or decline. ${people} people have said yes so far.` };
+        : { label: "Waiting for you", next: `Accept or decline. ${people} people have said yes so far.` };
     case "active": {
       if (l.legs.some((x) => x.can_confirm)) return { label: "On", next: "Arrange the details below. Confirm your part once you have received the help." };
       if (l.legs.some((x) => x.can_fail)) return { label: "On", next: "Do your favour. The person you help confirms it." };

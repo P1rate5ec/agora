@@ -80,7 +80,7 @@ export default async function escrow({ ada, bea, dana, cyrus, oskar, group }) {
   const st = {};
   await step("escrow: ada writes a deal, both sign, bea connects payouts, ada pays by card", async () => {
     st.one = await draft(ada, { title: "Re-analysis of core A7", seller: "Bea Marsh", steps: [["", "120.00"]] });
-    await sees(ada, "$120.00");
+    await sees(ada, "120.00");
     await signedAndPaid(ada, bea, st.one);
   });
   await step("escrow: bea delivers, ada asks for changes, bea delivers again, ada accepts, bea is paid", async () => {
@@ -116,14 +116,14 @@ export default async function escrow({ ada, bea, dana, cyrus, oskar, group }) {
     await sees(cyrus, "The missing samples were never sent to me");
     await cyrus.page.getByRole("region", { name: "Your decision" }).getByText("Divide", { exact: true }).click();
     await cyrus.page.getByLabel(/^Share that goes back to the buyer/).fill("40");
-    await sees(cyrus, "$80.00");
+    await sees(cyrus, "80.00");
     await ask(cyrus, "Decide", "Decide for good");
     await go(ada, st.two);
     await sees(ada, /40% of the open money back to the buyer/);
     await sees(ada, "Back to the buyer");
-    await sees(ada, "$80.00");
+    await sees(ada, "80.00");
     await go(bea, st.two);
-    await sees(bea, "$120.00");
+    await sees(bea, "120.00");
   });
   await step("escrow: ada's group is the buyer, votes, pays from its wallet; the work is accepted", async () => {
     await topUp(ada, "100.00", `/payments?group=${group.id}`);

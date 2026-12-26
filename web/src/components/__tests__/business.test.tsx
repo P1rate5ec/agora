@@ -14,7 +14,7 @@ beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); });
 describe("Business hub", () => {
   it("shows the member promise, directory, briefs and proposed plans", async () => {
     render(<BusinessPage />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("on their terms");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Startups & business");
     expect(await screen.findByText("Searching or browsing members")).toBeInTheDocument();
     const card = await screen.findByRole("link", { name: /Fungal networks/ });
     expect(card).toHaveAttribute("href", "/business/mycelia-labs");

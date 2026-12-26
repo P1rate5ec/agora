@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { publishing } from "@/lib/api/publishing";
 import { ConfirmButton } from "@/components/Confirm";
-import { SectionHeading } from "@/components/kit";
 import type { PanelProps } from "./Workspace";
 import { Deposits, PostForm } from "./PostPanel";
 import { Problem, useAct } from "./parts";
@@ -35,8 +34,8 @@ export function NowCard(p: PanelProps) {
   const { busy, error, run } = useAct();
   const can = new Set(m.can);
   return (
-    <section className="card stack pub-now" aria-label="What happens now">
-      <SectionHeading glyph="point">What happens now</SectionHeading>
+    <section className="now-box pub-now" aria-label="What happens now">
+      <h2 className="now-title">What happens now</h2>
       <p role="status">{whatNow(m)}</p>
       {m.status === "withdrawn" && m.withdrawn_reason && <p><strong>Reason given:</strong> {m.withdrawn_reason}</p>}
       {can.has("confirm") && <ConfirmAuthorship {...p} />}

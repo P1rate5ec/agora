@@ -70,7 +70,7 @@ describe("Agora's fee", () => {
     await user.click(await screen.findByText("Fees to Agora"));
     const list = screen.getByRole("list", { name: "Fees to Agora" });
     expect(within(list).getByText("Not billed yet")).toBeInTheDocument();
-    expect(screen.getByText(/\$12\.00 open/)).toBeInTheDocument();
+    expect(screen.getByText(/12\.00\s[A-Z]{3} open/)).toBeInTheDocument();
   });
 
   it("words the three ways it is collected", () => {

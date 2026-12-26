@@ -56,7 +56,6 @@ export function rulebooksMock(method: string, path: string, body: unknown): Resu
     if (method === "POST") myVote = String(b.choice);
     return ok({ status: "open", closes_at: day(3), my_vote: myVote });
   }
-  if (method === "GET" && clean === "/ledger/groups/g_bayes/contributions") return ok([{ subject_id: "Sensitivity study" }]);
   const title = /^\/rulebooks\/titles\/([^/]+)\/object$/.exec(clean);
   if (title) {
     const t = titles.find((x) => x.id === title[1]);

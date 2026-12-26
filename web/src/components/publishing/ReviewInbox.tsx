@@ -4,7 +4,7 @@ import { publishing, type InvitationRow } from "@/lib/api/publishing";
 import { formatDay } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState } from "@/components/ui";
-import { SectionHeading } from "@/components/kit";
+import { SectionHeading, StateTag } from "@/components/kit";
 import { INVITATION } from "./words";
 
 const OPEN = new Set(["invited", "accepted"]);
@@ -16,7 +16,7 @@ function Rows({ rows, label }: { rows: InvitationRow[]; label: string }) {
         <li key={i.id} className="card">
           <div className="spread">
             <h3 className="pub-h"><Link href={`/publishing/reviews/${encodeURIComponent(i.id)}`}>{i.manuscript_title}</Link></h3>
-            <span className={`tag${i.status === "invited" ? " tag-accent" : ""}`}>{INVITATION[i.status]}</span>
+            <StateTag tone={i.status === "invited" ? "turn" : "quiet"}>{INVITATION[i.status]}</StateTag>
           </div>
           <p className="small muted">{[i.round > 1 ? `Round ${i.round}` : "", OPEN.has(i.status) && i.due_at ? `Due ${formatDay(i.due_at)}` : "", i.status === "accepted" ? (i.has_draft ? "Draft saved" : "Not started") : "",
             i.anonymous && ["accepted", "submitted"].includes(i.status) ? "You are anonymous" : ""].filter(Boolean).join(" · ") || `Asked ${formatDay(i.created_at)}`}</p>

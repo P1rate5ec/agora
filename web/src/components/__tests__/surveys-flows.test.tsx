@@ -55,12 +55,12 @@ describe("Paying by card for one survey", () => {
     render(<Manage first={first} />);
     expect(await screen.findByRole("radio", { name: "Card" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Pay and publish" }));
-    await user.click(screen.getByRole("button", { name: "Pay CAD 5.00" }));
+    await user.click(screen.getByRole("button", { name: /^Pay 5\.00\sCAD$/ }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/payments\/practice\/fake_cs_/)));
     cleanup();
     const waiting = await surveys.get(first.id);
     render(<Manage first={waiting} />);
-    expect(await screen.findByText(/Waiting for the payment of CAD 5\.00/)).toBeInTheDocument();
+    expect(await screen.findByText(/Waiting for the payment of 5\.00\sCAD/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pay and publish" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "I paid: check now" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/has not received a payment yet/);

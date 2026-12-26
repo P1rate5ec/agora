@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Async, EmptyState, PageHeader } from "@/components/ui";
+import { Async, EmptyState, PageHeader, StatusTag } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { ifwevanish, type DepositSummary } from "@/lib/api/ifwevanish";
 import { useApi } from "@/lib/useApi";
@@ -66,7 +66,7 @@ function Rows({ label, items }: { label: string; items: DepositSummary[] }) {
           <li key={d.id} className="card">
             <div className="spread">
               <h3 style={{ margin: 0, overflowWrap: "anywhere" }}><Link href={link(d.id)}>{d.title}</Link></h3>
-              <span className="tag">{STATE[d.state]}</span>
+              <StatusTag status={d.state} label={STATE[d.state]} />
             </div>
             <p className="small" style={{ margin: "4px 0 0" }}>{summaryLine(d)}</p>
             <p className="small muted" style={{ margin: 0 }}>{d.depositor_name} · {d.your_roles.map((r) => ROLE[r]).join(" · ")}</p>

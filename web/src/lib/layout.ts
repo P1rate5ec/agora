@@ -2,19 +2,21 @@
  * Content width per route (design rule S10). The app shell puts the result on `.content[data-width]`:
  *   feed  640px column (lists, feeds, threads, people);      rail  640px column + 300px side rail (Home, Q&A list);
  *   form  720px (editors, forms; Settings uses `rail` for its section list + 720px form);                   wide  1100px (galleries, tools, staff consoles).
+ *   tool  720px of text that starts at the same left edge as `wide`, so the title stays put from one tool to the next.
  * Screens that need something else wrap their content in the kit <Page width rail>.
  */
-export type ContentWidth = "feed" | "rail" | "form" | "wide";
+export type ContentWidth = "feed" | "rail" | "form" | "tool" | "wide";
 
 const RULES: [RegExp, ContentWidth][] = [
   [/^\/home$/, "rail"],
   [/^\/questions$/, "rail"],
   [/^\/settings(\/|$)/, "rail"],
   [/^\/chats\/open$/, "wide"],
-  [/^\/(account-status|connect-ai|front-desk|cold-read|payments)(\/|$)/, "form"],
+  [/^\/account-status(\/|$)/, "form"],
+  [/^\/(connect-ai|front-desk|cold-read|payments)(\/|$)/, "tool"],
   [/^\/questions\/(ask|communities\/new)$/, "form"],
-  [/^\/(missing-piece|opportunities|replicate|pilot-match)(\/|$)/, "form"],
-  [/^\/anomaly-drawer(\/|$)/, "form"],
+  [/^\/(missing-piece|opportunities|replicate|pilot-match)(\/|$)/, "tool"],
+  [/^\/anomaly-drawer(\/|$)/, "tool"],
   [/^\/profile\/avatar$/, "wide"],
   [/^\/(home|discover|requests|chats|notifications|search|profile|questions|join)(\/|$)/, "feed"],
 ];

@@ -1,5 +1,6 @@
 "use client";
 // One loop: the circle of favours, the next step, and the buttons for it.
+import { StatusTag } from "@/components/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/Confirm";
@@ -94,7 +95,7 @@ export function LoopCard({ loop, focused, onChange }: { loop: Loop; focused?: bo
     <article className="card stack" aria-labelledby={headId} id={`card-${loop.id}`} data-focused={focused || undefined}>
       <div className={`row ${s.head}`}>
         <h2 id={headId} className={s.title}>Loop of {loop.size}{mine ? `: you offer “${mine}”` : " people"}</h2>
-        <span className="tag tag-status">{state.label}</span>
+        <StatusTag status={loop.status} label={state.label} />
       </div>
       <p className="flush" role="status">{state.next}</p>
       {loop.respond_by && <p className="small muted flush">Answer by {formatDay(loop.respond_by)}.</p>}

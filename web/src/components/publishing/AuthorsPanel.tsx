@@ -4,7 +4,7 @@ import { groups } from "@/lib/api";
 import { CREDIT_ROLES, publishing, type AuthorRow } from "@/lib/api/publishing";
 import { useFeatures } from "@/lib/useFeatures";
 import { useApi } from "@/lib/useApi";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { SectionHeading, Select } from "@/components/kit";
@@ -97,7 +97,7 @@ export function AuthorsPanel(p: PanelProps) {
           <ol className="pub-rows">
             {m.authors.map((a, i) => (
               <li key={a.user_id || i}><div className="pub-row-main"><strong>{i + 1}. {a.name}</strong><p className="small muted">{a.roles.length ? a.roles.join(", ") : "No role given"}</p></div>
-                {m.status !== "draft" && <span className="tag">{a.confirmed ? "Confirmed" : a.gone ? "Account deleted" : "Not confirmed yet"}</span>}</li>
+                {m.status !== "draft" && <StatusTag status={a.confirmed ? "confirmed" : "pending"} label={a.confirmed ? "Confirmed" : a.gone ? "Account deleted" : "Not confirmed yet"} />}</li>
             ))}
           </ol>
         )}

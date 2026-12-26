@@ -102,7 +102,7 @@ export default async function surveys(w) {
       await confirm(ada, "Pay and publish", /^Pay CAD/);
     }
     await sees(ada, /Members can answer/);
-    await sees(ada, /Paid CAD 5\.00/);
+    await sees(ada, /Paid 5\.00\sCAD/);
   });
   await step("surveys: only members who opted in are offered it; with five answers the totals stay shut until she closes it", async () => {
     helper("sql", "UPDATE users SET created_at = created_at - interval '10 days'");

@@ -78,7 +78,7 @@ describe("before payment", () => {
     const price = form.getAllByLabelText("Price in USD")[1]!;
     await user.clear(price);
     await user.type(price, "900");
-    expect(form.getByText(/\$100\.00 too much/)).toBeInTheDocument();
+    expect(form.getByText(/100\.00\s[A-Z]{3} too much/)).toBeInTheDocument();
     await user.click(form.getByRole("button", { name: "Save the terms" }));
     expect(change).not.toHaveBeenCalled();
     const total = form.getByLabelText(/Agreed total/);

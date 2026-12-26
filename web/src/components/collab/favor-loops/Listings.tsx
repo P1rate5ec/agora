@@ -1,7 +1,7 @@
 "use client";
 // "My offers and needs": add, edit, pause, remove.
 import { useState } from "react";
-import { Async } from "@/components/ui";
+import { Async, StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { EmptyState, toast } from "@/components/kit";
 import type { ApiState } from "@/lib/useApi";
@@ -35,7 +35,7 @@ function Row({ item, onSaved, onEdit, onShowLoops }: { item: Item; onSaved: (i: 
     <li className="card stack">
       <div className={`row ${s.head}`}>
         <h3 className={`${s.title} flush`}>{item.title}</h3>
-        <span className="tag tag-status">{state.label}</span>
+        <StatusTag status={item.status} label={state.label} />
       </div>
       <p className="small muted flush">{categoryLabel(item.category)} · {hoursText(item.hours)} · {item.remote_ok ? "remote is fine" : `in person, ${item.region}`}</p>
       {state.hint && <p className="small flush">{state.hint}</p>}

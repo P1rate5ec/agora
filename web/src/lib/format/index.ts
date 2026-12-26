@@ -71,3 +71,10 @@ export function formatHm(hm: string, o: Pick<FormatOptions, "lang"> = {}): strin
   const d = new Date(2000, 0, 1, Number(m[1]), Number(m[2]));
   return formatClock(d, o);
 }
+
+/** A month as the API sends it ("2026-11"): "November 2026", or "Nov 2026" with `short`. */
+export function formatMonth(ym: string, o: Pick<FormatOptions, "lang"> & { short?: boolean } = {}): string {
+  const m = /^(\d{4})-(\d{2})/.exec(ym);
+  if (!m) return ym;
+  return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(LOCALE[o.lang ?? currentLang()], { month: o.short ? "short" : "long", year: "numeric" });
+}

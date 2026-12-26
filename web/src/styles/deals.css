@@ -18,12 +18,6 @@ a.deal-person { min-height: 32px; }
 .deal-form .card { margin: 0; }
 .deal-form h2 { font-size: 18px; margin: 0; }
 
-.deal-next { border-color: var(--line-2); margin: 0; }
-.deal-next[data-tone="turn"] { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
-.deal-next[data-tone="good"] { box-shadow: inset 3px 0 0 var(--green); }
-.deal-next[data-tone="ended"] { box-shadow: inset 3px 0 0 var(--line-3); }
-.deal-next p { margin: 0; }
-.deal-next-title { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; font-size: 19px; line-height: 1.35; }
 
 .deal-steps { list-style: none; margin: 0; padding: 0; }
 .deal-steps li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; padding-bottom: var(--space-3); }
@@ -66,7 +60,6 @@ a.deal-person { min-height: 32px; }
 .deal-stars dt { font-size: 13px; color: var(--muted); }
 .deal-stars dd { margin: 0; font-size: 20px; font-weight: 600; }
 .deal-stars dd span { font-size: 13px; font-weight: 400; color: var(--muted); }
-.deal-file input[type="file"]::file-selector-button { min-height: 44px; margin-right: var(--space-3); padding: 0 var(--space-4); border: 1px solid var(--line-3); border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .deal-form fieldset legend, .card form fieldset legend { padding: 0; }
 /* the first press of a ConfirmButton that is the main step */
 .btn.deal-go:not(.btn-ghost, .btn-primary, .btn-danger) { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }

@@ -2,7 +2,7 @@
 /** Small pieces the deal screens (Look Then Pay, Idea Market) share: money, people, steps, reports. */
 import Link from "next/link";
 import { useCallback, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Avatar, BottomSheet, EmptyState, Select } from "@/components/kit";
+import { Avatar, BottomSheet, EmptyState, NowBox, Select } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { Async } from "@/components/ui";
 import { REPORT_REASONS } from "@/lib/api/moderation";
@@ -11,17 +11,11 @@ import { profile } from "@/lib/api/profile";
 import { getSession } from "@/lib/auth/session";
 import { formatAbsolute, formatDate } from "@/lib/format";
 import type { GlyphName } from "@/lib/glyphs";
+import { moneyText as money } from "@/lib/money";
 import { useApi, type ApiState } from "@/lib/useApi";
 import "@/styles/deals.css";
 
-/** "€250.00 EUR": the exact amount, with the currency code because "$" alone is not one currency. */
-export function money(minor: number, currency: string): string {
-  try {
-    return `${new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(minor / 100)} ${currency}`;
-  } catch {
-    return `${(minor / 100).toFixed(2)} ${currency}`;
-  }
-}
+export { money };
 /** Typed text to whole cents; null when it is not an amount (more than two decimals, letters, empty). */
 export function parseMoney(text: string): number | null {
   const t = text.trim().replace(/[\s,'](?=\d{3}(\D|$))/g, "").replace(",", ".");
@@ -83,11 +77,10 @@ export function NextStep({ title, text, glyph = "wait", tone = "wait", children 
   title: string; text?: ReactNode; glyph?: GlyphName; tone?: "turn" | "wait" | "good" | "ended"; children?: ReactNode;
 }) {
   return (
-    <section className="card deal-next stack" data-tone={tone} aria-label="What happens next">
-      <h2 className="deal-next-title"><Glyph k={glyph} /> <span>{title}</span></h2>
+    <NowBox label="What happens next" tone={tone === "ended" ? "wait" : tone} title={<><Glyph k={glyph} /> {title}</>}>
       {text && <p>{text}</p>}
       {children}
-    </section>
+    </NowBox>
   );
 }
 

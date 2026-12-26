@@ -2,7 +2,7 @@
 // Small pieces shared by the three "between two sides" screens (Forgetful Referee, Score, Traveling Analysis).
 import { useState, type ReactNode } from "react";
 import { When } from "@/lib/format/When";
-import { toast } from "@/components/kit";
+import { NowBox, toast, YourTurn } from "@/components/kit";
 
 /** Busy flag, error text and a runner for one action at a time. The error stays on the page until the next try. */
 export function useAction() {
@@ -50,16 +50,11 @@ export function WhereItRuns({ info, standIn }: { info: { available: boolean; tex
 
 /** The one line that matters: whose turn it is. */
 export function Turn({ yours, title, children }: { yours: boolean; title: string; children?: ReactNode }) {
-  return (
-    <section className={`card stack${yours ? " unread" : ""}`} aria-label="What happens now">
-      <h2 className="kit-card-title">{title}</h2>
-      {children}
-    </section>
-  );
+  return <NowBox title={title} tone={yours ? "turn" : "wait"}>{children}</NowBox>;
 }
 
 export function TurnTag({ yours, waiting, over }: { yours: boolean; waiting: boolean; over: string }) {
-  if (yours) return <span className="tag tag-new">Your turn</span>;
+  if (yours) return <YourTurn />;
   return <span className="tag">{waiting ? "Waiting for them" : over}</span>;
 }
 

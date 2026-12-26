@@ -45,6 +45,6 @@ describe("what a seller types", () => {
   it("reads money exactly", () => {
     expect([parseMoney("250"), parseMoney("0.1"), parseMoney("1,250.50"), parseMoney("12,50"), parseMoney("1 000")]).toEqual([25000, 10, 125050, 1250, 100000]);
     expect([parseMoney("1.234"), parseMoney("-5"), parseMoney("abc"), parseMoney("")]).toEqual([null, null, null, null]);
-    expect(money(125050, "EUR")).toBe("€1,250.50 EUR");
+    expect(money(125050, "EUR")).toBe("1,250.50\u00a0EUR");
   });
 });

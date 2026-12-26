@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api/http";
 import { escrow, type Deal } from "@/lib/api/escrow";
-import { StatusTag } from "@/components/ui";
-import { toast } from "@/components/kit";
+import { PageHeader, StatusTag } from "@/components/ui";
+import { NowBox, toast } from "@/components/kit";
 import { ArbiterAnswer, ArbiterDecision, ArbiterPanel } from "./Arbiter";
 import { KeyForm, Spends } from "./Bitcoin";
 import { DisputeCase, Offer, OpenDispute, Settlement } from "./Dispute";
@@ -45,14 +45,14 @@ export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d:
   const role = deal.your_role;
   return (
     <article className="esc-page" aria-label="Deal Card">
-      <header className="esc-top">
-        <div><h1>{deal.title}</h1>
-          <p className="small muted flush">{role === "buyer" ? <>{deal.buyer_group_id ? `Your group ${nameOf(deal, buyerId(deal))} pays` : "You pay"} {nameOf(deal, deal.seller_id)}</> : role === "seller" ? <>You work for {nameOf(deal, buyerId(deal))}</> : <>You are the arbiter between {nameOf(deal, buyerId(deal))} and {nameOf(deal, deal.seller_id)}</>}
-            {" · "}{deal.buyer_group_id ? "Group wallet" : deal.rail === "crypto" ? "Bitcoin, two of three keys" : "Card: payment on acceptance"}</p></div>
+      <PageHeader title={deal.title} topBarTitle="Deal" showTitleOnPhone back={{ href: "/escrow", label: "Deals" }} />
+      <div className="esc-top">
+        <p className="small muted flush">{role === "buyer" ? <>{deal.buyer_group_id ? `Your group ${nameOf(deal, buyerId(deal))} pays` : "You pay"} {nameOf(deal, deal.seller_id)}</> : role === "seller" ? <>You work for {nameOf(deal, buyerId(deal))}</> : <>You are the arbiter between {nameOf(deal, buyerId(deal))} and {nameOf(deal, deal.seller_id)}</>}
+          {" · "}{deal.buyer_group_id ? "Group wallet" : deal.rail === "crypto" ? "Bitcoin, two of three keys" : "Card: payment on acceptance"}</p>
         <div className="esc-row-side"><div className="esc-price">{money(deal.total_minor, deal.currency)}</div><StatusTag status={deal.state} label={stateWord(deal.state)} /></div>
-      </header>
+      </div>
       <Path deal={deal} />
-      <div className={`esc-next${next.mine ? " is-mine" : ""}`} role="status"><strong>{next.title}</strong><p>{next.text}</p></div>
+      <div role="status" className="esc-next"><NowBox title={next.title} tone={next.mine ? "turn" : "wait"}><p>{next.text}</p></NowBox></div>
       {err && <p role="alert" className="alert alert-error flush">{err}</p>}
       {deal.state === "draft" && <Draft {...p} />}
       <ArbiterAnswer {...p} />

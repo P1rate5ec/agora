@@ -47,7 +47,7 @@ describe("Survey builder", () => {
     const user = userEvent.setup();
     render(<SurveyBuilder onCreated={vi.fn()} />);
     await chooseOption(screen.getByLabelText("Who answers"), "agora", user);
-    expect(await screen.findByRole("combobox", { name: "Who answers" })).toHaveTextContent(/CAD 5\.00/);
+    expect(await screen.findByRole("combobox", { name: "Who answers" })).toHaveTextContent(/5\.00\sCAD/);
     await user.type(screen.getByLabelText("Title"), "Null results");
     await user.type(within(screen.getByRole("group", { name: "Question 1" })).getByLabelText("Question text"), "Ever published one?");
     await user.type(within(screen.getByRole("group", { name: "Question 1" })).getByLabelText(/Options/), "Yes\nNo");
@@ -129,8 +129,8 @@ describe("Owner view", () => {
     expect(await screen.findByText(/25 to 100 opted-in members/)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("radio", { name: "My wallet" }));
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
-    expect(await screen.findByText(/short by CAD 3\.00/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /^Pay 5\.00\sCAD$/ }));
+    expect(await screen.findByText(/short by 3\.00\sCAD/)).toBeInTheDocument();
     expect(surveys.publish).toHaveBeenCalledWith("sv_x", "wallet");
     expect(screen.getByRole("button", { name: "Top up the wallet" })).toBeInTheDocument();
   });
@@ -141,7 +141,7 @@ describe("Owner view", () => {
       price_minor: 500, currency: "CAD", shortfall_minor: 500, checkout: { checkout_id: "co_1", url: "http://api.test/payments/practice/fake_1" } }));
     render(<SurveyManage survey={draft} onChange={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Pay 5\.00\sCAD$/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Top up the wallet" }));
     expect(push).toHaveBeenCalledWith("/payments/practice/fake_1");
   });

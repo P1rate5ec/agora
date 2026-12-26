@@ -2,6 +2,7 @@
 import type { Deal, Milestone } from "@/lib/api/escrow";
 import { SATS_PER_BTC } from "@/lib/api/escrow";
 import { formatAbsolute } from "@/lib/format";
+import { moneyText as money } from "@/lib/money";
 
 export const PRE_FUNDING = ["draft", "proposed", "accepted"];
 export const PAID_STATES = ["funded", "in_progress", "disputed"];
@@ -11,10 +12,7 @@ export const SETTLED = ["released", "refunded", "split"];
 export function btc(sats: number): string {
   return `${(sats / SATS_PER_BTC).toFixed(8)} BTC`;
 }
-export function money(minor: number, currency: string): string {
-  if (currency === "BTC") return btc(minor);
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(minor / 100);
-}
+export { money };
 /** What someone typed ("1,200.50", "0.001") as minor units; null when it is not an amount of this currency. */
 export function toMinor(text: string, currency: string): number | null {
   const places = currency === "BTC" ? 8 : 2;

@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Select } from "@/components/kit";
-import { Async, EmptyState } from "@/components/ui";
+import { Select, YourTurn } from "@/components/kit";
+import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { humanhand, type HumanRecord, type Pickables } from "@/lib/api/humanhand";
 import { useApi } from "@/lib/useApi";
 
@@ -64,7 +64,7 @@ export function RecordList({ records }: { records: HumanRecord[] }) {
       {sorted.map((r) => (
         <li key={r.id} className="card spread">
           <Link href={`/human-hand/${r.id}`}>{r.title}{r.version > 1 ? ` (version ${r.version})` : ""}</Link>
-          <span className="tag">{waitingForMe(r) ? "Confirm your part" : r.status === "sealed" ? "Sealed" : "Draft"}</span>
+          {waitingForMe(r) ? <YourTurn>Confirm your part</YourTurn> : <StatusTag status={r.status} label={r.status === "sealed" ? "Sealed" : "Draft"} />}
         </li>
       ))}
     </ul>

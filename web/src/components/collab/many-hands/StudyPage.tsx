@@ -1,8 +1,7 @@
 "use client";
-import Link from "next/link";
 import { PageHeader, StatusTag } from "@/components/ui";
-import { ErrorState, Skeleton } from "@/components/kit";
-import { Notices, PreviewTag } from "@/components/FeatureScreen";
+import { ErrorState, NowBox, Skeleton } from "@/components/kit";
+import { Notices } from "@/components/FeatureScreen";
 import { useApi } from "@/lib/useApi";
 import { manyhands, type Study } from "./api";
 import { fieldList, limitsOf, TYPE_LABELS } from "./data";
@@ -59,24 +58,26 @@ function Plan({ s }: { s: Study }) {
   );
 }
 
+const BACK = { href: "/many-hands", label: "Many Hands" };
+
 export function StudyPage({ id }: { id: string }) {
   const study = useApi(() => manyhands.get(id), [id]);
   const s = study.data;
   return (
     <>
-      <div className="spread" style={{ marginBottom: 12 }}><Link href="/many-hands">← Many Hands</Link><PreviewTag /></div>
+      {!s && <PageHeader title="Study" back={BACK} />}
       {study.error && !s ? <ErrorState message={study.error} onRetry={study.reload} />
         : !s ? <Skeleton variant="card" count={2} label="Loading study" />
         : (
           <div className="stack">
-            <PageHeader title={s.title} showTitleOnPhone />
+            <PageHeader title={s.title} topBarTitle="Study" showTitleOnPhone back={BACK} />
             <p className="row small">
               <StatusTag status={s.status} label={STATUS_LABEL[s.status]} />
               <span>Proposed by {s.proposer_name}</span>
               <span>{s.labs_signed} of {s.target_labs} lab places taken, {s.min_labs} needed</span>
               <span>Data due {day(s.deadline)}{s.status === "recruiting" || s.status === "closed" ? ` (${timeLeft(s.deadline)})` : ""}</span>
             </p>
-            <p className="card unread" role="status">{nextStep(s)}</p>
+            <NowBox title={<span role="status">{nextStep(s)}</span>} tone="wait" />
             <Plan s={s} />
             {s.you.role === "proposer" ? <ProposerPanel study={s} reload={study.reload} /> : <LabPanel study={s} reload={study.reload} />}
             <Notices items={[NOTICE]} />

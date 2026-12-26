@@ -6,7 +6,7 @@ import { groups } from "@/lib/api";
 import { LICENSES, publishing, type ManuscriptRow } from "@/lib/api/publishing";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState, timeAgo } from "@/components/ui";
-import { BottomSheet, Chips, SegmentedControl, Select } from "@/components/kit";
+import { BottomSheet, Chips, SegmentedControl, Select, StateTag } from "@/components/kit";
 import { Problem, useAct } from "./parts";
 import { STATUS } from "./words";
 
@@ -82,7 +82,7 @@ export function ManuscriptList() {
                   <li key={m.id} className="card">
                     <div className="spread">
                       <h2 className="pub-h"><Link href={`/publishing/${encodeURIComponent(m.id)}`}>{m.title}</Link></h2>
-                      <span className={`tag${m.needs_my_confirmation ? " tag-accent" : ""}`}>{STATUS[m.status]}</span>
+                      <StateTag tone={m.needs_my_confirmation ? "turn" : "quiet"}>{STATUS[m.status]}</StateTag>
                     </div>
                     <p>{m.needs_my_confirmation ? <strong>{turn(m)}</strong> : turn(m)}</p>
                     <p className="small muted">{m.group_name || "Another group"}{m.authors.length ? ` · ${m.authors.join(", ")}` : " · no authors listed yet"} · changed {timeAgo(m.updated_at)}</p>

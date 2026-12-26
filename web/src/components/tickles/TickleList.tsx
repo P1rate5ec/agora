@@ -6,12 +6,12 @@ import { tickles, type TickleKind, type TickleVisibility } from "@/lib/api/tickl
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState } from "@/components/ui";
 import { GroupPicker } from "@/components/FeatureScreen";
-import { SegmentedControl } from "@/components/kit";
+import { BottomSheet, SegmentedControl } from "@/components/kit";
 import { Select } from "@/components/kit/Select";
 import { useAction } from "@/components/settleit/parts";
 import { KINDS } from "./parts";
 
-export function TickleCreate() {
+function TickleCreate({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [groupId, setGroupId] = useState("");
   const [title, setTitle] = useState("");
@@ -27,8 +27,7 @@ export function TickleCreate() {
     });
   }
   return (
-    <details className="card">
-      <summary>Start a tickle</summary>
+    <BottomSheet open={open} onClose={onClose} title="Start a tickle">
       <form className="stack" onSubmit={(e) => void submit(e)} aria-label="New tickle">
         <GroupPicker value={groupId} onChange={setGroupId} />
         <div className="field"><label htmlFor="tk-title">Title</label><input id="tk-title" required minLength={3} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What if the Moon had oceans?" /></div>
@@ -42,16 +41,18 @@ export function TickleCreate() {
         {problem}
         <div><button className="btn btn-primary" type="submit" disabled={busy || !groupId || title.trim().length < 3}>{busy ? "Creating…" : "Create tickle"}</button></div>
       </form>
-    </details>
+    </BottomSheet>
   );
 }
 
 export function TickleList() {
   const [limit, setLimit] = useState(30);
+  const [creating, setCreating] = useState(false);
   const state = useApi(() => tickles.list({ limit }), [limit]);
   return (
     <div className="stack">
-      <TickleCreate />
+      <div><button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Start a tickle</button></div>
+      <TickleCreate open={creating} onClose={() => setCreating(false)} />
       <section aria-labelledby="tk-list" className="stack">
         <h2 id="tk-list">Tickles</h2>
         <Async state={state} empty={(d) => !d.items.length} emptyState={<EmptyState k="imagine" text="No tickles yet. Start one for your group." />}>

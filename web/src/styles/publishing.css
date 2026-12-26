@@ -5,7 +5,6 @@
 .pub-stages li[data-state="now"] { border-color: var(--primary); color: var(--text); font-weight: 700; }
 .pub-stage-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line-3); border-radius: var(--radius-round); font-size: 12px; }
 li[data-state="now"] > .pub-stage-dot { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
-.pub-now { border-inline-start: 3px solid var(--primary); }
 .pub-now > p { margin: 0; }
 .pub-h { font-size: 17px; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
 .pub-label { margin: 0 0 var(--space-1); font-size: 12px; color: var(--muted); }

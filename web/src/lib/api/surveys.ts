@@ -139,9 +139,7 @@ export function surveyBody(s: SurveyInput): SurveyInput {
   return body;
 }
 
-export function money(minor: number, currency: string): string {
-  return `${currency} ${(minor / 100).toFixed(2)}`;
-}
+export { moneyText as money } from "@/lib/money";
 
 const e = encodeURIComponent;
 export const surveys = {

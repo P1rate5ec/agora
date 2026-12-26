@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Glyph } from "@/components/Glyph";
+import { StateTag, toneOf } from "@/components/kit/Now";
 import { toast } from "@/components/kit/Toast";
 import { formatAbsolute } from "@/lib/format";
 import { fingerprintFile, sizeLabel } from "@/lib/evidence/fingerprint";
@@ -36,12 +37,17 @@ export function Field({ id, label, hint, children }: { id: string; label: ReactN
 }
 
 export function State({ tone, k, children }: { tone: "ok" | "warn" | "bad" | "quiet"; k: GlyphName; children: ReactNode }) {
+  // A word or two is a chip like everywhere else; a whole sentence stays a coloured line.
+  if (typeof children === "string" && children.length <= 34) {
+    const t = toneOf("", children);
+    return <StateTag tone={t === "turn" ? t : tone === "ok" ? "good" : tone === "bad" ? "bad" : tone === "warn" ? "warn" : "quiet"}><Glyph k={k} size="sm" />{children}</StateTag>;
+  }
   return <span className={`${s.state} ${s[tone]}`}><Glyph k={k} size="sm" />{children}</span>;
 }
 
 /** "What happens next", in one sentence. */
 export function Next({ children }: { children: ReactNode }) {
-  return <p className={s.next}>{children}</p>;
+  return <p className="now-box">{children}</p>;
 }
 
 /** Large radio choices with a line of explanation each. */

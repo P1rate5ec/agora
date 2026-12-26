@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { YourTurn } from "@/components/kit";
 import type { Listing, Purchase } from "@/lib/api/lookthenpay";
 import { StatusTag } from "@/components/ui";
 import { money, Person, fileSize, usePersonName } from "@/components/deals/parts";
@@ -32,7 +33,7 @@ export function PurchaseCard({ p }: { p: Purchase }) {
         <span className="deal-price">{money(p.price_minor, p.currency)}</span>
       </div>
       <div className="row small">
-        {yourTurn(p) && <span className="tag tag-accent">Your turn</span>}
+        {yourTurn(p) && <YourTurn />}
         <span className="tag tag-status">{statusOf(p)}</span>
         <span className="muted">{p.role === "buyer" ? "From" : "To"} {other}</span>
       </div>

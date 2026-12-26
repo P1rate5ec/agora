@@ -108,7 +108,7 @@ await step("devices: add one, see the command, remove it", async () => {
 });
 await step("costs: who pays what, use, help, the shared fund", async () => {
   await open(ada, "costs");
-  await text(ada, "USD 18.00").waitFor();
+  await text(ada, "18.00 USD").waitFor();
   await btn(ada, "Change who pays what").click();
   await ada.page.getByRole("radio", { name: /By use/ }).check();
   await btn(ada, "Save").click();
@@ -116,14 +116,14 @@ await step("costs: who pays what, use, help, the shared fund", async () => {
   await use.getByLabel("Ada Live").fill("3");
   await use.getByLabel("Dee Live").fill("1");
   await use.getByRole("button", { name: "Record" }).click();
-  await ada.page.getByRole("list", { name: "Parts per month" }).getByText("USD 3.00").waitFor();
+  await ada.page.getByRole("list", { name: "Parts per month" }).getByText("3.00 USD").waitFor();
   await addMoney(ada, "10", "Add money to your own wallet");
   await ada.page.getByRole("form", { name: "Help someone" }).getByLabel(/Up to/).fill("2");
   await btn(ada, "Help with their part").click();
-  await text(ada, "Up to USD 2.00 a month").waitFor();
+  await text(ada, "Up to 2.00 USD a month").waitFor();
   await sure(ada, "Collect this month's help", "Collect");
   await open(ada, "costs");
-  await text(ada, "USD 20.00").waitFor();
+  await text(ada, "20.00 USD").waitFor();
   await ada.page.getByRole("form", { name: "Give to the shared fund" }).getByLabel(/Amount/).fill("1");
   await btn(ada, "Give").click();
   await text(ada, "Given. Thank you").waitFor();

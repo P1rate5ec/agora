@@ -4,8 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { account, groups } from "@/lib/api";
 import type { PayConfig } from "@/lib/api/payments";
-import { currentLang } from "@/lib/i18n/lang";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatMonth } from "@/lib/format";
 import { useApi, useQuery } from "@/lib/useApi";
 import s from "./payments.module.css";
 
@@ -28,10 +27,7 @@ export function dayText(iso: string): string {
   return formatDay(new Date(y!, m! - 1, d!));
 }
 /** "2026-12" as "December 2026". */
-export function monthText(period: string): string {
-  const [y, m] = period.split("-").map(Number);
-  return new Date(y!, m! - 1, 1).toLocaleDateString(currentLang() === "fr" ? "fr-CA" : "en-US", { month: "long", year: "numeric" });
-}
+export const monthText = (period: string): string => formatMonth(period);
 
 export interface Person { id: string; name: string }
 export interface People { me: string; list: Person[]; name: (id: string | null) => string; ready: boolean }

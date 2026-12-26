@@ -39,7 +39,7 @@ describe("new deal", () => {
     await user.click(screen.getByRole("button", { name: "Add a step" }));
     await user.type(screen.getAllByLabelText("Price in USD")[1]!, "150.50");
     await user.type(screen.getByLabelText(/Agreed total/), "300");
-    expect(screen.getByText(/\$49\.50 is missing/)).toBeInTheDocument();
+    expect(screen.getByText(/49\.50\s[A-Z]{3} is missing/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Make the last step fit" }));
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
@@ -89,7 +89,7 @@ describe("sums and words", () => {
     expect(["", "0", "-1", "1.234", "1e3", "abc"].map((x) => toMinor(x, "USD"))).toEqual([null, null, null, null, null, null]);
     expect(toMinor("0.00000001", "BTC")).toBe(1);
     expect(toMinor("0.000000001", "BTC")).toBeNull();
-    expect([minorText(120050, "USD"), minorText(100001, "BTC"), money(1, "BTC")]).toEqual(["1200.50", "0.00100001", "0.00000001 BTC"]);
+    expect([minorText(120050, "USD"), minorText(100001, "BTC"), money(1, "BTC")]).toEqual(["1200.50", "0.00100001", "0.00000001\u00a0BTC"]);
   });
   it("divides like the server: the buyer's part of each step rounded down, no cent lost", () => {
     const deal = { rail: "card", fee_bps: 300, milestones: [{ state: "pending", amount_minor: 101 }, { state: "delivered", amount_minor: 33 }, { state: "released", amount_minor: 999 }] } as unknown as Deal;

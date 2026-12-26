@@ -146,7 +146,7 @@ function Helpers({ desk, onChange }: { desk: Desk; onChange: (d: Desk) => void }
       {staff.map((s) => (
         <div key={s.user_id} className="spread">
           <span><Link href={`/profile/${encodeURIComponent(s.user_id)}`}>{s.display_name || "Member"}</Link>{!s.accepted && <span className="small muted"> · has not answered yet</span>}</span>
-          <ConfirmButton label={s.accepted ? "Remove" : "Cancel invitation"} question={`${s.accepted ? "Remove" : "Uninvite"} ${s.display_name || "this member"}?`} yesLabel="Yes" onConfirm={async () => {
+          <ConfirmButton label={s.accepted ? "Remove" : "Cancel invitation"} question={`${s.accepted ? "Remove" : "Uninvite"} ${s.display_name || "this member"}?`} yesLabel={s.accepted ? "Remove" : "Cancel invitation"} onConfirm={async () => {
             const d = await act.run(() => frontdesk.removeHelper(desk.id, s.user_id));
             if (d && "id" in d) onChange(d);
           }} />

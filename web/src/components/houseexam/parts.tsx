@@ -46,7 +46,7 @@ export function useAct() {
 
 /** What happens next and whose turn it is. */
 export function NextStep({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return <section className="ait-next" aria-label="What happens next"><p>{children}</p>{action}</section>;
+  return <section className="now-box ait-next" aria-label="What happens next"><p>{children}</p>{action}</section>;
 }
 
 /** The estimate as a dot, the range it could lie in as a band. The same numbers always stand beside it in words. */

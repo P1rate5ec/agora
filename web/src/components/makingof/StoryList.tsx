@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
+import { YourTurn } from "@/components/kit";
 import { makingof } from "@/lib/api/makingof";
 import { useApi } from "@/lib/useApi";
 import { formatDay } from "@/lib/format";
-import { Async, EmptyState } from "@/components/ui";
+import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { STATUS_LABEL } from "./status";
 
 export function StoryList() {
@@ -19,8 +20,8 @@ export function StoryList() {
                 <div className="spread">
                   <h3 style={{ overflowWrap: "anywhere", minWidth: 0 }}><Link href={`/making-of/${encodeURIComponent(s.id)}`}>{s.title}</Link></h3>
                   <span className="row">
-                    {s.waiting_for_me && <span className="tag tag-accent">Needs your approval</span>}
-                    <span className="tag">{STATUS_LABEL[s.status]}</span>
+                    {s.waiting_for_me && <YourTurn>Needs your approval</YourTurn>}
+                    <StatusTag status={s.status} label={STATUS_LABEL[s.status]} />
                   </span>
                 </div>
                 <p className="small muted" style={{ margin: 0 }}>

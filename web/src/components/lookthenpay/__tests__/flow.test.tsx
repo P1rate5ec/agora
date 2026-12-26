@@ -30,7 +30,7 @@ describe("buying", () => {
     const user = userEvent.setup();
     render(<Market />);
     expect(await screen.findByRole("link", { name: /Copepod counts/ })).toHaveAttribute("href", "/look-then-pay/ltpl_1");
-    expect(screen.getByText("€240.00 EUR")).toBeInTheDocument();
+    expect(screen.getByText("240.00 EUR")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Search listings"), "surge");
     await waitFor(() => expect(screen.queryByRole("link", { name: /Copepod counts/ })).toBeNull());
     expect(await screen.findByRole("link", { name: /storm-surge/ })).toBeInTheDocument();
@@ -52,8 +52,8 @@ describe("buying", () => {
     first.unmount();
     mockPartnerMoves();
     render(<PurchaseView id={id} />);
-    await user.click(await screen.findByRole("button", { name: "Pay €240.00 EUR" }));
-    await user.click(screen.getByRole("button", { name: "Yes, pay €240.00 EUR" }));
+    await user.click(await screen.findByRole("button", { name: /^Pay 240\.00\sEUR$/ }));
+    await user.click(screen.getByRole("button", { name: /^Yes, pay 240\.00\sEUR$/ }));
     await user.click(await screen.findByRole("button", { name: "Check the claims" }));
     await user.click(screen.getByRole("button", { name: "Check and settle" }));
     await user.click(await screen.findByRole("button", { name: "Download the file" }));
@@ -77,7 +77,7 @@ describe("buying", () => {
 
   it("says what a failed check meant", async () => {
     render(<PurchaseView id="ltpp_3" />);
-    expect(await screen.findByText(/One claim did not pass. Your payment of \$650.00 USD goes back to your card/)).toBeInTheDocument();
+    expect(await screen.findByText(/One claim did not pass. Your payment of 650\.00\sUSD goes back to your card/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cancel this purchase|Stop/ })).toBeNull();
   });
 

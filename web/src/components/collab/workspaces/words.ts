@@ -86,6 +86,4 @@ export function toMinor(v: string): number | null {
   return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || 0);
 }
 
-export function money(minor: number, currency: string): string {
-  return `${currency} ${(minor / 100).toFixed(2)}`;
-}
+export { moneyText as money } from "@/lib/money";
