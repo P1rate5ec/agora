@@ -102,6 +102,7 @@ def test_a_removed_question_is_not_shown_and_comes_back(client, db, make_user):
     db.commit()
     _resolve(client, staff, _report(client, member, q.id, "question").json()["id"], "remove_content")
     assert "Bad words" not in client.get(f"/v1/questions/{q.id}", headers=auth(member)).text
+    db.expire_all()  # the removal was another session's: what this one read before is out of date
     act = db.scalars(select(ModAction)).one()
     ap = mod.file_appeal(db, author.id, act.id, "please")
     mod.decide_appeal(db, ap.id, other.id, True)
