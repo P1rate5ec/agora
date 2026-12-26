@@ -36,7 +36,7 @@ describe("Operations", () => {
     clearQueryCache();
     as("moderator");
     render(<Operations />);
-    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Accounts", "Page errors", "Staff access", "Launch"]);
+    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Health", "Accounts", "Page errors", "Staff access", "Launch"]);
     expect(await screen.findByRole("listitem", { name: "Member u_new1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });

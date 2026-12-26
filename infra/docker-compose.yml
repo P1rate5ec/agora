@@ -371,6 +371,7 @@ services:
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
       NEXT_PUBLIC_CHAT_EMBED: ${AGORA_CHAT_EMBED:-0}  # 1 = chats open inside Agora, 0 = in their own tab
+      NEXT_PUBLIC_AGORA_RELEASE: ${AGORA_RELEASE_SHA:-}  # which build an error report came from
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

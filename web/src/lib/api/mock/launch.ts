@@ -29,8 +29,22 @@ const HEALTH: HealthItem[] = [
   { key: "tickets", count: 1, oldest_at: ago(20) }, { key: "privacy", count: 1, oldest_at: ago(5) }, { key: "feedback", count: 0, oldest_at: null },
 ];
 
+function serviceHealth() {
+  const few = { low: 0, text: "fewer than 5" };
+  return {
+    checked_at: new Date().toISOString(), overall: "ok", slow_ms: 1000,
+    status: [{ key: "database", label: "Database", state: "ok", text: "Answering." }, { key: "worker", label: "Background worker", state: "ok", text: "Running." }],
+    day: { requests: 1200, errors: 1, error_rate: 0.08, p95_ms: 250 },
+    slowest: [{ method: "GET", route: "/v1/feed/home", requests: 90, errors: 0, p50_ms: 250, p95_ms: 1000 }],
+    queues: { events_waiting: 0, events_dead: 0, tasks_waiting: 0, tasks_dead: 0, oldest_event_waiting_s: null },
+    features: [{ module: "questions", channel: "core", switched_at: new Date().toISOString(), week_over: false,
+      numbers: { used: { low: 10, text: "10 to 14" }, acted: { low: 5, text: "5 to 9" }, reports: few, opted_out: few, requests: 340, errors: 2, error_rate: 0.59, p95_ms: 500 } }],
+  };
+}
+
 export function launchMock(method: string, path: string): Res {
   if (method === "GET" && path === "/staffaudit/launch") return ok(figures());
+  if (method === "GET" && path === "/staffaudit/health") return ok(serviceHealth());
   if (method === "GET" && path === "/staffaudit/launch/health") return ok({ checked_at: new Date().toISOString(), mail_relay: "smtp", crash_days: 7, items: HEALTH });
   if (method === "POST" && path === "/staffaudit/launch/export") return ok("table,starting,step,people,out_of\r\ntotal,,Joined,40 to 44,\r\n");
   return { hit: false };

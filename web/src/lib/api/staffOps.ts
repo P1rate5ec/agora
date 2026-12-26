@@ -48,8 +48,27 @@ export interface TrapHit { id: string; source: string; placement: string; ip_pre
 export type ForumKind = "question" | "post";
 export interface ForumText { id: string; kind: ForumKind; status: string; author_id: string; anonymous: boolean; title?: string; body: string; removed_reason: string | null }
 
-/** Error pages shown in the web app: a route pattern, the error's digest and a number (support/crashes.py). */
-export interface CrashCounts { since: string; days: number; total: number; different: number; items: { route: string; digest: string; count: number; last_day: string }[] }
+/** Errors the web and phone apps reported: which build, which kind of screen, a code and a number (support/crashes.py). */
+export interface CrashRelease { platform: "web" | "ios" | "android"; release: string; count: number; kinds: number; last_day: string }
+export interface CrashItem { platform: CrashRelease["platform"]; release: string; route: string; digest: string; count: number; last_day: string }
+export interface CrashCounts { since: string; days: number; total: number; different: number; releases: CrashRelease[]; items: CrashItem[] }
+
+/** The staff "Health" screen (staffaudit/health.py). Numbers of people are ranges of five. */
+export type HealthState = "ok" | "warn" | "down";
+export interface Range { low: number; text: string }
+export interface SlowRoute { method: string; route: string; requests: number; errors: number; p50_ms: number; p95_ms: number }
+export interface FeatureWeek {
+  module: string; channel: string; switched_at: string; week_over: boolean;
+  numbers: { used: Range; acted: Range; reports: Range; opted_out: Range; requests: number; errors: number; error_rate: number | null; p95_ms: number | null };
+}
+export interface ServiceHealth {
+  checked_at: string; overall: HealthState; slow_ms: number;
+  status: { key: string; label: string; state: HealthState; text: string }[];
+  day: { requests: number; errors: number; error_rate: number | null; p95_ms: number | null };
+  slowest: SlowRoute[];
+  queues: { events_waiting: number; events_dead: number; tasks_waiting: number; tasks_dead: number; oldest_event_waiting_s: number | null };
+  features: FeatureWeek[];
+}
 
 export const staffOps = {
   // accounts
@@ -63,6 +82,7 @@ export const staffOps = {
   resetAgeCheck: (userId: string, reason: string) => http.post<AgeStatus>(`/account/admin/users/${e(userId)}/age-check/reset`, { reason }),
   // delivery
   crashes: (days: number) => http.get<CrashCounts>("/support/crashes", { days }),
+  health: () => http.get<ServiceHealth>("/staffaudit/health"),
   deadItems: (kind: string) => http.get<DeadItems>("/staffaudit/outbox/dead/items", { kind }),
   reconcile: () => http.post<Record<string, unknown>>("/reconcile/run"),
   closeDueVotes: () => http.post<{ closed: unknown }>("/governance/admin/close-due"),

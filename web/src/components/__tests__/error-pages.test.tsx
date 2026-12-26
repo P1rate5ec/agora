@@ -131,22 +131,24 @@ describe("crash count", () => {
 });
 
 describe("staff view of page errors", () => {
-  const some = { since: "2026-12-17", days: 7, total: 4, different: 2, items: [
-    { route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: "2026-12-23" }, { route: "/home", digest: "", count: 1, last_day: "2026-12-22" }] };
+  const web = { platform: "web" as const, release: "a1b2" };
+  const some = { since: "2026-12-17", days: 7, total: 4, different: 2, releases: [{ ...web, count: 4, kinds: 2, last_day: "2026-12-23" }], items: [
+    { ...web, route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: "2026-12-23" }, { ...web, route: "/home", digest: "", count: 1, last_day: "2026-12-22" }] };
 
   it("lists patterns with counts and changes the period", async () => {
     const spy = vi.spyOn(staffOps, "crashes").mockResolvedValue(some);
     render(<CrashOps />);
     expect(await screen.findByRole("listitem", { name: "/chats/[groupId]: 3" })).toHaveTextContent("2338459871");
-    expect(screen.getByRole("listitem", { name: "/home: 1" })).toHaveTextContent("in the browser, no code");
+    expect(screen.getByRole("listitem", { name: "/home: 1" })).toHaveTextContent("no code");
+    expect(screen.getByRole("region", { name: "Web a1b2" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "30 days" }));
     await waitFor(() => expect(spy).toHaveBeenLastCalledWith(30));
   });
 
   it("says when there were none, when it could not load, and when the role does not cover it", async () => {
-    const spy = vi.spyOn(staffOps, "crashes").mockResolvedValue({ ...some, total: 0, different: 0, items: [] });
+    const spy = vi.spyOn(staffOps, "crashes").mockResolvedValue({ ...some, total: 0, different: 0, releases: [], items: [] });
     const { unmount } = render(<CrashOps />);
-    expect(await screen.findByText(/No error page was shown/)).toBeInTheDocument();
+    expect(await screen.findByText(/No error was reported/)).toBeInTheDocument();
     unmount();
     spy.mockRejectedValue(new ApiError(500, "x"));
     const second = render(<CrashOps />);
