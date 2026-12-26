@@ -29,8 +29,10 @@ SURFACES = [
             settle=_settle("proposal"), after=_settle("proposal")),
     Surface("canon", "Tickle canon entry", TickleCanon, text=("text",), author="author_id", hide=_strike, keep=("removed",),
             settle=_settle("canon"), after=_settle("canon")),
-    Surface("revision", "Earlier wording of a canon entry", TickleRevision, text=("text",), author="author_id"),
-    Surface("branch", "Tickle branch", TickleBranch, text=("name",)),
+    Surface("revision", "Earlier wording of a canon entry", TickleRevision, text=("text",), author="author_id",
+            within=("canon", "canon_id")),
+    Surface("branch", "Tickle branch", TickleBranch, text=("name",),
+            within=("proposal", "id", "branch_id")),
     Surface("evidence", "Tickle evidence", TickleEvidence, text=("title", "url", "note"), author="user_id",
             settle=_settle("evidence"), after=_settle("evidence")),
 ]

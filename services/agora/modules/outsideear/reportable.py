@@ -28,7 +28,8 @@ def _off_the_profile(db: Session, t: Any, reason: str) -> None:
 
 
 SURFACES = [
-    Surface("adviser", "Outside Ear adviser", Adviser, text=("topics",), author="user_id", anonymous=True),
+    Surface("adviser", "Outside Ear adviser", Adviser, text=("topics",), author="user_id", anonymous=True,
+            within=("thanks", "user_id", "adviser_id")),
     Surface("thanks", "Outside Ear thank-you", Thanks, text=("text_enc",), read=_read, author=_asker, anonymous=True,
             hide=_off_the_profile, keep=("profile_state",)),
 ]

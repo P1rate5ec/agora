@@ -36,7 +36,8 @@ def _leave_out(db: Session, r: Any, reason: str) -> None:
 SURFACES = [
     Surface("survey", "Survey", Survey, author="owner_id", aliases=("survey",), hide=_remove, keep=("status",), settle=_stays,
             text=("title", "description", "questions", "consent_text", "ethics", "sponsor_name"),
-            other={"targeting": "fields and topics from a list", "review_note": "written by staff"}),
+            other={"targeting": "fields and topics from a list", "review_note": "written by staff",
+                   "salt": "a key", "review_reason": "from a fixed list"}),
     Surface("comment", "Survey comment", SurveyComment, text=("text",), author="author_id", aliases=("survey_comment",),
             hide=_remove_comment, keep=("status",)),
     Surface("answer", "Answer to a survey", SurveyResponse, text=("answers",), wipe=("answers",), author=lambda db, r: None, anonymous=True),

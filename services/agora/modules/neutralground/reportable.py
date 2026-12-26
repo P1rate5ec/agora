@@ -7,7 +7,8 @@ from .models import ExportRequest, GroundRun, GroundSession, ManifestItem
 
 SURFACES = [
     Surface("session", "Neutral Ground room", GroundSession, text=("purpose",), author="opened_by", other={"meta": "settings"}),
-    Surface("file", "File name in a room", ManifestItem, text=("name",), author="user_id"),
+    Surface("file", "File name in a room", ManifestItem, text=("name",), author="user_id",
+            within=("session", "session_id")),
     Surface("export", "Request to take a file out", ExportRequest, text=("artifact_name", "summary"), author="requested_by",
             other={"signatures": "who agreed and when"}),
     Surface("run", "Program run in a room", GroundRun, text=("summary", "command", "program", "output_files"), author="requested_by",

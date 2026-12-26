@@ -18,6 +18,9 @@ def _owner(db: Session, t: Any) -> str | None:
 
 SURFACES = [
     Surface("terms", "Standing terms", StandingTerms, text=("offers",), author="published_by"),
-    Surface("test", "Test on an agent passport", PassportTest, text=("name", "evidence_ref"), author=_owner),
+    Surface("test", "Test on an agent passport", PassportTest, text=("name", "evidence_ref"), author=_owner,
+            other={"result": "a score", "agent_version": "a version number"}),
 ]
-NOT_SHOWN = {"passport_allowances": "the owner's own limits"}
+NOT_SHOWN = {"passport_allowances": "the owner's own limits",
+    "passport_spends": "amounts, only the owner sees them",
+}

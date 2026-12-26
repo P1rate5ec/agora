@@ -18,4 +18,5 @@ NOT_SHOWN = {
     "agents_memory": "working notes of an agent, never shown",
     "agents_settings": "the member's own settings",
     "agents_rate_hits": "counters",
+    "agents_usage": "numbers, for the bill",
 }

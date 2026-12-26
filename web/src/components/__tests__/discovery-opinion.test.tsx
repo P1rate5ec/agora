@@ -67,8 +67,11 @@ describe("Second opinion", () => {
     const { unmount } = render(<Detail id="so_1" />);
     await user.click(await screen.findByRole("button", { name: "Yes, it helped" }));
     expect(helpful).toHaveBeenLastCalledWith("so_1", true, false, "");
+    // The signed thank-you is kept by another feature: not offered while that one is off.
+    expect(screen.queryByRole("switch", { name: "Thank them with my name" })).not.toBeInTheDocument();
     unmount();
     resetMock();
+    setMockFeatures({ secondopinion: "ga", assists: "ga" });
     render(<Detail id="so_1" />);
     await user.click(await screen.findByRole("switch", { name: "Thank them with my name" }));
     await user.type(screen.getByLabelText("A few words (optional)"), "Saved my week");

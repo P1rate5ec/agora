@@ -78,7 +78,7 @@ export function ReportCard({ report: r, onDone, onAssigned }: { report: Report; 
       )}
       {r.details && <p className="flush"><span className="small muted">The reporter wrote: </span>{r.details}</p>}
       {!!r.same && <p className="small muted flush">{times(r.same, "other open report is", "other open reports are")} about the same thing. Dismissing or removing settles them all.</p>}
-      {r.kind === "question" || r.kind === "question_post" ? <ReportedText reportKind={r.kind} targetId={r.target_id} /> : r.source !== "staff" && <Reported id={r.id} />}
+      {r.kind === "question" || r.kind === "question_post" ? <ReportedText reportKind={r.kind} targetId={r.target_id} /> : r.source !== "staff" && <Reported id={r.id} key={`${r.kind}:${r.target_id}`} onPoint={second ? undefined : (t) => quietly(async () => onAssigned?.(await moderation.pointAtPart(r.id, t)), "Could not point the report at this part. Try again.")} />}
       {second && (
         <p className="small flush" role="status">
           {r.proposed_action === "ban" ? "Ban" : "Suspension"} proposed{r.proposed_by ? <> by <Id>{r.proposed_by}</Id></> : ""}: another moderator (or an admin) must confirm it.
@@ -132,13 +132,16 @@ const STATE: Partial<Record<ReportedContent["state"], string>> = {
   elsewhere: "It cannot be opened from here. Look at it in the feature it belongs to.",
 };
 
-function Reported({ id }: { id: string }) {
+type Point = (targetId: string) => Promise<void>;
+function Reported({ id, onPoint }: { id: string; onPoint?: Point }) {
   const [open, setOpen] = useState(false);
-  return open ? <Words id={id} onHide={() => setOpen(false)} />
+  return open ? <Words id={id} onPoint={onPoint} onHide={() => setOpen(false)} />
     : <div className="row"><button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>Read what was reported</button><span className="small muted">Reading is logged.</span></div>;
 }
 
-function Words({ id, onHide }: { id: string; onHide: () => void }) {
+const Quote = ({ text }: { text: ReportedContent["text"] }) => <>{text.map((t, i) => <div key={i}><p className="small muted flush">{t.name.charAt(0).toUpperCase() + t.name.slice(1)}</p><blockquote className="staff-row-text">{t.text}</blockquote></div>)}</>;
+
+function Words({ id, onHide, onPoint }: { id: string; onHide: () => void; onPoint?: Point }) {
   const q = useStaffList(() => moderation.reported(id), [id]);
   if (q.off) return <p className="small muted flush" role="status">This report was already handled.</p>;
   if (q.error || q.refusal) return <p role="alert" className="small flush">{q.refusal ? "Your staff role does not cover this." : "Could not open it."} <button type="button" className="btn btn-sm btn-ghost" onClick={q.reload}>Try again</button></p>;
@@ -148,8 +151,23 @@ function Words({ id, onHide }: { id: string; onHide: () => void }) {
     <div className="stack" role="group" aria-label="What was reported">
       {STATE[c.state] && <p className="small muted flush" role="status">{STATE[c.state]}</p>}
       {c.state === "removed" && <p className="small muted flush" role="status">Already removed. This is what is left.</p>}
-      {c.text.map((t, i) => <div key={i}><p className="small muted flush">{t.name.charAt(0).toUpperCase() + t.name.slice(1)}</p><blockquote className="staff-row-text">{t.text}</blockquote></div>)}
+      <Quote text={c.text} />
       {!!c.pictures && <p className="small muted flush">{times(c.pictures, "picture is", "pictures are")} attached. Open it in the app to see {c.pictures === 1 ? "it" : "them"}.</p>}
+      {!!c.parts?.length && (
+        <details>
+          <summary>{times(c.parts.length, "part", "parts")} written inside it</summary>
+          <p className="small muted">If the report is about one of them, choose it. Your decision then reaches the person who wrote it.</p>
+          <ul className="plain stack">
+            {c.parts.map((p) => (
+              <li key={p.target_id} className="stack" aria-label={p.label}>
+                <p className="small flush"><strong>{p.label}</strong> · {p.author_hidden ? "written without a name" : p.author_name ?? "author not known"}{p.removed && " · already removed"}</p>
+                <Quote text={p.text} />
+                {onPoint && !p.removed && <div><ConfirmButton label="It is about this" yesLabel="Yes, this part" danger={false} question="Make the report about this part?" onConfirm={() => onPoint(p.target_id)} /></div>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div><button type="button" className="btn btn-sm btn-ghost" onClick={onHide}>Hide it</button></div>
     </div>
   );

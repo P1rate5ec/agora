@@ -338,7 +338,15 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
   ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "", contact_page: "/contact" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
-  ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
+  ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status !== "resolved")],
+  ["GET", /^\/moderation\/queue\/([^/]+)\/content$/, ([id]) => {
+    const r = db.reports.find((x) => x.id === id) ?? notFound();
+    return { label: "Post", state: "shown", text: [{ name: "text", text: "Every paper of 2026 for a small fee: write to me." }], author_id: r.target_user_id, author_hidden: false, written_at: r.created_at, pictures: 0, parts: [] };
+  }],
+  ["POST", /^\/moderation\/queue\/([^/]+)\/part$/, ([id], body) => {
+    const r = db.reports.find((x) => x.id === id) ?? notFound();
+    return Object.assign(r, { kind: "content", target_id: (body as { target_id: string }).target_id });
+  }],
   ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     return Object.assign(r, { assigned_to: me() });

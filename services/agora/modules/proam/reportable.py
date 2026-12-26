@@ -15,6 +15,7 @@ SURFACES = [
     Surface("submission", "Data sent for a request", PASubmission, text=("notes", "links", "metadata_", "review_note"),
             wipe=("notes", "links", "metadata_"), author="user_id"),
     Surface("credit", "Credit for a request", PACredit, text=("title", "note"),
-            author=lambda db, c: (r.requester_id if (r := db.get(PARequest, c.request_id)) is not None else None)),
+            author=lambda db, c: (r.requester_id if (r := db.get(PARequest, c.request_id)) is not None else None),
+            within=("submission", "request_id", "request_id")),
 ]
 WAITING = [Waiting("Pro-Am requests to review", PARequest, lambda: [PARequest.status == "pending_review"])]

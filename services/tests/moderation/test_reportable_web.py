@@ -15,7 +15,7 @@ FIXTURE = ROOT / "web/src/lib/__tests__/fixtures/reportable.json"
 
 
 def test_the_web_list_is_current():
-    now = {ref: s.label for ref, s in sorted(content.surfaces().items())}
+    now = {ref: {"label": s.label, **({"within": s.within[0]} if s.within else {})} for ref, s in sorted(content.surfaces().items())}
     if os.environ.get("UPDATE_FIXTURES"):
         FIXTURE.write_text(json.dumps(now, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == now, "run it with UPDATE_FIXTURES=1 and place a ReportContent"

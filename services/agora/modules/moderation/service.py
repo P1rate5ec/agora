@@ -116,7 +116,7 @@ def create_report(
     elif kind in _USER_KINDS:
         target_user_id = target_user_id or target_id
     elif target_user_id is None:
-        target_user_id = reports.bind_target(db, kind, target_id) if kind == "content" else None
+        target_user_id = reports.bind_target(db, kind, target_id) if kind in ("content", "other") else None
     if reporter_id and target_user_id == reporter_id:
         raise BadRequest("you cannot report yourself")
     rep = Report(

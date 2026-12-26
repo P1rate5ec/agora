@@ -8,5 +8,6 @@ from .models import BvStudy
 SURFACES = [
     Surface("study", "Blind validation study", BvStudy, author="team_id",
             text=("title", "field", "change_request", "readings", "ended_note"), wipe=("title", "change_request", "ended_note"),
-            other={"publish_consent": "yes or no per side"}),
+            other={"publish_consent": "yes or no per side",
+                   "commitment": "a fingerprint", "reminded_for": "the date of the last reminder"}),
 ]
