@@ -81,6 +81,7 @@ export interface CommunityCard {
  * text stays until they accept it. Only the community's admins (and staff) see it. */
 export interface PendingCommunityEdit { name?: string; description?: string; rules?: string; at?: string; by?: string }
 export interface CommunityFull extends CommunityCard {
+  id: string;
   rules: string; created_at: string | null; banned: boolean;
   /** Admins only: text changes waiting for staff review. */
   pending_edit?: PendingCommunityEdit | null;

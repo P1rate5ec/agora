@@ -6,7 +6,7 @@ MIGRATION_ONLY_INDEXES): every chat message and feed post finds its author by th
 found by e-mail whatever its capitals.
 
 Revision ID: b2d9f4a7c6e1
-Revises: e83b51f0a9c6
+Revises: 4b9e27d1c0f8
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "b2d9f4a7c6e1"
-down_revision = "e83b51f0a9c6"
+down_revision = "4b9e27d1c0f8"
 branch_labels = None
 depends_on = None
 

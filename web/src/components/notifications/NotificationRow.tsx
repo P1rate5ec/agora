@@ -5,7 +5,7 @@ import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { Glyph } from "@/components/Glyph";
 import { Avatar, IconButton } from "@/components/kit";
 import { shortTime } from "@/components/ChatPreviewCard";
-import { useT, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { actorOf, glyphFor, kindLabelKey } from "./notifKinds";
 import "@/styles/chats.css";
 
@@ -18,7 +18,7 @@ export function NotificationRow({ n, onOpen, onRead }: { n: Notification; onOpen
   const href = notificationLink(n);
   const actor = actorOf(n);
   const k = glyphFor(n);
-  const title = n.title?.trim() || t(kindLabelKey(n) as MessageKey);
+  const title = n.title?.trim() || t(kindLabelKey(n));
   return (
     <div className={`notif-row${n.read ? "" : " unread"}`} data-kind={n.kind}>
       {actor ? (

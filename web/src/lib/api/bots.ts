@@ -105,7 +105,6 @@ export const bots = {
     http.post<InstalledBot>(`/bots/groups/${e(groupId)}/${e(botId)}/sharing`, { allow }),
   // The chat engine lets only Agora start direct messages: Agora opens member + bot + its own bridge bot.
   openDm: (botId: string) => http.post<BotDm>(`/bots/${e(botId)}/dm`),
-  myDms: () => http.get<BotDm[]>("/bots/dms"),
 
   // Bot developers.
   mine: () => http.get<OwnedBot[]>("/bots/mine"),

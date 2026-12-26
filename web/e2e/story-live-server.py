@@ -25,7 +25,7 @@ from fastapi import Body, FastAPI, HTTPException
 from sqlalchemy import delete, select, update
 from sqlalchemy.engine import make_url
 
-from agora.core import bridge, groups, llm
+from agora.core import bridge, groups, llm, release
 from agora.core.config import get_settings
 from agora.core.db import session_factory
 from agora.core.ids import utcnow
@@ -163,18 +163,21 @@ def _seed(db) -> dict[str, Any]:
 
     g = groups.create_group(db, "Drought Lab", ada, [bea, cy], ai_policy="read")
     solo = groups.create_group(db, "Empty Room", ada, [])
-    ms = manuscripts.create(db, ada, g.id, "Fungal networks fail suddenly under drought", abstract="",
-                            content="# Fungal networks\n\nFirst draft.")
-    manuscripts.add_version(db, ms.id, bea, "# Fungal networks\n\nSecond draft with field data.", "Field data added")
-    today = utcnow().date()
-    subject = ms.ledger_subject_id or ms.id
-    ledger.log_contribution(db, g.id, subject, ada, "idea", "Suggested that the network fails all at once", on=today - timedelta(days=90))
-    ledger.log_contribution(db, g.id, subject, bea, "data", "Collected 40 soil cores from three plots", on=today - timedelta(days=60))
+    ms_id = None
+    if release.is_running("publishing"):  # both are off when one feature is walked alone (scripts/feature_alone.sh)
+        ms = manuscripts.create(db, ada, g.id, "Fungal networks fail suddenly under drought", abstract="",
+                                content="# Fungal networks\n\nFirst draft.")
+        manuscripts.add_version(db, ms.id, bea, "# Fungal networks\n\nSecond draft with field data.", "Field data added")
+        ms_id = ms.id
+    if release.is_running("ledger"):
+        today, subject = utcnow().date(), (ms.ledger_subject_id or ms.id) if ms_id else "soil-cores"
+        ledger.log_contribution(db, g.id, subject, ada, "idea", "Suggested that the network fails all at once", on=today - timedelta(days=90))
+        ledger.log_contribution(db, g.id, subject, bea, "data", "Collected 40 soil cores from three plots", on=today - timedelta(days=60))
     dead = deadends.create(db, bea, "Dye tracing did not work in clay", "The dye bound to the clay.", [], "private")
     for n in range(55):  # a busy board: the member's own dead end is far from the newest
         deadends.create(db, ids["outsider"], f"Public dead end {n}", "Nothing happened.", [], "public")
     matching.refresh_fingerprint(db, ids["lee"])  # what a saved profile does
-    ids |= {"group": g.id, "empty_group": solo.id, "manuscript": ms.id, "dead_end": dead.id}
+    ids |= {"group": g.id, "empty_group": solo.id, "manuscript": ms_id, "dead_end": dead.id}
     db.commit()
     return ids
 

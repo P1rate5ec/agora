@@ -65,7 +65,9 @@ def create(db: Session, user_id: str, group_id: str, name: str, group_ids: list[
         raise BadRequest("give the circle a name")
     ok, reasons = moderation.check_text(name)
     if not ok:
-        raise BadRequest("name not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("name not allowed: " + plain_reasons(reasons))
     owned = db.execute(select(func.count()).select_from(NMCircle).where(NMCircle.owner_group_id == group_id)).scalar_one()
     if owned >= MAX_OWNED:
         raise Conflict(f"a group can own at most {MAX_OWNED} circles")

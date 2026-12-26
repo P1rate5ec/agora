@@ -24,8 +24,8 @@ export default function SurveysPage() {
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
       </div>
       {tab === "answer" && <AnswerTab />}
-      {tab === "answered" && <AnsweredTab />}
-      {tab === "mine" && <MySurveys />}
+      {tab === "answered" && <AnsweredTab onOpen={() => setTab("answer")} />}
+      {tab === "mine" && <MySurveys onNew={() => setTab("new")} />}
       {tab === "new" && <SurveyBuilder onCreated={(s) => router.push(`/surveys/${encodeURIComponent(s.id)}`)} />}
       {tab === "review" && isStaff && <ReviewQueue />}
     </div>

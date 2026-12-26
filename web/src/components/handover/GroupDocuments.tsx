@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { Skeleton, ErrorState, EmptyState } from "@/components/kit";
 import { formatDate } from "@/lib/format";
 import { DIVIDED, PLAIN_LIST, Problem, Prose, useAction } from "./common";
+import { ReportContent } from "@/components/ReportContent";
 
 function Documents({ groupId }: { groupId: string }) {
   const state = useApi(() => handover.groupDocuments(groupId), [groupId]);
@@ -24,6 +25,7 @@ function Documents({ groupId }: { groupId: string }) {
               <summary><strong>{d.title}</strong>{d.approved_at ? <span className="small muted"> · {formatDate(d.approved_at)}</span> : null}</summary>
               {d.draft_by_ai && <p className="small muted">AI helped write this; the author checked and filed it.</p>}
               <Prose label={d.title} text={d.document} />
+              <ReportContent surface="handover:document" id={d.id} what="this document" />
               <div className="row">
                 <button type="button" className="btn btn-sm" onClick={() => downloadMarkdown(d.title, d.document)}>Download as Markdown</button>
                 {d.can_remove && (

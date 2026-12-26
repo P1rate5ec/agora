@@ -66,12 +66,12 @@ class RecordScreen extends StatelessWidget {
               NewVersionScreen(hint: 'The earlier version and its time stay on the page.',
                 add: (sha, note) => api.addRecordVersion(recordId, sha, note)))),
             OutlinedButton(key: const Key('record-edit'), child: const Text('Edit'),
-              onPressed: () => open(_EditRecord(api: api, record: r, licences: obj(settings['licenses'])))),
+              onPressed: () => open(_EditRecord(api: api, record: r, warning: warning, licences: obj(settings['licenses'])))),
             OutlinedButton(key: const Key('record-see'), child: const Text('Who can see it'),
               onPressed: () => open(VisibilityScreenFor(was: str(r['visibility']), groupId: strOrNull(r['group_id']),
                 warning: warning, save: (v) => api.setRecordVisibility(recordId, {'visibility': v.visibility,
                   'group_id': v.visibility == 'group' ? v.groupId : null,
-                  if (v.visibility == 'public') 'acknowledge_disclosure': r['visibility'] == 'public' || v.understood})))),
+                  if (v.visibility == 'public' && r['visibility'] != 'public') 'acknowledge_disclosure': v.understood})))),
           ],
           if (boolean(r['can_export'])) OutlinedButton(key: const Key('record-export'),
             child: const Text('Share the record with its proof'), onPressed: () => act(context, () async {
@@ -144,9 +144,10 @@ class _VisibilityScreenForState extends State<VisibilityScreenFor> {
 }
 
 class _EditRecord extends StatefulWidget {
-  const _EditRecord({required this.api, required this.record, required this.licences});
+  const _EditRecord({required this.api, required this.record, required this.licences, required this.warning});
   final IpApi api;
   final Json record, licences;
+  final String warning;
 
   @override
   State<_EditRecord> createState() => _EditRecordState();
@@ -161,6 +162,19 @@ class _EditRecordState extends State<_EditRecord> {
   late List<Named> _who = [for (final c in objList(widget.record['contributors'])) Named(id: strOrNull(c['user_id']),
     name: str(c['display_name']), roles: strList(c['roles']).join(', '))];
 
+  bool _understood = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _custom.addListener(() => setState(() {}));  // the licence box has no callback of its own
+  }
+
+  /// New words on a public record are published: the same question as when it first went public.
+  bool get _newWords => widget.record['visibility'] == 'public' && (_title.text.trim() != str(widget.record['title'])
+    || _about.text != str(widget.record['description'])
+    || (_licence == 'custom' ? _custom.text : '') != str(widget.record['license_text']));
+
   @override
   void dispose() {
     for (final c in [_title, _about, _custom]) {
@@ -174,14 +188,18 @@ class _EditRecordState extends State<_EditRecord> {
     submit: () async {
       if (_title.text.trim().isEmpty) return 'Give it a name.';
       if (_licence == 'custom' && _custom.text.trim().isEmpty) return 'Write your terms.';
+      final words = _newWords;
+      if (words && !_understood) return 'Read the note about patents and tick the box first.';
       await widget.api.editRecord(str(widget.record['id']), {'title': _title.text.trim(), 'description': _about.text,
         'license': _licence, 'license_text': _licence == 'custom' ? _custom.text : null,
-        'contributors': [for (final w in _who) w.toJson()], 'patent_safe': _safe});
+        'contributors': [for (final w in _who) w.toJson()], 'patent_safe': _safe,
+        if (words) 'acknowledge_disclosure': _understood});
       return null;
     },
     children: (context, changed) => [
-      padded(TextField(controller: _title, maxLength: 300, decoration: const InputDecoration(labelText: 'Name'))),
-      padded(TextField(controller: _about, minLines: 2, maxLines: 6, maxLength: 20000,
+      padded(TextField(controller: _title, maxLength: 300, onChanged: (_) => changed(),
+        decoration: const InputDecoration(labelText: 'Name'))),
+      padded(TextField(controller: _about, minLines: 2, maxLines: 6, maxLength: 20000, onChanged: (_) => changed(),
         decoration: InputDecoration(labelText: 'Description',
           helperText: widget.record['visibility'] == 'public' ? 'Everyone can read this.' : null))),
       ContributorsField(value: _who, meId: strOrNull(widget.record['owner_id']), onChanged: (v) { _who = v; changed(); }),
@@ -191,5 +209,7 @@ class _EditRecordState extends State<_EditRecord> {
       SwitchListTile(title: const Text('Patent-safe mode'), value: _safe,
         subtitle: const Text('Ask again every time before this becomes public.'),
         onChanged: (v) { _safe = v; changed(); }),
+      if (_newWords) PublishWarning(warning: widget.warning, understood: _understood,
+        onChanged: (v) { _understood = v; changed(); }),
     ]);
 }

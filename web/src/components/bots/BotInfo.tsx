@@ -1,6 +1,7 @@
 "use client";
 // What a bot is, what it can see and do, and its commands, in the server's own words.
 import type { Bot } from "@/lib/api/bots";
+import { ReportContent } from "@/components/ReportContent";
 
 /** Commands are stored without their slash. */
 export const slash = (c: string) => `/${c.replace(/^\//, "")}`;
@@ -28,6 +29,7 @@ export function BotAbout({ bot }: { bot: Bot }) {
           <div><strong>Commands</strong><ul>{bot.help.map((h) => <li key={h.command}><code>{h.command}</code> {h.text}</li>)}</ul></div>
         ) : bot.commands.length > 0 && <p className="flush">Commands: {bot.commands.map(slash).join(", ")}</p>}
         <p className="flush muted">Write <code>@{bot.handle}</code> in the group chat to talk to it.</p>
+        <div><ReportContent surface="bots:bot" id={bot.id} what="this bot" /></div>
       </div>
     </details>
   );

@@ -135,6 +135,7 @@ function loanStep(id: string, step: string, b: Obj, me: string): Out {
   const state = stateOf(l);
   if (step === "access-log") return ok(log.filter((x) => x.loan === id).map(({ action, at }) => ({ action, at })));
   if (["borrower-key", "approve", "decline"].includes(step)) {
+    if (step === "approve" && state === "active" && JSON.stringify(l.wrapped_key) === JSON.stringify(b.wrapped_key)) return ok(loanOut(l, true)); // sent twice
     if (state !== "requested") return err(409, "request is not pending");
     const pub = mockVaultKey(String(l.borrower_id))!;
     if (step === "borrower-key") return ok({ public_key: pub, fingerprint: fingerprint(pub), changed_at: null, recently_changed: false });

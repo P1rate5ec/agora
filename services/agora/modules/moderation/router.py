@@ -13,8 +13,8 @@ from agora.core.db import get_db
 from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
-from . import freeze, imagescan, safety_routes, service, staff_actions, staff_routes
-from .models import Appeal, AuditLog, Report
+from . import content, desk, freeze, imagescan, safety_routes, service, staff_actions, staff_routes
+from .models import Appeal, AuditLog, ModAction, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"], lifespan=imagescan.at_start)
 
@@ -34,7 +34,7 @@ POLICY = {
         "Be respectful: no harassment, hate, threats, sexual content involving minors, or impersonation.",
         "No spam, scams, repeated links, or harvesting of other people's contact details.",
         "AI agents are always labelled and act only with a human's approval.",
-        "You can block anyone and report any user, message, post, profile, group or agent from its menu.",
+        "You can block anyone, and report any member and anything they write, from its menu.",
         "Moderators review reports; actions can be appealed once per action.",
     ],
     "report_response": "Reports are reviewed by people; urgent threats to safety should go to local emergency services.",
@@ -42,7 +42,8 @@ POLICY = {
 
 
 class ReportIn(BaseModel):
-    kind: Literal["user", "chat_message", "feed_status", "profile", "group", "agent", "other"]
+    # content: anything a feature lists in its reportable.py; target_id is "<module>:<key>:<row id>" (content.py)
+    kind: Literal["user", "chat_message", "feed_status", "profile", "group", "agent", "question", "question_post", "content", "other"]
     target_id: str = Field(min_length=1, max_length=128)
     reason: Literal["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other"]
     details: str = Field(default="", max_length=2000)
@@ -80,8 +81,29 @@ def _rep(r: Report, staff: bool = True) -> dict:
     return out
 
 
+def _masked(row: dict) -> dict:
+    """Unsigned content keeps its author's account to itself, for staff too."""
+    return {**row, "target_user_id": None} if row.get("author_hidden") else row
+
+
+def _one(db: Session, r: Report) -> dict:
+    return _masked({**_rep(r), **desk.enrich(db, [r])[0]})
+
+
 def _appeal(a: Appeal) -> dict:
     return {"id": a.id, "action_id": a.action_id, "user_id": a.user_id, "text": a.text, "status": a.status, "decision_note": a.decision_note}
+
+
+def _staff_appeal(db: Session, a: Appeal, viewer_id: str) -> dict:
+    """What somebody needs to decide it: what was done, about what, why, and whether the viewer may be the one to decide."""
+    act = db.get(ModAction, a.action_id)
+    rep = db.get(Report, act.report_id) if act is not None and act.report_id else None
+    hidden = rep is not None and content.hides_author(db, rep)
+    row = {**_appeal(a), "created_at": a.created_at, "action": act.kind if act else "", "action_note": act.reason if act else "",
+           "acted_at": act.created_at if act else None, "reason": rep.reason if rep else "other", "report_id": rep.id if rep else None,
+           "label": content.label(rep.target_kind, rep.target_id) if rep else "", "author_hidden": hidden,
+           "needs_other": bool(act and viewer_id in (act.actor_id, act.user_id, rep.proposed_by if rep else None))}
+    return {**row, "user_id": None} if hidden else row
 
 
 def safety_contact() -> str:
@@ -128,20 +150,31 @@ def create_report(body: ReportIn, p: Principal = Depends(get_principal), db: Ses
 @router.get("/queue")
 def get_queue(status: str | None = "open", limit: int = 50, offset: int = 0,
               p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
-    return staffaudit.audited(db, p, "moderation.queue_view", [_rep(r) for r in service.queue(db, status, limit, offset)],
-                              ("moderation_queue", status or "all"))
+    """Urgent first, then the longest waiting. `target_user_id` is empty and `author_hidden` true for something written
+    without a name: decisions still reach its author."""
+    rows = service.queue(db, status, limit, offset)
+    out = [_masked({**_rep(r), **more}) for r, more in zip(rows, desk.enrich(db, rows), strict=True)]
+    return staffaudit.audited(db, p, "moderation.queue_view", out, ("moderation_queue", status or "all"))
+
+
+@router.get("/queue/{report_id}/content")
+def reported_content(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
+    """The reported words, opened on request. Every opening is in the staff log and in the author's "who looked at my data"."""
+    rep = service._report(db, report_id)
+    out = content.view(db, rep)
+    staffaudit.record(db, p, "moderation.read_reported", [rep.target_user_id], ("report", report_id))
+    return out
 
 
 @router.post("/queue/{report_id}/assign")
 def assign(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
-    return staffaudit.audited(db, p, "moderation.assign", _rep(service.assign(db, report_id, p.user_id)), ("report", report_id))
+    return staffaudit.audited(db, p, "moderation.assign", _one(db, service.assign(db, report_id, p.user_id)), ("report", report_id))
 
 
 @router.post("/queue/{report_id}/resolve")
 def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
-    return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin,
-                                                                       body.target_user_id, body.without_copy)),
-                              ("report", report_id))
+    rep = service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin, body.target_user_id, body.without_copy)
+    return staffaudit.audited(db, p, "moderation.resolve", _one(db, rep), ("report", report_id), subject_ids=[rep.target_user_id])
 
 
 @router.get("/audit")
@@ -178,7 +211,7 @@ def appeal(action_id: str, body: AppealIn, p: Principal = Depends(get_principal_
 
 @router.get("/appeals")
 def appeals(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
-    return staffaudit.audited(db, p, "moderation.appeals_view", [_appeal(a) for a in service.open_appeals(db)], ("appeals", None))
+    return staffaudit.audited(db, p, "moderation.appeals_view", [_staff_appeal(db, a, p.user_id) for a in service.open_appeals(db)], ("appeals", None))
 
 
 @router.post("/appeals/{appeal_id}/decide")

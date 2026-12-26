@@ -6,7 +6,7 @@ from agora.core import groups as core
 from agora.core.bridge import FakeChatBridge, set_bridges
 from agora.core.config import get_settings
 from agora.core.models import EventLog
-from agora.modules.agents import assistant
+from agora.modules.agents import assistant, background
 from agora.modules.agents import runtime as rt
 from agora.modules.bots import service as bots
 from agora.modules.bridge import inbound
@@ -118,6 +118,7 @@ def test_own_bot_and_duplicates_are_skipped(client, db, world):
 def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm, monkeypatch):
     # Needs the agents module on (core.release): at launch it is off and the assistant does not answer (tests/release).
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setattr(background, "_inline", lambda db: True)  # answer within the request on Postgres too
     a, _b, g = world
     assistant.set_assistant(db, g.id, a.id, True)
     agent = assistant.get_assistant(db, g.id)

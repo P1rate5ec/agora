@@ -21,7 +21,7 @@ function base(id: string, over: Partial<ScoreProposal>): ScoreProposal {
     max_bits: 19, visibility: "parties", approved_by_groups: ["g_reef"], ready: { model: false, data: false }, all_ready: false, my_files: [],
     sheet: null, sheet_sha256: null, signed_by_groups: [], seal_id: null, released_at: null, released: false, attempts: 0, price_minor: 0,
     currency: "EUR", deal_id: null, created_at: day(0), expires_at: day(14), proposed_by_me: false, asked_by_group: "g_reef", your_side: "data",
-    can_act: true, waiting_for: ["data"], your_turn: true, ...over,
+    can_act: true, waiting_for: ["data"], your_turn: true, erasing: false, ...over,
   };
 }
 const both = ["g_bayes", "g_reef"];

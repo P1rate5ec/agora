@@ -290,7 +290,9 @@ def record_transfer(db: Session, t: IPTitle, from_owner: str, to_owner: str, dea
     if terms_id and (r := db.get(IPTerms, terms_id)) is not None and r.title_id != t.id:
         raise ValueError("terms belong to another title")
     moved = src["share_bps"] if share_bps is None else share_bps
-    if not 0 < moved <= src["share_bps"] and src["share_bps"]:
+    if share_bps is not None and (isinstance(share_bps, bool) or not isinstance(share_bps, int)):
+        raise ValueError("share_bps must be a whole number of basis points")
+    if not 0 < moved <= src["share_bps"] and (share_bps is not None or src["share_bps"]):
         raise ValueError("this is more than the share that can be transferred")
     whole = moved == src["share_bps"]
     basis = f"transfer via deal {deal_id}" if deal_id else "transfer agreed on Agora"

@@ -46,12 +46,14 @@ def _checkouts(db: Session) -> list[str]:
         .correlate(c).scalar_subquery())
     refunded = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "refund", t.operation.like("refund:" + c.id + ":%")).correlate(c).scalar_subquery())
+    failed = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
+        t.kind == "credit", t.operation.like("refundfail:" + c.id + ":%")).correlate(c).scalar_subquery())
     taken = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "chargeback", t.operation.like("dispute:" + c.id + ":%")).correlate(c).scalar_subquery())
     back = (select(func.coalesce(func.sum(t.amount_minor), 0)).where(
         t.kind == "credit", t.operation.like("dispute:" + c.id + ":%")).correlate(c).scalar_subquery())
     settled = c.status.in_(("paid", "refunded"))
-    q = select(c.id).where((settled & ((credited != c.amount_minor) | (refunded != c.refunded_minor)
+    q = select(c.id).where((settled & ((credited != c.amount_minor) | (refunded - failed != c.refunded_minor)
                                        | (taken - back != c.disputed_minor))) | (~settled & (credited != 0))).limit(LIST)
     return list(db.execute(q).scalars())
 
@@ -84,7 +86,7 @@ def _tell_admins(db: Session) -> None:
     for uid in db.execute(select(User.id).where(User.is_admin.is_(True), User.is_agent.is_(False),
                                                 User.status == "active")).scalars().all():
         notify(db, uid, "payments.ledger_check_failed", "The daily check of the payment books found a problem",
-               "Open the payments page for staff to see which records do not add up.", {"link": "/staff/payments"})
+               "Open the payments page for staff to see which records do not add up.", {"link": "/feature-queues?tab=payments"})
 
 
 def run(db: Session) -> dict:

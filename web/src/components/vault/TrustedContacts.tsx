@@ -8,9 +8,9 @@ import { vaultBackup, type RecoveryContacts, type StoredBackup } from "@/lib/api
 import { keyCheck, makeShareEnvelopes, parseRecoveryKey } from "@/lib/crypto/recovery";
 import { defaultThreshold } from "@/lib/crypto/shamir";
 import { loadWrappedIdentity } from "@/lib/vault/crypto";
-import { myRegisteredKey } from "@/lib/vault/keyChange";
+import { isReauthRequired, myRegisteredKey } from "@/lib/vault/keyChange";
 import { KeyCheck, type KeyState } from "./KeyCheck";
-import { Feedback, useAction } from "./recoveryShared";
+import { Feedback, SignInAgain, useAction } from "./recoveryShared";
 
 const MIN = 3;
 const MAX = 5;
@@ -21,6 +21,12 @@ const MAX = 5;
  */
 export function TrustedContacts({ backup, recoveryKey, userId, memberId }: { backup: StoredBackup | null; recoveryKey: Uint8Array | null; userId: string; memberId: string }) {
   const { busy, err, note, run } = useAction();
+  const [reauth, setReauth] = useState(false);
+  /** Like run, but a refusal because the sign-in is old becomes a button instead of an error. */
+  const guarded = (fn: () => Promise<string | void>) => run(async () => {
+    setReauth(false);
+    try { return await fn(); } catch (e) { if (!isReauthRequired(e)) throw e; setReauth(true); }
+  });
   const [current, setCurrent] = useState<RecoveryContacts | null>(null);
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -55,7 +61,7 @@ export function TrustedContacts({ backup, recoveryKey, userId, memberId }: { bac
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const typed = String(new FormData(e.currentTarget).get("rkey") ?? "");
-    void run(async () => {
+    void guarded(async () => {
       if (picked.length < MIN) throw new Error(`Choose at least ${MIN} people`);
       const key = recoveryKey ?? (await parseRecoveryKey(typed));
       if ((await keyCheck(key)) !== backup!.key_check) throw new Error("That recovery key does not match your backup");
@@ -81,6 +87,8 @@ export function TrustedContacts({ backup, recoveryKey, userId, memberId }: { bac
   return (
     <div className="stack">
       <Feedback err={err} note={note} />
+      {(reauth || (current?.can_change === false && !recoveryKey && (editing || picked.length > 0))) // said before the work, not after it
+        && <SignInAgain>For your safety, changing your trusted contacts needs a fresh sign-in. Sign in again, then come back here.</SignInAgain>}
       {has && !editing ? (
         <>
           <p className="small">
@@ -97,7 +105,7 @@ export function TrustedContacts({ backup, recoveryKey, userId, memberId }: { bac
           <div className="row">
             <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Change trusted contacts</button>
             <ConfirmButton label="Remove trusted contacts" question="Remove all trusted contacts?" yesLabel="Remove"
-              onConfirm={() => run(async () => { await vaultBackup.deleteContacts(); setCurrent(null); return "Trusted contacts removed."; })} />
+              onConfirm={() => guarded(async () => { await vaultBackup.deleteContacts(); setCurrent(null); return "Trusted contacts removed."; })} />
           </div>
         </>
       ) : (

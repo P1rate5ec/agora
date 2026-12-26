@@ -20,6 +20,7 @@ from email.utils import formatdate, make_msgid, parseaddr
 from typing import Any, Protocol
 
 from agora.core.config import get_settings
+from agora.mailhtml import add_html
 from agora.smtp import MailNotConfigured, Relay, relay_settings
 
 log = logging.getLogger("agora.support")
@@ -69,8 +70,7 @@ class SmtpMailer:
         safe = "".join(c for c in key if c.isalnum() or c in "-.")[:64]
         msg["Message-ID"] = f"<{safe}.support@{domain}>" if safe else make_msgid(domain=domain)
         msg["Auto-Submitted"] = "auto-replied"  # auto-responders must not answer this
-        msg.set_content(body)
-        return msg
+        return add_html(msg, body)
 
     def send(self, to: str, subject: str, body: str, key: str = "") -> None:
         msg = self.build(to, subject, body, key)

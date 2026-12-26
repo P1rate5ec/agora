@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../crash_report.dart';
+import '../widgets/error_reports_tile.dart';
 import '../api/account_controls.dart';
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
@@ -84,6 +86,7 @@ class _SwitchesState extends State<_Switches> {
       ...some(const ['appear_in_search', 'discoverable_by_email', 'search_engine_indexing']),
       const SectionTitle('Your activity'),
       ...some(const ['show_online_status', 'read_receipts']),
+      if (CrashReporter.instance case final reporter?) ErrorReportsTile(reporter: reporter),
       const OverlapSection(),
       const RecognitionSection(),
       const SectionTitle('Your profile'),

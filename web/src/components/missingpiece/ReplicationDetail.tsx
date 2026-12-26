@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
-import { BlockReport } from "@/components/BlockReport";
 import { ConfirmButton } from "@/components/Confirm";
 import { BottomSheet, EmptyState, ErrorState, SectionHeading, SegmentedControl, Skeleton } from "@/components/kit";
 import { PageHeader, StatusTag } from "@/components/ui";
 import { When } from "@/lib/format/When";
 import { replications, type ReplicationDetail as Detail, type ReplicationOutcome, type ReplicationResult } from "@/lib/api/missingpiece";
 import { useApi } from "@/lib/useApi";
-import { errText, Facts, OutLink, PersonLine, PersonLink, PlainText, useAct } from "./common";
+import { errText, Facts, OutLink, PersonLine, PersonLink, PlainText, Safety, useAct } from "./common";
 import { ReplicationStatus, SUBJECT_LABELS } from "./Replications";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/replicate", label: "Replicate This" };
 const OUTCOMES: Record<ReplicationOutcome, string> = { replicated: "Same result", partially: "Partly the same", not_replicated: "Different result" };
@@ -32,7 +32,7 @@ export function ReplicationDetail({ id }: { id: string }) {
           <ReplicationStatus c={c} />
         </div>
         <PlainText text={c.description || "No instructions were added."} />
-        <Facts rows={[[SUBJECT_LABELS[c.subject_kind] ?? "From", c.subject_id], ["Code", c.code_url && <OutLink url={c.code_url} label="Open the code" />],
+        <Facts rows={[[SUBJECT_LABELS[c.subject_kind] ?? "From", <Source key="s" id={c.subject_id} />], ["Code", c.code_url && <OutLink url={c.code_url} label="Open the code" />],
           ["Data", c.data_url && <OutLink url={c.data_url} label="Open the data" />],
           ["Progress", `${c.agreeing} of ${c.required_agreeing} independent replications${c.badges.length ? ". The result holds up." : ""}`]]} />
         <div className="mp-acts">
@@ -47,10 +47,18 @@ export function ReplicationDetail({ id }: { id: string }) {
         {!c.results.length ? <EmptyState compact glyph="study" title="No report yet" text={c.mine ? "You get a notification when someone reports." : "Repeat it and be the first to report. A different result is just as useful."} />
           : <ul className="mp-list">{c.results.map((r) => <li key={r.id}><ResultCard r={r} c={c} onChange={state.reload} /></li>)}</ul>}
       </section>
-      {!c.mine && <BlockReport targetType="user" targetId={c.owner_id} userId={c.owner_id} name={c.owner_name} />}
+      <div><ReportContent surface="missingpiece:challenge" id={c.id} what="this call to repeat work" mine={c.mine} /></div>
+      {!c.mine && <Safety id={c.owner_id} name={c.owner_name} />}
       {reporting && <ReportSheet c={c} onClose={() => setReporting(false)} onDone={() => { setReporting(false); state.reload(); }} />}
     </div>
   );
+}
+
+/** What is being repeated: a DOI or an address opens, anything else is shown as typed. */
+function Source({ id }: { id: string }) {
+  const doi = id.trim().replace(/^doi:\s*/i, "");
+  if (/^10\.\d{4,9}\/\S+$/.test(doi)) return <OutLink url={`https://doi.org/${encodeURI(doi)}`} label={doi} />;
+  return /^https?:\/\//i.test(id) ? <OutLink url={id} label="Open it" /> : <>{id}</>;
 }
 
 function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onChange: () => void }) {
@@ -65,6 +73,7 @@ function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onCha
         <StatusTag status={r.outcome} label={OUTCOMES[r.outcome] ?? "Reported"} />
       </div>
       <PlainText text={r.report || "No report text."} />
+      <div><ReportContent surface="missingpiece:result" id={r.id} what="this report" /></div>
       {r.artifact_hashes.length > 0 && (
         <details className="mp-details"><summary className="small">Fingerprints of their files ({r.artifact_hashes.length})</summary>
           {r.artifact_hashes.map((h) => <p key={h} className="mp-hash"><code>{h}</code></p>)}</details>)}

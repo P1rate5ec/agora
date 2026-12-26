@@ -190,7 +190,7 @@ def propose_terms(db: Session, match_id: str, user_id: str, raw: dict[str, Any])
         raise Conflict("the terms are fixed once both have signed" if m.status == "signed" else f"match is {m.status}")
     _not_blocked(db, m)
     new = terms.normalize(raw)
-    if new == terms.normalize({k: v for k, v in (m.terms or {}).items() if k in terms.KNOWN_KEYS}):
+    if new == terms.normalize({k: v for k, v in (m.terms or {}).items() if k in terms.KNOWN_KEYS}, stored=True):
         return m
     idea = db.get(Idea, m.idea_id)
     if idea is None:

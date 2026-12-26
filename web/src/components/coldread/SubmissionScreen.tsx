@@ -53,19 +53,6 @@ function Detail({ s, reload }: { s: Submission; reload: () => void }) {
       <PageHeader title={s.title || "Untitled"} subtitle={progress} topBarTitle="Cold read" showTitleOnPhone showSubtitleOnPhone back={BACK} />
       <div className="stack">
         {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
-        <section className="card stack">
-          <SectionHeading glyph="discourse">What you wrote</SectionHeading>
-          <p className="fd-text">{s.abstract}</p>
-          {s.terms_missed_by_all.length > 0 && (
-            <div className="stack">
-              <p className="small"><strong>No reader mentioned these words of yours:</strong></p>
-              <ul className="cr-terms">{s.terms_missed_by_all.map((t) => <li key={t} className="tag tag-accent">{t}</li>)}</ul>
-            </div>
-          )}
-          <p className="small muted">{s.opened_by === 0 ? "Nobody has opened it yet." : s.opened_by === 1 ? "1 person has opened it." : `${s.opened_by} people have opened it.`} Never more than {s.max_opens} can.</p>
-          {s.seal_id && <p className="small muted">The exact text and date were sealed when you handed it in, so you can show you had it that day.</p>}
-        </section>
-
         <SectionHeading glyph="multitude" action={s.readings.length > 1 && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setBy(by === "reader" ? "question" : "reader")}>{by === "reader" ? "Show by question" : "Show by reader"}</button>
         )}>What readers understood</SectionHeading>
@@ -83,10 +70,23 @@ function Detail({ s, reload }: { s: Submission; reload: () => void }) {
           <section className="card stack">
             <SectionHeading glyph="middle">In short</SectionHeading>
             {s.comparison && <><p className="fd-text">{s.comparison}</p>
-              <p className="small">{s.comparison_by === "llm" ? <><span className="tag tag-ai">AI</span> <span className="muted">Written by AI from the readings. It may be wrong.</span></> : <span className="muted">A simple check of which words came back. No AI was used.</span>}</p></>}
+              {s.comparison_by === "llm" && <p className="small"><span className="tag tag-ai">AI</span> <span className="muted">Written by AI from the readings. It may be wrong.</span></p>}</>}
             <div><button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void does(() => coldread.compare(s.id))}>{act.busy ? "Working…" : s.comparison ? "Compare again" : "Compare with my abstract"}</button></div>
           </section>
         )}
+
+        <section className="card stack">
+          <SectionHeading glyph="discourse">What you wrote</SectionHeading>
+          <p className="fd-text">{s.abstract}</p>
+          {s.terms_missed_by_all.length > 0 && (
+            <div className="stack">
+              <p className="small"><strong>No reader mentioned these words of yours:</strong></p>
+              <ul className="cr-terms">{s.terms_missed_by_all.map((t) => <li key={t} className="tag tag-accent">{t}</li>)}</ul>
+            </div>
+          )}
+          <p className="small muted">{s.opened_by === 0 ? "Nobody has opened it yet." : s.opened_by === 1 ? "1 person has opened it." : `${s.opened_by} people have opened it.`} At most {s.max_opens} can.</p>
+          {s.seal_id && <p className="small muted">The exact text and date were sealed when you handed it in, so you can show you had it that day.</p>}
+        </section>
 
         {me.data?.ai_ready && aiReaders < 2 && (
           <section className="card stack">

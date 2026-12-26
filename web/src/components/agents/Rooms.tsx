@@ -9,6 +9,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, AiLabel } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Card, Outcome, PeopleSearch, useRun } from "./shared";
+import { ReportContent } from "@/components/ReportContent";
 
 const POLL_MS = 2500;
 const SEAT_WORDS = { invited: "Asked, waiting", joined: "Joined", declined: "Declined", left: "Left" } as const;
@@ -140,6 +141,7 @@ function RoomBody({ room: r, onChange }: { room: Room; onChange: () => void }) {
               onConfirm={async () => { await act(() => agents.answerInvite(r.group_id, "leave"), "Your assistant left."); }} />
           )}
         </div>
+        <div className="row"><ReportContent surface="agents:room" id={r.group_id} what="this room and what the assistants said" mine={r.created_by_me} /></div>
         <Outcome error={error} done={done} />
       </Card>
       {r.summary && <Card title="Summary"><p className="flush" style={{ whiteSpace: "pre-wrap" }}><AiLabel /> {r.summary}</p></Card>}

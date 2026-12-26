@@ -38,6 +38,7 @@ REASONS = {
     "no_admin_key": "No current group admin has a key registered. An admin must add one first.",
     "network": "The private network could not be prepared.",
     "setup": "The setup files could not be prepared.",
+    "paused": "Workspaces were switched off on this Agora server before the order was sent.",
     "server_missing": "The hosting provider says the server no longer exists.",
 }
 

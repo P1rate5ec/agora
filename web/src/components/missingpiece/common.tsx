@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { BlockReport } from "@/components/BlockReport";
 import { Avatar, EmptyState, ErrorState, Skeleton, toast } from "@/components/kit";
 import { useApi } from "@/lib/useApi";
 import "./missingpiece.css";
@@ -65,6 +66,17 @@ export function PersonLine({ id, name, children }: { id?: string | null; name?: 
 export function PersonLink({ id, name }: { id?: string | null; name?: string | null }) {
   if (!name) return <strong>Someone on Agora</strong>;
   return <strong>{id ? <Link href={`/profile/${encodeURIComponent(id)}`}>{name}</Link> : name}</strong>;
+}
+
+/** Block, mute, restrict and report, folded away: always there, never the loudest thing on the page. */
+export function Safety({ id, name }: { id: string; name?: string | null }) {
+  const who = name ?? "this person";
+  return (
+    <details className="mp-details">
+      <summary className="small muted">Block or report {who}</summary>
+      <BlockReport targetType="user" targetId={id} userId={id} name={who} />
+    </details>
+  );
 }
 
 /** Someone else's words: line breaks kept, never HTML. */

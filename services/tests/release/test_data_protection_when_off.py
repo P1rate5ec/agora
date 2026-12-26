@@ -79,3 +79,42 @@ def test_a_scheduled_deletion_withdraws_connected_ais_while_off(launch, db, make
     agent = service.create_agent(db, owner.id, "App")
     events.publish(db, "account.deletion_scheduled", {"user_id": owner.id, "at": "2027-01-01T00:00:00+00:00"})
     assert agent.status == "revoked"
+
+
+def test_queued_deletions_of_off_modules_run_and_nothing_else_does(launch, db, chat, monkeypatch):
+    """Files and chat accounts of something already deleted go now, not when the feature is switched on again."""
+    from agora.core import sideeffects
+    from agora.modules.agents import background, identity
+    from agora.modules.bots import identity as bot_identity
+    from agora.modules.ftlabs import handlers as labs
+
+    gone: list[tuple] = []
+    monkeypatch.setattr(chat, "deactivate_user", lambda uid: gone.append(("chat", uid)), raising=False)
+    monkeypatch.setattr(labs.training, "get_backend", lambda: type("B", (), {
+        "data": type("D", (), {"delete": staticmethod(lambda *a: gone.append(("file", *a)))})()})())
+    sideeffects.enqueue(db, labs.PURGE, {"engagement_id": "e1", "source_id": "s1", "job_ids": []})
+    sideeffects.enqueue(db, identity.CLOSE, {"zulip_user_id": "77"})
+    sideeffects.enqueue(db, background.POST, {"group_id": "g", "text": "x"})
+    db.commit()
+    assert not any(map(release.is_running, ("ftlabs", "agents", "bots")))
+    sideeffects.drain(db)
+    db.commit()
+    assert sorted(gone) == [("chat", "77"), ("file", "e1", "s1")]
+    held = set(sideeffects.held_kinds())
+    assert background.POST in held and not {labs.PURGE, identity.CLOSE, bot_identity.RETIRE} & held
+
+
+def test_every_listed_handler_exists(launch):
+    """A renamed handler would silently stop protecting: each name must point at a function."""
+    from importlib import import_module
+
+    for name in release.ALWAYS_HANDLERS:
+        mod, fn = name.split(":")
+        assert callable(getattr(import_module(mod), fn, None)), name
+
+
+def test_no_protective_job_gets_lost(launch):
+    """Branches that each add names to ALWAYS_JOBS must end up with all of them: a merge that drops one fails here."""
+    mine = {"agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
+            "overmyshoulder.purge_expired", "securemsg.purge_expired"}
+    assert mine <= release.ALWAYS_JOBS <= {j.name for j in all_jobs() if j.available}

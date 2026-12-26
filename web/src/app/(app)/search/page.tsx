@@ -3,15 +3,18 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { canSearch, isSearchType, search, searchHref, type SearchResponse, type SearchType } from "@/lib/api/search";
 import { useApi } from "@/lib/useApi";
+import { useFeatures } from "@/lib/useFeatures";
 import { PageHeader } from "@/components/ui";
 import { ErrorState, Skeleton, TabPanel } from "@/components/kit";
 import { SearchField } from "@/components/search/SearchField";
 import { SEARCH_TABS_BASE, SHORT_HINT, SearchResultsView, SearchTabs } from "@/components/search/SearchResults";
+import { findTools, ToolResults } from "@/components/search/ToolResults";
 import { SearchStart } from "@/components/search/SearchStart";
 import { DEBOUNCE_MS, clearRecentSearches, recentSearches, rememberSearch } from "@/components/search/recent";
 import "@/styles/discover.css";
 
-/** /search?q=&type= : one search across people, groups, posts, questions, papers and the member's own chats. */
+/** /search?q=&type= : one search across people, groups, posts, questions, papers, the member's own
+ * chats and the tools they may use. */
 export default function SearchPage() {
   return (
     <Suspense fallback={<Skeleton variant="row" count={4} />}>
@@ -61,6 +64,10 @@ function Search() {
   if (res.data && res.data !== last) setLast(res.data);
   const shown = res.data ?? (canSearch(q) ? last : null);
   const stale = !res.data && !!shown;
+  const features = useFeatures();
+  const tools = type === "all" ? findTools(q, features.data) : [];
+  // "No matches" under a tool that does match would be untrue.
+  const onlyTools = tools.length > 0 && !!shown && !shown.results.length && !Object.keys(shown.unavailable ?? {}).length;
 
   const go = (t: SearchType) => router.replace(hrefFor(q, t));
   const submit = () => {
@@ -80,13 +87,14 @@ function Search() {
       </div>
       <TabPanel base={SEARCH_TABS_BASE} id={type}>
         <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) setRecents(rememberSearch(q)); }}>
+          <ToolResults hits={tools} query={q} />
           {!q ? (
             <SearchStart recents={recents} onPick={pick} onClearRecents={() => { clearRecentSearches(); setRecents([]); }} />
           ) : !canSearch(q) ? (
             <p className="muted sr-hint">{SHORT_HINT}</p>
           ) : res.error ? (
             <ErrorState message={`Search did not work: ${res.error}`} onRetry={res.reload} />
-          ) : shown ? (
+          ) : onlyTools ? null : shown ? (
             <div className={`sr-results${stale ? " is-stale" : ""}`} aria-busy={stale}>
               <SearchResultsView data={shown} onShowType={go} onRetry={res.reload} />
             </div>

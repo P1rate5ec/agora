@@ -23,18 +23,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
-from agora.core.errors import NotFound
+from agora.core.errors import Conflict, NotFound
 from agora.core.ids import utcnow
 
 from .models import WebhookInbox
 from .providers import get_provider
 
 log = logging.getLogger("agora.payments")
-APPLIED_KINDS = ("paid", "expired", "refunded", "dispute_open", "dispute_debit", "dispute_credit", "dispute_closed")
+APPLIED_KINDS = ("paid", "expired", "refunded", "refund_failed", "dispute_open", "dispute_debit", "dispute_credit",
+                 "dispute_closed")
 RETRY_WINDOW = timedelta(days=3)
 MAX_ATTEMPTS = 200
 NEEDS_HUMAN = ("amount_mismatch", "currency_mismatch", "disputed", "refunded_at_provider", "refund_state_unknown",
-               "partially_paid", "invalid_after_paid")
+               "partially_paid", "invalid_after_paid", "refund_failed")
 
 
 def _aware(dt: datetime) -> datetime:
@@ -75,7 +76,9 @@ def process(db: Session, row_id: str, now: datetime | None = None) -> WebhookInb
     from .checkout import apply_event
 
     now = now or utcnow()
-    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()).scalar_one()
+    # read again under the lock: another delivery of the same message may have settled it since this session saw it
+    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()
+                     .execution_options(populate_existing=True)).scalar_one()
     if row.status != "pending":
         return row
     row.attempts += 1
@@ -160,6 +163,8 @@ def retry_dead(db: Session, row_id: str) -> WebhookInbox:
     row = db.get(WebhookInbox, row_id)
     if row is None:
         raise NotFound("webhook not found")
+    if row.kind == "refund_failed" and row.status == "held" and row.result == "refund_failed":
+        raise Conflict("choose what happens with this money: send the refund again, or settle it by hand")
     if row.status in ("dead", "held"):
         from . import reconcile
 

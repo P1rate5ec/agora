@@ -24,7 +24,7 @@ from agora.core import events, sideeffects
 from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 
-from . import inbox, ledger
+from . import inbox, ledger, refundfail
 from .checkout import checkout_dict, create_checkout, limit_open_checkouts
 from .currencies import CRYPTO, format_minor, min_topup
 from .killswitch import payments_paused
@@ -40,8 +40,10 @@ ASK_AGAIN = timedelta(hours=24)
 REFUND = "payments.order_refund"
 CLOSE = "payments.order_close"
 OFFER = "payments.order_offer"
+DISPUTE = "payments.order_dispute"
 
 events.register_persisted_fields("payments.order_paid", ("purpose", "wallet_id", "checkout_id", "payer_user_id"))
+events.register_persisted_fields("payments.order_disputed", ("purpose", "wallet_id", "checkout_id", "payer_user_id", "state"))
 
 
 def card_available() -> bool:
@@ -119,13 +121,29 @@ def _offer(db: Session, c: Checkout) -> None:
 @sideeffects.handler(OFFER, isolated=True)
 def _publish(db: Session, payload: dict) -> None:
     c = db.get(Checkout, str(payload.get("checkout_id", "")), populate_existing=True)
-    if c is None or c.status != "paid" or c.refund_requested_at is not None:
-        return
+    if c is None or c.status != "paid" or c.refund_requested_at is not None or c.dispute_state in ("open", "lost"):
+        return  # contested money buys nothing: the bank decides first
     w = ledger.get_wallet(db, c.wallet_id)
     if payments_paused(db):
         raise sideeffects.Held()
     events.publish(db, "payments.order_paid", {"purpose": purpose_of(w), "wallet_id": w.id, "checkout_id": c.id,
                                                "payer_user_id": c.payer_user_id, "amount_minor": c.amount_minor})
+
+
+def tell_dispute(db: Session, c: Checkout) -> None:
+    """After commit and in its own transaction, like `_offer`: the module that sold the thing hears where the bank's case
+    stands. It reads the state of that moment, so messages in the wrong order end at the right answer."""
+    sideeffects.enqueue(db, DISPUTE, {"checkout_id": c.id}, key=f"{DISPUTE}:{c.id}:{c.dispute_state}")
+
+
+@sideeffects.handler(DISPUTE, isolated=True)
+def _publish_dispute(db: Session, payload: dict) -> None:
+    c = db.get(Checkout, str(payload.get("checkout_id", "")), populate_existing=True)
+    if c is None or not c.dispute_state:
+        return
+    w = ledger.get_wallet(db, c.wallet_id)
+    events.publish(db, "payments.order_disputed", {"purpose": purpose_of(w), "wallet_id": w.id, "checkout_id": c.id,
+                                                   "payer_user_id": c.payer_user_id, "state": c.dispute_state})
 
 
 def refund_order(db: Session, purpose: str) -> int:
@@ -158,6 +176,11 @@ def close_pages(db: Session, purpose: str) -> None:
         for cid in db.execute(select(Checkout.id).where(Checkout.wallet_id == w.id, Checkout.status == "pending",
                                                         Checkout.provider_ref != "")).scalars():
             sideeffects.enqueue(db, CLOSE, {"checkout_id": cid}, key=f"{CLOSE}:{cid}")
+
+
+def ask_again(db: Session, c: Checkout) -> None:
+    """Staff: the refund failed at the partner; ask for a new one."""
+    _ask(db, c)
 
 
 def _ask(db: Session, c: Checkout) -> None:
@@ -195,10 +218,12 @@ def _refund(db: Session, payload: dict) -> None:
     amount = kept_minor(c)
     if amount <= 0 or c.dispute_state in ("open", "lost"):
         return
-    cumulative = int(c.refunded_minor or 0) + amount
+    if refundfail.undecided(db, [c.id]):
+        return  # the last refund did not arrive: staff decide how it goes on
+    cumulative, again = int(c.refunded_minor or 0) + amount, refundfail.attempt(db, c.id).replace(":", "-")
     get_provider(c.provider).refund(provider_ref=c.payment_ref or c.provider_ref, amount_minor=amount,
-                                    idempotency_key=f"agora-order-refund-{c.id}-{cumulative}")
-    eid = f"order-refund:{c.id}:{cumulative}"
+                                    idempotency_key=f"agora-order-refund-{c.id}-{cumulative}{again}")
+    eid = f"order-refund:{c.id}:{cumulative}{again}"
     q = select(WebhookInbox).where(WebhookInbox.provider == c.provider, WebhookInbox.event_id == eid)
     row = db.execute(q).scalar_one_or_none()
     if row is None:
@@ -236,7 +261,10 @@ def settle_orders(db: Session, now: datetime | None = None) -> dict:
             w = ledger.get_wallet(db, wid)
             rows = db.execute(select(Checkout).where(Checkout.wallet_id == wid, Checkout.status == "paid")
                               .order_by(Checkout.created_at.desc())).scalars().all()
+            waiting = refundfail.undecided(db, [c.id for c in rows])
             for c in rows:
+                if c.id in waiting:
+                    continue
                 if c.refund_requested_at is not None and _aware(c.refund_requested_at) <= now - ASK_AGAIN and kept_minor(c) > 0:
                     c.refund_requested_at = now
                     _ask(db, c)

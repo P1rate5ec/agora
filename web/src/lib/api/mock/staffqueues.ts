@@ -17,6 +17,7 @@ const seed = () => {
       { ...head, deal_id: "deal_d3", dispute_id: "dis_3", total_minor: 36000, via: "arbiter", local: true, mediator_id: null, needs_split: false, undecided_minor: 36000, opened_at: ago(30), arbiter_waits: true, decide_by: ago(-300) },
       { ...head, deal_id: "deal_d2", dispute_id: "dis_2", total_minor: 30000, buyer_id: "u_ada", via: "governance", local: false, mediator_id: null, needs_split: true, undecided_minor: 30000, opened_at: ago(90), you_are_part: true }] as Obj[],
     payouts: [{ ...head, deal_id: "deal_p1", milestone_id: "ms_p1", total_minor: 20000, position: 0, amount_minor: 20000, state: "payout_failed", escalated: true, moves: [{ op: "release", amount_minor: 19400, status: "failed", attempt: 5 }], since: ago(3) }] as Obj[],
+    refunds: [{ ...head, deal_id: "deal_r1", refund_id: "ref_1", total_minor: 15000, amount_minor: 15000, attempt: 1, since: ago(11) }] as Obj[],
     fees: [{ id: "fee_1", deal_id: "deal_x1", milestone_id: "ms_x1", seller_id: "u_grace", seller_name: "Grace Lindqvist", amount_minor: 1200, currency: "USD", status: "due", mode: "invoice", invoice_ref: null, note: null, at: ago(30), changed_at: null },
       { id: "fee_2", deal_id: "deal_x2", milestone_id: "ms_x2", seller_id: "u_lin", seller_name: "Lin Haoran", amount_minor: 450, currency: "EUR", status: "invoiced", mode: "invoice", invoice_ref: "2027-014", note: null, at: ago(200), changed_at: ago(90) }] as Obj[],
     orgs: [{ slug: "mycelia-labs", name: "Mycelia Labs", kind: "startup", tagline: "Fungal networks as living sensors.", website: "", plan: "startup_free", verified: false, status: "active", created_by: "u_sofia", created_at: ago(70) }] as Obj[],
@@ -31,7 +32,8 @@ const seed = () => {
       { target: "evidence", target_id: "ev_r1", reports: 1, reason: "spam", text: "Buy telescopes here https://example.org/shop", visibility: "public", author_id: "u_sofia", created_at: ago(5) }] as Obj[],
     records: [{ id: "si_r1", topic: "Does the new buffer cut the noise?", reports: 1, words: ["The new buffer halves the noise", "At least 40% less noise"] }] as Obj[],
     hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) },
-      { id: "wh_2", provider: "btcpay", kind: "paid", raw_type: "InvoiceSettled", checkout_id: "co_2", amount_minor: 1800, currency: "usd", detail: "", status: "held", attempts: 1, last_error: "amount_mismatch", received_at: ago(7) }] as Obj[],
+      { id: "wh_2", provider: "btcpay", kind: "paid", raw_type: "InvoiceSettled", checkout_id: "co_2", amount_minor: 1800, currency: "usd", detail: "", status: "held", attempts: 1, last_error: "amount_mismatch", received_at: ago(7) },
+      { id: "wh_3", provider: "stripe", kind: "refund_failed", raw_type: "refund.failed", checkout_id: "co_3", amount_minor: 500, currency: "cad", detail: "", status: "held", attempts: 1, last_error: "refund_failed", received_at: ago(2), choices: ["retry", "paid_by_hand"] }] as Obj[],
     tasks: [{ id: "ot_1", workspace_id: "ws_1", action: "create", details: { region: "yto", plan: "small" } }] as Obj[],
     care: [{ id: "ws_9", group_id: "g_old", provider: "manual", state: "running", since: ago(50), nobody_left: true }] as Obj[],
     journals: [{ id: "jo_1", name: "Agora Letters", field: "Ecology", issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [] }] as Obj[],
@@ -69,6 +71,7 @@ const CLOSES: [RegExp, Key, string][] = [
   [/^\/payments\/admin\/webhooks\/([^/]+)\/(?:retry|resolve)$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
   [/^\/workspaces\/admin\/workspaces\/([^/]+)\/end$/, "care", "id"],
   [/^\/escrow\/deals\/([^/]+)\/funding-review$/, "held", "deal_id"], [/^\/escrow\/disputes\/([^/]+)\/(?:resolve|apply-split)$/, "disputes", "dispute_id"],
+  [/^\/escrow\/staff\/refunds\/([^/]+)$/, "refunds", "refund_id"],
   [/^\/escrow\/deals\/[^/]+\/milestones\/([^/]+)\/retry-payout$/, "payouts", "milestone_id"],
 ];
 /** Decisions that change one row. */
@@ -90,7 +93,7 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
     const rows = st[list.key].filter((x) => !list.keep || list.keep(x, q));
     return ok(list.wrap ? list.wrap(rows) : rows);
   }
-  if (method === "GET" && path === "/escrow/staff/queue") return ok({ held: st.held, disputes: st.disputes, payouts: st.payouts });
+  if (method === "GET" && path === "/escrow/staff/queue") return ok({ held: st.held, disputes: st.disputes, payouts: st.payouts, refunds: st.refunds });
   if (method === "GET" && path === "/escrow/staff/fees") {
     const kinds = [...new Set(st.fees.map((f) => `${f.currency}|${f.status}`))];
     return ok({ lines: st.fees.filter((f) => !q.status || f.status === q.status), totals: kinds.map((k) => { const [currency, status] = k.split("|"); const x = st.fees.filter((f) => f.currency === currency && f.status === status);

@@ -12,9 +12,10 @@ import 'registry_forms.dart';
 import 'widgets.dart';
 
 class TermsScreen extends StatefulWidget {
-  const TermsScreen({super.key, required this.api, required this.title});
+  const TermsScreen({super.key, required this.api, required this.title, required this.warning});
   final IpApi api;
   final Json title;
+  final String warning;
 
   @override
   State<TermsScreen> createState() => _TermsScreenState();
@@ -28,6 +29,16 @@ class _TermsScreenState extends State<TermsScreen> {
   DateTime? _until;
   String _commercial = '', _derivatives = '';
   late final Future<Json> _licences = widget.api.licences();
+  bool _understood = false;
+
+  /// Own words on a public title are published with it.
+  bool get _publishes => widget.title['visibility'] == 'public' && _key == 'custom' && _own.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _own.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -39,6 +50,8 @@ class _TermsScreenState extends State<TermsScreen> {
   Future<String?> _submit() async {
     if (_key == 'commercial-field' && _field.text.trim().isEmpty) return 'Name the field in which it may be used.';
     if (_key == 'custom' && _own.text.trim().isEmpty) return 'Write your terms.';
+    final publishes = _publishes;
+    if (publishes && !_understood) return 'Read the note about patents and tick the box first.';
     final said = {if (_commercial.isNotEmpty) 'commercial': _commercial == 'yes',
       if (_derivatives.isNotEmpty) 'derivatives': _derivatives == 'yes'};
     final u = _until;
@@ -46,7 +59,8 @@ class _TermsScreenState extends State<TermsScreen> {
       'field_of_use': _key == 'commercial-field' ? _field.text.trim() : null,
       'expires_on': u == null ? null : dayText(u),
       'custom_text': _key == 'custom' ? _own.text : null,
-      'declared': _key == 'custom' && said.isNotEmpty ? said : null});
+      'declared': _key == 'custom' && said.isNotEmpty ? said : null,
+      if (publishes) 'acknowledge_disclosure': _understood});
     if (mounted) showAgoraSnack(context, out['change'] != null ? 'Sent to the other owners' : 'Terms attached');
     return null;
   }
@@ -78,6 +92,8 @@ class _TermsScreenState extends State<TermsScreen> {
         }),
       if (widget.title['terms'] != null) padded(small(context,
         'New terms count from now on. What people already received under the old ones usually stays under those.')),
+      if (_publishes) PublishWarning(warning: widget.warning, understood: _understood,
+        onChanged: (v) { _understood = v; changed(); }),
     ]);
   });
 }

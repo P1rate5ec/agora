@@ -196,6 +196,7 @@ def test_export_has_my_texts_and_erasure_leaves_nobody_named(world, db, make_use
     notes.clear()
     api.delete_user_data(db, author.id)
     api.delete_user_data(db, author.id)  # safe to run twice
+    db.commit()
     db.expire_all()
     for model in (SSKey, SSSkill, SSVersion, SSSignature, SSInstall, SSRevocation):
         for row in db.query(model).all():

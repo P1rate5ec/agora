@@ -13,7 +13,7 @@ from agora.core.auth import Principal
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
-from . import fees, service, settlement, staffqueue, webhooks
+from . import fees, returns, service, settlement, staffqueue, webhooks
 from .models import EscrowDispute
 
 router = APIRouter()
@@ -89,9 +89,25 @@ def funding_review(deal_id: str, body: FundingReviewIn, p: Moderator, db: DB) ->
     return out
 
 
+class RefundDecisionIn(BaseModel):
+    action: Literal["again", "by_hand"]
+    note: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/staff/refunds/{refund_id}")
+def staff_refund(refund_id: str, body: RefundDecisionIn, p: Admin, db: DB) -> dict:
+    """Admins: a buyer's payment that could not be sent back: send it again, or record that it was returned by hand."""
+    staffqueue.refuse_party(db, returns.deal_of(db, refund_id), p.user_id)
+    out = staffaudit.audited(db, p, f"escrow.refund_{body.action}",
+                             returns.decide(db, refund_id, p.user_id, body.action == "again", body.note),
+                             ("escrow_refund", refund_id), body.note)
+    commit_payouts(db)
+    return out
+
+
 @router.get("/staff/queue")
 def staff_queue(p: Moderator, db: DB) -> dict:
-    """Staff: held fundings, open disputes and stopped payouts (ids, states and amounts; no member text)."""
+    """Staff: held fundings, open disputes, stopped payouts and refunds (ids, states and amounts; no member text)."""
     return staffaudit.audited(db, p, "escrow.queue_view", staffqueue.queue(db, p.user_id), ("escrow_queue", None))
 
 

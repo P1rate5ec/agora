@@ -111,8 +111,10 @@ def test_proposal_reaches_canon_at_threshold_and_follows_membership(client, make
     _ok(client.post(f"/v1/groups/{gid}/leave", headers=auth(di)))
     assert client.get(f"{T}/{tid}", headers=auth(di)).status_code == 404  # private again for the one who left
     assert _vote(client, second["id"], di).status_code == 404
-    final = _ok(_vote(client, second["id"], eve))  # 4 members now: threshold back to 2, already met
-    assert final["status"] == "accepted" and final["member_count"] == 4
+    # 4 members now: the threshold is back to 2, already met, so leaving itself carried it (open proposals are recounted)
+    final = next(p for p in _ok(client.get(f"{T}/{tid}/proposals?status=accepted", headers=auth(ann)))["items"] if p["id"] == second["id"])
+    assert (final["status"], final["yes"], final["threshold"], final["member_count"]) == ("accepted", 2, 2, 4)
+    assert _vote(client, second["id"], eve).status_code == 409  # closed: no late vote
     page = _ok(client.get(f"{T}/{tid}", headers=auth(ann)))["canon"]
     assert [c["text"] for c in page] == ["Cities float on rafts.", "Whales learn to sail."]
     assert page[1]["parent_canon_id"] == canon[0]["id"] and page[1]["position"] == 2
@@ -149,7 +151,10 @@ def test_agent_member_may_propose_but_never_votes(client, make_user, db):
     tid = _tickle(client, gid, ann, "private", title="Is the ansible real yet", kind="scifi_real")
     detail = _ok(client.get(f"{T}/{tid}", headers=bot))  # the agent is a member and may read
     assert detail["member_count"] == 4 and detail["threshold"] == 2  # but is not a voter
-    prop = _ok(client.post(f"{T}/{tid}/proposals", json={"text": "Entanglement relays by 2090."}, headers=bot), 201)
+    idea = {"text": "Entanglement relays by 2090."}
+    assert client.post(f"{T}/{tid}/proposals", json=idea, headers=bot).status_code == 403  # this group lets agents read only
+    _ok(client.put(f"/v1/groups/{gid}/ai-policy", json={"ai_policy": "post", "confirm_post": True}, headers=auth(ann)))
+    prop = _ok(client.post(f"{T}/{tid}/proposals", json=idea, headers=bot), 201)
     assert prop["by_agent"] is True and prop["member_count"] == 4
     assert client.post(f"{T}/proposals/{prop['id']}/vote", json={"vote": "yes"}, headers=bot).status_code == 403
     assert client.post(f"{T}/{tid}/reality", json={"score": 90}, headers=bot).status_code == 403

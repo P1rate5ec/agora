@@ -17,6 +17,7 @@ import { NewFitCard } from "@/components/notifications/NewFitCard";
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
 import { OverlapCard } from "@/components/privacy/OverlapCard";
 import { RecognitionCard } from "@/components/privacy/RecognitionCard";
+import { ErrorReportsCard } from "@/components/privacy/ErrorReportsCard";
 import { DataControlsSection } from "@/components/privacy/DataControls";
 import { FeedbackCard } from "@/components/help/FeedbackCard";
 import { SupportTicketsSection } from "@/components/help/SupportTicketsSection";
@@ -25,6 +26,7 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
 import { useT } from "@/lib/i18n";
+import { useStaffRole } from "../staff/staffKit";
 import { AiSettingsCard, NotifSection, PrivacySection } from "./SettingsForms";
 import { RowList, SettingsRow } from "./Rows";
 import type { SectionId } from "./sections";
@@ -65,6 +67,7 @@ function Privacy() {
       <Async state={p} skeleton="field" skeletonCount={4}>{(prof) => <PrivacySection initial={prof} />}</Async>
       <OverlapCard />
       <RecognitionCard />
+      <ErrorReportsCard />
       <WhenEnabled module="reputation"><ReputationSettingsSection /></WhenEnabled>
     </>
   );
@@ -73,11 +76,12 @@ function Privacy() {
 function Notifications() {
   const prefs = useApi(() => notifications.prefs());
   const features = useFeatures();
+  const { staff } = useStaffRole();
   const newFit = useQuery(["matching", "new-fit"], () => matching.newFit());
   return (
     <>
       <Async state={prefs} skeleton="row" skeletonCount={5}>
-        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} newFit={newFit.data?.enabled === true} />}
+        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} newFit={newFit.data?.enabled === true} staff={staff} />}
       </Async>
       <NewFitCard state={newFit} />
       <NotificationExtrasSection />

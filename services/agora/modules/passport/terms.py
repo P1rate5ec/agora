@@ -48,7 +48,9 @@ def _clean_offer(o: Any) -> dict[str, Any]:
 
     allowed, reasons = mod.check_text(f"{rt}\n{description}")
     if not allowed:
-        raise BadRequest("this text is not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("this text is not allowed: " + plain_reasons(reasons))
     return {"request_type": rt, "description": description, "price_minor": price, "currency": currency, "response_hours": hours,
             "limits": _clean_limits(o.get("limits") or {})}
 

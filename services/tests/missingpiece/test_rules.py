@@ -347,13 +347,14 @@ def test_opportunity_of_someone_who_blocked_me_does_not_exist(client, db, people
 def test_team_invites_have_a_weekly_budget(db, people):
     from agora.modules.missingpiece import opportunity
 
-    o = Opportunity(poster_id=people[0].id, kind="grant", title="Call", description="", fields=[])
-    db.add(o)
+    calls = [Opportunity(poster_id=people[0].id, kind="grant", title=f"Call {i}", description="", fields=[])
+             for i in range(contact.WEEKLY_TEAM_INVITE_CAP + 1)]
+    db.add_all(calls)
     db.flush()
-    for _ in range(contact.WEEKLY_TEAM_INVITE_CAP):
+    for o in calls[:-1]:
         opportunity.form_team(db, o.id, people[1].id, [people[2].id])
     with pytest.raises(HTTPException) as e:
-        opportunity.form_team(db, o.id, people[1].id, [people[2].id])
+        opportunity.form_team(db, calls[-1].id, people[1].id, [people[2].id])
     assert e.value.detail == opportunity.CANNOT_INVITE
 
 

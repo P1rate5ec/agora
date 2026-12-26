@@ -8,11 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin
+from agora.core.auth import Principal, get_principal
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.fieldlimits import BLOB, Name
 from agora.modules.account.api import MemberHuman
+from agora.modules.staffaudit.api import admin_human
 
 from . import api, loans, service
 from .models import GrantApplication, GrantLoan
@@ -109,7 +110,7 @@ def checklist(_: Me) -> dict:
 
 
 @router.get("/stats")
-def usage(_: Annotated[Principal, Depends(require_admin)], db: DB, days: Annotated[int, Query(ge=1, le=365)] = 30) -> dict:
+def usage(_: Annotated[Principal, Depends(admin_human)], db: DB, days: Annotated[int, Query(ge=1, le=365)] = 30) -> dict:
     """Counts only (staff)."""
     return api.outcomes(db, days)
 

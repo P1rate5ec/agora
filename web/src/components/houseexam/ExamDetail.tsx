@@ -11,6 +11,7 @@ import { Models } from "./Models";
 import { Questions } from "./Questions";
 import { Runs } from "./Runs";
 import { NextStep, nextStep, type ExamTab } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 /** One exam. `focusRun` comes from a notification ("your run is finished", "answers wait for marks"). */
 export function ExamDetail({ id, focusRun }: { id: string; focusRun: string | null }) {
@@ -48,6 +49,7 @@ export function ExamDetail({ id, focusRun }: { id: string; focusRun: string | nu
               {tab === "compare" && <Compare exam={d} runs={runs} go={setTab} />}
               {tab === "models" && <Models exam={d} onChange={refresh} onUploaded={(rid) => { setFocus(rid); reloadRuns(); refresh(); setTab("runs"); }} />}
             </TabPanel>
+            <div className="row"><ReportContent surface="houseexam:exam" id={d.id} what="this exam and its questions" /></div>
           </>
         )}
       </Async>

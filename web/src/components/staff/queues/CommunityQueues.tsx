@@ -198,11 +198,11 @@ export function SurveyQueue() {
       {(d) => (
         <StaffRows label="Reported surveys">
           {d.map((s) => (
-            <StaffRow key={s.id} label={s.title} title={<strong>{s.title}</strong>} tags={<><Reported n={s.reports} /><span className="tag">{s.status}</span></>} meta={<>{s.questions.length} {s.questions.length === 1 ? "question" : "questions"}{s.sponsored && " · sponsored"}</>}
+            <StaffRow key={s.id} label={s.title} title={<strong>{s.title}</strong>} tags={<><Reported n={s.reports} /><span className="tag">{s.status}</span>{s.payment_hold && <span className="tag tag-accent">{s.payment_hold === "open" ? "payment contested" : "payment taken back"}</span>}</>} meta={<>{s.questions.length} {s.questions.length === 1 ? "question" : "questions"}{s.sponsored && " · sponsored"}</>}
               actions={<>
                 <StaffAction label="Remove" name={`Remove ${s.title}`} title="Remove this survey?" confirm="Remove" danger reason effect={<p>Nobody can open or answer it any more. This cannot be undone here.</p>}
                   run={async (v) => { await staffQueues.moderateSurvey(s.id, "remove", v.reason!); return "Removed."; }} onDone={q.reload} />
-                {s.status === "paused" && <StaffAction label="Reopen" name={`Reopen ${s.title}`} title="Reopen this survey?" confirm="Reopen" reason effect={<p>Members can answer it again.</p>}
+                {s.status === "paused" && s.payment_hold !== "open" && <StaffAction label="Reopen" name={`Reopen ${s.title}`} title="Reopen this survey?" confirm="Reopen" reason effect={<p>Members can answer it again.</p>}
                   run={async (v) => { await staffQueues.moderateSurvey(s.id, "restore", v.reason!); return "Open again."; }} onDone={q.reload} />}
               </>}>
               {s.description && <p className="small staff-row-text">{s.description}</p>}

@@ -5,6 +5,9 @@
 .vault-view[data-shared] { user-select: none; -webkit-user-select: none; }
 .vault-mark { position: absolute; inset: 0; pointer-events: none; opacity: 0.14; font-size: 13px; line-height: 48px; transform: rotate(-18deg) scale(1.4); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media print { .vault-view[data-shared] { display: none; } }
+/* a folded line at the end of a card must not leave an empty strip under it */
+.card:has(> details:last-child) { padding-bottom: var(--space-2); }
+.card > details > summary { align-content: center; }
 .vault-rows { list-style: none; margin: 0; padding: 0; }
 .vault-rows > li { border-top: 1px solid var(--line-1); padding: var(--space-4) 0; }
 .vault-rows > li:first-child { border-top: 0; padding-top: 0; }
