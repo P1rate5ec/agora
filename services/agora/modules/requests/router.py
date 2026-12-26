@@ -65,15 +65,21 @@ def create(body: RequestIn, p: Principal = Depends(require_member_human), db: Se
     return _req(service.create_request(db, p.user_id, body.to_user_id, body.note, body.proposed_time))
 
 
+def _named(db: Session, rows: list[dict]) -> list[dict]:
+    names = service.display_names(db, {r[k] for r in rows for k in ("from_user_id", "to_user_id")})
+    return [r | {"from_display_name": names.get(r["from_user_id"], "Someone"),
+                 "to_display_name": names.get(r["to_user_id"], "Someone")} for r in rows]
+
+
 @router.get("/incoming")
 def incoming(folder: Literal["inbox", "filtered"] = "inbox", p: Principal = Depends(require_human),
              db: Session = Depends(get_db)) -> list[dict]:
-    return [_req(r, p.user_id) | {"folder": r.folder} for r in service.list_requests(db, p.user_id, True, folder)]
+    return _named(db, [_req(r, p.user_id) | {"folder": r.folder} for r in service.list_requests(db, p.user_id, True, folder)])
 
 
 @router.get("/outgoing")
 def outgoing(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
-    return [_req(r) for r in service.list_requests(db, p.user_id, False)]
+    return _named(db, [_req(r) for r in service.list_requests(db, p.user_id, False)])
 
 
 @router.get("/connections")

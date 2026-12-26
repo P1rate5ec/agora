@@ -1,5 +1,5 @@
-// Matches services/agora/modules/requests/router.py. The API returns user ids only, so names are resolved via
-// GET /profile/{id} (best effort). Connect/accept are require_human on the API.
+// Matches services/agora/modules/requests/router.py. The lists carry both names; an answer to one action (send, accept,
+// decline) carries ids only, so its names are resolved via GET /profile/{id} (best effort). Connect/accept are require_human on the API.
 import { http } from "./http";
 import { profile } from "./profile";
 import type { UserRef } from "./types";
@@ -8,6 +8,7 @@ export type RequestStatus = "pending" | "accepted" | "declined" | "withdrawn" | 
 interface RequestWire {
   id: string; from_user_id: string; to_user_id: string; note: string;
   proposed_time: string | null; status: RequestStatus; created_at: string;
+  from_display_name?: string; to_display_name?: string;
 }
 export interface ConnectRequest {
   /** Present right after accept: the intro chat + call link opened by the bridge. */
@@ -50,7 +51,11 @@ async function names(ids: string[]): Promise<Record<string, string>> {
 }
 
 async function hydrate(rows: RequestWire[]): Promise<ConnectRequest[]> {
-  const n = await names(rows.flatMap((r) => [r.from_user_id, r.to_user_id]));
+  const n = Object.fromEntries(rows.flatMap((r) => [
+    ...(r.from_display_name ? [[r.from_user_id, r.from_display_name]] : []),
+    ...(r.to_display_name ? [[r.to_user_id, r.to_display_name]] : []),
+  ])) as Record<string, string>;
+  Object.assign(n, await names(rows.flatMap((r) => [r.from_user_id, r.to_user_id]).filter((id) => !n[id])));
   return rows.map((r) => ({
     id: r.id, note: r.note, status: r.status, created_at: r.created_at, proposed_time: r.proposed_time,
     from_user: { user_id: r.from_user_id, display_name: n[r.from_user_id] ?? r.from_user_id },

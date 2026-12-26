@@ -168,6 +168,12 @@ def _add_participants(db: Session, iv: Interview) -> None:
         db.add(InterviewParticipant(interview_id=iv.id, user_id=uid))
 
 
+def display_names(db: Session, user_ids: set[str]) -> dict[str, str]:
+    """Names for a list of requests, in one query (the web app otherwise asks for every profile one by one)."""
+    rows = db.execute(select(User.id, User.display_name).where(User.id.in_(user_ids))).all() if user_ids else []
+    return {uid: name or "Someone" for uid, name in rows}
+
+
 def _name(db: Session, user_id: str) -> str:
     u = db.get(User, user_id)
     return (u.display_name if u else "") or "Someone"

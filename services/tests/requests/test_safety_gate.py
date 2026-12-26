@@ -102,3 +102,11 @@ def test_minor_default_prefs_and_minor_to_minor(client, db, make_user):
 def test_minor_may_request_adult(client, make_user):
     adult, kid = make_user(), teen(make_user)
     assert send(client, kid, adult).status_code == 201
+
+
+def test_lists_carry_both_names(client, make_user):
+    a, b = make_user("Ada"), make_user("Bea")
+    assert client.post("/v1/requests", json={"to_user_id": b.id}, headers=auth(a)).status_code == 201
+    row = client.get("/v1/requests/incoming", headers=auth(b)).json()[0]
+    assert (row["from_display_name"], row["to_display_name"]) == ("Ada", "Bea")
+    assert client.get("/v1/requests/outgoing", headers=auth(a)).json()[0]["to_display_name"] == "Bea"
