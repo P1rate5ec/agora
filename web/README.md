@@ -88,11 +88,14 @@ Trust and deals, AI, Publishing, Settings, built from the **feature registry** `
 `src/lib/features-wave2.ts`). `/tools` is a searchable "All tools" page. Signed-in screens live under the `(app)`
 route group (`AppShell`: auth guard, nav).
 
+- **Adding a tool to the product** (one a week): give it an entry in `src/lib/toolIntros.ts` (what it is, when to use it; a
+  test fails without one). That one text is the line in `/tools`, the first-visit card under its title and the "New in
+  Agora" card on Home. "New" is decided on the device (`src/lib/newTools.ts`): on now, not there at the last look, not
+  opened, at most 14 days old. The first look on a device is the baseline, so a new member sees nothing marked new.
 - **Generic screens**: `src/app/(app)/[feature]` renders any registry entry with `FeatureScreen`
   (`src/components/FeatureScreen.tsx`): per section a list (GET), an optional create form (POST) and per-item actions;
   group-scoped features get a group picker (`{group_id}` in paths). Loading, empty and error states, the feature's
-  notices (not legal advice / not a patent / sandbox payments / AI-labelled) and a "Preview: not connected" tag in mock
-  mode. Generic client: `src/lib/api/tools.ts`; generic mock: `src/lib/api/mock/generic.ts` (seeded lists, creates
+  notices (not legal advice / not a patent / sandbox payments / AI-labelled). The top bar says "Mock data" in mock mode. Generic client: `src/lib/api/tools.ts`; generic mock: `src/lib/api/mock/generic.ts` (seeded lists, creates
   append, actions record a status).
 - **Feature flags**: entries with `flagged: true` are probed at sign-in; a `/v1/...` 404 `{"detail": "feature not
   enabled"}` hides the nav item and the screen says "not enabled".
@@ -124,8 +127,8 @@ route group (`AppShell`: auth guard, nav).
 | Opportunities | Discover | `/opportunities` | `missingpiece` | dedicated screens |
 | Replicate This | Research tools | `/replicate` | `missingpiece` | dedicated screens |
 | Contribution ledger | Groups | `/ledger` | `ledger` | wired (generic screen) |
-| Governance | Groups | `/governance` | `governance` | wired (generic screen) |
-| Dead ends | Research tools | `/dead-ends` | `feed` | wired (generic screen) |
+| Governance | Groups | `/governance` | `governance` | wired (own screen: votes, rules, disputes; `?group=`, `?tab=disputes`) |
+| Dead ends | Research tools | `/dead-ends` | `feed` | wired (own screen) |
 | Paper Rooms | Research tools | `/paper-rooms` | `paperrooms` | wired (dedicated: rooms, connections' open rooms, journal clubs with meetings and votes, reading map) |
 | AI agents | AI | `/agents` | `agents` | wired (generic screen) |
 | Group AI assistant | AI | `/group-assistant` | `agents` | wired (generic screen) |
@@ -178,7 +181,7 @@ route group (`AppShell`: auth guard, nav).
 | Second Opinion button | AI | `group, paper room, front desk, agents screens` | `secondopinion` | wired (`SecondOpinionButton`) |
 | Assists on profiles | Discover | `/profile/[userId]` | `assists` | wired |
 | Blind Spot Report on Home and onboarding | Discover | `/home`, `/onboarding` (last step) | `rosetta` | wired (hidden on error) |
-| All tools | - | `/tools` | `-` | searchable list of everything above |
+| Tools | - | `/tools` | `-` | what is switched on, with a line each; search from 5 tools, groups from 9 |
 
 57 registry features.
 
