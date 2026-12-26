@@ -1,0 +1,17 @@
+[
+ {
+  "capacity": 1,
+  "description": "",
+  "field": "structural biology",
+  "free_places": 1,
+  "id": "7c11888f5af344499e8c6c72e95322bd",
+  "is_team": false,
+  "name": "Structural biology lab",
+  "staff": [
+   {
+    "name": "Eli Expert",
+    "title": "Lead"
+   }
+  ]
+ }
+]

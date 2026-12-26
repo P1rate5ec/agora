@@ -78,8 +78,6 @@ export interface Section {
   list?: string;
   /** Wraps a single object response for display instead of a list. */
   single?: boolean;
-  /** Dedicated section body instead of the generic list. */
-  component?: "anomaly-matches";
   titleKeys?: string[];
   metaKeys?: string[];
   /** Key of the list item that fills `{id}` in item actions (default "id"; e.g. "invite_id"). */
@@ -334,8 +332,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "agents", secondOpinion: "agent", label: "AI agents", group: "AI", module: "agents",
-    description: "Your personal agent and the approvals queue. Agents are always labelled and never act without your approval.",
+    slug: "agents", secondOpinion: "agent", label: "My AI", group: "AI", module: "agents",
+    description: "Your own assistant, its drafts and AI study rooms. AI is always labelled and off until you turn it on.",
     notices: ["Everything here is AI-generated and labelled. Nothing is sent until you approve it."],
     sections: [
       { title: "Personal agent", list: "/agents/personal", single: true, create: { label: "Set up my agent", path: "/agents/personal", fields: [{ name: "name", label: "Agent name" }] } },
@@ -357,7 +355,7 @@ const WAVE1_FEATURES: Feature[] = [
   },
   {
     slug: "group-assistant", secondOpinion: "group", label: "Group AI assistant", group: "AI", module: "agents", needsGroup: true,
-    description: "Ask the group's AI assistant. Answers are labelled AI; posting to the group needs approval.",
+    description: "Ask a group's AI assistant. Answers are always labelled AI.",
     notices: ["AI answers are labelled and may be wrong."],
     sections: [
       { title: "Enable for this group", create: { label: "Enable assistant", path: "/agents/groups/{group_id}/assistant", fields: [{ name: "enabled", label: "Enabled", type: "checkbox" }] } },
@@ -366,7 +364,7 @@ const WAVE1_FEATURES: Feature[] = [
   },
   {
     slug: "bots", label: "Bots", group: "Groups", module: "bots", needsGroup: true,
-    description: "Install bots in a group. Bots are labelled and limited to the commands they declare.",
+    description: "Bots in your groups, and the ones you build. Bots are always labelled.",
     sections: [
       { title: "Installed in this group", list: "/bots/groups/{group_id}", titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "commands"], actions: [{ label: "Remove", method: "DELETE", path: "/bots/groups/{group_id}/{id}", danger: true }] },
       { title: "Directory", list: "/bots/directory", titleKeys: ["name", "handle"], metaKeys: ["kind", "commands"], actions: [{ label: "Install in group", path: "/bots/groups/{group_id}", body: { bot_id: "{id}" } }] },
@@ -458,14 +456,9 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, needsGroup: true,
-    description: "Agent skills signed by their author, tested, endorsed and revocable.",
-    notices: ["Skills are run by AI agents, which are always labelled and need your approval to act."],
-    sections: [
-      { title: "Skills", list: "/signedskills/skills", titleKeys: ["name"], metaKeys: ["status", "author_id"] },
-      { title: "My skills", list: "/signedskills/skills/mine", titleKeys: ["name"], metaKeys: ["status"] },
-      { title: "Installed in this group", list: "/signedskills/installs?target_kind=group&target_id={group_id}", titleKeys: ["name", "skill_id"], metaKeys: ["version", "sha256"], itemKey: "install_id", actions: [{ label: "Uninstall", method: "DELETE", path: "/signedskills/installs/{id}", danger: true }] },
-    ],
+    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, custom: true,
+    description: "Instructions for AI assistants, written and signed by verified experts.",
+    sections: [],
   },
   {
     slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", custom: true, flagged: true,

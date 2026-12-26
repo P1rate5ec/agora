@@ -1,54 +1,12 @@
-// The remaining item flows: Outside Ear, Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
-// Radar, Score, Second Opinion (expert side), Signed Skills, Has Anyone Tried This, and wallets.
+// The remaining item flows: Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
+// Radar, Score, Second Opinion (expert side), Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, list, myGroup, num, req, tags, text, view } from "./dsl";
 
-const OE = "/outsideear/conversations/{pid}";
 const PI = "/pilotmatch/invites/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
-const SV = "/signedskills/versions/{version_id}";
-const version = idInPath("version_id", "Skill version id");
 
 export const MORE: Record<string, Extension> = {
-  "outside-ear": {
-    patch: {
-      "My requests": {
-        actions: [button("Close", "/outsideear/requests/{id}/close", { showIf: { key: "status", values: ["open", "matched"] } })],
-        detail: [view("Request", "/outsideear/requests/{pid}")],
-      },
-      Offers: {
-        actions: [button("I can listen", "/outsideear/offers/{id}/respond", { body: { accept: true } }), button("Not this time", "/outsideear/offers/{id}/respond", { body: { accept: false } })],
-      },
-    },
-    sections: [
-      { ...view("Being an adviser", "/outsideear/adviser/me"), create: { label: "Save adviser settings", method: "PUT", path: "/outsideear/adviser", fields: [
-        req(tags("topics", "Topics you can listen on", { hint: "Separate with commas." })), num("monthly_capacity", "Conversations a month", { initial: "2" }), check("active", "I am available"),
-      ] }, hint: "Advisers are people outside the asker's institution. Conversations use pen names on both sides." },
-      { title: "Open a conversation", lookup: { label: "Conversation id", hint: "From your request or your offers." }, detail: [
-        view("Conversation", OE),
-        act("Write", "Send", `${OE}/messages`, [req(area("body", "Message"))]),
-        act("Say thanks", "Send thanks", `${OE}/thanks`, [req(area("text", "Thank-you note")), check("count_on_profile", "Let this count on the adviser's profile", { initial: "off" }),
-          check("reveal_identity_ack", "I understand that counting it on their profile shows them who I am", { initial: "off" })]),
-        act("Report", "Report", `${OE}/report`, [text("reason", "Reason", { initial: "abuse" }), check("close", "Also close the conversation", { initial: "off" })]),
-        act("Close", "Close conversation", `${OE}/close`),
-      ] },
-    ],
-  },
-  "over-my-shoulder": {
-    patch: {
-      "My help requests": {
-        detail: [
-          view("Request", "/overmyshoulder/requests/{pid}"),
-          act("Recording", "Save", "/overmyshoulder/requests/{pid}/recording-consent", [check("consent", "I agree to the session being recorded", { initial: "off" })], { hint: "A session is recorded only if both people agree." }),
-          view("If nobody answers", "/overmyshoulder/requests/{pid}/fallbacks"),
-          act("Ask for a written second opinion instead", "Send to Second Opinion", "/overmyshoulder/requests/{pid}/fallback/secondopinion", [], { show: true }),
-          act("Rate the help", "Save rating", "/overmyshoulder/requests/{pid}/rate", [req(num("stars", "Stars (1 to 5)", { initial: "5" })), text("note", "Note"), check("give_assist", "Also record an assist for the helper", { initial: "off" })]),
-          act("The helper did not show up", "Report no-show", "/overmyshoulder/requests/{pid}/no-show"),
-        ],
-      },
-    },
-    sections: [view("Safety notes", "/overmyshoulder/notices")],
-  },
   "paper-rooms": {
     patch: {
       "Paper rooms": {
@@ -125,19 +83,6 @@ export const MORE: Record<string, Extension> = {
         ],
       },
     },
-  },
-  "signed-skills": {
-    sections: [
-      view("Agora's signing key", "/signedskills/agora-key"),
-      { ...view("My signing key", "/signedskills/keys/me"), create: { label: "Register my public key", method: "PUT", path: "/signedskills/keys/me", fields: [req(text("public_key", "Public key (Ed25519)", { example: "A".repeat(43) + "=" }))] } },
-      act("Read a skill version", "Open", SV, [version], { method: "GET", show: true }),
-      act("Test a version", "Run tests", `${SV}/test`, [version], { show: true }),
-      act("Author: sign a version", "Sign", `${SV}/sign`, [version, req(text("signature", "Signature", { hint: "Made with your private key on your own machine. The key itself is never typed here." }))]),
-      act("Expert: endorse a version", "Endorse", `${SV}/endorse`, [version, req(text("signature", "Signature"))]),
-      act("Install in this group", "Install", `${SV}/install`, [version, { name: "target_kind", label: "target_kind", type: "text", fixed: "group" }, { name: "target_id", label: "target_id", type: "text", fixed: "{group_id}" }]),
-      act("Revoke a version", "Revoke", `${SV}/revoke`, [version, text("reason", "Reason")]),
-      view("Revoked versions", "/signedskills/revocations"),
-    ],
   },
   "near-miss": {
     sections: [

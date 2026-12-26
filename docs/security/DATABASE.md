@@ -47,6 +47,9 @@ bug is bounded by table grants rather than row policies. Requires a core change 
 | `securemsg_devices` | `user_id = app.user_id` write; SELECT by authenticated users that hold a connection to the user (key lookup) |
 | `securemsg_messages` | INSERT `sender_user_id = app.user_id`; no direct SELECT for clients except via deliveries |
 | `securemsg_deliveries` | `recipient_user_id = app.user_id` for SELECT/DELETE (the ack deletes) |
+| `securemsg_key_owners`, `securemsg_challenges` | `user_id = app.user_id`; the uniqueness check on a key runs in a SECURITY DEFINER function |
+| `securemsg_key_events` | INSERT `user_id = app.user_id`; SELECT as `securemsg_devices`; no UPDATE/DELETE except erasure |
+| `securemsg_groups`, `securemsg_group_members` | members of the conversation (SECURITY DEFINER helper) |
 | `referee_sessions`, `referee_secrets` | parties only (session party ids from the row); `referee_secrets` never SELECT-able by the API role outside the session run path; the executor path uses a SECURITY DEFINER function that checks both approvals |
 | `escrow_deals`, `escrow_milestones`, `escrow_disputes` | `buyer_id/seller_id = app.user_id` or buyer group membership (via a SECURITY DEFINER `is_group_member(uid, gid)` helper) or mediator assignment; staff role `app.roles ~ 'admin'` only with an explicit second-approver column populated (SEC-006 dual control mirrored in SQL) |
 | `escrow_events` | SELECT as deals; INSERT by the writer; no UPDATE/DELETE |

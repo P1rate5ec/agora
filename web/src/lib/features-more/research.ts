@@ -1,14 +1,10 @@
-// Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
-// Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
-// Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
+// Research tools and Discover: Front Desk (owner side), Grant Shelf loans, the ledger's agreements, Many Hands,
+// Missing Piece, Near-Miss, Co-op Model and data finder.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
 const F = "/frontdesk/desks/{pid}";
-const FT = "/ftlabs/engagements/{pid}";
-const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
-const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
   "front-desk": {
@@ -45,38 +41,6 @@ export const RESEARCH: Record<string, Extension> = {
       },
     },
   },
-  "fine-tuning-labs": {
-    patch: {
-      Labs: {
-        detail: [
-          act("Start an engagement with this lab", "Request engagement", "/ftlabs/labs/{pid}/engagements", [
-            req(myGroup("group_id", "Your group")), req(text("base_model", "Base model")), req(area("goal", "Goal")),
-            choice("training_location", "Where training runs", ["group_workspace", "agora_managed"]),
-          ], { show: true }),
-          act("Lab staff: add an expert", "Add expert", "/ftlabs/labs/{pid}/staff", [req(person("user_id", "Member")), text("title", "Title", { initial: "expert" })]),
-        ],
-      },
-      "My engagements": {
-        hint: "Open an engagement to agree the scope, list data sources, run jobs and take the hand-over.",
-        detail: [
-          view("Engagement", FT),
-          act("Scope and acceptance test", "Propose scope", `${FT}/scope`, [
-            req(text("acceptance_exam_id", "House Exam id used as the acceptance test")), req(num("acceptance_threshold", "Score needed to accept (0 to 1)", { initial: "0.8", example: 0.8 })),
-            num("price_minor", "Price (cents)", { initial: "0" }), choice("currency", "Currency", ["USD", "CAD", "EUR"]),
-          ], { show: true }),
-          act("Agree to the scope", "Agree", `${FT}/agree`),
-          act("Add a data source", "Add source", `${FT}/sources`, [
-            req(json("descriptor", "What the data is", { initial: "{\"name\": \"\", \"rows\": 0}", example: { name: "lab notes", rows: 10 } })), req(text("licence", "Licence")),
-            req(text("consent_basis", "Consent basis", { hint: "Why you may use this data for training." })),
-          ], { show: true, hint: "Only a description and a hash are recorded here. The data stays where training runs." }),
-          act("Start a training job", "Start job", `${FT}/jobs`, [req(json("spec", "Job settings", { initial: "{}", example: { epochs: 1 } }))], { show: true }),
-          act("Score a run on the acceptance test", "Evaluate", `${FT}/evals`, [req(text("run_id", "Run id"))], { show: true }),
-          act("Model or data card", "Save card", `${FT}/cards`, [choice("kind", "Card", ["model", "dataset"], { required: true }), req(json("content", "Content", { initial: "{}", example: { summary: "x" } }))]),
-          act("Hand over the weights", "Hand over", `${FT}/handover`, [sha("weights_sha256", "SHA-256 of the weights"), text("note", "Note")], { show: true }),
-        ],
-      },
-    },
-  },
   "grant-shelf": {
     patch: {
       "My applications": {
@@ -95,36 +59,6 @@ export const RESEARCH: Record<string, Extension> = {
         button("Accept the lending terms", "/grantshelf/loans/{id}/accept-terms"),
         button("Say thanks", "/grantshelf/loans/{id}/thanks", { prompt: { key: "text", label: "Thank-you note" } }),
       ] }),
-    ],
-  },
-  "unfinished-business": {
-    patch: {
-      "Exit interviews": {
-        detail: [
-          view("Interview", HI),
-          act("Answer the next question", "Save answer", `${HI}/answer`, [req(area("text", "Your answer"))], { show: true }),
-          act("Draft the handover document", "Write draft", `${HI}/draft`, [], { show: true, hint: "Written by AI from your answers. You edit and approve it before anyone else sees it." }),
-          act("Edit the draft", "Save draft", `${HI}/draft`, [req(area("text", "Handover document"))], { method: "PUT" }),
-          act("Approve or discard", "Decide", `${HI}/decide`, [check("approve", "Approve and file this handover with the group")]),
-        ],
-      },
-      "Projects on offer": {
-        actions: [
-          button("I am interested", "/handover/offers/{id}/interest", { body: { interested: true } }),
-          button("Not for me", "/handover/offers/{id}/interest", { body: { interested: false } }),
-          button("Accept the terms", "/handover/offers/{id}/accept", { body: { accept: true } }),
-        ],
-      },
-    },
-    sections: [
-      act("A group's handovers", "Show", "/handover/groups/{group_id}/handovers", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("A group's stalled projects", "Show", "/handover/groups/{group_id}/stalled", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Offer a stalled project", "Offer project", "/handover/groups/{group_id}/stalled", [
-        { ...myGroup("group_id", "Group"), required: true, inPath: true }, req(text("title", "Title")), area("summary", "Where it stands"),
-        tags("skills", "Skills needed"), req(text("credit_offered", "Credit offered", { hint: "For example: first authorship on the paper." })),
-      ], { show: true }),
-      act("Find people for a stalled project", "Find matches", "/handover/stalled/{project_id}/match", [idInPath("project_id", "Project id")], { show: true }),
-      act("Offer terms to a match", "Send terms", "/handover/stalled/{project_id}/matches/{match_id}/terms", [idInPath("project_id", "Project id"), idInPath("match_id", "Match id"), req(area("terms", "Terms"))]),
     ],
   },
   ledger: {
@@ -213,38 +147,5 @@ export const RESEARCH: Record<string, Extension> = {
       act("Answer a request", "Decide", "/datafinder/requests/{request_id}/decide", [idInPath("request_id", "Request id"), check("reveal", "Reveal my group to the asker")]),
       act("Turn a request into an escrow deal", "Create deal", "/datafinder/requests/{request_id}/deal", [idInPath("request_id", "Request id"), req(text("title", "Title")), req(num("amount_minor", "Amount (cents)", { initial: "10000" })), choice("currency", "Currency", ["USD", "EUR", "GBP"])], { show: true }),
     ],
-  },
-  agents: {
-    sections: [
-      act("Brief me", "Write a brief", "/agents/personal/brief", [choice("period", "Period", ["daily", "weekly"])], { show: true }),
-      view("Suggestions from my agent", "/agents/personal/suggestions"),
-      act("Pre-screen a conversation", "Start pre-screen", "/agents/prescreen", [req(person("other_user_id", "With")), num("turns", "Turns (2 to 4)", { initial: "4" })],
-        { show: true, hint: "Your agent and theirs exchange a few questions; both of you read the transcript before deciding to talk. Both must have agents turned on." }),
-      act("Read a pre-screen", "Open", "/agents/prescreen/{prescreen_id}", [idInPath("prescreen_id", "Pre-screen id")], { method: "GET", show: true }),
-      view("What my agents did", "/agents/audit"),
-      act("Put several agents on one question", "Create agent room", "/agents/rooms", [
-        req(text("name", "Room name")), req(area("question", "Question")), req(tags("agent_ids", "Agent ids", { hint: "At least two agents you may use.", example: ["$agent", "$agent"] })), num("max_rounds", "Rounds at most (1 to 5)", { initial: "3" }),
-      ], { show: true, hint: "Every message in the room is labelled AI. Keep the room id from the answer." }),
-      { title: "Open an agent room", lookup: { label: "Room id" }, detail: [
-        view("Room", "/agents/rooms/{pid}"),
-        act("Run a round", "Run", "/agents/rooms/{pid}/run", [num("rounds", "Rounds (1 to 5)", { initial: "1" })], { show: true }),
-      ] },
-      act("AI spending limit", "Save limit", "/agents/budgets/{scope_type}/{scope_id}", [
-        { ...choice("scope_type", "For", ["user", "group"]), required: true, inPath: true }, idInPath("scope_id", "Member or group id"),
-        num("daily_tokens", "Tokens per day", { initial: "20000" }), num("monthly_tokens", "Tokens per month", { initial: "200000" }),
-      ], { method: "PUT", show: true }),
-    ],
-  },
-  bots: {
-    sections: [
-      list("Bots I made", "/bots/mine", { titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "is_public"], actions: [
-        button("Edit", "/bots/{id}", { method: "PATCH", fields: [text("description", "Description"), text("webhook_url", "Webhook address", { example: "https://bots.example.org/hook" }), check("is_public", "Listed in the directory", { initial: "off" })] }),
-        button("New secret", "/bots/{id}/rotate-secret", { show: true }),
-        button("Delete", "/bots/{id}", { method: "DELETE", danger: true }),
-      ] }),
-    ],
-  },
-  "anomaly-drawer": {
-    patch: { "My anomalies": { actions: [button("Delete", "/anomaly/entries/{id}", { method: "DELETE", danger: true })], detail: [view("Entry", "/anomaly/entries/{pid}")] } },
   },
 };

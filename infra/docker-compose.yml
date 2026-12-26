@@ -92,6 +92,12 @@ x-agora-bridges: &agora-bridges
   AGORA_FEED_LINK_DONE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/  # gets ?feed=linked or ?feed=error&reason=...
   AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
   AGORA_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+  # Hosted AI runs only after one of these is 1 (docs/RUNBOOK.md "Before AI is switched on"), and never past the overall
+  # limits in US dollars (a limit saved on the staff screen wins).
+  AGORA_LLM_STANDARD_RETENTION_OK: ${AGORA_LLM_STANDARD_RETENTION_OK:-}
+  AGORA_LLM_ZERO_RETENTION: ${AGORA_LLM_ZERO_RETENTION:-}
+  AGORA_AI_DAILY_USD: ${AGORA_AI_DAILY_USD:-2}
+  AGORA_AI_MONTHLY_USD: ${AGORA_AI_MONTHLY_USD:-20}
   # Human Zulip realm admin for the endpoints Zulip refuses to bots (creating bots).
   AGORA_ZULIP_ADMIN_EMAIL: ${AGORA_ZULIP_ADMIN_EMAIL:-}
   AGORA_ZULIP_ADMIN_API_KEY: ${AGORA_ZULIP_ADMIN_API_KEY:-}
@@ -141,6 +147,17 @@ x-agora-bridges: &agora-bridges
   # Home "For you" ranking (feed/foryou): classic = the launch ranker (default); personal = the personalised
   # pipeline with "Why this post?" (docs/feed/for-you-design.md). Switch back at any time; no data is lost.
   AGORA_FEED_FOR_YOU: ${AGORA_FEED_FOR_YOU:-classic}
+  # "Connect your AI" (byoagent): the address members paste into an AI app, the sign-in issuer it finds there
+  # (caddy/Caddyfile maps both to the api) and the web app that shows the consent screen. All follow DOMAIN.
+  AGORA_MCP_PUBLIC_URL: ${AGORA_MCP_PUBLIC_URL:-${PUBLIC_SCHEME}://api.${DOMAIN}/mcp}
+  AGORA_OAUTH_ISSUER: ${AGORA_OAUTH_ISSUER:-${PUBLIC_SCHEME}://api.${DOMAIN}}
+  AGORA_MCP_ALLOWED_ORIGINS: ${AGORA_MCP_ALLOWED_ORIGINS:-}
+  AGORA_WEB_URL: ${AGORA_WEB_URL:-${PUBLIC_SCHEME}://app.${DOMAIN}}
+  # One value for api and worker, from infra/.env (scripts/gen-secrets.sh writes them); in production both refuse to
+  # start without them while the feature is on (agora/core/modulekeys.py). Outside Ear text at rest; the signature
+  # Agora puts on published skills.
+  AGORA_OUTSIDEEAR_KEY: ${AGORA_OUTSIDEEAR_KEY:-}
+  AGORA_SKILL_SIGNING_KEY: ${AGORA_SKILL_SIGNING_KEY:-}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional

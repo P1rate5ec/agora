@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core
 from agora.core import meetings
 
+from ..access import blocked
 from ..models import BotInstall, SkillEntry, SkillSwap
 from ..posting import aware
+from ..schema import topic_field
 from .base import BuiltinBot, Ctx, clip, name_of
 
 USAGE = ("Usage: /swap offer <skill> | want <skill> | list | remove <skill> | match | "
@@ -18,12 +20,13 @@ USAGE = ("Usage: /swap offer <skill> | want <skill> | list | remove <skill> | ma
 
 
 MEETING_KIND = "skillswap"
+MAX_SKILLS = 20  # per member and group
 
 
 def _meeting_access(db: Session, swap_id: str, viewer_id: str) -> meetings.MeetingAccess | None:
     """Only the swap's teacher and learner, while both are still in the group."""
     s = db.get(SkillSwap, swap_id)
-    if s is None or viewer_id not in (s.teacher_id, s.learner_id) or not core.is_member(db, s.group_id, viewer_id):
+    if s is None or not viewer_id or viewer_id not in (s.teacher_id, s.learner_id) or not core.is_member(db, s.group_id, viewer_id):
         return None
     return meetings.MeetingAccess(room=meetings.room_for_ref(MEETING_KIND, s.id), moderator=True)
 
@@ -40,7 +43,7 @@ def reputation(db: Session, group_id: str | None, user_id: str) -> int:
 
 def _find_swap(db: Session, group_id: str, ref: str) -> SkillSwap | None:
     ref = ref.strip().lower()
-    if len(ref) < 4:
+    if len(ref) != 6 or not ref.isalnum():  # the short id the bot shows
         return None
     for s in db.execute(select(SkillSwap).where(SkillSwap.group_id == group_id)).scalars():
         if s.id.lower().endswith(ref):
@@ -67,7 +70,7 @@ def pair_up(db: Session, group_id: str) -> list[SkillSwap]:
     busy: set[str] = set()
     for o, w in pairs:
         key = (o.user_id, w.user_id, o.skill.lower())
-        if key in existing or o.user_id in busy or w.user_id in busy:
+        if key in existing or o.user_id in busy or w.user_id in busy or blocked(db, o.user_id, w.user_id):
             continue
         s = SkillSwap(group_id=group_id, teacher_id=o.user_id, learner_id=w.user_id, skill=o.skill.lower())
         db.add(s)
@@ -83,6 +86,14 @@ class SkillSwapBot(BuiltinBot):
     description = "Trade lessons: list skills you offer and want, get paired, run short teach-back sessions."
     commands = ("swap",)
     interval_seconds = 600
+    settings = (topic_field(),)
+    help = (("/swap offer Python", "Lists something you can teach"), ("/swap want statistics", "Lists something you want to learn"),
+            ("/swap list", "Shows the group's lists"), ("/swap match", "Pairs people up"),
+            ("/swap schedule <id> <date and time in UTC>", "Sets a time for a lesson"),
+            ("/swap done <id>", "The learner marks a lesson as done"), ("/swap remove Python", "Takes something off your lists"),
+            ("/swap rep", "Shows how many lessons you taught here"))
+    sees = ("The /swap messages people send it", "Skills members list with it, and who is paired with whom")
+    does = ("Posts pairs, lesson times with a video link and reminders in the group's chat",)
 
     def handle_command(self, command: str, ctx: Ctx) -> str | None:
         db, gid, uid = ctx.db, ctx.group_id, ctx.user_id
@@ -92,30 +103,39 @@ class SkillSwapBot(BuiltinBot):
             have = db.execute(select(SkillEntry).where(SkillEntry.group_id == gid, SkillEntry.user_id == uid,
                                                        SkillEntry.kind == sub, func.lower(SkillEntry.skill) == arg.lower())).first()
             if not have:
+                mine = db.scalar(select(func.count()).select_from(SkillEntry).where(
+                    SkillEntry.group_id == gid, SkillEntry.user_id == uid)) or 0
+                if mine >= MAX_SKILLS:
+                    return f"You already list {MAX_SKILLS} skills here. Remove one first with `/swap remove <skill>`."
                 db.add(SkillEntry(group_id=gid, user_id=uid, kind=sub, skill=arg))
             return f"Noted: you {'offer' if sub == 'offer' else 'want to learn'} {arg}."
         if sub == "remove" and arg:
-            for r in db.execute(select(SkillEntry).where(SkillEntry.group_id == gid, SkillEntry.user_id == uid,
-                                                         func.lower(SkillEntry.skill) == arg.lower())).scalars():
+            rows = db.execute(select(SkillEntry).where(SkillEntry.group_id == gid, SkillEntry.user_id == uid,
+                                                       func.lower(SkillEntry.skill) == arg.lower())).scalars().all()
+            for r in rows:
                 db.delete(r)
-            return "Removed."
+            return "Removed." if rows else f"You do not list {arg} here."
         if sub == "list":
-            rows = db.execute(select(SkillEntry).where(SkillEntry.group_id == gid)).scalars().all()
+            here = set(core.member_ids(db, gid, humans_only=True))
+            rows = [r for r in db.execute(select(SkillEntry).where(SkillEntry.group_id == gid)
+                                          .order_by(SkillEntry.created_at)).scalars() if r.user_id in here]
             if not rows:
                 return "No skills listed yet. Try `/swap offer Python` or `/swap want statistics`."
-            return "\n".join(f"- {name_of(db, r.user_id)} {'offers' if r.kind == 'offer' else 'wants'}: {r.skill}" for r in rows[:40])
+            return "\n".join(f"- {name_of(db, r.user_id)} {'offers' if r.kind == 'offer' else 'wants'}: {r.skill}" for r in rows[:40]) + (f"\nand {len(rows) - 40} more" if len(rows) > 40 else "")
         if sub == "match":
             made = pair_up(db, gid)
             if not made:
                 return "No new pairs. Add more skills with `/swap offer ...` and `/swap want ...`."
             return "Proposed teach-backs (30 minutes each):\n" + "\n".join(
                 f"- {_short(s)}: {name_of(db, s.teacher_id)} teaches {s.skill} to {name_of(db, s.learner_id)}. "
-                f"Pick a time with `/swap schedule {_short(s)} 2026-12-12 17:00`" for s in made)
+                f"Pick a time with `/swap schedule {_short(s)} {ctx.now + timedelta(days=2):%Y-%m-%d} 17:00`" for s in made)
         if sub == "schedule":
             ref, _, when = arg.partition(" ")
             s = _find_swap(db, gid, ref)
             if not s or uid not in (s.teacher_id, s.learner_id):
-                return "Swap not found."
+                return "Lesson not found. Use the 6-character id from `/swap match`."
+            if s.status == "done":
+                return "That lesson is already done."
             try:
                 t = datetime.strptime(when.replace("UTC", "").strip(), "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
             except ValueError:
@@ -127,8 +147,12 @@ class SkillSwapBot(BuiltinBot):
             return f"Scheduled {s.skill}: {name_of(db, s.teacher_id)} teaches {name_of(db, s.learner_id)} on {t:%a %d %b %H:%M} UTC. {link}"
         if sub == "done":
             s = _find_swap(db, gid, arg)
-            if not s or s.learner_id != uid or s.status == "done":
+            if not s or uid not in (s.teacher_id, s.learner_id):
+                return "Lesson not found. Use the 6-character id from `/swap match`."
+            if s.learner_id != uid:
                 return "Only the learner can mark a session done."
+            if s.status == "done":
+                return "That lesson is already done."
             s.status = "done"
             return f"Teach-back done. {name_of(db, s.teacher_id)} now has {reputation(db, gid, s.teacher_id)} completed teach-backs."
         if sub == "rep":
@@ -136,9 +160,10 @@ class SkillSwapBot(BuiltinBot):
         return USAGE
 
     def tick_install(self, db: Session, inst: BotInstall, now: datetime) -> str | None:
+        here = set(core.member_ids(db, inst.group_id, humans_only=True))
         due = [s for s in db.execute(select(SkillSwap).where(SkillSwap.group_id == inst.group_id, SkillSwap.status == "scheduled",
                                                              SkillSwap.reminded.is_(False))).scalars()
-               if s.scheduled_at and timedelta(0) <= aware(s.scheduled_at) - now <= timedelta(hours=1)]
+               if s.scheduled_at and {s.teacher_id, s.learner_id} <= here and timedelta(0) <= aware(s.scheduled_at) - now <= timedelta(hours=1)]
         for s in due:
             s.reminded = True
         if not due:

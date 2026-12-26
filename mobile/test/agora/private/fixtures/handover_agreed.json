@@ -1,0 +1,20 @@
+{
+ "contact": {
+  "display_name": "Ada Admin",
+  "user_id": "16e21717ed7348a2b2eb102c0a58761c"
+ },
+ "credit_offered": "First authorship",
+ "group_id": "124eb011b4224cbcb7bc38488c1ab121",
+ "group_name": "Soil lab",
+ "id": "9a10d5024c524f66bac0206761046102",
+ "project_id": "ceeb36b195de43cebd5a4f2d47646bfa",
+ "skills": [
+  "statistics"
+ ],
+ "status": "agreed",
+ "summary": "Half written",
+ "teaser": "A group has a stalled project that needs: statistics",
+ "terms": "Middle author",
+ "terms_version": 1,
+ "title": "Sensor paper"
+}

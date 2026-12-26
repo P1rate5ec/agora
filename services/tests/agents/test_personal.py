@@ -116,6 +116,13 @@ def test_ai_room_capped_rounds_and_summary(client, db, make_user, chat, fake_llm
                                              "agent_ids": [ag_a["id"], ag_b["id"]], "max_rounds": 2}, headers=auth(a))
     assert r.status_code == 200
     gid = r.json()["group_id"]
+    # Bob's agent is asked for, not taken: until he accepts it is not in the room and nothing runs.
+    assert not groups.is_member(db, gid, ag_b["user_id"])
+    assert client.post(f"/v1/agents/rooms/{gid}/run", json={"rounds": 1}, headers=auth(a)).status_code == 409
+    assert fake_llm.calls == []
+    assert client.post(f"/v1/agents/rooms/{gid}/accept", headers=auth(b)).json()["my_seat"] == "joined"
+    db.expire_all()
+    assert groups.is_member(db, gid, ag_b["user_id"])
     assert client.post(f"/v1/agents/rooms/{gid}/run", json={"rounds": 1}, headers=auth(b)).status_code == 403
     r = client.post(f"/v1/agents/rooms/{gid}/run", json={"rounds": 5}, headers=auth(a))
     assert r.status_code == 200 and r.json()["status"] == "done" and r.json()["rounds_done"] == 2

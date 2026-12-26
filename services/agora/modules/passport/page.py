@@ -25,6 +25,9 @@ SCOPES = {  # byoagent's scopes, said about the agent; one that is missing here 
     "a2a.handshake": "compare notes with other members' agents about a possible match",
     "notifications.read": "read its owner's notifications", "connections.read": "see who its owner is connected with",
     "approvals.read": "see what is waiting for its owner's approval", "drafts.write": "draft group posts for its owner to approve",
+    "search.read": "search public groups, posts and papers for its owner",
+    "questions.read": "read forum questions and answers of people who share with AI",
+    "requests.read": "see its owner's open connect requests",
 }
 
 

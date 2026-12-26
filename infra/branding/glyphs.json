@@ -122,6 +122,7 @@
     "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/operations": "operate", "/waitlist-staff": "wait", "/escrow-staff": "money", "/feature-queues": "tasks", "/search": "search",
     "/business": "make",
     "/connect-ai": "machine",
+    "/approvals": "consent",
     "/vault": "storehouse", "/seals": "seal", "/ip-registry": "right", "/missing-piece": "lack", "/opportunities": "chance",
     "/replicate": "duplicate", "/ledger": "ledger", "/governance": "govern", "/dead-ends": "stop", "/paper-rooms": "discourse",
     "/agents": "proxy", "/group-assistant": "aid", "/bots": "auto", "/payments": "pay", "/workspaces": "place",

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -46,6 +46,8 @@ class HelpRequest(Base, IdMixin, TimestampMixin):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     recording_consent: Mapped[dict] = mapped_column(JSONType, default=dict)  # {user_id: bool}
     fallback: Mapped[dict] = mapped_column(JSONType, default=dict)  # {"secondopinion": escalation_id}
+    camera_ack: Mapped[dict] = mapped_column(JSONType, default=dict)  # {user_id: true} read the on-camera notice
+    helper_joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # opened the call
 
 
 class Ping(Base, IdMixin, TimestampMixin):
@@ -59,6 +61,7 @@ class Ping(Base, IdMixin, TimestampMixin):
 
 class Rating(Base, IdMixin, TimestampMixin):
     __tablename__ = "overmyshoulder_ratings"
+    __table_args__ = (UniqueConstraint("request_id", "rater_id", name="uq_overmyshoulder_rating_once"),)
 
     request_id: Mapped[str] = mapped_column(String(64), index=True)
     rater_id: Mapped[str] = mapped_column(String(64), index=True)

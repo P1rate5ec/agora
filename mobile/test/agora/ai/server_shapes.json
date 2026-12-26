@@ -1,0 +1,2638 @@
+{
+ "overview_off": {
+  "status": 200,
+  "body": {
+   "ai_opt_in": false,
+   "personal_agent": null,
+   "pending_approvals": 0,
+   "room_invites": 0,
+   "usage": {
+    "text": "You have not used AI today. 0% of this month's allowance is used.",
+    "today_percent": 0,
+    "month_percent": 0,
+    "today_requests": 0,
+    "resets_at": "2026-12-26T00:00:00+00:00",
+    "exhausted": false
+   }
+  }
+ },
+ "settings": {
+  "status": 200,
+  "body": {
+   "ai_opt_in": true,
+   "allow_prescreen": true,
+   "allow_rooms": true,
+   "shareable_fields": [],
+   "tiers": {},
+   "shared_fields": [],
+   "tier_choices": [
+    {
+     "key": "assistant.answer",
+     "label": "Group assistant: answers",
+     "tier": "standard"
+    },
+    {
+     "key": "assistant.summarize",
+     "label": "Group assistant: summaries",
+     "tier": "fast"
+    },
+    {
+     "key": "personal.brief",
+     "label": "Catch-up briefs",
+     "tier": "standard"
+    },
+    {
+     "key": "personal.draft_post",
+     "label": "Post drafts",
+     "tier": "standard"
+    },
+    {
+     "key": "personal.draft_intro_note",
+     "label": "Intro notes",
+     "tier": "standard"
+    },
+    {
+     "key": "room.turn",
+     "label": "AI rooms: turns",
+     "tier": "fast"
+    },
+    {
+     "key": "room.summary",
+     "label": "AI rooms: summary",
+     "tier": "standard"
+    }
+   ]
+  }
+ },
+ "personal_missing": {
+  "status": 404,
+  "body": {
+   "detail": "you have no personal agent yet"
+  }
+ },
+ "personal": {
+  "status": 200,
+  "body": {
+   "id": "id1",
+   "user_id": "id2",
+   "kind": "personal",
+   "name": "Scout",
+   "enabled": true
+  }
+ },
+ "assistant_off": {
+  "status": 200,
+  "body": {
+   "group_id": "id3",
+   "enabled": false,
+   "working": false,
+   "reason": "The assistant is off. A group admin can turn it on.",
+   "ai_policy": "post",
+   "can_manage": true,
+   "agent_user_id": null,
+   "agent_name": null,
+   "ai_since": "2026-12-25T19:24:54.002571+00:00",
+   "my_ai_opt_in": true,
+   "reads_note": "It reads only messages from members who turned AI on, written after this group allowed AI. What you ask it is sent to the AI.",
+   "replies": "topic",
+   "replies_note": "Replies appear in the topic, labelled as AI.",
+   "commands": [],
+   "skills": [],
+   "usage": {
+    "text": "This group has not used AI today. 0% of this month's allowance is used.",
+    "today_percent": 0,
+    "month_percent": 0,
+    "today_requests": 0,
+    "resets_at": "2026-12-26T00:00:00+00:00",
+    "exhausted": false
+   }
+  }
+ },
+ "assistant": {
+  "status": 200,
+  "body": {
+   "group_id": "id3",
+   "enabled": true,
+   "working": true,
+   "reason": null,
+   "ai_policy": "post",
+   "can_manage": true,
+   "agent_user_id": "id4",
+   "agent_name": "Group Assistant",
+   "ai_since": "2026-12-25T19:24:54.002571+00:00",
+   "my_ai_opt_in": true,
+   "reads_note": "It reads only messages from members who turned AI on, written after this group allowed AI. What you ask it is sent to the AI.",
+   "replies": "topic",
+   "replies_note": "Replies appear in the topic, labelled as AI.",
+   "commands": [
+    {
+     "command": "summarize",
+     "label": "Sum up this topic"
+    },
+    {
+     "command": "papers",
+     "label": "Find papers about something"
+    },
+    {
+     "command": "quiz",
+     "label": "Make a short quiz"
+    },
+    {
+     "command": "schedule",
+     "label": "Plan a reading schedule"
+    },
+    {
+     "command": "",
+     "label": "Ask anything else in your own words"
+    }
+   ],
+   "skills": [],
+   "usage": {
+    "text": "This group has not used AI today. 0% of this month's allowance is used.",
+    "today_percent": 0,
+    "month_percent": 0,
+    "today_requests": 0,
+    "resets_at": "2026-12-26T00:00:00+00:00",
+    "exhausted": false
+   }
+  }
+ },
+ "assistant_humans": {
+  "status": 200,
+  "body": {
+   "group_id": "id5",
+   "enabled": false,
+   "working": false,
+   "reason": "This group is humans-only. A group admin can allow AI in the group's settings.",
+   "ai_policy": "humans_only",
+   "can_manage": true,
+   "agent_user_id": null,
+   "agent_name": null,
+   "ai_since": null,
+   "my_ai_opt_in": true,
+   "reads_note": "It reads only messages from members who turned AI on, written after this group allowed AI. What you ask it is sent to the AI.",
+   "replies": "none",
+   "replies_note": "",
+   "commands": [],
+   "skills": [],
+   "usage": {
+    "text": "This group has not used AI today. 0% of this month's allowance is used.",
+    "today_percent": 0,
+    "month_percent": 0,
+    "today_requests": 0,
+    "resets_at": "2026-12-26T00:00:00+00:00",
+    "exhausted": false
+   }
+  }
+ },
+ "ask": {
+  "status": 200,
+  "body": {
+   "answer": "We decided to sample again.",
+   "label": "[AI]",
+   "delivered": "response"
+  }
+ },
+ "draft_groups": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id3",
+    "name": "Soil lab"
+   }
+  ]
+ },
+ "draft": {
+  "status": 200,
+  "body": {
+   "id": "id6",
+   "action": "post",
+   "action_label": "Post in a group",
+   "status": "pending",
+   "text": "Soil moisture notes from the group.",
+   "editable": true,
+   "target": {
+    "kind": "group",
+    "id": "id3",
+    "name": "Soil lab",
+    "topic": "news"
+   },
+   "agent": {
+    "name": "Scout",
+    "is_external": false
+   },
+   "created_at": "2026-12-25T19:24:54.293046+00:00",
+   "expires_at": "2027-01-01T19:24:54.293034+00:00",
+   "fail_reason": null,
+   "payload": {
+    "text": "Soil moisture notes from the group.",
+    "group_id": "id3",
+    "topic": "news",
+    "target_user_id": null
+   }
+  }
+ },
+ "approvals": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id6",
+    "action": "post",
+    "action_label": "Post in a group",
+    "status": "pending",
+    "text": "Soil moisture notes from the group.",
+    "editable": true,
+    "target": {
+     "kind": "group",
+     "id": "id3",
+     "name": "Soil lab",
+     "topic": "news"
+    },
+    "agent": {
+     "name": "Scout",
+     "is_external": false
+    },
+    "created_at": "2026-12-25T19:24:54.293046+00:00",
+    "expires_at": "2027-01-01T19:24:54.293034+00:00",
+    "fail_reason": null
+   }
+  ]
+ },
+ "brief": {
+  "status": 200,
+  "body": {
+   "id": null,
+   "period": "weekly",
+   "groups": 0,
+   "created_at": null,
+   "label": "[AI]",
+   "brief": "Nothing new that your AI may read. It reads only groups that allow AI, and only messages from members who turned AI on."
+  }
+ },
+ "briefs": {
+  "status": 200,
+  "body": []
+ },
+ "audit": {
+  "status": 200,
+  "body": [
+   {
+    "action": "approval.created",
+    "action_label": "Draft put up for your approval",
+    "agent_id": "id1",
+    "agent_name": "Scout",
+    "group_id": null,
+    "group_name": null,
+    "detail": {
+     "action": "post",
+     "approval_id": "id6"
+    },
+    "at": "2026-12-25T19:24:54.293557+00:00"
+   },
+   {
+    "action": "llm.call",
+    "action_label": "AI wrote something",
+    "agent_id": "id1",
+    "agent_name": "Scout",
+    "group_id": null,
+    "group_name": null,
+    "detail": {
+     "purpose": "personal.draft_post",
+     "tier": "standard",
+     "system_budget": false,
+     "unbound": false,
+     "model": "fake",
+     "tokens": 153
+    },
+    "at": "2026-12-25T19:24:54.291741+00:00"
+   },
+   {
+    "action": "llm.call",
+    "action_label": "AI wrote something",
+    "agent_id": "id7",
+    "agent_name": "Group Assistant",
+    "group_id": "id3",
+    "group_name": "Soil lab",
+    "detail": {
+     "purpose": "assistant.answer",
+     "tier": "standard",
+     "system_budget": false,
+     "unbound": false,
+     "model": "fake",
+     "tokens": 112
+    },
+    "at": "2026-12-25T19:24:54.269553+00:00"
+   },
+   {
+    "action": "assistant.enabled",
+    "action_label": "Group assistant turned on",
+    "agent_id": "id7",
+    "agent_name": "Group Assistant",
+    "group_id": "id3",
+    "group_name": "Soil lab",
+    "detail": {},
+    "at": "2026-12-25T19:24:54.230296+00:00"
+   },
+   {
+    "action": "agent.created",
+    "action_label": "AI agent set up",
+    "agent_id": "id1",
+    "agent_name": "Scout",
+    "group_id": null,
+    "group_name": null,
+    "detail": {
+     "kind": "personal"
+    },
+    "at": "2026-12-25T19:24:54.170253+00:00"
+   },
+   {
+    "action": "settings.updated",
+    "action_label": "AI settings changed",
+    "agent_id": null,
+    "agent_name": null,
+    "group_id": null,
+    "group_name": null,
+    "detail": {
+     "fields": [
+      "ai_opt_in",
+      "allow_prescreen",
+      "allow_rooms"
+     ]
+    },
+    "at": "2026-12-25T19:24:54.146111+00:00"
+   }
+  ]
+ },
+ "room_candidates": {
+  "status": 200,
+  "body": [
+   {
+    "user_id": "id8",
+    "name": "Bob Reyes",
+    "agent_name": "Bob Reyes agent"
+   },
+   {
+    "user_id": "id9",
+    "name": "Cleo Park",
+    "agent_name": "Cleo Park agent"
+   }
+  ]
+ },
+ "room_create": {
+  "status": 200,
+  "body": {
+   "group_id": "id10",
+   "name": "Preprint",
+   "question": "Is X right?",
+   "status": "open",
+   "error": null,
+   "rounds_done": 0,
+   "max_rounds": 2,
+   "summary": "",
+   "created_by_me": true,
+   "can_run": false,
+   "wait_reason": "Waiting for somebody to accept: a room needs at least two AI agents.",
+   "my_seat": "joined",
+   "agent_ids": [
+    "id1",
+    "id11",
+    "id12"
+   ],
+   "created_at": "2026-12-25T19:24:54.362492+00:00",
+   "seats": [
+    {
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "status": "joined",
+     "owner_name": "You"
+    },
+    {
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "status": "invited",
+     "owner_name": "Bob Reyes"
+    },
+    {
+     "agent_id": "id12",
+     "agent_name": "Cleo Park agent",
+     "status": "invited",
+     "owner_name": "Cleo Park"
+    }
+   ],
+   "turns": []
+  }
+ },
+ "invites": {
+  "status": 200,
+  "body": [
+   {
+    "group_id": "id10",
+    "name": "Preprint",
+    "question": "Is X right?",
+    "invited_by": "Ann Lee",
+    "agent_name": "Bob Reyes agent",
+    "max_rounds": 2,
+    "invited_at": "2026-12-25T19:24:54.372125+00:00",
+    "shares": []
+   }
+  ]
+ },
+ "accept": {
+  "status": 200,
+  "body": {
+   "group_id": "id10",
+   "my_seat": "joined"
+  }
+ },
+ "run": {
+  "status": 200,
+  "body": {
+   "group_id": "id10",
+   "name": "Preprint",
+   "question": "Is X right?",
+   "status": "done",
+   "error": null,
+   "rounds_done": 2,
+   "max_rounds": 2,
+   "summary": "They agree the sample is small.",
+   "created_by_me": true,
+   "can_run": false,
+   "wait_reason": "This room has finished.",
+   "my_seat": "joined",
+   "agent_ids": [
+    "id1",
+    "id11",
+    "id12"
+   ],
+   "created_at": "2026-12-25T19:24:54.362492+00:00",
+   "seats": [
+    {
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "status": "joined",
+     "owner_name": "You"
+    },
+    {
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "status": "joined",
+     "owner_name": "Bob Reyes"
+    },
+    {
+     "agent_id": "id12",
+     "agent_name": "Cleo Park agent",
+     "status": "invited",
+     "owner_name": "Cleo Park"
+    }
+   ],
+   "turns": [
+    {
+     "round": 1,
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 1,
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 2,
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 2,
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "text": "Soil moisture notes from the group."
+    }
+   ]
+  }
+ },
+ "room": {
+  "status": 200,
+  "body": {
+   "group_id": "id10",
+   "name": "Preprint",
+   "question": "Is X right?",
+   "status": "done",
+   "error": null,
+   "rounds_done": 2,
+   "max_rounds": 2,
+   "summary": "They agree the sample is small.",
+   "created_by_me": true,
+   "can_run": false,
+   "wait_reason": "This room has finished.",
+   "my_seat": "joined",
+   "agent_ids": [
+    "id1",
+    "id11",
+    "id12"
+   ],
+   "created_at": "2026-12-25T19:24:54.362492+00:00",
+   "seats": [
+    {
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "status": "joined",
+     "owner_name": "You"
+    },
+    {
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "status": "joined",
+     "owner_name": "Bob Reyes"
+    },
+    {
+     "agent_id": "id12",
+     "agent_name": "Cleo Park agent",
+     "status": "invited",
+     "owner_name": "Cleo Park"
+    }
+   ],
+   "turns": [
+    {
+     "round": 1,
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 1,
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 2,
+     "agent_id": "id1",
+     "agent_name": "Scout",
+     "text": "Soil moisture notes from the group."
+    },
+    {
+     "round": 2,
+     "agent_id": "id11",
+     "agent_name": "Bob Reyes agent",
+     "text": "Soil moisture notes from the group."
+    }
+   ]
+  }
+ },
+ "rooms": {
+  "status": 200,
+  "body": [
+   {
+    "group_id": "id10",
+    "name": "Preprint",
+    "question": "Is X right?",
+    "status": "done",
+    "error": null,
+    "rounds_done": 2,
+    "max_rounds": 2,
+    "summary": "They agree the sample is small.",
+    "created_by_me": true,
+    "can_run": false,
+    "wait_reason": "This room has finished.",
+    "my_seat": "joined",
+    "agent_ids": [
+     "id1",
+     "id11",
+     "id12"
+    ],
+    "created_at": "2026-12-25T19:24:54.362492+00:00",
+    "seats": [
+     {
+      "agent_id": "id1",
+      "agent_name": "Scout",
+      "status": "joined",
+      "owner_name": "You"
+     },
+     {
+      "agent_id": "id11",
+      "agent_name": "Bob Reyes agent",
+      "status": "joined",
+      "owner_name": "Bob Reyes"
+     },
+     {
+      "agent_id": "id12",
+      "agent_name": "Cleo Park agent",
+      "status": "invited",
+      "owner_name": "Cleo Park"
+     }
+    ]
+   }
+  ]
+ },
+ "overview": {
+  "status": 200,
+  "body": {
+   "ai_opt_in": true,
+   "personal_agent": {
+    "id": "id1",
+    "user_id": "id2",
+    "kind": "personal",
+    "name": "Scout",
+    "enabled": true
+   },
+   "pending_approvals": 1,
+   "room_invites": 0,
+   "usage": {
+    "text": "You have used 3% of today's AI allowance (6 requests) and 1% of this month's.",
+    "today_percent": 3,
+    "month_percent": 1,
+    "today_requests": 6,
+    "resets_at": "2026-12-26T00:00:00+00:00",
+    "exhausted": false
+   }
+  }
+ },
+ "setup": {
+  "status": 200,
+  "body": {
+   "mcp_url": "http://localhost:8000/v1/byoagent/mcp",
+   "free_for_individuals": true,
+   "scopes": [
+    {
+     "scope": "people.search",
+     "label": "Find people",
+     "text": "Search public profiles to find people for you",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "search.read",
+     "label": "Search Agora",
+     "text": "Search public groups, public posts and papers for you",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "questions.read",
+     "label": "Read the question forum",
+     "text": "Search and read questions and answers open to all members, from people who share with AI",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "groups.read",
+     "label": "Read chosen groups",
+     "text": "Read new messages in the groups you pick, from members who agreed to AI",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "groups.post",
+     "label": "Post in chosen groups",
+     "text": "Post AI-labelled messages, without asking you each time, in groups you pick that allow it",
+     "default": false,
+     "sensitive": true
+    },
+    {
+     "scope": "profile.read",
+     "label": "Read your shared profile",
+     "text": "Read the profile fields you chose to share with AI",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "connect.draft",
+     "label": "Draft connect requests",
+     "text": "Write connect requests for you to approve. It can never send them",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "drafts.write",
+     "label": "Draft posts and answers",
+     "text": "Write posts, questions and answers for you to approve before they go out",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "approvals.read",
+     "label": "See waiting drafts",
+     "text": "See what is waiting for your approval",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "notifications.read",
+     "label": "Count your notifications",
+     "text": "See how many notifications you have and of what kind, never their text",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "connections.read",
+     "label": "See your connections",
+     "text": "See who you are connected with (pen names only)",
+     "default": false,
+     "sensitive": true
+    },
+    {
+     "scope": "requests.read",
+     "label": "See your connect requests",
+     "text": "See your open connect requests and who they are with",
+     "default": false,
+     "sensitive": true
+    },
+    {
+     "scope": "terms.read",
+     "label": "Read standing terms",
+     "text": "Read the terms people and groups publish for AI agents",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "a2a.handshake",
+     "label": "Compare interests with other AIs",
+     "text": "Tell another member's AI about your interests and learn what you share",
+     "default": false,
+     "sensitive": true
+    }
+   ]
+  }
+ },
+ "connections": {
+  "status": 200,
+  "body": [
+   {
+    "grant_id": "id13",
+    "agent_id": "id14",
+    "app": "Flow test",
+    "verified": false,
+    "scopes": [
+     "approvals.read",
+     "connect.draft",
+     "drafts.write",
+     "groups.read",
+     "notifications.read",
+     "people.search",
+     "profile.read",
+     "questions.read",
+     "search.read",
+     "terms.read"
+    ],
+    "permissions": [
+     {
+      "scope": "people.search",
+      "label": "Find people",
+      "text": "Search public profiles to find people for you",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "search.read",
+      "label": "Search Agora",
+      "text": "Search public groups, public posts and papers for you",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "questions.read",
+      "label": "Read the question forum",
+      "text": "Search and read questions and answers open to all members, from people who share with AI",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "groups.read",
+      "label": "Read chosen groups",
+      "text": "Read new messages in the groups you pick, from members who agreed to AI",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "profile.read",
+      "label": "Read your shared profile",
+      "text": "Read the profile fields you chose to share with AI",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "connect.draft",
+      "label": "Draft connect requests",
+      "text": "Write connect requests for you to approve. It can never send them",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "drafts.write",
+      "label": "Draft posts and answers",
+      "text": "Write posts, questions and answers for you to approve before they go out",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "approvals.read",
+      "label": "See waiting drafts",
+      "text": "See what is waiting for your approval",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "notifications.read",
+      "label": "Count your notifications",
+      "text": "See how many notifications you have and of what kind, never their text",
+      "default": true,
+      "sensitive": false
+     },
+     {
+      "scope": "terms.read",
+      "label": "Read standing terms",
+      "text": "Read the terms people and groups publish for AI agents",
+      "default": true,
+      "sensitive": false
+     }
+    ],
+    "groups": [],
+    "pending_drafts": 0,
+    "connected_at": "2026-12-25T19:24:54.723712",
+    "last_used_at": null
+   }
+  ]
+ },
+ "agent_groups": {
+  "status": 200,
+  "body": {
+   "agent_id": "id14",
+   "groups": [
+    {
+     "group_id": "id5",
+     "name": "People only lab",
+     "ai_policy": "humans_only",
+     "allowed": [],
+     "granted": [],
+     "grant_id": null,
+     "needs_permission": [],
+     "note": "This group is for people only. A group admin can change that in the group's AI setting."
+    },
+    {
+     "group_id": "id10",
+     "name": "Preprint",
+     "ai_policy": "post",
+     "allowed": [
+      "read",
+      "draft",
+      "post"
+     ],
+     "granted": [],
+     "grant_id": null,
+     "needs_permission": [],
+     "note": ""
+    },
+    {
+     "group_id": "id3",
+     "name": "Soil lab",
+     "ai_policy": "post",
+     "allowed": [
+      "read",
+      "draft",
+      "post"
+     ],
+     "granted": [],
+     "grant_id": null,
+     "needs_permission": [],
+     "note": ""
+    }
+   ]
+  }
+ },
+ "agent_groups_put": {
+  "status": 200,
+  "body": {
+   "agent_id": "id14",
+   "groups": [
+    {
+     "group_id": "id5",
+     "name": "People only lab",
+     "ai_policy": "humans_only",
+     "allowed": [],
+     "granted": [],
+     "grant_id": null,
+     "needs_permission": [],
+     "note": "This group is for people only. A group admin can change that in the group's AI setting."
+    },
+    {
+     "group_id": "id10",
+     "name": "Preprint",
+     "ai_policy": "post",
+     "allowed": [
+      "read",
+      "draft",
+      "post"
+     ],
+     "granted": [],
+     "grant_id": null,
+     "needs_permission": [],
+     "note": ""
+    },
+    {
+     "group_id": "id3",
+     "name": "Soil lab",
+     "ai_policy": "post",
+     "allowed": [
+      "read",
+      "draft",
+      "post"
+     ],
+     "granted": [
+      "read",
+      "draft"
+     ],
+     "grant_id": "id15",
+     "needs_permission": [],
+     "note": ""
+    }
+   ]
+  }
+ },
+ "perm": {
+  "status": 200,
+  "body": {
+   "grant_id": "id13",
+   "agent_id": "id14",
+   "app": "Flow test",
+   "verified": false,
+   "scopes": [
+    "drafts.write",
+    "groups.read"
+   ],
+   "permissions": [
+    {
+     "scope": "groups.read",
+     "label": "Read chosen groups",
+     "text": "Read new messages in the groups you pick, from members who agreed to AI",
+     "default": true,
+     "sensitive": false
+    },
+    {
+     "scope": "drafts.write",
+     "label": "Draft posts and answers",
+     "text": "Write posts, questions and answers for you to approve before they go out",
+     "default": true,
+     "sensitive": false
+    }
+   ],
+   "groups": [
+    {
+     "group_id": "id3",
+     "name": "Soil lab",
+     "scopes": [
+      "draft",
+      "read"
+     ]
+    }
+   ],
+   "pending_drafts": 0,
+   "connected_at": "2026-12-25T19:24:54.723712",
+   "last_used_at": null
+  }
+ },
+ "byo_audit": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id16",
+    "agent_id": "id14",
+    "agent_name": "Flow test",
+    "action": "oauth.permissions_changed",
+    "label": "Permissions changed",
+    "outcome": "ok",
+    "detail": {
+     "added": [],
+     "removed": [
+      "approvals.read",
+      "connect.draft",
+      "notifications.read",
+      "people.search",
+      "profile.read",
+      "questions.read",
+      "search.read",
+      "terms.read"
+     ]
+    },
+    "at": "2026-12-25T19:24:54.786006"
+   },
+   {
+    "id": "id17",
+    "agent_id": "id14",
+    "agent_name": "Flow test",
+    "action": "group_grant.created",
+    "label": "Given access to a group",
+    "outcome": "ok",
+    "detail": {
+     "grant_id": "id15",
+     "group_id": "id3",
+     "scopes": [
+      "draft",
+      "read"
+     ]
+    },
+    "at": "2026-12-25T19:24:54.773992"
+   },
+   {
+    "id": "id18",
+    "agent_id": "id14",
+    "agent_name": "Flow test",
+    "action": "token.created",
+    "label": "Got an access key",
+    "outcome": "ok",
+    "detail": {
+     "token_id": "id19",
+     "scopes": [
+      "approvals.read",
+      "connect.draft",
+      "drafts.write",
+      "groups.read",
+      "notifications.read",
+      "people.search",
+      "profile.read",
+      "questions.read",
+      "search.read",
+      "terms.read"
+     ]
+    },
+    "at": "2026-12-25T19:24:54.741902"
+   },
+   {
+    "id": "id20",
+    "agent_id": "id14",
+    "agent_name": "Flow test",
+    "action": "oauth.approved",
+    "label": "Connected",
+    "outcome": "ok",
+    "detail": {
+     "client": "cli_dzOFtyAs2W6hn0zciC3c7nxB",
+     "scopes": [
+      "approvals.read",
+      "connect.draft",
+      "drafts.write",
+      "groups.read",
+      "notifications.read",
+      "people.search",
+      "profile.read",
+      "questions.read",
+      "search.read",
+      "terms.read"
+     ]
+    },
+    "at": "2026-12-25T19:24:54.730303"
+   },
+   {
+    "id": "id21",
+    "agent_id": "id14",
+    "agent_name": "Flow test",
+    "action": "agent.created",
+    "label": "Added",
+    "outcome": "ok",
+    "detail": {},
+    "at": "2026-12-25T19:24:54.722899"
+   }
+  ]
+ },
+ "byo_usage": {
+  "status": 200,
+  "body": {
+   "owner_id": "id22",
+   "plan": "individual",
+   "metered": false,
+   "start": "2026-11-25T19:24:54.800124Z",
+   "end": "2026-12-25T19:24:54.800124Z",
+   "calls": 0,
+   "by_tool": {},
+   "limits": {
+    "label": "Free",
+    "agent_per_minute": 30,
+    "owner_per_day": 2000,
+    "posts_per_hour": 5,
+    "drafts_per_day": 10,
+    "max_agents": 10
+   }
+  }
+ },
+ "byo_approvals": {
+  "status": 200,
+  "body": []
+ },
+ "group_grants": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id15",
+    "agent_id": "id14",
+    "owner_id": "id22",
+    "group_id": "id3",
+    "group_name": "Soil lab",
+    "scopes": [
+     "draft",
+     "read"
+    ],
+    "granted_by": "id22",
+    "created_at": "2026-12-25T19:24:54.773380",
+    "revoked_at": null,
+    "revoked_by": null,
+    "agent_name": "Flow test",
+    "owner_name": "Ann Lee",
+    "agent_user_id": "id23",
+    "is_ai": true
+   }
+  ]
+ },
+ "bot_dir": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id24",
+    "name": "Matcher",
+    "handle": "matcher",
+    "description": "Suggests people who could join your group: /match [what you need]. The answer comes to you alone.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "match"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /match messages people send it",
+      "The group's name, description and member list"
+     ],
+     "does": [
+      "Answers in a direct message that only the person who asked can read"
+     ],
+     "warning": null
+    },
+    "settings_schema": [],
+    "help": [
+     {
+      "command": "/match",
+      "text": "Suggests people who fit this group"
+     },
+     {
+      "command": "/match Bayesian statistics",
+      "text": "Suggests people for that need"
+     }
+    ]
+   },
+   {
+    "id": "id25",
+    "name": "Paper of the day",
+    "handle": "paperoftheday",
+    "description": "Posts one paper a day that fits the group's topics. /paper posts one now.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "paper"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /paper messages people send it",
+      "The topics set for it, or topics members show publicly on their profiles. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts a paper in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topics",
+      "label": "Topics",
+      "help": "Leave empty to use the topics members show publicly on their profiles.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 8
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often",
+      "help": "",
+      "type": "choice",
+      "default": 86400,
+      "options": [
+       {
+        "value": 86400,
+        "label": "Every day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/paper",
+      "text": "Posts a paper for this group now"
+     }
+    ]
+   },
+   {
+    "id": "id26",
+    "name": "arXiv watcher",
+    "handle": "arxivwatcher",
+    "description": "Posts new arXiv papers for the group's keywords and categories: /arxiv add|remove|list <keyword or cat:cs.LG>",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "arxiv"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /arxiv messages people send it",
+      "The keywords and categories you set. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts new papers in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "watch",
+      "label": "Watch for",
+      "help": "Keywords, or arXiv categories written like cat:cs.LG.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 10
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often to look",
+      "help": "",
+      "type": "choice",
+      "default": 21600,
+      "options": [
+       {
+        "value": 21600,
+        "label": "Four times a day"
+       },
+       {
+        "value": 86400,
+        "label": "Once a day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/arxiv add causal inference",
+      "text": "Watch for a keyword"
+     },
+     {
+      "command": "/arxiv add cat:cs.LG",
+      "text": "Watch an arXiv category"
+     },
+     {
+      "command": "/arxiv remove causal inference",
+      "text": "Stop watching"
+     },
+     {
+      "command": "/arxiv list",
+      "text": "Show what is watched"
+     }
+    ]
+   },
+   {
+    "id": "id27",
+    "name": "Reading group scheduler",
+    "handle": "readinggroup",
+    "description": "Finds meeting times across timezones, runs a poll, confirms and reminds.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "readinggroup",
+     "rg"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /readinggroup and /rg messages people send it",
+      "Time zones members show publicly on their profiles"
+     ],
+     "does": [
+      "Posts the vote, the confirmed time with a video link, and a reminder in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/rg propose Attention is all you need",
+      "text": "Proposes three times and starts a vote"
+     },
+     {
+      "command": "/rg vote 2",
+      "text": "Votes for a time"
+     },
+     {
+      "command": "/rg confirm",
+      "text": "Picks the time with the most votes"
+     },
+     {
+      "command": "/rg status",
+      "text": "Shows the vote or the next session"
+     },
+     {
+      "command": "/rg cancel",
+      "text": "Cancels the vote or the session"
+     }
+    ]
+   },
+   {
+    "id": "id28",
+    "name": "Skill Swap",
+    "handle": "skillswap",
+    "description": "Trade lessons: list skills you offer and want, get paired, run short teach-back sessions.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "swap"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /swap messages people send it",
+      "Skills members list with it, and who is paired with whom"
+     ],
+     "does": [
+      "Posts pairs, lesson times with a video link and reminders in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/swap offer Python",
+      "text": "Lists something you can teach"
+     },
+     {
+      "command": "/swap want statistics",
+      "text": "Lists something you want to learn"
+     },
+     {
+      "command": "/swap list",
+      "text": "Shows the group's lists"
+     },
+     {
+      "command": "/swap match",
+      "text": "Pairs people up"
+     },
+     {
+      "command": "/swap schedule <id> <date and time in UTC>",
+      "text": "Sets a time for a lesson"
+     },
+     {
+      "command": "/swap done <id>",
+      "text": "The learner marks a lesson as done"
+     },
+     {
+      "command": "/swap remove Python",
+      "text": "Takes something off your lists"
+     },
+     {
+      "command": "/swap rep",
+      "text": "Shows how many lessons you taught here"
+     }
+    ]
+   }
+  ]
+ },
+ "group_bots": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id24",
+    "name": "Matcher",
+    "handle": "matcher",
+    "description": "Suggests people who could join your group: /match [what you need]. The answer comes to you alone.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "match"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /match messages people send it",
+      "The group's name, description and member list"
+     ],
+     "does": [
+      "Answers in a direct message that only the person who asked can read"
+     ],
+     "warning": null
+    },
+    "settings_schema": [],
+    "help": [
+     {
+      "command": "/match",
+      "text": "Suggests people who fit this group"
+     },
+     {
+      "command": "/match Bayesian statistics",
+      "text": "Suggests people for that need"
+     }
+    ],
+    "config": {},
+    "config_labels": [],
+    "installed_at": "2026-12-25T19:24:55.162240+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": true,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id25",
+    "name": "Paper of the day",
+    "handle": "paperoftheday",
+    "description": "Posts one paper a day that fits the group's topics. /paper posts one now.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "paper"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /paper messages people send it",
+      "The topics set for it, or topics members show publicly on their profiles. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts a paper in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topics",
+      "label": "Topics",
+      "help": "Leave empty to use the topics members show publicly on their profiles.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 8
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often",
+      "help": "",
+      "type": "choice",
+      "default": 86400,
+      "options": [
+       {
+        "value": 86400,
+        "label": "Every day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/paper",
+      "text": "Posts a paper for this group now"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topics",
+      "value": "Not set"
+     },
+     {
+      "label": "How often",
+      "value": "Every day"
+     },
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.176160+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": true,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id26",
+    "name": "arXiv watcher",
+    "handle": "arxivwatcher",
+    "description": "Posts new arXiv papers for the group's keywords and categories: /arxiv add|remove|list <keyword or cat:cs.LG>",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "arxiv"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /arxiv messages people send it",
+      "The keywords and categories you set. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts new papers in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "watch",
+      "label": "Watch for",
+      "help": "Keywords, or arXiv categories written like cat:cs.LG.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 10
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often to look",
+      "help": "",
+      "type": "choice",
+      "default": 21600,
+      "options": [
+       {
+        "value": 21600,
+        "label": "Four times a day"
+       },
+       {
+        "value": 86400,
+        "label": "Once a day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/arxiv add causal inference",
+      "text": "Watch for a keyword"
+     },
+     {
+      "command": "/arxiv add cat:cs.LG",
+      "text": "Watch an arXiv category"
+     },
+     {
+      "command": "/arxiv remove causal inference",
+      "text": "Stop watching"
+     },
+     {
+      "command": "/arxiv list",
+      "text": "Show what is watched"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Watch for",
+      "value": "Not set"
+     },
+     {
+      "label": "How often to look",
+      "value": "Four times a day"
+     },
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.186698+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": true,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id27",
+    "name": "Reading group scheduler",
+    "handle": "readinggroup",
+    "description": "Finds meeting times across timezones, runs a poll, confirms and reminds.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "readinggroup",
+     "rg"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /readinggroup and /rg messages people send it",
+      "Time zones members show publicly on their profiles"
+     ],
+     "does": [
+      "Posts the vote, the confirmed time with a video link, and a reminder in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/rg propose Attention is all you need",
+      "text": "Proposes three times and starts a vote"
+     },
+     {
+      "command": "/rg vote 2",
+      "text": "Votes for a time"
+     },
+     {
+      "command": "/rg confirm",
+      "text": "Picks the time with the most votes"
+     },
+     {
+      "command": "/rg status",
+      "text": "Shows the vote or the next session"
+     },
+     {
+      "command": "/rg cancel",
+      "text": "Cancels the vote or the session"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.197981+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": true,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id28",
+    "name": "Skill Swap",
+    "handle": "skillswap",
+    "description": "Trade lessons: list skills you offer and want, get paired, run short teach-back sessions.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "swap"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /swap messages people send it",
+      "Skills members list with it, and who is paired with whom"
+     ],
+     "does": [
+      "Posts pairs, lesson times with a video link and reminders in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/swap offer Python",
+      "text": "Lists something you can teach"
+     },
+     {
+      "command": "/swap want statistics",
+      "text": "Lists something you want to learn"
+     },
+     {
+      "command": "/swap list",
+      "text": "Shows the group's lists"
+     },
+     {
+      "command": "/swap match",
+      "text": "Pairs people up"
+     },
+     {
+      "command": "/swap schedule <id> <date and time in UTC>",
+      "text": "Sets a time for a lesson"
+     },
+     {
+      "command": "/swap done <id>",
+      "text": "The learner marks a lesson as done"
+     },
+     {
+      "command": "/swap remove Python",
+      "text": "Takes something off your lists"
+     },
+     {
+      "command": "/swap rep",
+      "text": "Shows how many lessons you taught here"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.209180+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": true,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   }
+  ]
+ },
+ "group_bots_member": {
+  "status": 200,
+  "body": [
+   {
+    "id": "id24",
+    "name": "Matcher",
+    "handle": "matcher",
+    "description": "Suggests people who could join your group: /match [what you need]. The answer comes to you alone.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "match"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /match messages people send it",
+      "The group's name, description and member list"
+     ],
+     "does": [
+      "Answers in a direct message that only the person who asked can read"
+     ],
+     "warning": null
+    },
+    "settings_schema": [],
+    "help": [
+     {
+      "command": "/match",
+      "text": "Suggests people who fit this group"
+     },
+     {
+      "command": "/match Bayesian statistics",
+      "text": "Suggests people for that need"
+     }
+    ],
+    "config": {},
+    "config_labels": [],
+    "installed_at": "2026-12-25T19:24:55.162240+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": false,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id25",
+    "name": "Paper of the day",
+    "handle": "paperoftheday",
+    "description": "Posts one paper a day that fits the group's topics. /paper posts one now.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "paper"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /paper messages people send it",
+      "The topics set for it, or topics members show publicly on their profiles. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts a paper in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topics",
+      "label": "Topics",
+      "help": "Leave empty to use the topics members show publicly on their profiles.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 8
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often",
+      "help": "",
+      "type": "choice",
+      "default": 86400,
+      "options": [
+       {
+        "value": 86400,
+        "label": "Every day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/paper",
+      "text": "Posts a paper for this group now"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topics",
+      "value": "Not set"
+     },
+     {
+      "label": "How often",
+      "value": "Every day"
+     },
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.176160+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": false,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id26",
+    "name": "arXiv watcher",
+    "handle": "arxivwatcher",
+    "description": "Posts new arXiv papers for the group's keywords and categories: /arxiv add|remove|list <keyword or cat:cs.LG>",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "arxiv"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /arxiv messages people send it",
+      "The keywords and categories you set. Agora sends them to arXiv to search"
+     ],
+     "does": [
+      "Posts new papers in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "watch",
+      "label": "Watch for",
+      "help": "Keywords, or arXiv categories written like cat:cs.LG.",
+      "type": "list",
+      "default": [],
+      "max_length": 60,
+      "max_items": 10
+     },
+     {
+      "key": "interval_seconds",
+      "label": "How often to look",
+      "help": "",
+      "type": "choice",
+      "default": 21600,
+      "options": [
+       {
+        "value": 21600,
+        "label": "Four times a day"
+       },
+       {
+        "value": 86400,
+        "label": "Once a day"
+       },
+       {
+        "value": 604800,
+        "label": "Once a week"
+       }
+      ]
+     },
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/arxiv add causal inference",
+      "text": "Watch for a keyword"
+     },
+     {
+      "command": "/arxiv add cat:cs.LG",
+      "text": "Watch an arXiv category"
+     },
+     {
+      "command": "/arxiv remove causal inference",
+      "text": "Stop watching"
+     },
+     {
+      "command": "/arxiv list",
+      "text": "Show what is watched"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Watch for",
+      "value": "Not set"
+     },
+     {
+      "label": "How often to look",
+      "value": "Four times a day"
+     },
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.186698+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": false,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id27",
+    "name": "Reading group scheduler",
+    "handle": "readinggroup",
+    "description": "Finds meeting times across timezones, runs a poll, confirms and reminds.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "readinggroup",
+     "rg"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /readinggroup and /rg messages people send it",
+      "Time zones members show publicly on their profiles"
+     ],
+     "does": [
+      "Posts the vote, the confirmed time with a video link, and a reminder in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/rg propose Attention is all you need",
+      "text": "Proposes three times and starts a vote"
+     },
+     {
+      "command": "/rg vote 2",
+      "text": "Votes for a time"
+     },
+     {
+      "command": "/rg confirm",
+      "text": "Picks the time with the most votes"
+     },
+     {
+      "command": "/rg status",
+      "text": "Shows the vote or the next session"
+     },
+     {
+      "command": "/rg cancel",
+      "text": "Cancels the vote or the session"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.197981+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": false,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   },
+   {
+    "id": "id28",
+    "name": "Skill Swap",
+    "handle": "skillswap",
+    "description": "Trade lessons: list skills you offer and want, get paired, run short teach-back sessions.",
+    "kind": "builtin",
+    "label": "Agora built-in bot",
+    "commands": [
+     "swap"
+    ],
+    "is_public": true,
+    "status": "active",
+    "status_label": "On",
+    "review": {
+     "state": "agora",
+     "label": "Made by Agora"
+    },
+    "permissions": {
+     "sees": [
+      "The /swap messages people send it",
+      "Skills members list with it, and who is paired with whom"
+     ],
+     "does": [
+      "Posts pairs, lesson times with a video link and reminders in the group's chat"
+     ],
+     "warning": null
+    },
+    "settings_schema": [
+     {
+      "key": "topic",
+      "label": "Topic for its posts",
+      "help": "Scheduled posts go to this topic in the group's chat.",
+      "type": "text",
+      "default": "bots",
+      "max_length": 60
+     }
+    ],
+    "help": [
+     {
+      "command": "/swap offer Python",
+      "text": "Lists something you can teach"
+     },
+     {
+      "command": "/swap want statistics",
+      "text": "Lists something you want to learn"
+     },
+     {
+      "command": "/swap list",
+      "text": "Shows the group's lists"
+     },
+     {
+      "command": "/swap match",
+      "text": "Pairs people up"
+     },
+     {
+      "command": "/swap schedule <id> <date and time in UTC>",
+      "text": "Sets a time for a lesson"
+     },
+     {
+      "command": "/swap done <id>",
+      "text": "The learner marks a lesson as done"
+     },
+     {
+      "command": "/swap remove Python",
+      "text": "Takes something off your lists"
+     },
+     {
+      "command": "/swap rep",
+      "text": "Shows how many lessons you taught here"
+     }
+    ],
+    "config": {},
+    "config_labels": [
+     {
+      "label": "Topic for its posts",
+      "value": "bots"
+     }
+    ],
+    "installed_at": "2026-12-25T19:24:55.209180+00:00",
+    "installed_by": "Ann Lee",
+    "can_manage": false,
+    "paused": null,
+    "shadowed_commands": [],
+    "shares_all_messages": false,
+    "my_messages_shared": false
+   }
+  ]
+ },
+ "skills": {
+  "status": 200,
+  "body": [
+   {
+    "version_id": "id29",
+    "skill_id": "id30",
+    "name": "Lit review",
+    "version": 1,
+    "description": "summarise carefully",
+    "changes": "",
+    "status": "published",
+    "sha256": "x",
+    "author": {
+     "id": "id9",
+     "name": "Cleo Park"
+    },
+    "mine": false,
+    "created_at": "2026-12-25T19:24:56.262836",
+    "published_at": "2026-12-25T19:24:56.303065",
+    "scan": {
+     "clean": true,
+     "findings": [],
+     "requested_scopes": [],
+     "version": 2
+    },
+    "tests": {
+     "passed": 1,
+     "total": 1,
+     "complete": true,
+     "runs": 1
+    },
+    "signers": [
+     {
+      "signer_id": "id9",
+      "kind": "author",
+      "name": "Cleo Park",
+      "public_key": "x",
+      "key_id": "x",
+      "signed_at": "2026-12-25T19:24:56.283980"
+     },
+     {
+      "signer_id": "agora",
+      "kind": "agora",
+      "name": "Agora",
+      "public_key": "x",
+      "key_id": "x",
+      "signed_at": "2026-12-25T19:24:56.302910"
+     }
+    ],
+    "endorsements": 0,
+    "installs": 0,
+    "withdrawn": null,
+    "statement": "A signature shows who vouches for this exact text and that it passed the listed tests in a locked room. It is not a guarantee of safety. Skill text is untrusted configuration and never widens an agent's permissions."
+   }
+  ]
+ },
+ "skill": {
+  "status": 200,
+  "body": {
+   "version_id": "id29",
+   "skill_id": "id30",
+   "name": "Lit review",
+   "version": 1,
+   "description": "summarise carefully",
+   "changes": "",
+   "status": "published",
+   "sha256": "x",
+   "author": {
+    "id": "id9",
+    "name": "Cleo Park"
+   },
+   "mine": false,
+   "created_at": "2026-12-25T19:24:56.262836",
+   "published_at": "2026-12-25T19:24:56.303065",
+   "scan": {
+    "clean": true,
+    "findings": [],
+    "requested_scopes": [],
+    "version": 2
+   },
+   "tests": {
+    "passed": 1,
+    "total": 1,
+    "complete": true,
+    "runs": 1
+   },
+   "signers": [
+    {
+     "signer_id": "id9",
+     "kind": "author",
+     "name": "Cleo Park",
+     "public_key": "x",
+     "key_id": "x",
+     "signed_at": "2026-12-25T19:24:56.283980",
+     "signature": "x",
+     "statement": {
+      "role": "author",
+      "skill_id": "id30",
+      "name": "Lit review",
+      "version": 1,
+      "author_id": "id9",
+      "signer_id": "id9",
+      "sha256": "x"
+     },
+     "valid": true
+    },
+    {
+     "signer_id": "agora",
+     "kind": "agora",
+     "name": "Agora",
+     "public_key": "x",
+     "key_id": "x",
+     "signed_at": "2026-12-25T19:24:56.302910",
+     "signature": "x",
+     "statement": {
+      "role": "agora",
+      "skill_id": "id30",
+      "name": "Lit review",
+      "version": 1,
+      "author_id": "id9",
+      "signer_id": "agora",
+      "sha256": "x",
+      "author_key": "Axo4feLUVQLUDxdm+jCM2v9YGytljgLocE9y5/jHOOk=",
+      "author_signature": "XKJiIIxNuY9cJJBrJqoWglrblwHrh7n+cv1dhD4vNR4Yq/FXSfXWmPh7SbiWKQvsXO0961riaL7AKBidUD7JCA==",
+      "tests_passed": 1,
+      "tests_total": 1,
+      "text_check": "clean",
+      "key_id": "x",
+      "signed_at": "2026-12-25T19:24:56+00:00"
+     },
+     "valid": true
+    }
+   ],
+   "endorsements": 0,
+   "installs": 0,
+   "withdrawn": null,
+   "statement": "A signature shows who vouches for this exact text and that it passed the listed tests in a locked room. It is not a guarantee of safety. Skill text is untrusted configuration and never widens an agent's permissions.",
+   "content": {
+    "name": "Lit review",
+    "description": "summarise carefully",
+    "changes": "",
+    "instructions": "Always cite sources.",
+    "tools": [],
+    "tests": [
+     {
+      "name": "t1",
+      "input": "summarise X",
+      "expect": {
+       "contains": [
+        "cite"
+       ]
+      }
+     }
+    ],
+    "version": 1,
+    "skill_id": "id30"
+   },
+   "test_results": {
+    "cases": [
+     {
+      "name": "t1",
+      "passed": true,
+      "failures": [],
+      "output": "Always cite sources. summarise X"
+     }
+    ],
+    "passed": 1,
+    "total": 1,
+    "complete": true,
+    "all_passed": true,
+    "finished_at": "2026-12-25T19:24:56.300181+00:00"
+   },
+   "recheck_results": null,
+   "sign_statement": {
+    "role": "endorse",
+    "skill_id": "id30",
+    "name": "Lit review",
+    "version": 1,
+    "author_id": "id9",
+    "signer_id": "id22",
+    "sha256": "x"
+   },
+   "sign_message_b64": "YWdvcmEtc2tpbGwtc2lnbmF0dXJlL3YyCnsiYXV0aG9yX2lkIjoiMDdmMjIyN2M0NzkxNGQyMzhhNTNlMDVlMWFmNTdkNjUiLCJuYW1lIjoiTGl0IHJldmlldyIsInJvbGUiOiJlbmRvcnNlIiwic2hhMjU2IjoiNzkzZTUwZWYyZjVkN2U3ZTg4NDRmYmE2YzhmNWI4ODE4YjA5YTk4MThiNDg4Y2U2NGVjMzYwYWM0YjYyYjY0OCIsInNpZ25lcl9pZCI6IjY0ZDFkMmVhMWUwODRjNDVhYmNhZDZkOTljYjNiNjNjIiwic2tpbGxfaWQiOiJmOThkMjNiYzkxMmE0ZGRkOGJkYmJkNTVjMWUxMDBkNyIsInZlcnNpb24iOjF9",
+   "blockers": [],
+   "endorsed_by_me": false,
+   "latest_version_id": "id29",
+   "versions": [
+    {
+     "version_id": "id29",
+     "version": 1,
+     "status": "published",
+     "published_at": "2026-12-25T19:24:56.303065",
+     "changes": ""
+    }
+   ],
+   "verification": {
+    "ok": true,
+    "status": "ok",
+    "why": "",
+    "hash_ok": true,
+    "author_signature_ok": true,
+    "agora_countersignature_ok": true,
+    "revoked": false,
+    "scan_clean": true,
+    "tests_passed": true,
+    "author_active": true
+   }
+  }
+ },
+ "places": {
+  "status": 200,
+  "body": [
+   {
+    "kind": "group",
+    "id": "id3",
+    "name": "Soil lab"
+   },
+   {
+    "kind": "group",
+    "id": "id5",
+    "name": "People only lab"
+   },
+   {
+    "kind": "group",
+    "id": "id10",
+    "name": "Preprint"
+   },
+   {
+    "kind": "agent",
+    "id": "id2",
+    "name": "Scout (AI)"
+   },
+   {
+    "kind": "agent",
+    "id": "id23",
+    "name": "Flow test (AI)"
+   }
+  ]
+ },
+ "install": {
+  "status": 201,
+  "body": {
+   "install_id": "id31",
+   "version_id": "id29",
+   "granted_scopes": [],
+   "requested_scopes_ignored": [],
+   "statement": "A signature shows who vouches for this exact text and that it passed the listed tests in a locked room. It is not a guarantee of safety. Skill text is untrusted configuration and never widens an agent's permissions."
+  }
+ },
+ "installs": {
+  "status": 200,
+  "body": [
+   {
+    "install_id": "id31",
+    "skill_id": "id30",
+    "version_id": "id29",
+    "name": "Lit review",
+    "version": 1,
+    "sha256": "x",
+    "status": "ok",
+    "why": "",
+    "update": null,
+    "target": {
+     "kind": "group",
+     "id": "id3",
+     "name": "Soil lab"
+    },
+    "can_manage": true,
+    "installed_at": "2026-12-25T19:24:56.393941"
+   }
+  ]
+ },
+ "installs_member": {
+  "status": 200,
+  "body": [
+   {
+    "install_id": "id31",
+    "skill_id": "id30",
+    "version_id": "id29",
+    "name": "Lit review",
+    "version": 1,
+    "sha256": "x",
+    "status": "ok",
+    "why": "",
+    "update": null,
+    "target": {
+     "kind": "group",
+     "id": "id3",
+     "name": "Soil lab"
+    },
+    "can_manage": false,
+    "installed_at": "2026-12-25T19:24:56.393941"
+   }
+  ]
+ },
+ "approve": {
+  "status": 200,
+  "body": {
+   "id": "id6",
+   "action": "post",
+   "action_label": "Post in a group",
+   "status": "approved",
+   "text": "Edited hello",
+   "editable": false,
+   "target": {
+    "kind": "group",
+    "id": "id3",
+    "name": "Soil lab",
+    "topic": "news"
+   },
+   "agent": {
+    "name": "Scout",
+    "is_external": false
+   },
+   "created_at": "2026-12-25T19:24:54.293046+00:00",
+   "expires_at": "2027-01-01T19:24:54.293034+00:00",
+   "fail_reason": null,
+   "payload": {
+    "text": "Edited hello",
+    "group_id": "id3",
+    "topic": "news",
+    "target_user_id": null
+   }
+  }
+ },
+ "approve_again": {
+  "status": 409,
+  "body": {
+   "detail": "already decided"
+  }
+ }
+}

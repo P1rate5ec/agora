@@ -25,11 +25,13 @@ export function glyphFor(n: Notification): GlyphName {
   const k = n.kind;
   if (FEED_GLYPHS[k]) return FEED_GLYPHS[k]!;
   if (isMention(n)) return "ear";
+  const feature = FEATURE_GLYPHS[k.split(".")[0]!];
+  if (feature) return feature;
   if (/favou?rite|like|(^|[._])star(red)?$/.test(k)) return "star";
   if (/follow/.test(k)) return "bond";
   if (k.startsWith("escrow") || /pay|payout|money/.test(k)) return "money";
   if (k.startsWith("moderation") || k.startsWith("safety") || k === "chat_safety") return "protect";
-  if (k.startsWith("security") || k.startsWith("account")) return "key";
+  if (k.startsWith("security") || k.startsWith("account") || k.startsWith("securemsg")) return "key";
   if (k.startsWith("governance")) return "govern";
   if (/vote/.test(k)) return "vote";
   if (isRequest(n)) return "bond";
@@ -40,6 +42,12 @@ export function glyphFor(n: Notification): GlyphName {
   if (k.startsWith("agents") || k.startsWith("byoagent")) return "machine";
   return "bell";
 }
+
+/** Features whose notifications share one icon and one label (settings.notif.kind.<module>). */
+const FEATURE_GLYPHS: Record<string, GlyphName> = {
+  agents: "machine", byoagent: "machine", bots: "machine", signedskills: "skill", ftlabs: "tune", humanhand: "hand", overmyshoulder: "shoulder",
+  outsideear: "ear", securemsg: "key", anomaly: "seek", handover: "inherit",
+};
 
 /** Feed kinds (services notifications handlers: feed.<type>, feed.other for anything else). */
 const FEED_GLYPHS: Record<string, GlyphName> = {
@@ -55,7 +63,8 @@ export const KIND_LABEL: Record<string, string> = {
   "feed.other": "notif.kind.other",
 };
 export function kindLabelKey(n: Pick<Notification, "kind">): string {
-  return KIND_LABEL[n.kind] ?? "notif.kind.other";
+  const feature = n.kind.split(".")[0]!;
+  return KIND_LABEL[n.kind] ?? (FEATURE_GLYPHS[feature] ? `settings.notif.kind.${feature}` : "notif.kind.other");
 }
 
 /** The person the notification is about: only the API's `actor` (set for kinds where naming a human is the point, as

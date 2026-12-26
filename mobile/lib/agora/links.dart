@@ -1,7 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/approvals_screen.dart';
+import 'ai/connected_ai_screen.dart';
+import 'ai/my_ai_screen.dart';
+import 'ai/room_screen.dart';
+import 'ai/rooms_screen.dart';
+import 'ai/skill_screen.dart';
+import 'ai/skills_screen.dart';
 import 'api/agora_models.dart';
 import 'features/assists_screen.dart';
+import 'features/private/links.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -12,6 +20,7 @@ import 'screens/requests.dart';
 import 'screens/safety.dart';
 import 'screens/security.dart';
 import 'screens/support.dart';
+import 'securemsg/ui/home.dart';
 import 'services.dart';
 
 /// Where a notification leads: one chat, one screen, or just a tab. The same choices as the web's
@@ -37,9 +46,24 @@ AppLink? linkFor(AgoraNotification n) {
     return conversation == null ? const AppLink(tab: AgoraTab.chats) : AppLink(tab: AgoraTab.chats,
       conversationId: conversation, topic: _id(d['topic']), messageId: int.tryParse('${d['message_id']}'));
   }
+  final private = privateScreen(n.kind, d);
+  if (private != null) return AppLink(screen: private);
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {
+    // AI: the same places as on the web; each screen says so if its feature is off.
+    case 'agents.approval' || 'byoagent.draft_failed':
+      return AppLink(screen: () => const ApprovalsScreen());
+    case 'agents.brief' || 'agents.prescreen':
+      return AppLink(screen: () => MyAiScreen(briefId: _id(d['brief_id']), prescreenId: _id(d['prescreen_id'])));
+    case 'agents.room_invite':
+      return AppLink(screen: () => const RoomsScreen());
+    case 'agents.room_summary':
+      return AppLink(screen: () => group == null ? const RoomsScreen() : RoomScreen(roomId: group));
+    case 'byoagent.group_access_removed' || 'byoagent.prescreen':
+      return AppLink(screen: () => const ConnectedAiScreen());
+    case 'byoagent.group_access' || 'bots.installed' || 'bots.removed' when group != null:
+      return AppLink(screen: () => GroupDetailScreen(groupId: group));
     case 'group_invite': // Not a member yet: the invitation is on the Groups screen.
       return AppLink(screen: () => const GroupsScreen());
     case 'group_join_request' when group != null:
@@ -52,6 +76,10 @@ AppLink? linkFor(AgoraNotification n) {
     return AppLink(screen: () => GroupDetailScreen(groupId: group));
   }
   switch (prefix) {
+    case 'signedskills':
+      final version = RegExp(r'^/signed-skills/([^/?#]+)$').firstMatch('${d['link']}')?.group(1);
+      return AppLink(screen: () => version == null ? const SignedSkillsScreen(initialTab: 1)
+        : SkillScreen(versionId: version));
     case 'assist':
       return AppLink(screen: () => const AssistsScreen());
     case 'questions':
@@ -64,6 +92,8 @@ AppLink? linkFor(AgoraNotification n) {
       return AppLink(screen: () => const SupportScreen());
     case 'security':
       return AppLink(screen: () => const SecurityScreen());
+    case 'securemsg': // Says only that something waits; what it is, is decided there.
+      return AppLink(screen: () => const SecureMessagesScreen());
     case 'moderation':
       return AppLink(screen: () => const SafetyScreen(initialTab: SafetyScreen.decisionsTab));
     case 'matching':

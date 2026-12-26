@@ -1,0 +1,33 @@
+{
+ "ai": {
+  "allowed": false,
+  "available": false,
+  "reason": "This group keeps AI out, so your answers are not sent to any AI."
+ },
+ "current": 0,
+ "current_question": "What were you working on in this group, and what state is each piece in?",
+ "draft": null,
+ "draft_by_ai": false,
+ "filed": null,
+ "group_id": "124eb011b4224cbcb7bc38488c1ab121",
+ "group_name": "Soil lab",
+ "id": "83f8831463164c2686fe700ffa4f9a42",
+ "progress": {
+  "answered": 0,
+  "total": 6
+ },
+ "saved_answer": "",
+ "status": "open",
+ "title": "Handover notes for Soil lab",
+ "turns": [
+  {
+   "a": null,
+   "kind": "base",
+   "n": 0,
+   "q": "What were you working on in this group, and what state is each piece in?"
+  }
+ ],
+ "updated_at": "2026-12-25T20:25:43.275911",
+ "version": 0,
+ "versions": []
+}

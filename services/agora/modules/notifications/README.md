@@ -103,3 +103,6 @@ Real network transports untested (SMTP server, browser push services).
   (Android payloads are app-rendered data; content is already redacted by the engine setting).
 
 Kinds of a switched-off module are not stored, listed, counted, pushed or e-mailed (`hidden.py`). A kind belongs to module `m` when it is `m` or starts with `m.`; kinds named otherwise are listed in `hidden.KIND_ALIASES` / `PREFIX_ALIASES` (a test scans the source for kinds without an owner). `security.*` is never hidden.
+- Features whose name alone says something about the member (`PRIVATE_MODULES`: outsideear, securemsg, anomaly, handover):
+  their pushes and digest lines are always the generic line, without text and with the kind `agora.update`, whatever the
+  preview settings say. The app shows the real item, and the queued row keeps its kind for the checks before sending.

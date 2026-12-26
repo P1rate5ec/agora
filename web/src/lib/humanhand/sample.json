@@ -1,0 +1,34 @@
+{
+ "format": "agora-human-hand-export/v1",
+ "canonical": "{\"ai_involvement\":[{\"agent_or_model\":\"Lab assistant\",\"detail\":{},\"source\":\"declared\",\"tasks\":[\"literature search\"]}],\"contributions\":[{\"category\":\"conception\",\"category_label\":\"Conception of the problem or idea\",\"commitment\":\"99df9b8d98c2c6d2156a9362e353f03a610aba272e43d747bdd6eebc46f0db68\",\"confirmed_at\":\"2026-11-01T10:00:00+00:00\",\"evidence\":[{\"commitment\":\"6e65ca70ac6e05ca2c0a91b033dc65646f07759b93b2271804e876d380e879d0\",\"type\":\"file\"}],\"happened_at\":\"2026-11-01\",\"n\":1,\"person\":1}],\"format\":\"agora-human-hand-record/v2\",\"previous\":null,\"record_id\":\"rec1\",\"sealed_at\":\"2026-11-30T10:00:00+00:00\",\"statement\":\"Evidence only.\",\"title\":\"Plankton study\",\"version\":1,\"work\":\"f2cfa1c8396571b18f5e5a5dcf0d2d9197aebdbbba960d9b1275357c7c5193d2\"}",
+ "content_sha256": "b71a339df2d9d195264c3de94ffbdd0c49c519adfb9591b3d2d41d3b6293e4df",
+ "signature": {
+  "algorithm": "ed25519",
+  "public_key": "cHVibGlj",
+  "signature": "c2lnbmF0dXJl"
+ },
+ "openings": {
+  "work": {
+   "salt": "00000000000000000000000000000000",
+   "item_id": "t1"
+  },
+  "contributions": {
+   "1": {
+    "salt": "11111111111111111111111111111111",
+    "name": "Zoë Ångström",
+    "summary": "Chose the method \"by hand\"\nthen checked — twice   ok",
+    "evidence": [
+     {
+      "salt": "22222222222222222222222222222222",
+      "label": "lab notes",
+      "ref": "",
+      "sha256": "abababababababababababababababababababababababababababababababab"
+     }
+    ]
+   }
+  }
+ },
+ "seal": null,
+ "how_to_verify": "Check the file on Agora's verify page.",
+ "statement": "Evidence only."
+}

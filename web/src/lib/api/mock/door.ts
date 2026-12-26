@@ -7,7 +7,7 @@ import type { DoorState } from "../admission";
 import type { Invite, InviteStatus } from "../invitesAdmin";
 import { normaliseCode } from "@/lib/auth/invite";
 
-const VERSION = "terms-2026-12-12_privacy-2026-12-12";
+const VERSION = "terms-2026-12-12_privacy-2026-12-25";
 const DETAIL: Record<string, [number, string]> = {
   invite_required: [403, "Agora is invite-only for now. Enter your invite code, or join the waitlist."],
   invite_invalid: [403, "This invite does not work. It may have expired or been used already. Check the code, or ask for a new invite."],

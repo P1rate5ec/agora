@@ -50,7 +50,9 @@ const PLAIN: Record<string, string> = {
 const CUSTOM: Record<string, string> = {
   escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
   requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation", makingof: "/making-of",
+  reputation: "/reputation", securemsg: "/secure", outsideear: "/outside-ear", overmyshoulder: "/over-my-shoulder",
+  humanhand: "/human-hand", ftlabs: "/fine-tuning-labs", signedskills: "/signed-skills", anomaly: "/anomaly-drawer", byoagent: "/connect-ai",
+  makingof: "/making-of",
 };
 
 /** Publishing: a reviewer's own invitation, the editor desk, a journal, or the manuscript (on the tab it is about). */
@@ -69,15 +71,43 @@ const ITEM: Record<string, { id: string; path: string }> = {
   travelinganalysis: { id: "package_id", path: "/traveling-analysis" },
 };
 
+/** Handover kinds open the matching tab, on the group they are about; a request to write one opens that handover. */
+function handoverLink(kind: string, interviewId: string | null, groupId: string | null): string {
+  if (kind === "handover.interview" && interviewId) return `/unfinished-business/interviews/${e(interviewId)}`;
+  const tab = kind === "handover.ready" ? "documents" : kind === "handover.interest" ? "projects"
+    : kind === "handover.agreed" ? "projects" : "offers";
+  return `/unfinished-business?tab=${tab}${groupId && tab !== "offers" ? `&group=${e(groupId)}` : ""}`;
+}
+
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
+/** AI assistant and bot notifications open the screen where the member can act on them. */
+function aiLink(kind: string, d: Record<string, unknown>): string | null {
+  const id = (k: string) => (str(d[k]) ? e(str(d[k])!) : null);
+  if (kind === "agents.approval" || kind === "byoagent.draft_failed") return "/approvals";
+  if (kind === "agents.brief") return id("brief_id") ? `/agents?brief=${id("brief_id")}` : "/agents";
+  if (kind === "agents.prescreen") return id("prescreen_id") ? `/agents?prescreen=${id("prescreen_id")}` : "/agents";
+  if (kind === "agents.spend_limit") return "/feature-queues?tab=agents";
+  if (kind === "group.ai_policy") return id("group_id") ? `/chats/${id("group_id")}` : null;
+  if (kind === "agents.room_invite") return "/agents/rooms";
+  if (kind === "agents.room_summary") return id("group_id") ? `/agents/rooms/${id("group_id")}` : "/agents/rooms";
+  if (kind === "bots.installed" || kind === "bots.removed") return id("group_id") ? `/chats/${id("group_id")}` : null;
+  if (kind === "bots.failing" || kind === "bots.status") return id("bot_id") ? `/bots/${id("bot_id")}` : "/bots";
+  return null;
+}
+
 export function notificationLink(n: Notification): string | null {
   const d = n.data ?? {};
   const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
   if (explicit) return explicit;
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
+  const ai = aiLink(n.kind, d);
+  if (ai) return ai;
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
+  // A member's own AI: admins see it on the group, the member on Connect your AI.
+  if (n.kind === "byoagent.group_access" && str(d.group_id)) return `/chats/${e(str(d.group_id)!)}/manage?open=ai`;
+  if (n.kind === "byoagent.group_access_removed" || n.kind === "byoagent.prescreen") return "/connect-ai";
   // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).
   const conversation = n.source === "chat" ? str(d.conversation_id) ?? str(d.channel_id) : null;
   if (conversation) return chatsHref(conversation);
@@ -86,6 +116,7 @@ export function notificationLink(n: Notification): string | null {
     return `/chats/${e(group)}`;
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
+  if (prefix === "anomaly" && str(d.match_id)) return `/anomaly-drawer/matches/${e(str(d.match_id)!)}`;
   if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
   if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
   if (n.kind === "blindvalidation" && str(d.study_id)) return `/blind-validation/${e(str(d.study_id)!)}`;
@@ -98,6 +129,7 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
+  if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id), str(d.group_id));
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
   if (CUSTOM[prefix]) return CUSTOM[prefix]!;
   const f = prefix ? FEATURES.find((x) => x.module === prefix) : undefined;

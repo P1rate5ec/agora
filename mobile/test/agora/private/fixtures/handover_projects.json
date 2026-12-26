@@ -1,0 +1,25 @@
+[
+ {
+  "can_manage": true,
+  "credit_offered": "First authorship",
+  "group_id": "124eb011b4224cbcb7bc38488c1ab121",
+  "id": "ceeb36b195de43cebd5a4f2d47646bfa",
+  "matches": [
+   {
+    "id": "9a10d5024c524f66bac0206761046102",
+    "name": "Fin Finisher",
+    "status": "terms_proposed",
+    "terms": "Middle author",
+    "user_id": "637c61adc9c74b0f832070021c148c5b"
+   }
+  ],
+  "offered_count": 1,
+  "on_board": true,
+  "skills": [
+   "statistics"
+  ],
+  "status": "open",
+  "summary": "Half written",
+  "title": "Sensor paper"
+ }
+]

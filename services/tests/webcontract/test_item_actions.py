@@ -71,28 +71,6 @@ def _assist(db, client, w) -> None:
     assert r.status_code in (200, 201), r.text
 
 
-def _signed_skill(db, client, w) -> None:
-    from agora.modules.signedskills import runner, service
-    from tests.signedskills.test_signedskills import Signer
-
-    service_ev = service.expert_evidence
-    service.expert_evidence = lambda db_, uid: {"papers": 1, "badges": [], "verified": True}  # type: ignore[assignment]
-    w["_restore"].append(lambda: setattr(service, "expert_evidence", service_ev))
-    runner.set_runner(runner.FakeSkillRunner())
-    w["_restore"].append(lambda: runner.set_runner(None))
-    s, me = Signer(), w["me"]
-    assert client.put("/v1/signedskills/keys/me", json={"public_key": s.pub}, headers=auth(me)).status_code == 200
-    v = client.post("/v1/signedskills/skills", headers=auth(me), json={
-        "name": "Lit review", "description": "summarise", "instructions": "Always cite sources.", "tools": [],
-        "tests": [{"name": "t1", "input": "summarise X", "expect": {"contains": ["cite"]}}]}).json()
-    client.post(f"/v1/signedskills/versions/{v['version_id']}/sign", json={"signature": s.sign(v["sha256"])},
-                headers=auth(me))
-    client.post(f"/v1/signedskills/versions/{v['version_id']}/test", headers=auth(me))
-    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/install",
-                    json={"target_kind": "group", "target_id": w["g"].id}, headers=auth(me))
-    assert r.status_code == 201, r.text
-
-
 def _oms_ping(db, client, w) -> str:
     from agora.modules.overmyshoulder import service
 
@@ -182,7 +160,6 @@ SEEDS: dict[str, Callable[..., None]] = {
     "bots / Directory": lambda db, c, w: _bot(db, c, w, False),
     "payments / Contributions due": _contribution,
     "assists / Received": _assist,
-    "signed-skills / Installed in this group": _signed_skill,
     "over-my-shoulder / Pings for me": _oms_ping,
     "over-my-shoulder / My help requests": _oms_accepted,
     "over-my-shoulder / Pings for me / Join video": _oms_i_accepted,

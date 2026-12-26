@@ -9,7 +9,6 @@ export const TRUST: Record<string, Extension> = {
 };
 
 const L = "/lookthenpay";
-const H = "/humanhand/records/{pid}";
 const S = "/settleit/disputes/{pid}";
 
 Object.assign(TRUST, {
@@ -47,26 +46,6 @@ Object.assign(TRUST, {
         act("Attach to an escrow deal", "Attach", "/cleantitle/reports/{pid}/attach", [req(text("deal_id", "Deal id"))]),
       ] },
     ],
-  },
-  "human-hand": {
-    patch: {
-      "My records": {
-        hint: "Open a record to log who did what by hand, where AI was used, and to seal and export it.",
-        detail: [
-          view("Record", H),
-          act("Log a human contribution", "Add entry", `${H}/entries`, [
-            req(text("category", "Category", { hint: "A category key from the list above.", example: "conception" })),
-            req(text("happened_at", "When", { example: "2026-11-02" })), area("summary", "What was done"), person("user_id", "Who (leave empty for yourself)"),
-          ], { show: true }),
-          act("Confirm an entry about me", "Confirm entry", "/humanhand/entries/{entry_id}/confirm", [idInPath("entry_id", "Entry id")]),
-          act("Log an AI use", "Add AI use", `${H}/ai-uses`, [req(text("agent_or_model", "Agent or model")), tags("tasks", "Tasks it did")]),
-          act("Import AI uses from the agent audit log", "Import", `${H}/ai-uses/import`, [], { show: true }),
-          act("Seal the record", "Seal", `${H}/seal`, [], { show: true, hint: "A sealed record can no longer be edited; its timestamp proves when it existed." }),
-          view("Export: inventorship summary", `${H}/export/inventorship`),
-          view("Export: journal AI-use statement", `${H}/export/journal`),
-        ],
-      },
-    },
   },
   seals: {
     patch: {

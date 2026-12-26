@@ -37,9 +37,22 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
   again with the device key in IndexedDB. A legacy `localStorage["agora.vault.identity.<user>"]` is copied over on
   first load and deleted only after the sealed copy reads back. Unlocked X25519 private keys are held **non-extractable**
   (`importIdentity` and `toNonExtractable`), so page script can use them but cannot export them.
-- Secure messages (`web/src/lib/securemsg/store.ts`): X-Wing/ML-DSA/Ed25519 seeds (`DeviceState`) and the armored
-  OpenPGP key are sealed with the device key. WebCrypto cannot hold these algorithms as CryptoKeys. The web client had no
-  stored securemsg keys before this change (no securemsg UI yet; checked with grep), so nothing needed migrating.
+- Secure messages (`web/src/lib/securemsg/vault.ts`): an IndexedDB archive (`agora-securemsg`). A random archive key is
+  wrapped by the member's passphrase (Argon2id, 64 MiB, 3 passes) and that record is sealed again with the device key.
+  Keys, pinned contact keys and conversations are one sealed record; every message is its own sealed record under an
+  opaque name. Readable without the passphrase, for someone who holds this browser profile: the account and device id, how
+  many messages and conversations there are, their rough sizes and order, when messages arrived, and when disappearing
+  ones end (so they can be erased while locked). Records from the older single-blob format are moved over at the first
+  unlock and then deleted. After 15 minutes without input (the member can change it) the keys leave memory; unsent text is
+  kept inside the sealed record. New keys are stored before the device is registered, so an interrupted set-up is
+  finished at the next unlock. Set-up refuses to replace an archive that already exists in the browser, and stops before
+  registering when the browser cannot store data (some private windows). Deleting the account offers to remove the
+  archive, or removes it at once when the deletion is immediate. The message format and the rules for keys are in
+  `web/src/lib/securemsg/envelope.ts` and `trust.ts`; the package for an outside reviewer is `SECUREMSG_REVIEW_PACKAGE.md`.
+  Members read one text about what this protects and what it does not: `web/src/content/secureMessages.ts`, used by
+  the Secure messages page and the help article. In short: no forward secrecy; the first contact relies on the server until safety
+  numbers are compared; the server sees who writes to whom, when, and roughly how much, and can hold mail back; the
+  web app itself comes from the server; no outside review yet.
 
 ### Group settings and chat labelling
 - `groups.setAiPolicy` sends `confirm_post: true` only for `"post"`. The settings and new-group forms show reading and
@@ -93,5 +106,6 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
    ('unsafe-eval'). The console should show no CSP violations during normal use.
 4. Application tab → IndexedDB → `agora-keys`: `device-key/v1` (a CryptoKey, `extractable: false`) and
    `secret/vault/identity/<user>` (`{v, iv, ct}`). Local Storage must hold no `agora.vault.identity.*` key.
+   `agora-securemsg` (after setting up Secure messages) must show ciphertext only: no names, titles, text or keys.
 5. Unit tests: `npm test` (`src/lib/security`, `src/lib/keystore`, `src/lib/vault/__tests__/storage.test.ts`,
-   `src/lib/securemsg/__tests__/store.test.ts`, `src/components/__tests__/group-ai-policy.test.tsx`).
+   `src/lib/securemsg/__tests__`, `src/components/__tests__/group-ai-policy.test.tsx`).

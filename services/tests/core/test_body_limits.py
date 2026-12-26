@@ -30,6 +30,7 @@ def test_defaults():
     assert (s.max_body_bytes, s.upload_max_body_bytes) == (MIB, 12 * MIB)
     assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [
         r"^/v1/publishing/manuscripts/[^/]+/figures$",
+        r"^/v1/ftlabs/engagements/[^/]+/sources/[^/]+/file$",
         r"^/v1/travelinganalysis/packages/[^/]+/archive$",
         r"^/v1/travelinganalysis/datasets/[^/]+/files$",
         r"^/v1/score/proposals/[^/]+/inputs$",
@@ -49,7 +50,7 @@ def test_free_form_body_stops_at_one_mib(client, make_user, chunked, size, refus
 
 
 @pytest.mark.parametrize("chunked", [False, True])
-def test_the_figure_upload_alone_takes_twelve_mib(client, make_user, chunked):
+def test_only_the_file_uploads_take_twelve_mib(client, make_user, chunked):
     h = {**auth(make_user()), "Content-Type": "multipart/form-data; boundary=b"}
     head = b'--b\r\nContent-Disposition: form-data; name="file"; filename="f.png"\r\nContent-Type: image/png\r\n\r\n'
 
@@ -60,6 +61,11 @@ def test_the_figure_upload_alone_takes_twelve_mib(client, make_user, chunked):
 
     assert send("POST", FIGURE, 12 * MIB) != 413
     assert send("POST", FIGURE, 12 * MIB + 1) == 413
+    lab_file = "/v1/ftlabs/engagements/e1/sources/s1/file"  # the other upload route: same allowance, nothing beside it
+    assert send("POST", lab_file, 12 * MIB) != 413
+    assert send("POST", lab_file, 12 * MIB + 1) == 413
+    if not chunked:  # no such route: a chunked body is never read, so only a declared length can be refused
+        assert send("POST", lab_file + "/x", MIB + 1) == 413
     for method, path in (("POST", FIGURE + "/x"), ("PATCH", FIGURE), ("POST", "/v1/publishing/manuscripts"),
                          ("POST", "/v1/payments/webhooks/fake"), ("POST", "/v1/nowhere")):
         assert send(method, path, 2 * MIB) in ((404, 405, 413) if chunked else (413,)), (method, path)

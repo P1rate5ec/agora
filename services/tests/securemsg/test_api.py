@@ -5,7 +5,7 @@ from agora.modules.securemsg import service
 from agora.modules.securemsg.models import SecuremsgDelivery, SecuremsgMessage
 from tests.conftest import auth
 
-PGP_PUB = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEZ...fake...\n-----END PGP PUBLIC KEY BLOCK-----"
+from .helpers import Phone, armor, code, pgp_message
 
 
 @pytest.fixture(autouse=True)
@@ -14,19 +14,12 @@ def pq_on(monkeypatch):
     monkeypatch.setenv("AGORA_SECUREMSG_PQ", "1")
 
 
-@pytest.fixture
-def connected(monkeypatch):
-    pairs: set[frozenset] = set()
-    from agora.modules.requests import api as requests_api
-
-    monkeypatch.setattr(requests_api, "are_connected", lambda db, a, b: frozenset((a, b)) in pairs)
-    return pairs
-
-
 def _register(client, user, dev: p.Device) -> None:
-    r = client.post("/v1/securemsg/devices", json={"suite": p.SUITE, "bundle": dev.bundle()}, headers=auth(user))
-    assert r.status_code == 200, r.text
-    dev.device_id = r.json()["device_id"]
+    Phone(client, user, dev).register()
+
+
+def _send(client, user, dev: p.Device, out: dict, **over):
+    return client.post("/v1/securemsg/messages", json={**out, "sender_device_id": dev.device_id, **over}, headers=auth(user))
 
 
 def _setup(client, make_user, connected):
@@ -46,7 +39,7 @@ def _bundles(client, viewer, uid) -> dict[str, dict]:
 def test_end_to_end_server_never_sees_plaintext(client, make_user, connected, db):
     alice, bob, da, dbob = _setup(client, make_user, connected)
     out = p.encrypt_message(da, "conv-abcdefgh", "draft theorem 4", _bundles(client, alice, bob.id), sent=1)
-    r = client.post("/v1/securemsg/messages", json=out, headers=auth(alice))
+    r = _send(client, alice, da, out)
     assert r.status_code == 200, r.text
     for row in db.query(SecuremsgMessage).all():
         assert "theorem" not in row.ciphertext and "theorem" not in str(row.header)
@@ -67,7 +60,7 @@ def test_strangers_get_nothing(client, make_user, connected):
     _register(client, eve, de)
     assert _bundles(client, eve, alice.id) == {}
     out = p.encrypt_message(de, "conv-abcdefgh", "hi", {da.device_id: da.bundle()}, sent=1)
-    r = client.post("/v1/securemsg/messages", json=out, headers=auth(eve))
+    r = _send(client, eve, de, out)
     assert r.status_code == 422 and "unknown recipient device" in r.text
     r = client.post("/v1/securemsg/inbox/fetch", json={"device_id": da.device_id}, headers=auth(eve))
     assert r.status_code == 404
@@ -83,20 +76,25 @@ def test_blocked_users_cannot_message(client, make_user, connected, monkeypatch)
 
 def test_agents_refused(client, make_user):
     agent = make_user(is_agent=True)
-    r = client.post("/v1/securemsg/devices", json={"suite": p.SUITE, "bundle": p.Device(agent.id).bundle()},
-                    headers=auth(agent))
+    r = client.post("/v1/securemsg/devices", json={"suite": p.SUITE, "bundle": p.Device(agent.id).bundle(),
+                                                   "challenge_id": "x", "proof": "x"}, headers=auth(agent))
     assert r.status_code == 403
+    assert client.post("/v1/securemsg/devices/challenge", json={"purpose": "register"}, headers=auth(agent)).status_code == 403
 
 
 def test_bad_bundles_and_private_pgp_keys_rejected(client, make_user):
     u = make_user()
-    bundle = p.Device(u.id).bundle()
+    phone = Phone(client, u, p.Device(u.id))
+    bundle = phone.key.bundle()
     bundle["prekey"]["id"] = "changed"
-    assert client.post("/v1/securemsg/devices", json={"suite": p.SUITE, "bundle": bundle},
-                       headers=auth(u)).status_code == 422
+    assert code(phone.try_register(bundle=bundle)) == "bad_key"
     priv = "-----BEGIN PGP PRIVATE KEY BLOCK-----\nx\n-----END PGP PRIVATE KEY BLOCK-----"
-    r = client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": priv}, headers=auth(u))
-    assert r.status_code == 422 and "PRIVATE" in r.text
+    r = Phone(client, u).try_register(openpgp_key=priv)
+    assert r.status_code == 422 and "PRIVATE" in r.text and code(r) == "private_key"
+    # the same, relabelled as public
+    pgp = Phone(client, u)
+    relabelled = armor("PUBLIC KEY BLOCK", b"\xc5" + pgp.key.packets()[1:])
+    assert code(pgp.try_register(openpgp_key=relabelled)) == "private_key"
 
 
 def test_new_device_alerts_owner(client, make_user, db):
@@ -122,35 +120,29 @@ def test_prekey_rotation_keeps_identity(client, make_user, connected):
 def test_revoke_drops_pending_and_device(client, make_user, connected, db):
     alice, bob, da, dbob = _setup(client, make_user, connected)
     out = p.encrypt_message(da, "conv-abcdefgh", "x", _bundles(client, alice, bob.id), sent=1)
-    client.post("/v1/securemsg/messages", json=out, headers=auth(alice))
+    _send(client, alice, da, out)
     assert client.delete(f"/v1/securemsg/devices/{dbob.device_id}", headers=auth(bob)).status_code == 200
     assert db.query(SecuremsgDelivery).count() == 0
     assert _bundles(client, alice, bob.id) == {}
 
 
-def test_openpgp_mode_passthrough(client, make_user, connected):
-    alice, bob = make_user(), make_user()
-    connected.add(frozenset((alice.id, bob.id)))
-    ids = {}
-    for u in (alice, bob):
-        r = client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": PGP_PUB}, headers=auth(u))
-        assert r.status_code == 200, r.text
-        ids[u.id] = r.json()["device_id"]
-    body = {"mode": "openpgp", "header": {"v": 1, "suite": "openpgp", "conv": "conv-abcdefgh", "msg": "m1"},
-            "ciphertext": "-----BEGIN PGP MESSAGE-----\n\nwcBMA...\n-----END PGP MESSAGE-----",
-            "deliveries": [{"device_id": ids[bob.id]}]}
-    assert client.post("/v1/securemsg/messages", json=body, headers=auth(alice)).status_code == 200
-    items = client.post("/v1/securemsg/inbox/fetch", json={"device_id": ids[bob.id]}, headers=auth(bob)).json()["items"]
-    assert items[0]["ciphertext"].startswith("-----BEGIN PGP MESSAGE-----")
-    body["ciphertext"] = "plain text pretending"
-    assert client.post("/v1/securemsg/messages", json=body, headers=auth(alice)).status_code == 422
+def test_openpgp_mode_passthrough(pair):
+    alice, bob = pair
+    body = alice.body([bob])
+    assert alice.post("/messages", body).status_code == 200
+    items = bob.items()
+    assert items[0]["ciphertext"] == body["ciphertext"] and items[0]["wrapped_key"] is None
+    for bad in ("plain text pretending", "-----BEGIN PGP MESSAGE-----\nhello plaintext",
+                "-----BEGIN PGP MESSAGE-----\n\nx\n-----END PGP MESSAGE-----",
+                pgp_message().replace("\n\n", "\nComment: from Ada\n\n", 1)):
+        assert code(alice.send([bob], ciphertext=bad)) == "bad_message"
 
 
 def test_header_cannot_carry_extra_metadata(client, make_user, connected):
     alice, bob, da, _dbob = _setup(client, make_user, connected)
     out = p.encrypt_message(da, "conv-abcdefgh", "x", _bundles(client, alice, bob.id), sent=1)
     out["header"]["subject"] = "leak"
-    assert client.post("/v1/securemsg/messages", json=out, headers=auth(alice)).status_code == 422
+    assert _send(client, alice, da, out).status_code == 422
 
 
 def test_purge_expired(db, make_user):
@@ -158,7 +150,7 @@ def test_purge_expired(db, make_user):
 
     from agora.core.ids import utcnow
 
-    m = SecuremsgMessage(conv_id="c" * 10, sender_user_id="u", mode=p.SUITE, header={}, ciphertext="x",
+    m = SecuremsgMessage(conv_id="c" * 10, msg_id="m1", sender_user_id="u", sender_device_id="s", mode=p.SUITE, header={}, ciphertext="x",
                          expires_at=utcnow() - timedelta(seconds=1))
     db.add(m)
     db.flush()
@@ -172,10 +164,9 @@ def test_purge_expired(db, make_user):
 def test_pq_suite_off_by_default_and_openpgp_live(client, make_user, monkeypatch):
     monkeypatch.delenv("AGORA_SECUREMSG_PQ", raising=False)
     u = make_user()
-    r = client.post("/v1/securemsg/devices", json={"suite": p.SUITE, "bundle": p.Device(u.id).bundle()}, headers=auth(u))
+    r = Phone(client, u, p.Device(u.id)).try_register()
     assert r.status_code == 422 and "not enabled" in r.text
-    r = client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": PGP_PUB}, headers=auth(u))
-    assert r.status_code == 200
+    assert Phone(client, u).try_register().status_code == 200
 
 
 def test_config_reports_enabled_suites(client, make_user, monkeypatch):
@@ -195,6 +186,6 @@ def test_config_refuses_agents(client, make_user):
 def test_inbox_items_carry_expiry(client, make_user, connected):
     alice, bob, da, dbob = _setup(client, make_user, connected)
     out = p.encrypt_message(da, "conv-abcdefgh", "short-lived", _bundles(client, alice, bob.id), sent=1)
-    r = client.post("/v1/securemsg/messages", json={**out, "expires_in_seconds": 3600}, headers=auth(alice))
+    r = _send(client, alice, da, out, expires_in_seconds=3600)
     items = client.post("/v1/securemsg/inbox/fetch", json={"device_id": dbob.device_id}, headers=auth(bob)).json()["items"]
     assert items[0]["expires_at"][:16] == r.json()["expires_at"][:16]

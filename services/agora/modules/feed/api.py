@@ -34,6 +34,19 @@ def needs_reconnect(db: Session, user_id: str) -> bool:
     return reconnect.needs_reconnect(db, user_id)
 
 
+def post_as_member(db: Session, user_id: str, text: str) -> str:
+    """A public Home post as the member, on behalf of a human who approved it; every check of the compose box applies.
+    Returns the status id."""
+    from agora.core.errors import NotFound
+
+    from . import interactions
+
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFound("user not found")
+    return str(interactions.compose(db, user, text)["status_id"])
+
+
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     posts = db.execute(select(FeedPost).where(FeedPost.user_id == user_id)).scalars().all()
     ends = db.execute(select(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id)).scalars().all()

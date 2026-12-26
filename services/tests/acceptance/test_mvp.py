@@ -479,7 +479,7 @@ def test_ac_059_agent_draft_needs_owner_approval(client, make_user, social):
     a, b = make_user(), make_user()
     client.put("/v1/agents/settings", json={"ai_opt_in": True}, headers=auth(a))
     ok(client.post("/v1/agents/personal", json={"name": "helper"}, headers=auth(a)))
-    g = make_group(client, a)
+    g = make_group(client, a, ai_policy="read")
     from agora.core.bridge import get_chat_bridge
     chat = get_chat_bridge()
     before = len(chat.called("send_channel_message")) + len(social.called("post_status"))

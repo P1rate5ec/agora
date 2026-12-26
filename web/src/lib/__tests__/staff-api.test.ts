@@ -47,7 +47,7 @@ const QUEUES: Calls<typeof staffQueues> = {
   reportedSurveys: () => staffQueues.reportedSurveys(), moderateSurvey: () => staffQueues.moderateSurvey("sv_r1", "remove", WHY), skills: () => staffQueues.skills(), revokeSkill: () => staffQueues.revokeSkill("sk_1", WHY),
   operatorTasks: () => staffQueues.operatorTasks(), completeTask: () => staffQueues.completeTask("ot_1", { status: "running", main_ip: "192.0.2.1" }), poolGrant: () => staffQueues.poolGrant("ws_1", 500, WHY),
   workspacesNeedingCare: () => staffQueues.workspacesNeedingCare(), endWorkspace: () => staffQueues.endWorkspace("ws_9", WHY),
-  labs: () => staffQueues.labs(), createLab: () => staffQueues.createLab({ name: "New lab", field: "Ecology", capacity: 2 }), addLabStaff: () => staffQueues.addLabStaff("lab_1", "u_lin", "expert"),
+  labs: () => staffQueues.labs(), createLab: () => staffQueues.createLab({ name: "New lab", field: "Ecology", capacity: 2, description: "" }), addLabStaff: () => staffQueues.addLabStaff("lab_1", "u_lin", "expert"), updateLab: () => staffQueues.updateLab("lab_1", { capacity: 4, description: "" }), removeLabStaff: () => staffQueues.removeLabStaff("lab_1", "u_lin"),
   budget: () => staffQueues.budget("owner", "u_lin"), setBudget: () => staffQueues.setBudget("system", "system", { daily_tokens: 5, monthly_tokens: 5, daily_usd: 1.5, monthly_usd: 2 }),
 };
 const ALL: [string, () => Promise<unknown>][] = [

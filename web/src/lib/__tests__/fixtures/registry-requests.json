@@ -174,24 +174,6 @@
   "single": false
  },
  {
-  "name": "GET signed-skills / Skills",
-  "method": "GET",
-  "path": "/signedskills/skills",
-  "single": false
- },
- {
-  "name": "GET signed-skills / My skills",
-  "method": "GET",
-  "path": "/signedskills/skills/mine",
-  "single": false
- },
- {
-  "name": "GET signed-skills / Installed in this group",
-  "method": "GET",
-  "path": "/signedskills/installs?target_kind=group&target_id=$group",
-  "single": false
- },
- {
   "name": "GET has-anyone-tried / My questions",
   "method": "GET",
   "path": "/tally/questions",
@@ -234,12 +216,6 @@
   "single": false
  },
  {
-  "name": "GET anomaly-drawer / My anomalies",
-  "method": "GET",
-  "path": "/anomaly/entries",
-  "single": false
- },
- {
   "name": "GET grant-shelf / Search the shelf",
   "method": "GET",
   "path": "/grantshelf/search",
@@ -261,42 +237,6 @@
   "name": "GET settle-it / My disagreements",
   "method": "GET",
   "path": "/settleit/disputes",
-  "single": false
- },
- {
-  "name": "GET over-my-shoulder / My help requests",
-  "method": "GET",
-  "path": "/overmyshoulder/requests/mine",
-  "single": false
- },
- {
-  "name": "GET over-my-shoulder / Pings for me",
-  "method": "GET",
-  "path": "/overmyshoulder/pings",
-  "single": false
- },
- {
-  "name": "GET outside-ear / Resources",
-  "method": "GET",
-  "path": "/outsideear/resources",
-  "single": false
- },
- {
-  "name": "GET outside-ear / Your pen name",
-  "method": "GET",
-  "path": "/profile/persona",
-  "single": true
- },
- {
-  "name": "GET outside-ear / My requests",
-  "method": "GET",
-  "path": "/outsideear/requests",
-  "single": false
- },
- {
-  "name": "GET outside-ear / Offers",
-  "method": "GET",
-  "path": "/outsideear/offers",
   "single": false
  },
  {
@@ -330,18 +270,6 @@
   "single": false
  },
  {
-  "name": "GET unfinished-business / Exit interviews",
-  "method": "GET",
-  "path": "/handover/interviews",
-  "single": false
- },
- {
-  "name": "GET unfinished-business / Projects on offer",
-  "method": "GET",
-  "path": "/handover/offers",
-  "single": false
- },
- {
   "name": "GET who-has-this-data / My requests",
   "method": "GET",
   "path": "/datafinder/requests",
@@ -354,7 +282,7 @@
   "single": false
  },
  {
-  "name": "GET fine-tuning-labs / My engagements",
+  "name": "GET fine-tuning-labs / Our projects",
   "method": "GET",
   "path": "/ftlabs/engagements",
   "single": false
@@ -411,12 +339,6 @@
   "name": "GET human-hand / Categories",
   "method": "GET",
   "path": "/humanhand/categories",
-  "single": false
- },
- {
-  "name": "GET human-hand / My records",
-  "method": "GET",
-  "path": "/humanhand/records",
   "single": false
  },
  {
@@ -956,35 +878,6 @@
   }
  },
  {
-  "name": "POST anomaly-drawer / My anomalies",
-  "method": "POST",
-  "path": "/anomaly/entries",
-  "body": {
-   "system": "example text for the contract check",
-   "method": "example text for the contract check",
-   "conditions": "example text for the contract check",
-   "expected": "example text for the contract check",
-   "observed": "example text for the contract check"
-  }
- },
- {
-  "name": "POST anomaly-drawer / My anomalies (all fields)",
-  "method": "POST",
-  "path": "/anomaly/entries",
-  "body": {
-   "system": "example text for the contract check",
-   "method": "example text for the contract check",
-   "conditions": "example text for the contract check",
-   "expected": "example text for the contract check",
-   "observed": "example text for the contract check",
-   "magnitude": "example text for the contract check",
-   "direction": "example text for the contract check",
-   "tags": [
-    "example"
-   ]
-  }
- },
- {
   "name": "POST settle-it / My disagreements",
   "method": "POST",
   "path": "/settleit/disputes",
@@ -1003,96 +896,6 @@
    "topic": "example text for the contract check",
    "source_kind": "none",
    "source_ref": "example text for the contract check"
-  }
- },
- {
-  "name": "POST over-my-shoulder / My help requests",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "normal"
-  }
- },
- {
-  "name": "POST over-my-shoulder / My help requests (all fields)",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "normal"
-  }
- },
- {
-  "name": "PUT over-my-shoulder / Be a helper",
-  "method": "PUT",
-  "path": "/overmyshoulder/helper",
-  "body": {}
- },
- {
-  "name": "PUT over-my-shoulder / Be a helper (all fields)",
-  "method": "PUT",
-  "path": "/overmyshoulder/helper",
-  "body": {
-   "skills_text": "example text for the contract check",
-   "instruments": [
-    "example"
-   ],
-   "languages": [
-    "example"
-   ]
-  }
- },
- {
-  "name": "POST over-my-shoulder / Go on call",
-  "method": "POST",
-  "path": "/overmyshoulder/helper/on-call",
-  "body": {
-   "minutes": 1
-  }
- },
- {
-  "name": "POST over-my-shoulder / Go on call (all fields)",
-  "method": "POST",
-  "path": "/overmyshoulder/helper/on-call",
-  "body": {
-   "minutes": 1
-  }
- },
- {
-  "name": "PUT outside-ear / Your pen name",
-  "method": "PUT",
-  "path": "/profile/persona",
-  "body": {
-   "pen_name": "Quiet Heron"
-  }
- },
- {
-  "name": "PUT outside-ear / Your pen name (all fields)",
-  "method": "PUT",
-  "path": "/profile/persona",
-  "body": {
-   "pen_name": "Quiet Heron"
-  }
- },
- {
-  "name": "POST outside-ear / My requests",
-  "method": "POST",
-  "path": "/outsideear/requests",
-  "body": {
-   "situation": "example text for the contract check",
-   "topics": "example text for the contract check"
-  }
- },
- {
-  "name": "POST outside-ear / My requests (all fields)",
-  "method": "POST",
-  "path": "/outsideear/requests",
-  "body": {
-   "situation": "example text for the contract check",
-   "topics": "example text for the contract check"
   }
  },
  {
@@ -1224,24 +1027,6 @@
    "item_id": "example text for the contract check",
    "purpose": "research",
    "derivative": true
-  }
- },
- {
-  "name": "POST human-hand / My records",
-  "method": "POST",
-  "path": "/humanhand/records",
-  "body": {
-   "item_id": "example text for the contract check",
-   "title": "example text for the contract check"
-  }
- },
- {
-  "name": "POST human-hand / My records (all fields)",
-  "method": "POST",
-  "path": "/humanhand/records",
-  "body": {
-   "item_id": "example text for the contract check",
-   "title": "example text for the contract check"
   }
  },
  {
@@ -1927,28 +1712,6 @@
    "source_kind": "group"
   },
   "option": "source_kind"
- },
- {
-  "name": "POST over-my-shoulder / My help requests [urgency=high]",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "high"
-  },
-  "option": "urgency"
- },
- {
-  "name": "POST over-my-shoulder / My help requests [urgency=low]",
-  "method": "POST",
-  "path": "/overmyshoulder/requests",
-  "body": {
-   "instrument": "example text for the contract check",
-   "problem": "example text for the contract check",
-   "urgency": "low"
-  },
-  "option": "urgency"
  },
  {
   "name": "POST look-then-pay / List a dataset [currency=CAD]",

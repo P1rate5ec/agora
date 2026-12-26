@@ -22,6 +22,7 @@ from agora.smtp import MailNotConfigured, NotSent, describe_failure
 
 from . import claim, emailer, notices
 from .models import EmailOutbox, NotificationItem, NotificationPreference
+from .pushprivacy import GENERIC_PUSH_TITLE, is_private
 
 log = logging.getLogger("agora.notifications.mail")
 MAX_ATTEMPTS = 6
@@ -218,8 +219,9 @@ def _wants_digest(prefs: NotificationPreference) -> bool:
 def digest_text(user_id: str, items: list[NotificationItem], include_body: bool) -> str:
     lines = ["Hello,", "", f"Here is what happened on Agora since your last digest ({len(items)} new):", ""]
     for i in items[:DIGEST_MAX_ITEMS]:
-        lines.append(f"- {i.title}")
-        if include_body and i.body:
+        private = is_private(i.kind)
+        lines.append(f"- {GENERIC_PUSH_TITLE if private else i.title}")
+        if include_body and i.body and not private:
             lines.append(f"  {i.body[:200]}")
     if len(items) > DIGEST_MAX_ITEMS:
         lines.append(f"...and {len(items) - DIGEST_MAX_ITEMS} more in your Agora notifications.")

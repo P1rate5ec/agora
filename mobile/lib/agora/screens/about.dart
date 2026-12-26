@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../securemsg/openpgp/licence.dart';
+
 /// About page with open-source notices.
 class AboutAgoraScreen extends StatelessWidget {
   const AboutAgoraScreen({super.key});
@@ -26,7 +28,10 @@ class AboutAgoraScreen extends StatelessWidget {
       const Text(zulipNotice),
       const SizedBox(height: 12),
       OutlinedButton(
-        onPressed: () => showLicensePage(context: context, applicationName: 'Agora'),
+        onPressed: () {
+          registerDartPgLicence();
+          showLicensePage(context: context, applicationName: 'Agora');
+        },
         child: const Text('All open-source licenses')),
     ]));
 }

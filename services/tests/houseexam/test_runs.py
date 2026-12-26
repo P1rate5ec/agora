@@ -112,6 +112,23 @@ def test_budget_or_pause_waits_and_gives_up_after_a_day(db, make_user, client):
         assert db.get(ExamRun, rid).status == "failed"
 
 
+def test_a_model_that_declines_is_asked_again_and_named_plainly(db, make_user, client):
+    """The AI gateway's failure is also a web error: it must not read as "this model is not available here any more"."""
+    from agora.modules.agents.failures import AIUnavailable
+
+    a, _b, _o, _g, exam = setup(db, make_user, client)
+    add_items(client, exam["id"], a)
+
+    def decline(q):
+        raise AIUnavailable("refusal")
+
+    with override("builtin:standard", Slow(decline)):
+        rid = start(client, exam["id"], a, "builtin:standard").json()["id"]
+        api.run_due(db)
+    run = db.get(ExamRun, rid)
+    assert run.status == "running" and run.attempts == 1 and "did not answer" in run.note
+
+
 def test_policy_refusal_stops_at_once(db, make_user, client):
     from agora.modules.agents.gateway import ProviderRefused
 

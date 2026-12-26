@@ -31,8 +31,8 @@ def _client(resp=None, exc=None):
 
 def test_tiers_and_env_override(monkeypatch):
     assert model_for_tier("fast") == "claude-haiku-5-5"
-    assert model_for_tier("deep") == "claude-opus-5-5"
-    assert model_for_tier("weird") == "claude-sonnet-5-5"
+    assert model_for_tier("deep") == "claude-opus-5-6"
+    assert model_for_tier("weird") == "claude-sonnet-5-6"
     monkeypatch.setenv("AGORA_LLM_MODEL_STANDARD", "custom-model")
     assert model_for_tier("standard") == "custom-model"
 
@@ -42,7 +42,7 @@ def test_complete_standard_uses_fallbacks_and_counts_tokens():
     r = AnthropicLLM(client=client).complete("sys", [{"role": "user", "content": "q"}], tier="standard")
     assert r.text == "hello" and r.input_tokens == 12 and r.output_tokens == 5 and r.model == "m-x"
     kw = beta.calls[0]
-    assert kw["fallbacks"] == "default" and kw["system"] == "sys" and kw["model"] == "claude-sonnet-5-5"
+    assert kw["fallbacks"] == "default" and kw["system"] == "sys" and kw["model"] == "claude-sonnet-5-6"
     assert not msgs.calls
 
 

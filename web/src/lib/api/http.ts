@@ -188,7 +188,8 @@ const LOC_WHERE = new Set(["body", "query", "path", "header", "cookie"]);
 
 /** A sentence a member can act on: FastAPI's string detail as is, its 422 list as "Field: problem", else by status. */
 export function errorMessage(status: number, detail: unknown): string {
-  if (typeof detail === "string" && detail) return detail;
+  // The general per-member limit answers in two bare words; the sentence below says what to do.
+  if (typeof detail === "string" && detail && !(status === 429 && detail === "too many requests")) return detail;
   if (Array.isArray(detail) && detail.length) {
     const parts = detail.slice(0, 3).map((d) => {
       const o = (d ?? {}) as { loc?: unknown[]; msg?: string };

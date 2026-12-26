@@ -5,8 +5,9 @@ Every package under `agora/modules` has a release channel in `agora/release_mani
 - `core`  always on for every member (the launch loop: profile -> discovery -> request -> connection -> group, feed,
           chat, plus the safety/infrastructure modules). Cannot be switched off by configuration.
 - `off`   source only: its routes answer 404 to everyone, its event handlers, periodic jobs and side effects do not
-          run, and calls into its `api.py` raise `FeatureUnavailable` (except data-protection calls: export, delete,
-          erase, revoke). The code stays; nothing is deleted.
+          run, and calls into its `api.py` raise `FeatureUnavailable` (except data protection: the ALWAYS_* lists
+          below: account lifecycle events, consent records, retention jobs, export, delete, erase, revoke). The code
+          stays; nothing is deleted.
 - `labs`  staff (admin/moderator) and invited testers (the labs cohort) only.
 - `alpha` labs + the alpha cohort.        `beta`  alpha + the beta cohort.        `ga`  every member.
 
@@ -50,18 +51,31 @@ BLOCKERS_FILE = Path(__file__).resolve().parent.parent / "release_blockers.md"
 
 # Events whose subscribers run even in an `off` module: account lifecycle (ban, deactivation, deletion) must reach
 # every table, or a member's data in a switched-off module would survive their deletion or ban.
-ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated"})
-# Protective subscribers (revoke access) that run even when their module is off ("module.handlers:qualname").
+ALWAYS_EVENTS = frozenset({"user.deleted", "user.banned", "user.unbanned", "user.deactivated", "user.reactivated",
+                           "account.deletion_scheduled"})
+# Protective subscribers (revoke access, record consent) that run even when their module is off ("module.handlers:qualname").
 ALWAYS_HANDLERS = frozenset({
     "agora.modules.byoagent.handlers:on_member_left",  # an owner leaving a group takes their agents' grants along
     "agora.modules.workspaces.handlers:_member_left",  # ... and their mesh devices
+    "agora.modules.agents.handlers:on_ai_policy_changed",  # since when a group allows AI (a consent record, audit N9)
+    "agora.modules.agents.handlers:on_group_created",  # ... from the group's first day
+    "agora.modules.bots.handlers:on_member_left",  # an owner leaving a group takes their bots along
+    "agora.modules.ftlabs.handlers:on_member_left",  # training data loses the permission its voucher gave
+    # Side effects (queued calls) that only delete or close: removed training files, chat accounts of deleted AIs and bots
+    "agora.modules.ftlabs.handlers:_remove_files",
+    "agora.modules.agents.identity:_close_account",
+    "agora.modules.bots.identity:_retire",
 })
 # Protective jobs that run even when their module is off: what must be wiped, cut off or deleted by a promised time.
-# Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then).
+# Such a job starts nothing new, takes no money and needs no action from a member (who cannot open the feature then). It must
+# only delete or expire its own rows and never call another gated module.
 ALWAYS_JOBS = frozenset({
     "neutralground.expire_due", "neutralground.sweep_stale_grounds",  # both groups' files, at the room's end date
     "tally.purge_expired",  # raw answers of questions that are over
     "workspaces.finish_ended",  # servers a group ended, and devices of people who left
+    # AI and agent features: what a member was told is deleted after N days is deleted.
+    "agents.purge_expired", "bots.purge", "byoagent.purge_expired", "outsideear.purge_expired",
+    "overmyshoulder.purge_expired", "securemsg.purge_expired",
 })
 # `api.py` functions that stay callable in an `off` module: data protection (export, deletion, erasure, revocation).
 ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
@@ -281,9 +295,14 @@ def module_of(obj: Any) -> str | None:
     return parts[2] if len(parts) > 2 and parts[0] == "agora" and parts[1] == "modules" else None
 
 
+def _always(fn: Any) -> bool:
+    return f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS
+
+
 def callable_running(fn: Any) -> bool:
+    """Run this queued side effect? Yes for core code, running modules and the listed deletions (ALWAYS_HANDLERS)."""
     m = module_of(fn)
-    return m is None or is_running(m)
+    return m is None or is_running(m) or _always(fn)
 
 
 def is_staff(principal: Any) -> bool:
@@ -327,7 +346,7 @@ def handler_allowed(event_type: str, fn: Any) -> bool:
     m = module_of(fn)
     if m is None or is_running(m) or event_type in ALWAYS_EVENTS:
         return True
-    if f"{getattr(fn, '__module__', '')}:{getattr(fn, '__qualname__', '')}" in ALWAYS_HANDLERS:
+    if _always(fn):
         return True
     handler_skips[f"{event_type}:{m}"] += 1
     return False

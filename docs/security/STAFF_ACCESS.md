@@ -32,7 +32,7 @@ transaction as the action. If the audit row fails, the action fails. There is no
 
 Not audited (no specific member's data): batch jobs (`/admin/tick`, `run-daily`, `maintenance`, `close-due`, `run-due`,
 `provisioning/retry`, fieldverdict model admin), business org status/plan (organisations, not members), publishing
-journal setup, tripwire switches/honeytokens. `signedskills` revoke and `ftlabs` lab-staff views use inline role
+journal setup, tripwire switches/honeytokens. `ftlabs` lab-staff views use inline role
 checks rather than `require_admin`/`require_moderator`; they are listed as follow-ups below.
 
 **What members see** (`GET /v1/staffaudit/me`, humans only): time, the staff **role** (admin/moderator), the action,
@@ -132,5 +132,5 @@ routes found (grep of `{user_id}`-style path parameters on 2026-12-06):
 24. `DELETE /v1/ifwevanish/deposits/{deposit_id}/beneficiaries/{user_id}`
 25. `DELETE /v1/frontdesk/desks/{desk_id}/staff/{user_id}`
 
-Other follow-ups: audit `signedskills` admin revoke and `ftlabs` staff engagement views; include
+Other follow-ups: include
 `staffaudit.api.accesses_for` in the account export; optional hold-until-closed delay for investigations.

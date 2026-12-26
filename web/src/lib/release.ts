@@ -16,6 +16,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/secure": "securemsg",
   "/reputation": "reputation",
   "/profile/avatar": "avatars",
+  "/approvals": "agents",
   "/connect-ai": "byoagent",
   "/escrow": "escrow",
   "/escrow-staff": "escrow",
@@ -23,6 +24,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/idea-market": "ideamarket",
   "/tickles": "tickles",
   "/cold-read": "coldread",
+  "/anomaly-drawer": "anomaly",
   "/publishing": "publishing",
   "/desk": "frontdesk",
 };

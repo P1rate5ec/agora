@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl
 
+from .agentlimits import DEFAULT_AGENT_IP_PER_MINUTE, DEFAULT_AGENT_TOKEN_PER_MINUTE, AgentLimits
 from .config import Settings
 
 log = logging.getLogger("agora.http")
@@ -52,7 +53,7 @@ log = logging.getLogger("agora.http")
 # as the IPv4 one). The agent OAuth token route counts its anonymous and `auth` budgets per (hash of client_id, IP),
 # so the AI apps behind one provider egress do not share them; the general `ip` limit stays per IP, and the route has
 # a per-IP ceiling over all client_ids together (oauth_token_ip_ceiling, fail closed). Owned AI agents
-# share their owner's cost-class budgets.
+# share their owner's cost-class budgets. Outside AI agents' tokens have limits of their own (agora.core.agentlimits).
 DEFAULT_IP_PER_MINUTE = 600
 DEFAULT_USER_PER_MINUTE = 600
 DEFAULT_WEBHOOK_PER_MINUTE = 3000
@@ -264,6 +265,7 @@ class RateLimits:
     classes: dict[str, Any] = field(default_factory=dict)  # cost-class budgets (agora.core.costclasses)
     client: Any = None  # the shared Redis client, or None (in-process store)
     shared: dict[str, Any] = field(default_factory=dict)  # module limiters built by `shared_limiter`, by scope
+    agents: AgentLimits | None = None  # accepted outside-agent tokens (agora.core.agentlimits)
     oauth_ip: Any = None  # the agent OAuth token route, every client_id together, by client IP (None: off)
 
 
@@ -301,7 +303,10 @@ def build_rate_limits(settings: Settings, redis_client: Any = None) -> RateLimit
     auth_budget = class_budgets().get("auth", (0, True))[0]
     ceiling = oauth_token_ip_ceiling(auth_budget)
     oauth_ip = make_limiter(client, "oauth_token_ip", ceiling, True) if ceiling > 0 else None
-    return RateLimits(**built, classes=classes, client=client, oauth_ip=oauth_ip)
+    agents = AgentLimits(  # fail open like the per-member limit
+        make_limiter(client, "agent", _env_int("AGORA_AGENT_TOKEN_RATE_LIMIT_PER_MINUTE", DEFAULT_AGENT_TOKEN_PER_MINUTE)),
+        make_limiter(client, "agent_ip", _env_int("AGORA_AGENT_IP_RATE_LIMIT_PER_MINUTE", DEFAULT_AGENT_IP_PER_MINUTE)))
+    return RateLimits(**built, classes=classes, client=client, oauth_ip=oauth_ip, agents=agents)
 
 
 def oauth_token_ip_ceiling(auth_budget: int) -> int:

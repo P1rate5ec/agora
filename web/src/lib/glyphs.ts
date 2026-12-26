@@ -264,6 +264,7 @@ export const ROUTE_GLYPHS: Record<string, GlyphName> = {
   "/search": "search",
   "/business": "make",
   "/connect-ai": "machine",
+  "/approvals": "consent",
   "/vault": "storehouse",
   "/seals": "seal",
   "/ip-registry": "right",

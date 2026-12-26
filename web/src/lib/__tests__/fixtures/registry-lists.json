@@ -420,39 +420,6 @@
   }
  },
  {
-  "section": "signed-skills / Skills",
-  "list": "/signedskills/skills",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status",
-   "author_id"
-  ]
- },
- {
-  "section": "signed-skills / My skills",
-  "list": "/signedskills/skills/mine",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "signed-skills / Installed in this group",
-  "list": "/signedskills/installs?target_kind=group&target_id=$group",
-  "titleKeys": [
-   "name",
-   "skill_id"
-  ],
-  "metaKeys": [
-   "version",
-   "sha256"
-  ]
- },
- {
   "section": "has-anyone-tried / My questions",
   "list": "/tally/questions",
   "titleKeys": [
@@ -557,30 +524,6 @@
   ]
  },
  {
-  "section": "anomaly-drawer / My anomalies",
-  "list": "/anomaly/entries",
-  "titleKeys": [
-   "system",
-   "observed"
-  ],
-  "metaKeys": [
-   "method",
-   "direction",
-   "mode"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/anomaly/entries",
-   "body": {
-    "system": "example text for the contract check",
-    "method": "example text for the contract check",
-    "conditions": "example text for the contract check",
-    "expected": "example text for the contract check",
-    "observed": "example text for the contract check"
-   }
-  }
- },
- {
   "section": "grant-shelf / Search the shelf",
   "list": "/grantshelf/search",
   "titleKeys": [
@@ -635,79 +578,6 @@
   }
  },
  {
-  "section": "over-my-shoulder / My help requests",
-  "list": "/overmyshoulder/requests/mine",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "state",
-   "urgency"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/overmyshoulder/requests",
-   "body": {
-    "instrument": "example text for the contract check",
-    "problem": "example text for the contract check",
-    "urgency": "normal"
-   }
-  }
- },
- {
-  "section": "over-my-shoulder / Pings for me",
-  "list": "/overmyshoulder/pings",
-  "titleKeys": [
-   "instrument",
-   "problem"
-  ],
-  "metaKeys": [
-   "urgency",
-   "ping_status"
-  ]
- },
- {
-  "section": "outside-ear / Resources",
-  "list": "/outsideear/resources",
-  "titleKeys": [
-   "name",
-   "title"
-  ],
-  "metaKeys": [
-   "region",
-   "url"
-  ]
- },
- {
-  "section": "outside-ear / My requests",
-  "list": "/outsideear/requests",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/outsideear/requests",
-   "body": {
-    "situation": "example text for the contract check",
-    "topics": "example text for the contract check"
-   }
-  }
- },
- {
-  "section": "outside-ear / Offers",
-  "list": "/outsideear/offers",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "topics"
-  ]
- },
- {
   "section": "references / Labs",
   "list": "/labrefs/labs",
   "titleKeys": [
@@ -760,27 +630,6 @@
   ]
  },
  {
-  "section": "unfinished-business / Exit interviews",
-  "list": "/handover/interviews",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ]
- },
- {
-  "section": "unfinished-business / Projects on offer",
-  "list": "/handover/offers",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "skills",
-   "credit_offered"
-  ]
- },
- {
   "section": "who-has-this-data / My requests",
   "list": "/datafinder/requests",
   "titleKeys": [
@@ -803,13 +652,13 @@
   ]
  },
  {
-  "section": "fine-tuning-labs / My engagements",
+  "section": "fine-tuning-labs / Our projects",
   "list": "/ftlabs/engagements",
   "titleKeys": [
-   "goal",
-   "id"
+   "goal"
   ],
   "metaKeys": [
+   "lab_name",
    "status"
   ]
  },
@@ -912,24 +761,5 @@
   "metaKeys": [
    "description"
   ]
- },
- {
-  "section": "human-hand / My records",
-  "list": "/humanhand/records",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status",
-   "item_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/humanhand/records",
-   "body": {
-    "item_id": "example text for the contract check",
-    "title": "example text for the contract check"
-   }
-  }
  }
 ]

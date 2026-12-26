@@ -2,18 +2,26 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../screens/requests.dart' show openJitsi;
+import '../ai/approvals_screen.dart';
+import '../ai/connected_ai_screen.dart';
+import '../ai/my_ai_screen.dart';
+import '../ai/rooms_screen.dart';
+import '../ai/skills_screen.dart';
 import '../screens/profile.dart';
+import '../securemsg/ui/home.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'assists_client.dart' show assistKindLabel;
 import 'assists_screen.dart';
 import 'features_client.dart';
 import 'launch_features.dart';
+import 'oms_screen.dart';
+import 'private/tiles.dart';
 import 'vault_screen.dart';
+
+export 'oms_screen.dart' show OverMyShoulderScreen;
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
-import '../widgets/parts.dart';
 
 /// Entry list for the phone-first tools. Only tools whose module GET /v1/features lists are shown (third-pass N3:
 /// non-core features are switched off on the server at launch), each with its release-state label
@@ -35,6 +43,20 @@ class FeaturesHub extends StatelessWidget {
           onTap: () => _go(context, screen()));
       }
       final tiles = <Widget>[
+        if (on.isOn(Feature.agents)) ...[
+          tile(Feature.agents, 'proxy', 'My AI', 'Your own assistant: briefs, drafts and usage',
+            () => const MyAiScreen()),
+          tile(Feature.agents, 'write', 'AI drafts', 'Read, change and approve what an AI wrote for you',
+            () => const ApprovalsScreen()),
+          tile(Feature.agents, 'group', 'AI study rooms', 'Assistants working on one question',
+            () => const RoomsScreen()),
+        ],
+        if (on.isOn(Feature.byoagent)) tile(Feature.byoagent, 'machine', 'Connected AIs',
+          'Use Agora from the AI app you already have', () => const ConnectedAiScreen()),
+        if (on.isOn(Feature.signedSkills)) tile(Feature.signedSkills, 'skill', 'Signed Skills',
+          'Instructions for AI assistants, signed by experts', () => const SignedSkillsScreen()),
+        if (on.isOn(Feature.secureMessages)) tile(Feature.secureMessages, 'key', 'Secure messages',
+          'Private messages that Agora cannot read', () => const SecureMessagesScreen()),
         if (on.isOn(Feature.overMyShoulder)) tile(Feature.overMyShoulder, 'shoulder', 'Over My Shoulder',
           'Live help on an instrument or setup, by video', () => const OverMyShoulderScreen()),
         if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',
@@ -49,6 +71,7 @@ class FeaturesHub extends StatelessWidget {
           'Thank someone who got you unstuck', () => const AssistsScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
+        ...privateTiles(tile, on.isOn),
         if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
           const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
             subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
@@ -92,101 +115,6 @@ class CollisionCard extends StatelessWidget {
               builder: (_) => ProfileScreen(userId: col.userId))), child: const Text('View profile')),
           ],
         ])))));
-  }
-}
-
-class OverMyShoulderScreen extends StatefulWidget {
-  const OverMyShoulderScreen({super.key});
-
-  @override
-  State<OverMyShoulderScreen> createState() => _OverMyShoulderScreenState();
-}
-
-class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
-  final _instrument = TextEditingController();
-  final _problem = TextEditingController();
-  bool _onCall = false;
-  int _reload = 0;
-
-  @override
-  void dispose() {
-    _instrument.dispose();
-    _problem.dispose();
-    super.dispose();
-  }
-
-  Future<void> _join(Future<VideoSession> Function() get) async {
-    try {
-      final s = await get();
-      // The room opens with the rear camera hint (jitsi.py camera_hint=rear);
-      // switching cameras is in Jitsi's own UI.
-      if (mounted) await openJitsi(context, s.url);
-    } catch (e) {
-      if (mounted) showAgoraError(context, e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Over My Shoulder')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        SwitchListTile(key: const Key('oms-on-call'), value: _onCall,
-          title: const Text('On call now (2 hours)'),
-          subtitle: const Text('Get pinged when someone needs help with your instruments'),
-          onChanged: (v) async {
-            try {
-              await c.setOnCall(v ? 120 : 0);
-              setState(() => _onCall = v);
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e);
-            }
-          }),
-        const Divider(),
-        Text('Ask for help', style: Theme.of(context).textTheme.titleMedium),
-        TextField(controller: _instrument, decoration: const InputDecoration(labelText: 'Instrument or setup')),
-        TextField(controller: _problem, maxLength: 300, decoration: const InputDecoration(labelText: 'What is wrong?')),
-        FilledButton(onPressed: () async {
-          if (_instrument.text.trim().isEmpty || _problem.text.trim().isEmpty) return;
-          try {
-            final r = await c.requestHelp(instrument: _instrument.text.trim(), problem: _problem.text.trim());
-            _problem.clear();
-            if (context.mounted) {
-              showAgoraSnack(context, 'Looking for a helper. ${r.notices.isEmpty ? '' : r.notices.first}');
-            }
-            setState(() => _reload++);
-          } catch (e) {
-            if (context.mounted) showAgoraError(context, e);
-          }
-        }, child: const Text('Request help')),
-        const SizedBox(height: 16),
-        SizedBox(height: 400, child: AgoraLoader<(List<HelpRequest>, List<HelpRequest>)>(
-          key: ValueKey(_reload),
-          load: () async => (await c.myHelpRequests(), await c.helpPings()),
-          builder: (context, data, reload) {
-            final (mine, pings) = data;
-            return ListView(children: [
-              for (final r in pings) ActionRow(
-                leading: const AgoraGlyph('aid'),
-                title: Text('${r.instrument}: ${r.problem}'),
-                subtitle: Text('Asked for help · ${r.pingStatus ?? r.state}'),
-                actions: r.pingStatus == 'accepted' || r.youAreHelper
-                  ? [TextButton(child: const Text('Join video'), onPressed: () => _join(() => c.helpSession(r.id)))]
-                  : [
-                      IconButton(tooltip: 'Decline', icon: const Icon(Icons.close),
-                        onPressed: () async { await c.declineHelp(r.id); await reload(); }),
-                      IconButton(tooltip: 'Help now', icon: const Icon(Icons.videocam),
-                        onPressed: () => _join(() => c.acceptHelp(r.id))),
-                    ]),
-              for (final r in mine) ActionRow(
-                title: Text('${r.instrument}: ${r.problem}'),
-                subtitle: Text('Your request · ${r.state}'),
-                actions: [if (r.state == 'matched') TextButton(child: const Text('Join video'),
-                  onPressed: () => _join(() => c.helpSession(r.id)))]),
-            ]);
-          })),
-      ]));
   }
 }
 

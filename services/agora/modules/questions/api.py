@@ -7,6 +7,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agora.core.errors import BadRequest
+
 from . import listing
 from . import service as svc
 from .models import (
@@ -37,6 +39,56 @@ def communities_of(db: Session, user_id: str) -> list[dict[str, Any]]:
         QuestionCommunityJoin, QuestionCommunityJoin.slug == QuestionCommunity.slug).where(
         QuestionCommunityJoin.user_id == user_id, QuestionCommunity.status == "approved").order_by(QuestionCommunity.slug))
     return [{"slug": c.slug, "name": c.name, "fields": list(c.fields or [])} for c in rows]
+
+
+def list_communities(db: Session, viewer_id: str) -> list[dict[str, Any]]:
+    """Approved communities a member can ask in, their own first, then by size: [{slug, name, description, fields,
+    joined}]. Who else joined is never included."""
+    from .communities import joined
+
+    mine = joined(db, viewer_id)
+    rows = list(db.scalars(select(QuestionCommunity).where(QuestionCommunity.status == "approved").order_by(
+        QuestionCommunity.member_count.desc(), QuestionCommunity.slug).limit(200)))
+    rows.sort(key=lambda c: c.slug not in mine)
+    return [{"slug": c.slug, "name": c.name, "description": c.description, "fields": list(c.fields or []),
+             "joined": c.slug in mine} for c in rows]
+
+
+def read_question(db: Session, viewer_id: str, question_id: str) -> dict[str, Any]:
+    """One question and its answers as `viewer_id` may see them (NotFound otherwise): {id, title, body, status,
+    audience, anonymous, author_id, answer_count, answered, created_at, answers: [{id, body, anonymous, author_id,
+    score, accepted, created_at}]}. An unsigned question or answer has author_id None, even the viewer's own, so
+    callers can never pass on who wrote it."""
+    from . import views
+    from .rules import Viewer
+
+    v = Viewer.load(db, viewer_id)
+    q = views.full(db, v, svc.visible_question(db, v, question_id))
+    ids = [a["id"] for a in q["answers"] if a["status"] == "visible"]
+    rows = {p.id: p for p in db.scalars(select(QuestionPost).where(QuestionPost.id.in_(ids)))} if ids else {}
+    row = db.get(Question, question_id)
+    assert row is not None
+    return {"id": q["id"], "title": q["title"], "body": q["body"], "status": q["status"], "audience": q["audience"],
+            "anonymous": q["anonymous"], "author_id": None if q["anonymous"] else row.author_id,
+            "answer_count": q["answer_count"], "answered": q["answered"], "created_at": q["created_at"],
+            "answers": [{"id": a["id"], "body": a["body"], "anonymous": bool(rows[a["id"]].anonymous),
+                         "author_id": None if rows[a["id"]].anonymous else rows[a["id"]].author_id, "score": a["score"],
+                         "accepted": a["accepted"], "created_at": a["created_at"]} for a in q["answers"] if a["id"] in rows]}
+
+
+def ask(db: Session, user_id: str, title: str, body: str, community: str | None = None) -> str:
+    """Ask all members, under the member's own name, on behalf of a human. Callers (byoagent drafts) must have the
+    human's approval; every check of the ask form applies. Returns the question id."""
+    if len(title) > 200 or len(body) > 10_000:
+        raise BadRequest("a question has at most 200 characters in its title and 10,000 in its details")
+    return svc.ask(db, user_id, title, body, [], [], "members", None, False, community).id
+
+
+def answer(db: Session, user_id: str, question_id: str, body: str) -> str:
+    """Answer under the member's own name, on behalf of a human who approved it. Every check applies. Returns the id."""
+    if len(body) > 10_000:
+        raise BadRequest("an answer has at most 10,000 characters")
+    return svc.write_post(db, user_id, question_id, body, None, "answer", False).id
 
 
 def author_of(db: Session, kind: str, target_id: str) -> str | None:

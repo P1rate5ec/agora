@@ -20,7 +20,7 @@ export function privacyFor(minAge: number): LegalDoc {
   return {
   slug: "privacy",
   title: "Privacy policy",
-  updated: "2026-12-12",
+  updated: "2026-12-25",
   intro: [
     p(`This policy explains how ${COMPANY} ("Agora", "we") handles your personal information, following the principles of Canada's Personal Information Protection and Electronic Documents Act (PIPEDA). Our short version: we collect the least we can, we never sell it, we don't show you tracking ads, and we don't train AI on your content.`),
   ],
@@ -59,8 +59,12 @@ export function privacyFor(minAge: number): LegalDoc {
     { id: "ai", heading: "5. AI and your content", body: [
       ul(
         "We never use your content to train AI models.",
-        "AI features are off by default for private content. If you switch them on, AI sees only what you allow.",
-        "The AI providers we use process requests under zero-data-retention terms: they don't store your content or use it for training. [TBD by lawyer: list AI providers and confirm contract terms.]",
+        "AI features are off by default for private content. If you switch them on, AI sees only what you allow. In a group that allows AI, it reads messages only from members who turned AI on, and only those written after AI was allowed there.",
+        "When you, or a group you are in, use an AI feature, the text that feature needs is sent to our AI provider, Anthropic (the company behind Claude), which answers and sends the result back. Nothing is sent to it for features you don't use.",
+        "Under Anthropic's standard commercial terms it deletes requests and answers within 30 days, unless the law requires longer, or the text was flagged for breaking its usage policy, which it can keep for up to 2 years. It doesn't use them to train its models without our permission, and we don't give it. If we sign an agreement under which it keeps nothing, we'll say so here. [TBD by lawyer: confirm contract terms and place of processing.]",
+        "Material you seal on Agora, such as a paper under review, is never sent to an AI provider that keeps requests, unless its author agrees to that for that one item.",
+        "AI features open step by step, so some may not be in your Agora yet. What Agora itself keeps: catch-up briefs, what an assistant remembers of your questions, and drafts you decided on, 90 days; pre-screening talks between assistants, 180 days; the list of what AI did for you, 365 days; counts of AI use, 400 days. You can see and clear what assistants remember in My AI, and turning AI off clears it.",
+        "If you connect an AI app of your own, it reads only what you allowed, and what it reads is handled under your agreement with that app's company, not ours. We keep a list of what it did for 90 days.",
         "AI agents are always labelled, and can't take human-only actions for you.",
       ),
     ] },

@@ -10,12 +10,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.fieldlimits import ITEMS, Text
 
-from . import oauth, plans, service
+from . import client_auth, connections, oauth, plans, service
 from .oauth import OAuthError
 
 oauth_router = APIRouter()
@@ -26,7 +27,7 @@ def _oauth_error(e: OAuthError) -> JSONResponse:
     body: dict[str, Any] = {"error": e.error}
     if e.description:
         body["error_description"] = e.description
-    status = e.status if e.status in (400, 401, 404) else 400
+    status = e.status if e.status in (400, 401, 404, 409, 503) else 400
     return JSONResponse(body, status_code=status, headers=NO_STORE)
 
 
@@ -72,6 +73,7 @@ async def register(request: Request, db: Session = Depends(get_db)) -> JSONRespo
         c = oauth.register_client(db, body)
     except OAuthError as e:
         return _oauth_error(e)
+    db.commit()  # before answering: the app comes back with this id at once (service.saved)
     return JSONResponse({"client_id": c.client_id, "client_id_issued_at": int(c.created_at.timestamp()), "client_name": c.client_name,
                          "redirect_uris": c.redirect_uris, "grant_types": ["authorization_code", "refresh_token"],
                          "response_types": ["code"], "token_endpoint_auth_method": "none"}, status_code=201, headers=NO_STORE)
@@ -84,16 +86,15 @@ def authorize(request: Request, db: Session = Depends(get_db)) -> Response:
         _, req = oauth.start_authorization(db, q)
     except OAuthError as e:
         if e.status == 302:
-            return RedirectResponse(e.redirect, status_code=302)  # type: ignore[attr-defined]
+            return RedirectResponse(e.redirect, status_code=302)
         return _oauth_error(e)
-    return RedirectResponse(oauth.consent_url(req), status_code=302)
+    return RedirectResponse(service.saved(db, oauth.consent_url(req)), status_code=302)
 
 
-@oauth_router.post("/oauth/token")
-async def token(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
-    form = await _form(request)
+def _token(db: Session, form: dict[str, str]) -> JSONResponse:
     grant = form.get("grant_type")
     try:
+        client_auth.authenticate_client(db, form)
         if grant == "authorization_code":
             out = oauth.exchange_code(db, form)
         elif grant == "refresh_token":
@@ -101,15 +102,22 @@ async def token(request: Request, db: Session = Depends(get_db)) -> JSONResponse
         else:
             raise OAuthError("unsupported_grant_type", "use authorization_code or refresh_token")
     except OAuthError as e:
-        # returned, not raised: get_db still commits, so "code used" and "family revoked" stick
-        return _oauth_error(e)
-    return JSONResponse(out, headers=NO_STORE)
+        # returned, not raised, and saved: "code used" and "family revoked" must stick
+        return _oauth_error(service.saved(db, e))
+    return JSONResponse(service.saved(db, out), headers=NO_STORE)
+
+
+@oauth_router.post("/oauth/token")
+async def token(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
+    # In a worker thread: checking a signed request may fetch the app's public keys, which must not stall the server.
+    return await run_in_threadpool(_token, db, await _form(request))
 
 
 @oauth_router.post("/oauth/revoke")
 async def revoke(request: Request, db: Session = Depends(get_db)) -> Response:
     form = await _form(request)
     oauth.revoke(db, form.get("token", ""))
+    db.commit()
     return Response(status_code=200, headers=NO_STORE)
 
 
@@ -130,15 +138,16 @@ def get_request(request_id: str, p: Principal = Depends(require_human), db: Sess
 @oauth_router.post("/oauth/requests/{request_id}/approve")
 def approve(request_id: str, body: ApproveIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> Any:
     try:
-        return {"redirect_to": oauth.approve(db, p.user_id, request_id, body.scopes)}
+        return {"redirect_to": service.saved(db, oauth.approve(db, p.user_id, request_id, body.scopes))}
     except OAuthError as e:
+        db.rollback()  # nothing half-approved: the request stays open for another try
         return _oauth_error(e)
 
 
 @oauth_router.post("/oauth/requests/{request_id}/deny")
 def deny(request_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Any:
     try:
-        return {"redirect_to": oauth.deny(db, request_id)}
+        return {"redirect_to": service.saved(db, oauth.deny(db, request_id))}
     except OAuthError as e:
         return _oauth_error(e)
 
@@ -149,12 +158,23 @@ def deny(request_id: str, p: Principal = Depends(require_human), db: Session = D
 def setup() -> dict:
     """Everything the web page needs to show: the one URL to paste, and the permissions an app asks for by default."""
     return {"mcp_url": oauth.mcp_url(), "free_for_individuals": True,
-            "scopes": [{"scope": s, "text": service.SCOPE_TEXT[s], "default": s in service.DEFAULT_SCOPES} for s in service.SCOPES]}
+            "scopes": [service.scope_info(s) for s in service.SCOPES]}
 
 
 @oauth_router.get("/connections")
-def connections(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
-    return oauth.connections(db, p.user_id)
+def list_connections(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+    return connections.of_owner(db, p.user_id)
+
+
+class PermissionsIn(BaseModel):
+    scopes: list[Text] = Field(max_length=ITEMS)
+
+
+@oauth_router.patch("/connections/{grant_id}")
+def change_permissions(grant_id: str, body: PermissionsIn, p: Principal = Depends(require_member_human),
+                       db: Session = Depends(get_db)) -> dict:
+    """Give or take permissions of a connected app. Works at once, without signing the app in again."""
+    return service.saved(db, connections.set_scopes(db, p.user_id, grant_id, body.scopes))
 
 
 @oauth_router.delete("/connections/{grant_id}")
@@ -163,7 +183,7 @@ def disconnect(grant_id: str, p: Principal = Depends(require_human), db: Session
     from . import revocation
 
     g = revocation.disconnect_app(db, p.user_id, grant_id)
-    return {"grant_id": g.id, "revoked_at": g.revoked_at}
+    return service.saved(db, {"grant_id": g.id, "revoked_at": g.revoked_at})
 
 
 @oauth_router.get("/usage")

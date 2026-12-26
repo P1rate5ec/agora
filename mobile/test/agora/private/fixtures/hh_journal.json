@@ -1,0 +1,9 @@
+{
+ "format": "agora-ai-use-disclosure/v1",
+ "note": "Draft for the authors to edit. It follows common journal practice (e.g. ICMJE recommendations): AI tools are not listed as authors, their use is described in general terms in the methods or acknowledgements, and the human authors take responsibility for the content. Items marked (unverified) were not confirmed by the person named or were not sealed. Check your journal's policy.",
+ "record_id": "2835ee59096142b1bf38536feafa3578",
+ "seal_id": "seal_4f0fbf2895fa496eb10fd7b9871293b2",
+ "sealed": true,
+ "statement": "This record collects what members declared about human and AI contributions, with references to timestamps and ledger entries. It is evidence only. It is not legal advice, not a patent, and not an official copyright registration. Inventorship and authorship are legal or editorial determinations made by a patent attorney, a court or a journal, not by Agora. It cannot override the rights of a university, employer or funder. It may be disclosed in legal proceedings.",
+ "statement_text": "AI tools (Lab assistant) were used to assist with: code. Conception of the problem or idea: Ada Byron and Bob Reyes. The human authors reviewed and edited all AI-assisted output and take full responsibility for the content of this work."
+}

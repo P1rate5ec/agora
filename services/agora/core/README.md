@@ -16,6 +16,9 @@ Short, stable building blocks every module uses. Changes are additive only (neve
 - `http.py` middleware: request id (`X-Request-Id`) + access log with path/status/latency only (no query, no bodies),
   security headers, CORS from settings, per-IP limit for requests without Authorization (in-process; behind a proxy
   all clients share the proxy IP, so set the real limit at the proxy and configure forwarded IPs).
+- `savedroute.py` `APIRouter(route_class=SavedRoute)`: every plain (not async) changing route with a `db` parameter commits
+  before it answers, so a secret or id can be used at once; its side effects still run after the answer
+  (`sideeffects.commit_first`).
 - `groups.py` core groups; new `erase_user` (runs on `user.deleted`).
 - `events.py`, `notify.py`, `llm.py`, `embeddings.py`, `ids.py`, `errors.py`, `models.py` (`User`, `Group`,
   `GroupMember`, `EventLog`, new `JobRun`).
@@ -30,7 +33,13 @@ Settings read directly from the environment inside modules (not in core Settings
 `grep -r AGORA_ services/agora/modules`): feature flags `AGORA_FLAG_*`, module tunables (`AGORA_REQUESTS_DAILY_CAP`, ...),
 and module secrets/keys (`AGORA_SEAL_SERVER_KEY`, `AGORA_PASSPORT_*`, `AGORA_SKILL_SIGNING_KEY`, `AGORA_*_MASTER_KEY`,
 `AGORA_ZULIP_RELAY_SECRET`, `AGORA_JITSI_APP_SECRET`, `AGORA_WORKSPACES_VULTR_API_KEY`, ...). Production deploys must set
-the secret ones; they are not covered by `Settings.problems()`.
+the secret ones; they are not covered by `Settings.problems()`. `modulekeys.py` checks `AGORA_OUTSIDEEAR_KEY` and
+`AGORA_SKILL_SIGNING_KEY` at start in production while their module runs.
+
+AI calls (`llm.py`): a provider failure is an `LLMError`: `LLMTimeout`, `LLMOverloaded`, `LLMRefused`, `LLMTruncated`
+(no room for the whole answer) or `LLMUnavailable` (anything else), with `kind`, `retryable`, a plain `user_message` and the
+billed `input_tokens`/`output_tokens`. Unhandled, the app answers 503 with that message. In tests, put an instance in
+`fake_llm.responses`. The models think before they answer: `request_max_tokens(max_tokens, tier)` is what is really asked for.
 
 Testing against Postgres: `AGORA_TEST_DATABASE_URL=postgresql+psycopg://user@/db?host=/sock&port=5432 pytest ...`
 (tables created once, truncated between tests).

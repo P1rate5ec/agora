@@ -1,3 +1,4 @@
+import itertools
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -24,10 +25,20 @@ def world(db, make_user):
     return SimpleNamespace(a=a, b=b, g=g)
 
 
+_ids = itertools.count(1)
+
+
 def say(db, w, user, text, topic="chat"):
-    events.publish(db, "chat.message", {"message_id": "m1", "user_id": user.id, "channel_id": w.g.zulip_channel_id,
-                                         "topic": topic, "text": text})
-    db.flush()
+    """One chat message, committed like the real inbound path: deliveries and posts leave after the commit."""
+    events.publish(db, "chat.message", {"message_id": f"m{next(_ids)}", "user_id": user.id,
+                                         "channel_id": w.g.zulip_channel_id, "topic": topic, "text": text})
+    db.commit()
+
+
+def ticks(db, now):
+    n = service.run_due_ticks(db, now)
+    db.commit()
+    return n
 
 
 def bot_msgs(chat, w):
@@ -46,23 +57,27 @@ def test_builtin_install_requires_admin_and_no_double(client, world):
     assert client.delete(f"/v1/bots/groups/{w.g.id}/{lst[0]['id']}", headers=auth(w.a)).status_code == 200
 
 
-def test_matcher_command(db, world, chat, monkeypatch):
-    w = world
+def test_matcher_command(db, world, chat, monkeypatch, make_user):
+    w, c = world, make_user("Cy")
     service.install(db, w.g.id, w.a.id, None, "matcher", {})
     seen = {}
 
-    def fake_search(db_, text, exclude_user_ids=(), limit=20):
-        seen["exclude"] = set(exclude_user_ids)
-        return [{"user_id": w.a.id, "score": 0.8, "why": "shared methods"}]
+    def fake_search(db_, text, exclude_user_ids=(), limit=20, viewer_id=None, basis=None):
+        seen.update(exclude=set(exclude_user_ids), viewer=viewer_id, basis=basis, text=text)
+        return [{"user_id": c.id, "score": 0.8, "why": "shared methods"}]
 
-    import sys
-    import types
-    mod = types.ModuleType("agora.modules.matching.api")
-    mod.search_people = fake_search
-    monkeypatch.setitem(sys.modules, "agora.modules.matching.api", mod)
+    monkeypatch.setattr("agora.modules.matching.api.search_people", fake_search)
+    db.commit()
+    before = len(chat.messages.get(w.g.zulip_channel_id, []))
     say(db, w, w.b, "/match bayesian stats")
     assert {w.a.id, w.b.id} <= seen["exclude"]
-    assert any("shared methods" in m["content"] for m in chat.messages[w.g.zulip_channel_id])
+    assert (seen["viewer"], seen["basis"], seen["text"]) == (w.b.id, "public", "bayesian stats")
+    # Only the member who asked reads the answer: nothing is posted in the group.
+    assert len(chat.messages.get(w.g.zulip_channel_id, [])) == before
+    cid = next(cid for cid, ch in chat.channels.items() if ch["kind"] == "dm")
+    assert w.b.zulip_user_id in chat.channels[cid]["members"] and w.a.zulip_user_id not in chat.channels[cid]["members"]
+    answer = chat.messages[cid][-1]["content"]
+    assert "Cy" in answer and "shared methods" in answer and "0.8" not in answer
 
 
 def test_not_installed_or_non_member_is_ignored(db, world, chat, make_user):
@@ -124,10 +139,10 @@ def test_arxiv_watcher_tick(db, world, chat, monkeypatch):
     monkeypatch.setattr(papers, "fetch_papers", lambda *a, **k: fake(*a, **k))
     import agora.modules.bots.builtin.arxiv as ax
     monkeypatch.setattr(ax, "fetch_papers", papers.fetch_papers)
-    assert service.run_due_ticks(db, NOW) == 1
+    assert ticks(db, NOW) == 1
     assert calls[0] == (["bayesian optimisation"], ["stat.ML"])
-    assert service.run_due_ticks(db, NOW + timedelta(hours=1)) == 0  # not due
-    assert service.run_due_ticks(db, NOW + timedelta(hours=7)) == 0  # due but nothing new (deduped)
+    assert ticks(db, NOW + timedelta(hours=1)) == 0  # not due
+    assert ticks(db, NOW + timedelta(hours=7)) == 0  # due but nothing new (deduped)
     assert "A paper" in chat.messages[w.g.zulip_channel_id][-1]["content"]
 
 
@@ -164,7 +179,7 @@ def test_reading_group_propose_vote_confirm_remind(db, world, chat, make_user):
         meetings.issue(db, "readinggroup", inst.id, outsider.id)
     when = datetime.fromisoformat(inst.state["poll"]["when"])
     assert when > now
-    assert service.run_due_ticks(db, when - timedelta(minutes=30)) == 1
+    assert ticks(db, when - timedelta(minutes=30)) == 1
     assert "Reminder" in chat.messages[w.g.zulip_channel_id][-1]["content"]
 
 
@@ -235,6 +250,7 @@ def test_third_party_rate_limit_and_humans_only(client, db, world, chat):
     webhook.set_webhook_client(fake)
     try:
         client.post(f"/v1/bots/groups/{w.g.id}", json={"bot_id": bot_id, "config": {"receive_all": True}}, headers=auth(w.a))
+        assert client.post(f"/v1/bots/groups/{w.g.id}/{bot_id}/sharing", json={"allow": True}, headers=auth(w.b)).status_code == 200
         db.expire_all()
         for i in range(25):
             say(db, w, w.b, f"msg {i}")

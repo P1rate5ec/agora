@@ -162,7 +162,7 @@ def test_terms_mcp_tool_and_block(client, make_user, monkeypatch):
         r = client.post("/v1/byoagent/mcp", headers={"Authorization": f"Bearer {t['token']}"},
                         json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_standing_terms", "arguments": args}})
         return r.json()["result"]
-    assert call({"user_id": u.id})["structuredContent"]["terms"]["offers"][0]["request_type"] == "dataset_question"
+    assert call({"user_id": u.id})["structuredContent"]["terms"]["offers"][0]["request_type"] == '<untrusted source="terms">dataset_question</untrusted>'
     assert call({"user_id": o.id})["isError"]
     from agora.modules.moderation import api as mod
     monkeypatch.setattr(mod, "is_blocked", lambda db, a, b: True)

@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:zulip/agora/api/feed_models.dart';
 
+import 'ai/shapes.dart';
 import 'fake_http.dart';
 
 const _when = '2026-12-20T10:00:00Z';
@@ -48,8 +49,10 @@ const _profile = {'user_id': 'u1', 'display_name': 'Ada Byron', 'bio': 'Engines 
 FakeBackend everything() {
   final fake = FakeBackend();
   void on(String path, Object? body) => fake.on('GET $path', body);
-  on('/v1/features', {'features': <String, Object?>{for (final f in const ['agents', 'assists', 'collision', 'coldread',
-    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'vault']) f: {'enabled': true}}});
+  aiBackend(group: 'g1', into: fake);
+  on('/v1/features', {'features': <String, Object?>{for (final f in const ['agents', 'assists', 'bots', 'byoagent',
+    'collision', 'coldread', 'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'securemsg', 'signedskills',
+    'vault']) f: {'enabled': true}}});
   // Account
   on('/v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': true, 'status': 'active',
     'admission': {'admitted': true, 'state': 'open'},
@@ -132,7 +135,6 @@ FakeBackend everything() {
     'status': 'active', 'expires_at': '2027-12-30T10:00:00Z'}]);
   on('/v1/groups/links/$groupToken', {'status': 'active', 'my_state': 'none',
     'group': {'id': 'g1', 'name': 'Bayes club', 'description': 'Priors', 'member_count': 3}});
-  on('/v1/bots/groups/g1', [{'id': 'b1', 'name': 'Scribe', 'enabled': true}]);
   // Questions
   on('/v1/questions', {'items': [_question('q1'), _question('q2')], 'next_cursor': null});
   on('/v1/questions/saved', {'items': [_question('q1')], 'next_cursor': null});
@@ -146,6 +148,8 @@ FakeBackend everything() {
   on('/v1/questions/communities/soil/bans', {'items': [{'id': 'b1', 'user_id': 'u8', 'display_name': 'Hal',
     'reason': 'Spam', 'created_at': _when}]});
   on('/v1/questions/communities/soil/admins', {'items': [{'user_id': 'u1', 'display_name': 'Ada Byron'}]});
+  // Secure messages (with a device set up: securemsg/ui_layout_test.dart)
+  on('/v1/securemsg/config', {'suites': ['openpgp'], 'retention_days': 14, 'max_group_members': 10, 'recovery_wait_hours': 24});
   // Notifications
   on('/v1/notifications', {'items': [
     {'id': 'n1', 'kind': 'connect_request', 'title': 'Dana wants to connect', 'body': 'Hi', 'created_at': _when,
@@ -172,12 +176,16 @@ FakeBackend everything() {
   on('/v1/support/tickets/t1', {'id': 't1', 'subject': 'Feed', 'status': 'waiting', 'messages': [
     {'from_staff': false, 'body': 'It fails.'}, {'from_staff': true, 'body': 'Try again now.'}]});
   on('/v1/search', {'results': [{'type': 'people', 'id': 'u5', 'title': 'Dana Kim', 'snippet': 'soil fungi'}]});
-  on('/v1/agents/settings', {'enabled': true, 'personal_ai': true});
   // Tools
-  on('/v1/overmyshoulder/requests/mine', [{'id': 'h1', 'state': 'open', 'instrument': 'Microscope', 'problem': 'Blurry',
-    'urgency': 'now', 'you_are_helper': false}]);
-  on('/v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'open', 'instrument': 'Laser', 'problem': 'Drifts',
-    'you_are_helper': true, 'ping_status': 'pinged'}]);
+  on('/v1/overmyshoulder/requests/mine', [{'id': 'h1', 'state': 'matched', 'instrument': 'Microscope',
+    'problem': 'Blurry', 'urgency': 'high', 'role': 'requester', 'helper_id': 'u5', 'helper_name': 'Dana Kim',
+    'notices': {'privacy': 'No patient data on camera.'}}]);
+  on('/v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'dispatching', 'instrument': 'Laser', 'problem': 'Drifts',
+    'role': 'pinged', 'ping_status': 'pinged', 'notices': {'privacy': 'No patient data on camera.'}}]);
+  on('/v1/overmyshoulder/helped', [{'id': 'h3', 'state': 'completed', 'instrument': 'Centrifuge', 'problem': 'Noise',
+    'role': 'helper', 'requester_id': 'u6', 'requester_name': 'Sam Lee'}]);
+  on('/v1/overmyshoulder/helper', {'skills_text': 'confocal', 'languages': ['en'], 'timezone': 'Europe/Paris',
+    'windows': [{'days': [0, 1], 'start': '09:00', 'end': '17:00'}], 'active': true, 'on_call': false, 'sessions': 2});
   on('/v1/secondopinion/inbox', [{'id': 'o1', 'state': 'open', 'teaser': 'A plot', 'question': 'Is it real?'}]);
   on('/v1/missingpiece/inbox', [{'id': 'm1', 'title': 'Need NMR', 'description': 'Two samples', 'skills': ['NMR'],
     'why': 'You do NMR', 'my_status': 'pinged'}]);
