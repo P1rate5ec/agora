@@ -14,6 +14,7 @@ import { HonestNote, Problem, useAction } from "./parts";
 import { Programs } from "./Programs";
 import { Results } from "./Results";
 import { ROOM_WORD, between, isLive, nextStep } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const POLL_MS = 5000;
 interface Loaded { room: Room; runs: Run[] }
@@ -59,6 +60,7 @@ export function RoomView({ id, onGone }: { id: string; onGone: () => void }) {
       {started && <Files room={room} runs={runs} reload={reload} />}
       {started && <Programs room={room} runs={runs} reload={reload} />}
       {started && <Results room={room} runs={runs} reload={reload} />}
+      <div><ReportContent surface="neutralground:session" id={room.session_id} what="this room" /></div>
       {room.status === "open" && <Wipe room={room} reload={reload} />}
       {insider && <Log room={room} />}
     </div>

@@ -9,6 +9,7 @@ import { replications, type ReplicationDetail as Detail, type ReplicationOutcome
 import { useApi } from "@/lib/useApi";
 import { errText, Facts, OutLink, PersonLine, PersonLink, PlainText, useAct } from "./common";
 import { ReplicationStatus, SUBJECT_LABELS } from "./Replications";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/replicate", label: "Replicate This" };
 const OUTCOMES: Record<ReplicationOutcome, string> = { replicated: "Same result", partially: "Partly the same", not_replicated: "Different result" };
@@ -47,6 +48,7 @@ export function ReplicationDetail({ id }: { id: string }) {
         {!c.results.length ? <EmptyState compact glyph="study" title="No report yet" text={c.mine ? "You get a notification when someone reports." : "Repeat it and be the first to report. A different result is just as useful."} />
           : <ul className="mp-list">{c.results.map((r) => <li key={r.id}><ResultCard r={r} c={c} onChange={state.reload} /></li>)}</ul>}
       </section>
+      <div><ReportContent surface="missingpiece:challenge" id={c.id} what="this call to repeat work" mine={c.mine} /></div>
       {!c.mine && <BlockReport targetType="user" targetId={c.owner_id} userId={c.owner_id} name={c.owner_name} />}
       {reporting && <ReportSheet c={c} onClose={() => setReporting(false)} onDone={() => { setReporting(false); state.reload(); }} />}
     </div>
@@ -65,6 +67,7 @@ function ResultCard({ r, c, onChange }: { r: ReplicationResult; c: Detail; onCha
         <StatusTag status={r.outcome} label={OUTCOMES[r.outcome] ?? "Reported"} />
       </div>
       <PlainText text={r.report || "No report text."} />
+      <div><ReportContent surface="missingpiece:result" id={r.id} what="this report" /></div>
       {r.artifact_hashes.length > 0 && (
         <details className="mp-details"><summary className="small">Fingerprints of their files ({r.artifact_hashes.length})</summary>
           {r.artifact_hashes.map((h) => <p key={h} className="mp-hash"><code>{h}</code></p>)}</details>)}

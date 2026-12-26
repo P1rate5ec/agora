@@ -12,6 +12,7 @@ import { errText, Expander, PersonLine, PlainText, useFollowed } from "@/compone
 import { When } from "@/lib/format/When";
 import { Dataset } from "./Search";
 import { REQUEST_LABELS } from "./MyRequests";
+import { ReportContent } from "@/components/ReportContent";
 
 /** `fn` may answer false: it worked, but not as asked, and `otherwise` says so. */
 type Act = (fn: () => Promise<unknown>, done: string, otherwise?: string) => Promise<void>;
@@ -69,6 +70,7 @@ function Request({ r, act }: { r: InboxRequest; act: Act }) {
       {r.searcher ? <PersonLine id={r.searcher.user_id} name={r.searcher.display_name}>asked <When at={r.created_at} /></PersonLine>
         : <p className="mp-meta">From a researcher{r.searcher_fields.length ? ` working in ${r.searcher_fields.join(", ")}` : ""} · <When at={r.created_at} /></p>}
       {r.message && <div className="mp-why"><PlainText text={r.message} /></div>}
+      {r.message && <div><ReportContent surface="datafinder:request" id={r.id} what="this request" /></div>}
       {r.can_decide && <p className="small muted">Their name is shown only if you agree.</p>}
       {r.can_decide && (
         <div className="mp-acts">

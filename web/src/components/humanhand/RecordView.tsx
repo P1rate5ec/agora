@@ -9,6 +9,7 @@ import { downloadJson } from "@/components/vault/download";
 import { humanhand, publicCheck, type Contribution, type Evidence, type HumanRecord } from "@/lib/api/humanhand";
 import { formatAbsolute } from "@/lib/format";
 import { AiUseForm, ContributionForm } from "./ContributionForm";
+import { ReportContent } from "@/components/ReportContent";
 
 const evidenceText = (e: Evidence): string => {
   if (e.type === "ipregistry") return e.title ? `registered item: ${e.title}` : "a registered item";
@@ -56,6 +57,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
         {record.group_name && <span className="small">Group: {record.group_name}</span>}
         {record.item && <span className="small">Registered item: {record.item.title}</span>}
         <span className="small">Started by {record.created_by_name}</span>
+        <ReportContent surface="humanhand:record" id={record.id} what="this record" mine={record.is_creator} />
       </p>
       {record.previous_id && <p className="small"><Link href={`/human-hand/${record.previous_id}`}>See the earlier version</Link></p>}
       {record.newer_id && <p className="notice" role="note">There is a <Link href={`/human-hand/${record.newer_id}`}>newer version</Link> of this record.</p>}
@@ -88,6 +90,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
               {c.summary && <span>{c.summary}</span>}
               {c.state === "disputed" && c.dispute_note && <span className="small">Their reason: {c.dispute_note}</span>}
               {c.evidence.length > 0 && <span className="small">Evidence: {c.evidence.map(evidenceText).join(", ")}</span>}
+              <div><ReportContent surface="humanhand:entry" id={c.id} what="this entry" mine={c.is_me || c.added_by_me} /></div>
               {removable(c) && (
                 <span className="row">
                   <ConfirmButton label="Remove" question={`Remove this entry about ${c.name}?`} yesLabel="Remove" onConfirm={() => run(() => humanhand.removeContribution(record.id, c.id), losesAccess(c) ? leave : onChange)} />
@@ -106,6 +109,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
           {record.ai_involvement.map((a) => (
             <li key={a.id} className="spread">
               <span><strong>{a.agent_or_model}</strong>: {a.tasks.join(", ") || "tasks not listed"}</span>
+              <ReportContent surface="humanhand:ai_use" id={a.id} what="this entry" mine={record.is_creator} />
               {draft && record.can_edit && <ConfirmButton label="Remove" question={`Remove ${a.agent_or_model}?`} yesLabel="Remove" onConfirm={() => run(() => humanhand.removeAiUse(record.id, a.id))} />}
             </li>
           ))}

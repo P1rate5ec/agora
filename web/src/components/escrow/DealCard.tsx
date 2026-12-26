@@ -17,6 +17,8 @@ import { Terms } from "./Terms";
 import { buyerId, money, nameOf, nextStep, PRE_FUNDING, stateWord } from "./words";
 
 export { money } from "./words";
+import { MoneySafety } from "@/components/MoneySafety";
+import { ReportContent } from "@/components/ReportContent";
 
 export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d: Deal) => void; /** You no longer see this deal. */ onGone?: () => void }) {
   const [err, setErr] = useState<string | null>(null);
@@ -72,6 +74,8 @@ export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d:
       <Receipts deal={deal} />
       <DealFees deal={deal} />
       <History deal={deal} act={act} />
+      <MoneySafety />
+      <div><ReportContent parts={[{ surface: "escrow:deal", id: deal.id, what: "the agreement" }, ...deal.milestones.map((m) => ({ surface: "escrow:milestone", id: m.id, what: `step ${m.position + 1}` }))]} /></div>
       {deal.notice && <p className="small muted" role="note">{deal.notice}</p>}
     </article>
   );

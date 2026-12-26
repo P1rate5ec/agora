@@ -9,6 +9,7 @@ import { When } from "@/lib/format/When";
 import type { ApiState } from "@/lib/useApi";
 import { errText, OutLink, PersonLine, PlainText, useAct } from "./common";
 import { OPP_KIND_LABELS, TeamSheet } from "./OpportunityCard";
+import { ReportContent } from "@/components/ReportContent";
 
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
@@ -81,6 +82,7 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
           <CardTitle>{a.opportunity.title}</CardTitle>
           <p className="mp-meta">{OPP_KIND_LABELS[a.opportunity.kind] ?? "Other"}{a.opportunity.deadline && <> · deadline <When at={a.opportunity.deadline} day /></>}</p>
           <PlainText text={a.opportunity.description} clamp />
+          <div><ReportContent surface="missingpiece:ask" id={a.ask_id} what="this message" /></div>
           {a.why && <p className="mp-why">{a.why}</p>}
           {a.opportunity.url && <p className="mp-text"><OutLink url={a.opportunity.url} label="Read the call" /></p>}
           {a.status === "interested" ? (

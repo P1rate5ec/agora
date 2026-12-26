@@ -8,6 +8,7 @@ import { StatusTag } from "@/components/ui";
 import { ng, resultFile, type Result, type Room, type Run } from "./client";
 import { LIST, NoSay, Part, Problem, useAction } from "./parts";
 import { RESULT_WORD, fileSize, sideName } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reload: () => void }) {
   const { busy, error, act } = useAction(reload);
@@ -32,6 +33,7 @@ export function Results({ room, runs, reload }: { room: Room; runs: Run[]; reloa
               <p className="small muted">{e.run_id ? <>From the program “{from(e) || e.summary}”</> : <>{e.summary || "No description"}. This file is not stored in the room.</>}
                 {e.size !== null ? ` · ${fileSize(e.size)}` : e.size_band ? ` · all results of this program together: ${e.size_band}` : ""}</p>
               {open && <p className="small">Still to sign: {waiting.join(" and ")}.</p>}
+              <div><ReportContent surface="neutralground:export" id={e.export_id} what="this file" /></div>
               {open && room.decides_for && (
                 <div className="row">
                   {!signed && <ConfirmButton label="Sign" yesLabel="Sign" danger={false} className="btn-primary" disabled={busy !== null}

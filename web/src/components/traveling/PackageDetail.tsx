@@ -9,6 +9,7 @@ import { CodePicker, packCode, type Picked } from "./CodePicker";
 import { CodeViewer } from "./CodeViewer";
 import { ResultCard } from "./ResultCard";
 import { groupName, HISTORY, OVER, typeLabel } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 type Props = { p: Package; onChange: (p: Package) => void };
 const AT = { upload: 0, review: 1, run: 2, release: 3 };
@@ -53,6 +54,7 @@ function About({ p }: { p: Package }) {
       <h2 className="kit-card-title">The request</h2>
       <p>{p.viewer_role === "requester" ? "You asked" : `${p.requester_name} asks`} for a table from <strong>{p.dataset_title ?? "data that is no longer offered"}</strong>.</p>
       {p.description && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{p.description}</p>}
+      <div><ReportContent surface="travelinganalysis:package" id={p.package_id} what="this request" /></div>
       <ScrollTable label="Columns that may come back">
         <table className={css.table}>
           <thead><tr><th scope="col">Column</th><th scope="col">Holds</th><th scope="col">Allowed labels</th></tr></thead>

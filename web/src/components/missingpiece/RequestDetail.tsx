@@ -10,6 +10,7 @@ import { AnswerActions } from "./AnswerActions";
 import { errText, Facts, PersonLine, PlainText } from "./common";
 import { CloseSheet, Helpers } from "./Helpers";
 import { MY_STATUS_LABELS, OFFER_LABELS, OUTCOME_LABELS, RequestMeta, RequestStatusTag } from "./RequestCard";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/missing-piece", label: "Missing Piece" };
 
@@ -76,6 +77,7 @@ function HelperSide({ r, reload }: { r: PieceRequest; reload: () => void }) {
         {r.status === "open" ? <AnswerActions r={r} onChange={reload} /> : <p className="mp-text">This request is closed. Thank you for offering.</p>}
         {r.my_status === "pinged" && <p className="small muted">Saying no is fine. We never ask you more than three times a week. <Link href="/missing-piece?tab=settings">Change what you are asked</Link></p>}
       </section>
+      <div><ReportContent surface="missingpiece:request" id={r.id} what="this request" /></div>
       <BlockReport targetType="user" targetId={r.author_id} userId={r.author_id} name={r.author_name ?? "this person"} />
     </>
   );

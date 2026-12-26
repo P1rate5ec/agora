@@ -314,7 +314,7 @@ describe("Member repairs and reported text", () => {
 describe("staff navigation", () => {
   const nav = (modules: Record<string, "ga" | "core">) => visibleStaffNav({ modules, staff: true }).map((n) => n.href);
   it("lists escrow and feature queues only when a feature needs them", () => {
-    expect(nav({})).toEqual(["/moderation", "/support-queue", "/operations", "/waitlist-staff"]);
+    expect(nav({})).toEqual(["/staff-today", "/moderation", "/support-queue", "/operations", "/waitlist-staff"]);
     expect(nav({ escrow: "ga" })).toContain("/escrow-staff");
     expect(nav({ surveys: "ga" })).toContain("/feature-queues");
   });

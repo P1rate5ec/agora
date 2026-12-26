@@ -9,6 +9,7 @@ import { invalidate } from "@/lib/queryCache";
 import { useApi, type ApiState } from "@/lib/useApi";
 import { errText, PersonLine, PlainText, useAct } from "./common";
 import { OUTCOME_LABELS } from "./RequestCard";
+import { ReportContent } from "@/components/ReportContent";
 
 const NOTE_MAX = 600;
 
@@ -27,6 +28,7 @@ export function Helpers({ r, state }: { r: PieceRequest; state: ApiState<Helper[
                   {h.source === "board" ? "Found it on the open board" : h.source === "referral" ? `Suggested by ${h.referred_by_name ?? "someone we asked"}` : h.why}
                 </PersonLine>
                 <PlainText text={h.note} />
+                <div><ReportContent surface="missingpiece:reply" id={h.reply_id} what="this note" /></div>
                 <div className="mp-acts">
                   {h.connection === "none" && <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen({ kind: "connect", h })}>Connect</button>}
                   {h.connection === "pending" && <Link className="btn btn-sm" href="/requests">Connect request waiting</Link>}

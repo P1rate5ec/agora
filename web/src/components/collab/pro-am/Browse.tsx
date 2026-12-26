@@ -6,6 +6,7 @@ import { Select } from "@/components/kit/Select";
 import { EQUIPMENT, KINDS, PAGE, proam, type Filters, type ProamRequestView } from "@/lib/api/proam";
 import { useApi } from "@/lib/useApi";
 import { Field, Problem, RequestFacts, RequestMeta, useAction } from "./common";
+import { ReportContent } from "@/components/ReportContent";
 
 const any = (label: string, m: Record<string, string>) => [{ value: "", label }, ...Object.entries(m).map(([value, l]) => ({ value, label: l }))];
 
@@ -45,6 +46,7 @@ function OpenRequest({ r, hasProfile, toProfile }: {
               </form>
             )}
           <Problem error={act.error} />
+          <ReportContent surface="proam:request" id={r.id} what="this request" />
           <BlockReport targetType="user" targetId={r.requester_id} userId={r.requester_id} name={r.requester_name} />
         </div>
       )}

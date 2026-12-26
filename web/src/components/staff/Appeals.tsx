@@ -2,19 +2,19 @@
 // Staff: appeals members filed against moderator actions (their side is Settings > Account status). A different
 // moderator than the one who acted decides; the server refuses otherwise and every view and decision is written to
 // the staff audit trail.
-import { useState } from "react";
 import { moderation, type StaffAppeal } from "@/lib/api/moderation";
 import { ApiError } from "@/lib/api/http";
 import { useApi } from "@/lib/useApi";
-import { needsStaffStepUp } from "@/lib/auth/stepUp";
-import { StaffStepUp } from "@/components/StaffStepUp";
-import { EmptyState, ErrorState, Skeleton, toast } from "@/components/kit";
+import { REASON_LABELS } from "@/lib/api/safety";
+import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
+import { timeAgo } from "@/components/ui";
+import { Id, StaffAction } from "./staffKit";
 
 function plain(e: unknown): string {
   const m = e instanceof ApiError ? e.message : "";
   if (/another moderator must decide|your own appeal/i.test(m)) return "Another moderator must decide this one: you took or proposed the action it is about.";
   if (/already decided/i.test(m)) return "Someone already decided this appeal. Reload the list.";
-  return "Could not save the decision. Try again.";
+  return "";
 }
 
 export function Appeals() {
@@ -29,44 +29,40 @@ export function Appeals() {
   );
 }
 
+const DID: Record<string, string> = { warn: "A warning", remove_content: "Content was removed", suspend: "The account was suspended", ban: "The account was banned" };
+const BACK: Record<string, string> = { warn: "the warning is taken back", remove_content: "what was removed is put back, if a copy still exists",
+  suspend: "the suspension is lifted", ban: "the ban is lifted" };
+
 function AppealCard({ appeal: a, onDone }: { appeal: StaffAppeal; onDone: () => void }) {
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"keep" | "reverse" | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [stepUp, setStepUp] = useState(false);
-  async function decide(overturn: boolean) {
-    if (!note.trim()) {
-      setErr("Write a short reason first. The member reads it with the decision.");
-      return;
-    }
-    setBusy(overturn ? "reverse" : "keep");
-    setErr(null);
+  const note = { name: "note", label: "Reason for your decision", hint: "The member reads this.", required: true, multiline: true, maxLength: 2000 };
+  const did = DID[a.action ?? ""] ?? "A moderator decision";
+  async function decide(overturn: boolean, why: string): Promise<string> {
     try {
-      await moderation.decideAppeal(a.id, overturn, note.trim());
-      toast({ message: overturn ? "Decision reversed. The member was told." : "Decision kept. The member was told.", tone: "success" });
-      onDone();
+      await moderation.decideAppeal(a.id, overturn, why);
     } catch (e) {
-      if (needsStaffStepUp(e)) setStepUp(true);
-      else setErr(plain(e));
-    } finally {
-      setBusy(null);
+      const said = plain(e);
+      throw said && e instanceof ApiError ? new ApiError(409, said, e.detail) : e;
     }
+    onDone();
+    return overturn ? "Decision reversed. The member was told." : "Decision kept. The member was told.";
   }
-  const noteId = `appeal-note-${a.id}`;
   return (
-    <article className="card stack" aria-label={`Appeal ${a.id}`}>
-      <div className="row"><span className="tag">appeal</span><span className="small muted">member <code>{a.user_id}</code> · action <code>{a.action_id}</code></span></div>
-      {a.text ? <blockquote className="small" style={{ margin: 0 }}>{a.text}</blockquote> : <p className="small muted" style={{ margin: 0 }}>The member wrote no explanation.</p>}
-      <div className="field">
-        <label htmlFor={noteId}>Reason for your decision (the member sees this)</label>
-        <textarea id={noteId} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+    <article className="card stack" aria-label={`Appeal: ${did.toLowerCase()}`}>
+      <div className="spread">
+        <div className="row"><strong>{did}</strong>{a.label && <span className="tag">{a.label}</span>}{a.reason && <span className="tag">{REASON_LABELS[a.reason] ?? "Other"}</span>}</div>
+        {a.created_at && <span className="small muted">appealed {timeAgo(a.created_at)}</span>}
       </div>
-      {stepUp && <StaffStepUp />}
-      {err && <p role="alert" className="alert alert-error" style={{ margin: 0 }}>{err}</p>}
-      <div className="row">
-        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void decide(false)}>{busy === "keep" ? "Saving…" : "Keep the decision"}</button>
-        <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void decide(true)}>{busy === "reverse" ? "Saving…" : "Reverse the decision"}</button>
-      </div>
+      <p className="small muted flush">{a.author_hidden ? "Written without a name, so the name stays hidden here too." : <>Member <Id>{a.user_id}</Id></>}{a.acted_at && <> · decided {timeAgo(a.acted_at)}</>}</p>
+      {a.action_note && <p className="small flush"><span className="muted">What the member was told: </span>{a.action_note}</p>}
+      {a.text ? <blockquote className="small flush">{a.text}</blockquote> : <p className="small muted flush">The member wrote no explanation.</p>}
+      {a.needs_other ? <p className="alert alert-warning flush">Somebody else has to decide this one: you took or proposed the decision, or it is about you. It waits here until then.</p> : (
+        <div className="row">
+          <StaffAction label="Keep the decision" title="Keep the decision?" confirm="Keep it" fields={[note]} run={(v) => decide(false, v.note)}
+            effect={<p>Nothing changes for the member. They are told, with your reason. They cannot appeal again.</p>} />
+          <StaffAction label="Reverse the decision" title="Reverse the decision?" confirm="Reverse it" primary fields={[note]} run={(v) => decide(true, v.note)}
+            effect={<p>The decision no longer counts: {BACK[a.action ?? ""] ?? "it is undone"}. The member is told, with your reason.</p>} />
+        </div>
+      )}
     </article>
   );
 }

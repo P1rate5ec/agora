@@ -94,7 +94,8 @@ function initDb(): Fixtures {
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
-  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "",
+    action: "remove_content", reason: "harassment", label: "Post", created_at: new Date(Date.now() - 72_000_000).toISOString(), needs_other: false },
 ];
 let staffAppeals = freshAppeals();
 let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;

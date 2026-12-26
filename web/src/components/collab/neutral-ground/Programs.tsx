@@ -8,6 +8,7 @@ import { ng, type Room, type Run } from "./client";
 import { LIST, NoSay, Part, Problem, useAction } from "./parts";
 import { ProposeProgram } from "./ProposeProgram";
 import { RUN_WORD, isLive, runHelp, seconds, sideName } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const DONE = new Set(["declined", "withdrawn", "outdated", "voided"]);
 
@@ -72,6 +73,7 @@ function RunCard({ room, run: r, busy, onApprove, onDecline, onAgain }: {
         {r.duration_ms !== null && <> · ran for up to {seconds(r.duration_ms)}</>}
       </p>
       {help && <p className="notice">{help}</p>}
+      {!mine && <div><ReportContent surface="neutralground:run" id={r.run_id} what="this program" /></div>}
       <details open={open && !approvedByMe}>
         <summary>{open && mine && !approvedByMe ? "Read what it does" : "What it runs"}</summary>
         <div className="stack" style={{ marginTop: 8 }}>

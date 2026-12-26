@@ -65,8 +65,8 @@ function ActionItem({ a, onChange }: { a: MyAction; onChange: (a: MyAction) => v
         <strong>{ACTION_LABELS[a.kind] ?? a.kind}</strong>
         <span className="small muted">{timeAgo(a.created_at)}</span>
       </div>
-      <p className="small" style={{ margin: 0 }}>Reason: {REASON_LABELS[a.reason_category] ?? a.reason_category}</p>
-      {a.content && <p className="small" style={{ margin: 0 }}>Affected: {CONTENT_LABELS[a.content.kind] ?? "Your content"}</p>}
+      <p className="small" style={{ margin: 0 }}>Reason: {REASON_LABELS[a.reason_category] ?? "Other"}</p>
+      {a.content && <p className="small" style={{ margin: 0 }}>What it was: {CONTENT_LABELS[a.content.kind] ?? a.content.label ?? "Something you wrote"}</p>}
       {a.reason && <p className="small muted" style={{ margin: 0 }}>Note from moderators: {a.reason}</p>}
       {a.kind === "freeze" && a.active && a.expires_at && (
         <p className="small" style={{ margin: 0 }}>Ends by itself on {new Date(a.expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}. Nothing you made was deleted.</p>
@@ -102,7 +102,7 @@ function ReportItem({ r }: { r: MyReport }) {
     <li className="as-report">
       {/* M66: the text wraps in its own column; the status badge always sits at the right, top-aligned. */}
       <span className="as-report-text">
-        <span>{REASON_LABELS[r.reason] ?? r.reason} <span className="small muted">· {timeAgo(r.created_at)}</span></span>
+        <span>{r.label ? `${r.label}: ` : ""}{r.label ? (REASON_LABELS[r.reason] ?? "Other").toLowerCase() : REASON_LABELS[r.reason] ?? "Other"} <span className="small muted">· {timeAgo(r.created_at)}</span></span>
         {r.outcome && <span className="small muted">{OUTCOME_LABELS[r.outcome]}</span>}
       </span>
       <StatusTag status={r.status === "resolved" ? "resolved" : "pending"} label={REPORT_STATUS_LABELS[r.status] ?? r.status} />

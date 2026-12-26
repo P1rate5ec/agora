@@ -8,6 +8,7 @@ import { ActionError, Deadline, Fingerprint, Steps, Turn, useAction } from "@/co
 import { FileStep } from "./FileStep";
 import { CopyPublicLink, Measured, SheetTable } from "./Sheet";
 import { groupId, nameOf, otherSide, overText } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 type Props = { p: ScoreProposal; onChange: (p: ScoreProposal) => void };
 const STEP: Record<string, number> = { proposed: 0, open: 1, scored: 3 };
@@ -28,6 +29,7 @@ export function ScoreDetail({ p, onChange }: Props) {
       {!p.released && (
         <section className="card stack">
           <h2 className="kit-card-title">What was agreed</h2>
+          <div><ReportContent surface="score:proposal" id={p.id} what="this proposal" /></div>
           <p><strong>{nameOf(p, "model")}</strong> brings the model, <strong>{nameOf(p, "data")}</strong> brings the data.</p>
           <Measured metrics={p.metrics} />
           <SheetTable fields={p.schema.fields} sheet={null} />

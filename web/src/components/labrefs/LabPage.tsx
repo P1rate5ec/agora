@@ -9,6 +9,7 @@ import { SectionHeading, SegmentedControl, SwitchRow } from "@/components/kit";
 import { Said } from "@/components/paperrooms/parts";
 import { useAct } from "@/components/paperrooms/useAct";
 import { EVIDENCE_WORDS, STATUS_WORDS } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/references", label: "References" };
 
@@ -20,6 +21,7 @@ export function LabPage({ id }: { id: string }) {
       {(l) => (
         <>
           <PageHeader title={l.name} topBarTitle="Lab" showTitleOnPhone subtitle={l.institution || l.institution_domain || undefined} showSubtitleOnPhone back={BACK} />
+          <div><ReportContent surface="labrefs:lab" id={l.id} what="this lab's name" /></div>
           <div className="stack pr-gap pr-narrow"><AskAbout lab={l} /><IWorkedThere lab={l} /></div>
         </>
       )}

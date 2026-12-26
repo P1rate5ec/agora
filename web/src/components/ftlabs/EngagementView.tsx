@@ -16,6 +16,7 @@ import { SourcesPanel } from "./SourcesPanel";
 import { TrainingPanel } from "./TrainingPanel";
 import { ActError, useAct } from "./useAct";
 import s from "./ftlabs.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 export const POLL_MS = 5000;
 
@@ -118,6 +119,7 @@ export function EngagementView({ id, pollMs = POLL_MS }: { id: string; pollMs?: 
               <NotesPanel e={d} reload={reload} />
               <History e={d} />
               <EndProject e={d} reload={reload} />
+              <div><ReportContent parts={[{ surface: "ftlabs:engagement", id: d.id, what: "the request and the plan" }, ...d.sources.map((x) => ({ surface: "ftlabs:source", id: x.id, what: "a note about data", mine: x.mine })), ...d.cards.map((c) => ({ surface: "ftlabs:card", id: c.id, what: c.kind === "data" ? "the notes about the data" : "the notes about the model" }))]} /></div>
             </div>
           )}
         </Async>

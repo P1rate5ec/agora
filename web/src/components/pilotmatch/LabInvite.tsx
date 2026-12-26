@@ -11,6 +11,7 @@ import { pilotmatch, type CheckinStatus, type Feedback, type Invite, type Invite
 import { useApi } from "@/lib/useApi";
 import { CheckinList, FeedbackView } from "./MakerPilot";
 import { AgreementView, CHECKIN_LABELS, INVITE_LABELS, PILOT_OUTCOMES, PilotTermsView } from "./Terms";
+import { ReportContent } from "@/components/ReportContent";
 
 const BACK = { href: "/pilot-match", label: "Pilot Match" };
 const hoursOk = (v: string) => v.trim() === "" || (Number(v) >= 0 && Number(v) <= 10_000);
@@ -49,6 +50,7 @@ export function InviteDetail({ id }: { id: string }) {
       </section>
       {v.status === "invited" && <Answer v={v} reload={state.reload} />}
       {running && <Progress v={v} reload={state.reload} />}
+      <div><ReportContent surface="pilotmatch:pilot" id={v.pilot.id} what="this pilot" /></div>
       {v.maker_id && <BlockReport targetType="user" targetId={v.maker_id} userId={v.maker_id} name={v.maker_name ?? "the maker"} />}
     </div>
   );

@@ -7,6 +7,7 @@ import { When } from "@/lib/format/When";
 import { favorApi } from "./api";
 import { errorText } from "./words";
 import s from "./favor.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 export function LoopNotes({ loopId, open }: { loopId: string; open: boolean }) {
   const notes = useApi(() => favorApi.notes(loopId), [loopId]);
@@ -26,6 +27,7 @@ export function LoopNotes({ loopId, open }: { loopId: string; open: boolean }) {
               <li key={n.id} className={s.note}>
                 <p className="small muted flush"><strong>{n.name}</strong> · <When at={n.created_at} /></p>
                 <p className="flush">{n.body}</p>
+                <div><ReportContent surface="favorloops:message" id={n.id} what="this note" /></div>
               </li>
             ))}
           </ul>

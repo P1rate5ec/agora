@@ -16020,6 +16020,9 @@
        "profile",
        "group",
        "agent",
+       "question",
+       "question_post",
+       "content",
        "other"
       ],
       "title": "Kind",
@@ -81988,6 +81991,7 @@
   },
   "/v1/moderation/queue": {
    "get": {
+    "description": "Urgent first, then the longest waiting. `target_user_id` is empty and `author_hidden` true for something written\nwithout a name: decisions still reach its author.",
     "operationId": "get_queue_v1_moderation_queue_get",
     "parameters": [
      {
@@ -82132,6 +82136,67 @@
      }
     },
     "summary": "Assign",
+    "tags": [
+     "moderation"
+    ]
+   }
+  },
+  "/v1/moderation/queue/{report_id}/content": {
+   "get": {
+    "description": "The reported words, opened on request. Every opening is in the staff log and in the author's \"who looked at my data\".",
+    "operationId": "reported_content_v1_moderation_queue__report_id__content_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reported Content V1 Moderation Queue  Report Id  Content Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reported Content",
     "tags": [
      "moderation"
     ]
@@ -119716,6 +119781,58 @@
      }
     },
     "summary": "Safety Checks",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/today": {
+   "get": {
+    "description": "The staff start screen: what waits, since when, what is late, and what needs a second person. No content.",
+    "operationId": "today_v1_staffaudit_today_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Today V1 Staffaudit Today Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Today",
     "tags": [
      "staffaudit"
     ]

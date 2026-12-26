@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { Skeleton, ErrorState } from "@/components/kit";
 import { Interview } from "./Interview";
 import { HandoverDocument } from "./Document";
+import { ReportContent } from "@/components/ReportContent";
 
 const HOME = "/unfinished-business";
 
@@ -24,6 +25,7 @@ export function HandoverPage({ id }: { id: string }) {
           <div className="stack">
             <Interview h={h} onChange={set} />
             <HandoverDocument h={h} onChange={set} onDeleted={() => router.push(HOME)} />
+            <div><ReportContent surface="handover:document" id={h.id} what="this handover" /></div>
           </div>
         )}
     </>

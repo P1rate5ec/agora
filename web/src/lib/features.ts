@@ -80,6 +80,8 @@ export interface Section {
   single?: boolean;
   titleKeys?: string[];
   metaKeys?: string[];
+  /** Other members wrote these items: the "<module>:<key>" to report one (ReportContent). */
+  report?: string;
   /** Key of the list item that fills `{id}` in item actions (default "id"; e.g. "invite_id"). */
   itemKey?: string;
   /** The list answers an object: show this key of it as the list (an object = one item, null = none). */
@@ -218,7 +220,7 @@ const WAVE1_FEATURES: Feature[] = [
         ] },
       },
       {
-        title: "Proposals", list: "/governance/groups/{group_id}/proposals", titleKeys: T, metaKeys: ["status", "action", "closes_at"],
+        title: "Proposals", list: "/governance/groups/{group_id}/proposals", report: "governance:proposal", titleKeys: T, metaKeys: ["status", "action", "closes_at"],
         actions: [
           { label: "Vote yes", path: "/governance/proposals/{id}/vote", body: { choice: "yes" }, showIf: OPEN },
           { label: "Vote no", path: "/governance/proposals/{id}/vote", body: { choice: "no" }, showIf: OPEN },
@@ -232,7 +234,7 @@ const WAVE1_FEATURES: Feature[] = [
         ] },
       },
       {
-        title: "My disputes", list: "/governance/disputes", titleKeys: ["statement", "subject_kind"], metaKeys: ["status", "subject_kind"],
+        title: "My disputes", list: "/governance/disputes", report: "governance:dispute", titleKeys: ["statement", "subject_kind"], metaKeys: ["status", "subject_kind"],
         actions: [
           { label: "Accept resolution", path: "/governance/disputes/{id}/respond", body: { accept: true }, showIf: { key: "status", values: ["mediation"] } },
           { label: "Reject resolution", path: "/governance/disputes/{id}/respond", body: { accept: false }, showIf: { key: "status", values: ["mediation"] } },
