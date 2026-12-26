@@ -118,7 +118,6 @@ AGENT_MAY_WRITE: dict[str, str] = {
     "DELETE /v1/notifications/devices": "own device",
     "POST /v1/paperrooms/translate": "explains a text the caller sent",
     "POST /v1/paperrooms/{room_id}/leave": "leaving is always possible",
-    "POST /v1/payments/groups/{group_id}/plans/preview": "calculation, stores nothing",
     "POST /v1/profile/onboarding/preview": "calculation, stores nothing",
     "POST /v1/referee/screen": "checks the wording of questions, stores nothing",
     "POST /v1/rulebooks/groups/{group_id}/preview": "calculation, stores nothing",
