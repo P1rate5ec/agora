@@ -156,7 +156,7 @@ describe("item flows match the API", () => {
     const forms = deep.flatMap((d) => [...(d.section.create ? [{ method: d.section.create.method ?? "POST", path: d.section.create.path, fields: d.section.create.fields }] : []),
       ...(d.section.actions ?? []).filter((a) => a.fields).map((a) => ({ method: a.method ?? "POST", path: a.path, fields: a.fields! }))]);
     const withFile = forms.filter((x) => x.fields.some((f) => f.type === "file-b64"));
-    expect(withFile.length).toBeGreaterThan(0);
+    // None today: the forms that sent files are full screens now. Every one added later is checked here.
     for (const form of withFile) {
       const op = (findOperation(spec, form.method, form.path) ?? findLiteral(form.method, form.path))!.op;
       const body = { ...payload(bodyFields(form.fields), true), ...Object.fromEntries(form.fields.filter((f) => f.type === "file-b64").map((f) => [f.name, encoded])) };
