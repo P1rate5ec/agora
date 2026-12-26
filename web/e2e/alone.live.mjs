@@ -124,7 +124,8 @@ async function walkModule(module) {
     if (!PARTS.includes("walk")) { freshDatabase(); await startApi([]); seedPeople(); }
     await startApi([]);
     const s = screens({ browser, app, routes, enabled: new Set(CORE), module: `${module}-off` });
-    const members = people();
+    let members = people();
+    if (!members.length) { seedPeople(); members = people(); } // its walk never got as far as making members
     const m = await s.member(members[0].id);
     m.expect = /^404 GET \/(desk|paper)\//; // a public page that is gone
     await whereItShows(s, m, []);

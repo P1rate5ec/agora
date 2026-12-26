@@ -69,9 +69,13 @@ async function api(key, method, path, body) {
   const r = await fetch(`${API}/v1${path}`, { method, headers: { Authorization: `Bearer ${people[key].token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
+// scripts/feature_alone.sh: The Making Of without papers, ledger and AI has the group's own record and dead ends only.
+const BARE = env.AGORA_ALONE === "1" && !(env.AGORA_FEATURES_ENABLED ?? "").split(",").includes("publishing");
+const BARE_STEPS = /bea offers a private|nothing but its own start|only the group's own record/;
 const ONLY = env.AGORA_STORY_ONLY;  // rosetta, makingof or folklore: walk one of the three
 async function step(name, fn, expect = []) {
   if (ONLY && !name.startsWith(`${ONLY}:`)) return;
+  if (name.startsWith("makingof:") && (BARE ? !BARE_STEPS.test(name) : /only the group's own record/.test(name))) return;
   trouble = [];
   allowed = expect;
   try {
@@ -363,6 +367,29 @@ await step("makingof: reopen, model down gives the plain record, keep private, d
   await button(page, "Delete").click();
   await page.waitForURL(/\/making-of$/, WAIT);
   await page.getByText("No stories yet").waitFor();
+});
+await step("makingof: only the group's own record: drafted, approved by both, published, taken down", async () => {
+  const page = await as("ada");
+  await open(page, "/making-of", "The Making Of");
+  await choose(page, "#mo-group", "Drought Lab");
+  await button(page, "Draft the story").click();
+  await page.waitForURL(/\/making-of\/[^/]+$/, WAIT);
+  await page.getByText(/AI features are off/).first().waitFor();
+  const text = await page.locator("main").innerText();
+  check(/Dye tracing/.test(text), "the item bea offered is missing");
+  check(!/group\.created|sha256|[0-9a-f]{12}/.test(text), "raw codes in the story");
+  await look(page, "makingof-10-own-record");
+  const bea = await as("bea");
+  await bea.goto(page.url());
+  for (const p of [bea, page]) {
+    await p.reload();
+    await button(p, "Approve these words").click();
+    await said(p, "Approved");
+  }
+  await page.getByText("Everyone approved these exact words").waitFor();
+  await button(page, "Publish to the feed").click();
+  await button(page, "Publish").click();
+  await said(page, "Published");
 });
 await step("makingof: a group with nothing but its own start", async () => {
   const page = await as("ada");
