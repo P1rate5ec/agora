@@ -3,6 +3,7 @@ import "./globals.css";
 import "../styles/shell.css";
 import "../styles/kit.css";
 import "../styles/kit-controls.css";
+import "../styles/kit-tools.css";
 import "../styles/questions.css";
 import "../styles/staff.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";

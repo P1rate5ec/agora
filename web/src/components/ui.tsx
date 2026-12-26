@@ -7,6 +7,8 @@ import { Glyph } from "./Glyph";
 import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
 import { Skeleton, reveal, type SkeletonVariant } from "./kit/Skeleton";
 import { useTopBarAction, useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
+import { ToolIntroCard, useToolIntro } from "./tools/ToolIntro";
+import { toneOf } from "./kit/Now";
 import { formatDate } from "@/lib/format";
 
 export function Tags({ items, label }: { items: string[]; label: string }) {
@@ -54,17 +56,22 @@ export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnP
   useTopBarTitle(topBarTitle ?? title);
   useTopBarBack(back);
   useTopBarAction(topBarAction ?? null, topBarActionKey);
-  const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone ? " keep-lead" : ""}`;
+  // A tool's front page: the first-visit card says what the one-line description says, only better, so never both.
+  const tool = useToolIntro();
+  const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone && !tool ? " keep-lead" : ""}`;
   return (
+    <>
     <header className={cls}>
       <div className="page-head">
         <div className="page-titles">
           <h1>{title}</h1>
-          {subtitle && <p className="lead">{subtitle}</p>}
+          {subtitle && !tool?.open && <p className="lead">{subtitle}</p>}
         </div>
         {actions && <div className="page-actions">{actions}</div>}
       </div>
     </header>
+    {tool?.open && <ToolIntroCard slug={tool.slug} />}
+    </>
   );
 }
 
@@ -78,8 +85,11 @@ export function EmptyState({ text = "Nothing here yet.", k = "empty", title, act
 
 /** A status chip with a small glyph prefix when the status is a known word (pending, accepted, declined...). */
 export function StatusTag({ status, label }: { status: string; label?: string }) {
-  const k = statusGlyph(status);
-  return <span className="tag tag-status">{k && <Glyph k={k} size="sm" />}{label ?? status.replace(/_/g, " ")}</span>;
+  const tone = toneOf(status, label);
+  // The glyph for "open" is a padlock: right for a file, wrong for "Open to labs". The word says it.
+  const k = ["open", "active"].includes(status.toLowerCase()) ? undefined : statusGlyph(status);
+  const words = status.replace(/_/g, " ");
+  return <span className={`tag tag-status state-${tone}`}>{k && <Glyph k={k} size="sm" />}{label ?? words.charAt(0).toUpperCase() + words.slice(1)}</span>;
 }
 
 /** Ryoku-style feature row: columns split by hairline verticals, each led by an icon, a heading, then dim text. */

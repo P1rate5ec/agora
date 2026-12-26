@@ -1,0 +1,58 @@
+/* Pieces every tool shares: the first-visit card, "What is this?", the New marker, the "what's new" card on Home and
+   the "what happens now" box. Imported once by the root layout. */
+.tool-intro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); align-items: center; margin: 0 0 var(--space-5);
+  padding: var(--space-4); border-radius: var(--radius-card); background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.tool-intro-glyph { color: var(--primary); font-size: 26px; align-self: start; margin-top: 2px; }
+.tool-intro p { margin: 0; text-wrap: pretty; }
+.tool-intro-what { font-size: 15px; line-height: 1.5; }
+.tool-intro-when { margin-top: var(--space-1) !important; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.tool-intro-when span { color: var(--primary); }
+.tool-intro-when span::after { content: ":"; }
+.tool-about { margin: var(--space-6) 0 0; }
+.tool-about .btn { color: var(--muted); padding-inline: 0; }
+@media (max-width: 680px) {
+  .tool-intro { grid-template-columns: auto minmax(0, 1fr); margin-bottom: var(--space-4); }
+  .tool-intro > .btn { grid-column: 2; justify-self: start; }
+}
+
+.tag-new-tool { padding: 0 7px; font-size: 11px; line-height: 1.6; font-weight: 600; border-color: transparent;
+  color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.new-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--primary); vertical-align: 2px; }
+
+.whats-new { margin-bottom: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-3); border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.whats-new-head { display: flex; align-items: center; justify-content: space-between; margin-right: calc(var(--space-3) * -1); }
+.whats-new-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--primary); }
+.whats-new ul { list-style: none; margin: 0; padding: 0; }
+.whats-new-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; min-height: 52px; padding: var(--space-2) 0; color: var(--text); text-decoration: none; }
+.whats-new li + li .whats-new-row { border-top: 1px solid var(--line-1); }
+.whats-new-row > .glyph { color: var(--primary); font-size: 22px; align-self: start; margin-top: 2px; }
+.whats-new-row strong { display: block; font-size: 15px; font-weight: 600; }
+.whats-new-row span > span { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.whats-new-go { color: var(--muted); font-size: 18px; }
+.whats-new-more { margin: var(--space-2) 0 var(--space-1); font-size: 13px; }
+
+/* "What happens now": one look for whose turn it is, on every detail page. */
+.now-box { margin: 0; padding: var(--space-4); border: 1px solid var(--line-2); border-left: 3px solid var(--line-3); border-radius: var(--radius-card); background: transparent; }
+.now-box[data-tone="turn"] { border-left-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); }
+.now-box[data-tone="good"] { border-left-color: var(--green); }
+.now-box > * + * { margin-top: var(--space-2); }
+.now-box > p { margin-bottom: 0; }
+.now-box > :is(.row, div) { margin-top: var(--space-3); }
+.now-title .glyph { color: var(--primary); vertical-align: -2px; margin-right: 2px; }
+.now-title { margin: 0; font-size: 17px; line-height: 1.35; }
+
+/* States: the same colours for the same meaning on every screen. */
+.state-turn { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 60%, transparent); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.state-good { color: color-mix(in srgb, var(--green) 78%, var(--text)); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+.state-warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 50%, transparent); }
+.state-bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.state-quiet { color: var(--muted); }
+
+/* A page that spaces its children itself does not also need the header's own margin: one gap, not two. */
+:is(.mp, .fx, .stack, .dc-page, .rq-page, .sr-page) > :is(.page-header, .tool-intro) { margin-bottom: 0; }
+
+/* The browser's own "Choose file" button, dressed like the others. */
+input[type="file"] { max-width: 100%; font: inherit; font-size: 14px; color: var(--muted); }
+input[type="file"]::file-selector-button { min-height: var(--touch-min); margin-right: var(--space-3); padding: 0 var(--space-4); border: 1px solid var(--line-3); border-radius: var(--radius-control);
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; }

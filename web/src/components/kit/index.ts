@@ -19,5 +19,6 @@ export { Select, type SelectOption, type SelectProps } from "./Select";
 export { TimeField } from "./TimeField";
 export { Switch, SwitchRow, SegmentedControl, type SegmentOption } from "./Controls";
 export { Chips, useEdgeFade, type ChipItem } from "./Chips";
+export { NowBox, StateTag, YourTurn, toneOf, type StateTone } from "./Now";
 export { Page, SectionHeading, CardTitle } from "./Layout";
 export { RouteSkeleton } from "./RouteSkeleton";
