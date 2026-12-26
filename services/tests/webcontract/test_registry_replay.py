@@ -28,7 +28,6 @@ EXPECTED_NON_2XX: dict[str, tuple[int, str]] = {
     "POST rosetta / Your report": (403, "Turn on AI features"),  # the report reads the profile with AI: opt-in first
     "POST group-assistant / Ask": (404, "assistant is not enabled"),  # the screen's "Enable assistant" form comes first
     "POST clean-title / Run a check": (404, "title not found"),  # needs an IP title id
-    "POST field-verdict / My questions": (403, "practitioners verified"),
     "POST folklore / My statements": (403, "verified insiders"),
     "POST front-desk / My desks": (400, "could not find that paper"),  # fake paper resolver knows no DOI in tests
     "POST outside-ear / My requests": (400, "pen name"),

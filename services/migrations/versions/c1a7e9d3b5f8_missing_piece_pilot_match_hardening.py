@@ -4,7 +4,7 @@ Duplicates that a race left behind are removed first: the row that says most is 
 one, then the oldest). Notices to tool makers lose the id of the lab member who caused them.
 
 Revision ID: c1a7e9d3b5f8
-Revises: b8c1e5f7a2d4
+Revises: c5e2b7a4d9f1
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c1a7e9d3b5f8"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c5e2b7a4d9f1"
 branch_labels = None
 depends_on = None
 

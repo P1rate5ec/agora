@@ -11,7 +11,8 @@ budget per caller, counted on the shared store (agora.core.ratelimit) on top of 
 | external  | 60          | member (anonymous: client IP)  | closed           | integrations lookups, claims, connect, sync     |
 | search    | 120         | member (anonymous: client IP)  | closed           | GET search, matching suggestions, group explore |
 | ai        | 30          | member (anonymous: client IP)  | closed           | agent ask/assistant/brief/drafts/prescreen/rooms|
-|           |             |                                |                  | front desk ask, second-opinion and assist posts |
+|           |             |                                |                  | front desk ask, second-opinion and assist posts,|
+|           |             |                                |                  | blind spot report, Making Of drafts, exam runs  |
 | upload    | 30          | member (anonymous: client IP)  | closed           | feed media, avatar photo                        |
 | messaging | 120         | member (anonymous: client IP)  | closed           | connect requests, posts/replies, invites, join  |
 |           |             |                                |                  | requests, secure messages, questions/answers    |
@@ -53,7 +54,8 @@ _ROUTES: list[tuple[str, frozenset[str], re.Pattern[str]]] = [
     ("search", frozenset({"GET"}), re.compile(r"^/v1/(search|matching/suggestions|groups/explore)/?$")),
     ("ai", _WRITE, re.compile(
         r"^/v1/(agents/(groups/[^/]+/(ask|assistant)|personal/(brief|drafts)|prescreen|rooms|rooms/[^/]+/run)"
-        r"|frontdesk/(desks|public)/[^/]+/ask|secondopinion/escalations|assists)/?$")),
+        r"|frontdesk/(desks|public)/[^/]+/ask|secondopinion/escalations|assists"
+        r"|rosetta/report/regenerate|makingof/stories(/[^/]+/redraft)?|houseexam/exams/[^/]+/(draft|runs))/?$")),
     ("upload", _WRITE, re.compile(r"^/v1/(feed/media|avatars/me/photo)/?$")),
     ("messaging", frozenset({"POST"}), re.compile(
         r"^/v1/(requests|requests/group-interviews|feed/posts|feed/posts/[^/]+/replies|groups/[^/]+/(invites|join-requests)"

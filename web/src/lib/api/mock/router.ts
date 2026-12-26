@@ -27,6 +27,14 @@ import { resetSecondOpinion, secondOpinionMock } from "./secondopinion";
 import { datafinderMock, resetDatafinder } from "./datafinder";
 import { raceradarMock, resetRaceradar } from "./raceradar";
 import { nearmissMock, resetNearmiss } from "./nearmiss";
+import { publishingMock, resetPublishing } from "./publishing";
+import { houseExamMock, resetHouseExam } from "./houseExam";
+import { fieldVerdictMock, resetFieldVerdict } from "./fieldVerdict";
+import { blindValidationMock, resetBlindValidation } from "./blindvalidation";
+import { outsideTestersMock, resetOutsideTesters } from "./outsidetesters";
+import { resetRosetta, rosettaMock } from "./rosetta";
+import { makingofMock, resetMakingof } from "./makingof";
+import { folkloreMock, resetFolklore } from "./folklore";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
@@ -35,6 +43,9 @@ import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
 import { frontdeskMock, resetFrontdesk } from "./frontdesk";
 import { coldreadMock, resetColdread } from "./coldread";
+import { refereeMock, resetReferee } from "./referee";
+import { resetScore, scoreMock } from "./score";
+import { resetTraveling, travelingMock } from "./traveling";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
@@ -88,6 +99,14 @@ export function resetMock(): void {
   resetDatafinder();
   resetRaceradar();
   resetNearmiss();
+  resetPublishing();
+  resetHouseExam();
+  resetFieldVerdict();
+  resetBlindValidation();
+  resetOutsideTesters();
+  resetRosetta();
+  resetMakingof();
+  resetFolklore();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -102,6 +121,9 @@ export function resetMock(): void {
   resetQuestions();
   resetFrontdesk();
   resetColdread();
+  resetReferee();
+  resetScore();
+  resetTraveling();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -443,7 +465,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock]) {
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, missingpieceMock, pilotmatchMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

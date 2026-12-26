@@ -5,7 +5,6 @@ import { act, area, button, check, choice, date, idInPath, json, list, myGroup, 
 
 const OE = "/outsideear/conversations/{pid}";
 const PI = "/pilotmatch/invites/{pid}";
-const SC = "/score/proposals/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
 const SV = "/signedskills/versions/{version_id}";
 const version = idInPath("version_id", "Skill version id");
@@ -147,22 +146,6 @@ export const MORE: Record<string, Extension> = {
         ] }),
     ],
   },
-  score: {
-    patch: {
-      Proposals: {
-        detail: [
-          view("Proposal", SC),
-          act("Data owner: approve", "Approve", `${SC}/approve`), act("Data owner: reject", "Reject", `${SC}/reject`),
-          act("List what we will bring", "Save manifest", `${SC}/manifest`, [req(myGroup("group_id", "Your group")), req(json("items", "Files", { initial: "[{\"name\": \"\", \"sha256\": \"\", \"size\": 0}]", example: [{ name: "model.bin", sha256: "a".repeat(64), size: 10 }] }))]),
-          act("Stage a file in the room", "Upload", `${SC}/inputs`, [req(myGroup("group_id", "Your group")), req(text("name", "File name, as in your manifest", { example: "model.bin" })), { name: "file", label: "File", type: "upload-raw", required: true }], { show: true }),
-          act("Run the scoring", "Run", `${SC}/run`, [], { show: true }),
-          act("Sign the scorecard", "Sign", `${SC}/sign`, [], { show: true }),
-          act("Wipe the room", "Wipe now", `${SC}/wipe`),
-        ],
-      },
-    },
-    sections: [{ title: "Read a published scorecard", lookup: { label: "Proposal id" }, detail: [view("Scorecard", "/score/public/{pid}")] }],
-  },
   "second-opinion": {
     patch: {
       "My escalations": {
@@ -185,11 +168,6 @@ export const MORE: Record<string, Extension> = {
         ],
       },
     },
-  },
-  rosetta: {
-    sections: [
-      act("Tell us about a suggestion", "Send feedback", "/rosetta/feedback", [req(text("item_key", "Which suggestion", { hint: "The key shown next to it in your report." })), choice("verdict", "It was", ["useful", "not_new", "wrong"], { required: true })]),
-    ],
   },
   "signed-skills": {
     sections: [

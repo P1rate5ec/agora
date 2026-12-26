@@ -76,7 +76,10 @@ def test_flagged_features_only_checked_when_flag_on():
     assert "coopmodel" not in selected_fakes(Settings(**REAL))
     assert "outsidetesters" not in selected_fakes(Settings(**REAL))
     assert "workspace_storage" not in selected_fakes(Settings(**REAL))
+    # Outside Testers' sealed room is real when the container ground is configured, and a practice room otherwise.
+    assert "outsidetesters" not in selected_fakes(Settings(**{**REAL, "flag_outside_testers": "1"}))
     on = Settings(env="production", **{**REAL, "flag_coopmodel": "1", "flag_outside_testers": "1",
+                                       "neutralground_provider": "fake",
                                        "flag_workspace_storage": "1"})
     text = " ".join(on.problems())
     assert "coopmodel would use a fake" in text and "outsidetesters would use a fake" in text

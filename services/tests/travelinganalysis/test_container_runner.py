@@ -83,8 +83,9 @@ def _submit(client, w, archive: bytes, upload: bool = True) -> str:
                            headers=auth(w["owner"])).status_code == 403
         ok = client.post(f"/v1/travelinganalysis/packages/{pid}/archive", content=archive, headers=auth(w["req"]))
         assert ok.status_code == 200, ok.text
-    client.post(f"/v1/travelinganalysis/packages/{pid}/review", json={"approve": True, "min_count": 5},
-                headers=auth(w["owner"]))
+    r = client.post(f"/v1/travelinganalysis/packages/{pid}/review", headers=auth(w["owner"]),
+                    json={"approve": True, "min_count": 5, "code_sha256": sha})
+    assert r.status_code == (200 if upload else 409), r.text
     return pid
 
 
@@ -104,13 +105,13 @@ def test_package_runs_in_a_locked_container_and_is_released_by_the_owner(client,
     assert api.released_result(db, pid)["rows"][0] == ["north", 15, 0.8]
 
 
-def test_missing_archive_or_unknown_dataset_blocks(client, db, world):
+def test_missing_code_cannot_be_approved_and_lost_code_or_unknown_dataset_blocks(client, db, world):
     _fake_ground(world["tmp"])
-    pid = _submit(client, world, tgz({"pkg/score.py": SCORE}), upload=False)
+    _submit(client, world, tgz({"pkg/score.py": SCORE}), upload=False)
+    pid = _submit(client, world, tgz({"pkg/score.py": SCORE}))
+    store.delete_archive(pid)
     res = client.post(f"/v1/travelinganalysis/packages/{pid}/run", headers=auth(world["owner"])).json()
-    assert res["status"] == "blocked" and res["rows"] is None
-    ev = service.results_of(db, service.get_package(db, pid))[0].run_evidence
-    assert "not been uploaded" in ev["error"]
+    assert res["status"] == "blocked" and res["rows"] is None and "not been uploaded" in res["error"]
     with pytest.raises(store.StoreError):
         store.load_dataset(world["g"].id, "../other-group")
 
@@ -122,12 +123,15 @@ def test_raw_data_dump_is_blocked_by_the_schema(client, db, world):
     assert res["status"] == "blocked" and res["rows"] is None
 
 
-def test_unsafe_archive_is_refused(client, db, world):
-    _fake_ground(world["tmp"])
-    pid = _submit(client, world, tgz({"pkg/score.py": SCORE, "../escape.py": b"x"}))
-    res = client.post(f"/v1/travelinganalysis/packages/{pid}/run", headers=auth(world["owner"])).json()
-    assert res["status"] == "blocked"
-    assert "unsafe" in service.results_of(db, service.get_package(db, pid))[0].run_evidence["error"]
+def test_unsafe_archive_is_refused_inside_the_container_too(tmp_path):
+    """The server refuses it at upload already (test_archive.py); the container does not rely on that."""
+    from agora.modules.travelinganalysis import ground_job
+
+    (tmp_path / "out").mkdir()
+    (tmp_path / "a.tar.gz").write_bytes(tgz({"pkg/score.py": SCORE, "../escape.py": b"x"}))
+    assert ground_job.main([str(tmp_path / "a.tar.gz"), "pkg/score.py", str(tmp_path), str(tmp_path / "out"),
+                            str(tmp_path / "work"), "1000", "10"]) == 6
+    assert not (tmp_path / "escape.py").exists()
 
 
 @live

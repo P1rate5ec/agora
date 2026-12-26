@@ -44,13 +44,29 @@ const PLAIN: Record<string, string> = {
   connect_request: "/requests", request_accepted: "/requests", interview_rating_due: "/requests",
   group_interview: "/requests", group_interview_decision: "/requests", group_invite: "/chats",
   group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/paper-rooms?tab=clubs",
-  club_session_scheduled: "/paper-rooms?tab=clubs", club_session_moved: "/paper-rooms?tab=clubs", club_session_cancelled: "/paper-rooms?tab=clubs", blindvalidation: "/blind-validation", ifwevanish: "/if-we-vanish",
+  club_session_scheduled: "/paper-rooms?tab=clubs", club_session_moved: "/paper-rooms?tab=clubs", club_session_cancelled: "/paper-rooms?tab=clubs", blindvalidation: "/blind-validation", outsidetesters: "/outside-testers", ifwevanish: "/if-we-vanish",
 };
 /** Module prefixes whose screen is not the registry entry of the same module. */
 const CUSTOM: Record<string, string> = {
   escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
   requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation",
+  reputation: "/reputation", makingof: "/making-of",
+};
+
+/** Publishing: a reviewer's own invitation, the editor desk, a journal, or the manuscript (on the tab it is about). */
+function publishingLink(kind: string, d: Record<string, unknown>): string {
+  const [invitation, journal, paper, manuscript] = [str(d.invitation_id), str(d.journal_id), str(d.submission_id), str(d.manuscript_id)];
+  if (invitation) return `/publishing/reviews/${e(invitation)}`;
+  if (journal) return `/publishing/journals/${e(journal)}${paper ? `/papers/${e(paper)}` : ""}`;
+  if (!manuscript || kind === "publishing.draft_deleted" || kind === "publishing.author_removed") return "/publishing";
+  const tab = kind === "publishing.review_submitted" ? "?tab=reviews" : kind === "publishing.author_left" ? "?tab=authors" : paper ? "?tab=journal" : "";
+  return `/publishing/${e(manuscript)}${tab}`;
+}
+/** Module prefixes whose notifications open one item: its id in `data`, and the page it opens under. */
+const ITEM: Record<string, { id: string; path: string }> = {
+  referee: { id: "session_id", path: "/forgetful-referee" },
+  score: { id: "proposal_id", path: "/score" },
+  travelinganalysis: { id: "package_id", path: "/traveling-analysis" },
 };
 
 /** Missing Piece (requests, team invites, replications) and Pilot Match: the record itself, on the side of the reader. */
@@ -83,6 +99,10 @@ export function notificationLink(n: Notification): string | null {
     return `/chats/${e(group)}`;
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
+  if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
+  if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
+  if (n.kind === "blindvalidation" && str(d.study_id)) return `/blind-validation/${e(str(d.study_id)!)}`;
+  if (n.kind === "outsidetesters" && str(d.programme_id)) return `/outside-testers/${e(str(d.programme_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (prefix === "missingpiece" || prefix === "pilotmatch") return labsLink(n.kind, d);
   if (prefix === "frontdesk") {
@@ -93,6 +113,11 @@ export function notificationLink(n: Notification): string | null {
     return desk ? `/front-desk?desk=${e(desk)}${question ? `&q=${e(question)}` : ""}` : "/front-desk";
   }
   if (n.kind === "coldread.reading" && str(d.submission_id)) return `/cold-read?abstract=${e(str(d.submission_id)!)}`;
+  if (prefix === "publishing") return publishingLink(n.kind, d);
+  const item = ITEM[prefix];
+  if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;
+  if (prefix === "makingof" && str(d.story_id)) return `/making-of/${e(str(d.story_id)!)}`;
+  if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;

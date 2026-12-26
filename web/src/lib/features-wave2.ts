@@ -14,8 +14,6 @@ const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
 const MANY_HANDS_SCHEMA = JSON.stringify({ fields: { effect_size: { type: "number", required: true }, n: { type: "integer", required: true, min: 1 } } }, null, 1);
 const PRO_AM_FORMAT = JSON.stringify({ fields: { region: { type: "string" }, observed_at: { type: "string" }, value: { type: "number" } } }, null, 1);
-const TRAVEL_MANIFEST = JSON.stringify({ language: "python", entrypoint: "main.py", output_schema: { columns: [{ name: "group", type: "category" }, { name: "n", type: "count" }] } }, null, 1);
-const SCORE_SHEET = JSON.stringify({ fields: [{ name: "accuracy", min: 0, max: 1, decimals: 3 }] }, null, 1);
 const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { min: 1000 } }, { kind: "columns_include", params: { columns: ["id", "value"] } }], null, 1);
 
 export const WAVE2_FEATURES: Feature[] = [
@@ -219,19 +217,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "folklore", label: "Folklore File", group: "Research tools", module: "folklore", flagged: true,
+    slug: "folklore", label: "Folklore File", group: "Research tools", module: "folklore", flagged: true, custom: true,
     description: "The unwritten rules of a lab, field or instrument, confirmed by votes.",
-    sections: [
-      { title: "Entries", list: "/folklore/entries", titleKeys: ["text"], metaKeys: ["scope_kind", "scope_name", "confirmations"] },
-      {
-        title: "My statements", list: "/folklore/statements/mine", titleKeys: ["text"], metaKeys: ["status"],
-        create: { label: "Add a statement", path: "/folklore/statements", fields: [
-          { name: "scope_kind", label: "About a", type: "select", options: ["field", "method", "instrument", "process", "venue", "funder", "organisation"], required: true },
-          { name: "scope_name", label: "Name", required: true },
-          { name: "text", label: "Statement", type: "textarea", required: true },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", custom: true, needsGroup: true,
@@ -262,62 +250,31 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "forgetful-referee", label: "Forgetful Referee", group: "Trust and deals", module: "referee",
-    description: "A neutral AI referee checks a claim against a secret and forgets the secret afterwards.",
-    notices: [AI],
-    sections: [{ title: "Sessions", list: "/referee/sessions", titleKeys: ["purpose", "id"], metaKeys: ["status", "version"] }],
+    slug: "forgetful-referee", label: "Forgetful Referee", group: "Trust and deals", module: "referee", custom: true,
+    description: "Find out whether two secrets overlap: a neutral referee answers agreed yes or no questions, then forgets both.",
+    notices: [AI], sections: [],
   },
   {
-    slug: "traveling-analysis", label: "Traveling Analysis", group: "Research tools", module: "travelinganalysis",
-    description: "Send your analysis to the data instead of the data to you; outputs are reviewed before release.",
-    sections: [{
-      title: "Packages", list: "/travelinganalysis/packages", titleKeys: ["title"], metaKeys: ["status", "owner_group_id"],
-      create: { label: "Submit a package", path: "/travelinganalysis/packages", fields: [
-        { name: "owner_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
-        { name: "title", label: "Title", required: true },
-        { name: "description", label: "Description", type: "textarea" },
-        { name: "data_ref", label: "Data reference", required: true },
-        { name: "code_sha256", label: "Analysis code archive", type: "file-sha256", required: true, hint: "Only its SHA-256 is sent; the archive stays with you until the data holder asks for it." },
-        { name: "manifest", label: "Manifest (JSON)", type: "json", required: true, initial: TRAVEL_MANIFEST,
-          hint: "language python|r|julia, entrypoint, output_schema.columns [{name, type: int|float|count|category|bool}]" },
-      ] },
-    }],
+    slug: "traveling-analysis", label: "Traveling Analysis", group: "Research tools", module: "travelinganalysis", custom: true,
+    description: "Send your code to the data instead of asking for the data. Its owners review the code and every result.",
+    sections: [],
   },
   {
     slug: "house-exam", label: "House Exam", group: "AI", module: "houseexam",
     description: "A group's private exam for AI models: questions only you know the answers to.",
-    notices: [AI],
-    sections: [{ title: "Create an exam", create: { label: "Create exam", path: "/houseexam/exams", fields: [
-      { name: "group_id", label: "Group", type: "group", required: true },
-      { name: "title", label: "Title", required: true },
-      { name: "approved_providers", label: "Approved model providers (comma separated)", type: "list" },
-    ] } }],
+    notices: [AI], custom: true,
+    sections: [],
   },
   {
-    slug: "score", label: "Score", group: "AI", module: "score",
-    description: "Score a model group's model on a data group's held-out data, without either side seeing the other's.",
-    notices: [SANDBOX],
-    sections: [{
-      title: "Proposals", list: "/score/proposals", titleKeys: ["title"], metaKeys: ["status", "metrics"],
-      create: { label: "Propose a scoring", path: "/score/proposals", fields: [
-        { name: "model_group_id", label: "Model group (yours)", type: "group", required: true },
-        { name: "data_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
-        { name: "title", label: "Title", required: true },
-        { name: "metrics", label: "Metrics (comma separated, 1 to 12)", type: "list", required: true, example: ["accuracy"] },
-        { name: "sheet_schema", label: "Score sheet (JSON)", type: "json", required: true, initial: SCORE_SHEET,
-          hint: "fields: [{name (lowercase), min, max, decimals}]" },
-      ] },
-    }],
+    slug: "score", label: "Score", group: "AI", module: "score", custom: true,
+    description: "Test one group's model on another group's data, without either side seeing the other's files.",
+    notices: [SANDBOX], sections: [],
   },
   {
     slug: "field-verdict", label: "Field Verdict", group: "AI", module: "fieldverdict",
     description: "Experts in a field vote blind on which AI model answers best.",
-    notices: [AI],
-    sections: [
-      { title: "My standing", list: "/fieldverdict/me", single: true },
-      { title: "My questions", list: "/fieldverdict/questions/mine", titleKeys: ["text"], metaKeys: ["field", "status"],
-        create: { label: "Add a question", path: "/fieldverdict/questions", fields: [{ name: "field", label: "Field", required: true }, { name: "text", label: "Question", type: "textarea", required: true }] } },
-    ],
+    notices: [AI], custom: true,
+    sections: [],
   },
   {
     slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs",
@@ -372,33 +329,15 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "outside-testers", label: "Outside Testers", group: "AI", module: "outsidetesters", flagged: true,
+    slug: "outside-testers", label: "Outside Testers", group: "AI", module: "outsidetesters", flagged: true, custom: true,
     description: "Bounty programmes where outsiders test a group's model under agreed rules.",
-    notices: [SANDBOX],
-    sections: [{ title: "New programme", create: { label: "Create programme", path: "/outsidetesters/programmes", fields: [
-      { name: "owner_group_id", label: "Your group", type: "group", required: true },
-      { name: "title", label: "Title", required: true },
-      { name: "model_label", label: "Model", required: true },
-      { name: "domain", label: "Domain", type: "select", required: true, options: ["factual_correctness", "reasoning", "calculation", "citation_accuracy", "instruction_following", "bias_fairness", "privacy_leakage", "robustness"] },
-      { name: "field", label: "Field", required: true },
-      { name: "finding_definition", label: "What counts as a finding", type: "textarea", required: true },
-      { name: "scope", label: "Scope", type: "textarea", required: true },
-      { name: "rules", label: "Rules", type: "textarea", required: true },
-      { name: "arbiter_id", label: "Named arbiter (not in your group)", type: "person", required: true, example: "$outsider" },
-    ] } }],
+    notices: [SANDBOX], sections: [],
   },
+  { slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", custom: true, flagged: true, description: "Write papers with your group, post preprints, review in the open, and run journals.", sections: [] },
   {
-    slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", flagged: true, needsGroup: true,
-    description: "Manuscripts, preprints, open review and community journals.",
-    sections: [
-      { title: "This group's manuscripts", list: "/publishing/manuscripts?group_id={group_id}", titleKeys: ["title"], metaKeys: ["status", "license"] },
-      { title: "Review invitations", list: "/publishing/invitations/mine", titleKeys: ["manuscript_title", "alias"], metaKeys: ["status"] },
-    ],
-  },
-  {
-    slug: "making-of", label: "The Making Of", group: "Publishing", module: "makingof", needsGroup: true,
+    slug: "making-of", label: "The Making Of", group: "Publishing", module: "makingof", custom: true,
     description: "The story behind a paper, from the group's own record, published only with everyone's opt-in.",
-    sections: [{ title: "Stories", list: "/makingof/stories?group_id={group_id}", titleKeys: ["title", "id"], metaKeys: ["status", "group_id"] }, { title: "My opt-ins", list: "/makingof/optins", titleKeys: ["item_kind", "id"], metaKeys: ["item_id"] }],
+    sections: [],
   },
   {
     slug: "look-then-pay", label: "Look Then Pay", group: "Trust and deals", module: "lookthenpay", flagged: true,
@@ -414,10 +353,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ] } }],
   },
   {
-    slug: "blind-validation", label: "Blind Validation", group: "Trust and deals", module: "blindvalidation", flagged: true,
-    description: "Pay an independent lab to validate a result blind.",
-    notices: [SANDBOX],
-    sections: [{ title: "Commission a validation", create: { label: "Create study", path: "/blindvalidation/studies", fields: [{ name: "title", label: "Title", required: true }, { name: "field", label: "Field", required: true }, { name: "price_minor", label: "Price (cents)", type: "number", required: true }, { name: "currency", label: "Currency", type: "select", options: ["CAD", "USD"] }] } }],
+    slug: "blind-validation", label: "Blind Validation", group: "Trust and deals", module: "blindvalidation", flagged: true, custom: true,
+    description: "Have an independent lab check a result without knowing what you predicted.",
+    notices: [SANDBOX], sections: [],
   },
   {
     slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true,

@@ -5,7 +5,7 @@ import re
 
 DOI_STRICT = re.compile(r"^10\.\d{4,9}/[^\s]+$", re.IGNORECASE)
 _DOI_FIND = re.compile(r"(?:doi\.org/|doi:\s*|\b)(10\.[^\s,;<>\"]+)", re.IGNORECASE)
-_NON = re.compile(r"[^a-z0-9]+")
+_NON = re.compile(r"[\W_]+")
 SELF_RATIO_FLAG = 0.3
 SELF_MIN_REFS = 5
 
@@ -35,6 +35,7 @@ def check(refs: list[str], author_names: list[str], own_dois: set[str] | None = 
     dups: list[dict[str, object]] = []
     selfc = 0
     with_doi = 0
+    refs = [x for x in refs if _norm_text(x)]
     for i, ref in enumerate(refs):
         doi = extract_doi(ref)
         if doi is not None:
@@ -46,7 +47,8 @@ def check(refs: list[str], author_names: list[str], own_dois: set[str] | None = 
             dups.append({"index": i, "same_as": seen[key]})
         else:
             seen[key] = i
-        words = set(re.findall(r"[a-z]+", ref.lower()))
+        words = set(re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", ref.lower()))
+        words |= {p for w in words for p in w.split("-")}
         if (doi and normalise_doi(doi) in own) or (sn & words):
             selfc += 1
     n = len(refs)

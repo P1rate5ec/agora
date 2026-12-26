@@ -67,7 +67,7 @@
      "issn": {
       "anyOf": [
        {
-        "maxLength": 20000,
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -206,6 +206,33 @@
      "rating"
     ],
     "title": "AgoraFeedbackIn",
+    "type": "object"
+   },
+   "AgreeIn": {
+    "properties": {
+     "protocol_sha256": {
+      "maxLength": 512,
+      "title": "Protocol Sha256",
+      "type": "string"
+     },
+     "result_deadline": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date the lab read; refused when it changed since",
+      "title": "Result Deadline"
+     }
+    },
+    "required": [
+     "protocol_sha256"
+    ],
+    "title": "AgreeIn",
     "type": "object"
    },
    "AgreementIn": {
@@ -630,10 +657,21 @@
       "title": "Accept",
       "type": "boolean"
      },
+     "note": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Note",
+      "type": "string"
+     },
      "severity": {
       "anyOf": [
        {
-        "maxLength": 64,
+        "enum": [
+         "low",
+         "medium",
+         "high",
+         "critical"
+        ],
         "type": "string"
        },
        {
@@ -644,7 +682,8 @@
      }
     },
     "required": [
-     "accept"
+     "accept",
+     "note"
     ],
     "title": "ArbitrateIn",
     "type": "object"
@@ -731,16 +770,52 @@
     "title": "Audience",
     "type": "object"
    },
-   "AuthorsIn": {
+   "AuthorIn": {
     "properties": {
+     "roles": {
+      "default": [],
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Roles",
+      "type": "array"
+     },
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "AuthorIn",
+    "type": "object"
+   },
+   "AuthorsIn": {
+    "description": "`manual`: the author list in order. Without it the list comes from the group's contribution ledger.",
+    "properties": {
+     "ledger_subject_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ledger Subject Id"
+     },
      "manual": {
       "anyOf": [
        {
         "items": {
-         "additionalProperties": true,
-         "type": "object"
+         "$ref": "#/components/schemas/AuthorIn"
         },
-        "maxItems": 10000,
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -1386,6 +1461,30 @@
       "maxItems": 200,
       "title": "Claims",
       "type": "array"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      }
     },
     "required": [
@@ -1646,6 +1745,42 @@
      "recognised"
     ],
     "title": "CoauthorRecognitionIn",
+    "type": "object"
+   },
+   "ColumnIn": {
+    "properties": {
+     "name": {
+      "maxLength": 64,
+      "title": "Name",
+      "type": "string"
+     },
+     "type": {
+      "maxLength": 16,
+      "title": "Type",
+      "type": "string"
+     },
+     "values": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 64,
+         "type": "string"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Values"
+     }
+    },
+    "required": [
+     "name",
+     "type"
+    ],
+    "title": "ColumnIn",
     "type": "object"
    },
    "CommentIn": {
@@ -2138,6 +2273,32 @@
     "title": "DataTermsIn",
     "type": "object"
    },
+   "DatasetIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Description",
+      "type": "string"
+     },
+     "listed": {
+      "default": false,
+      "title": "Listed",
+      "type": "boolean"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "title": "DatasetIn",
+    "type": "object"
+   },
    "DeadEndIn": {
     "properties": {
      "body": {
@@ -2240,6 +2401,20 @@
     "title": "DeadEndPatch",
     "type": "object"
    },
+   "DeadlineIn": {
+    "properties": {
+     "result_deadline": {
+      "format": "date-time",
+      "title": "Result Deadline",
+      "type": "string"
+     }
+    },
+    "required": [
+     "result_deadline"
+    ],
+    "title": "DeadlineIn",
+    "type": "object"
+   },
    "DecisionIn": {
     "properties": {
      "decision": {
@@ -2290,23 +2465,6 @@
      "administrator"
     ],
     "title": "Declaration",
-    "type": "object"
-   },
-   "DeclineIn": {
-    "properties": {
-     "note": {
-      "default": "",
-      "maxLength": 300,
-      "title": "Note",
-      "type": "string"
-     },
-     "share_note": {
-      "default": false,
-      "title": "Share Note",
-      "type": "boolean"
-     }
-    },
-    "title": "DeclineIn",
     "type": "object"
    },
    "DecoyIn": {
@@ -2684,6 +2842,89 @@
     "title": "EditQuestionIn",
     "type": "object"
    },
+   "EditsIn": {
+    "properties": {
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "exact",
+         "numeric",
+         "rubric"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "question": {
+      "anyOf": [
+       {
+        "maxLength": 8000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Question"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "relative": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relative"
+     },
+     "rubric": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rubric"
+     },
+     "tolerance": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tolerance"
+     }
+    },
+    "title": "EditsIn",
+    "type": "object"
+   },
    "EndIn": {
     "properties": {
      "take_back": {
@@ -2697,36 +2938,43 @@
    },
    "EndpointIn": {
     "properties": {
+     "api_key": {
+      "default": "",
+      "maxLength": 512,
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     },
      "api_style": {
-      "maxLength": 20000,
+      "default": "openai",
+      "enum": [
+       "openai",
+       "anthropic"
+      ],
       "title": "Api Style",
       "type": "string"
      },
      "base_url": {
-      "maxLength": 2000,
+      "maxLength": 300,
+      "minLength": 1,
       "title": "Base Url",
       "type": "string"
      },
      "label": {
-      "maxLength": 300,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Label",
       "type": "string"
      },
      "model": {
-      "maxLength": 20000,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Model",
-      "type": "string"
-     },
-     "secret_env": {
-      "default": "",
-      "maxLength": 20000,
-      "title": "Secret Env",
       "type": "string"
      }
     },
     "required": [
      "label",
-     "api_style",
      "base_url",
      "model"
     ],
@@ -2853,10 +3101,16 @@
      "agree_to_rules": {
       "title": "Agree To Rules",
       "type": "boolean"
+     },
+     "independent": {
+      "description": "No tie to the owner or the arbiter",
+      "title": "Independent",
+      "type": "boolean"
      }
     },
     "required": [
-     "agree_to_rules"
+     "agree_to_rules",
+     "independent"
     ],
     "title": "EnrollIn",
     "type": "object"
@@ -2999,13 +3253,21 @@
    "ExamIn": {
     "properties": {
      "approved_providers": {
-      "items": {
-       "maxLength": 20000,
-       "type": "string"
-      },
-      "maxItems": 200,
-      "title": "Approved Providers",
-      "type": "array"
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 64,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved Providers"
      },
      "group_id": {
       "maxLength": 128,
@@ -3033,6 +3295,37 @@
      "title"
     ],
     "title": "ExamIn",
+    "type": "object"
+   },
+   "ExamPatch": {
+    "properties": {
+     "current_run_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Run Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "ExamPatch",
     "type": "object"
    },
    "ExpertIn": {
@@ -3127,15 +3420,71 @@
    "ExternalIn": {
     "properties": {
      "identifier": {
-      "maxLength": 20000,
+      "maxLength": 2000,
       "title": "Identifier",
       "type": "string"
+     },
+     "post_to_feed": {
+      "default": false,
+      "title": "Post To Feed",
+      "type": "boolean"
      }
     },
     "required": [
      "identifier"
     ],
     "title": "ExternalIn",
+    "type": "object"
+   },
+   "FieldIn": {
+    "properties": {
+     "decimals": {
+      "default": 2,
+      "maximum": 3.0,
+      "minimum": 0.0,
+      "title": "Decimals",
+      "type": "integer"
+     },
+     "max": {
+      "default": 1,
+      "title": "Max",
+      "type": "number"
+     },
+     "min": {
+      "default": 0,
+      "title": "Min",
+      "type": "number"
+     },
+     "name": {
+      "maxLength": 40,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "FieldIn",
+    "type": "object"
+   },
+   "FileIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "maxLength": 64,
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "sha256"
+    ],
+    "title": "FileIn",
     "type": "object"
    },
    "FindingIn": {
@@ -3146,8 +3495,21 @@
       "title": "Body",
       "type": "string"
      },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/agora__modules__outsidetesters__router__EvidenceIn"
+      },
+      "maxItems": 5,
+      "title": "Evidence",
+      "type": "array"
+     },
      "severity": {
-      "maxLength": 64,
+      "enum": [
+       "low",
+       "medium",
+       "high",
+       "critical"
+      ],
       "title": "Severity",
       "type": "string"
      },
@@ -3346,6 +3708,21 @@
      "text"
     ],
     "title": "GiveIn",
+    "type": "object"
+   },
+   "GradeIn": {
+    "properties": {
+     "score": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "score"
+    ],
+    "title": "GradeIn",
     "type": "object"
    },
    "GroupGrantIn": {
@@ -3711,10 +4088,20 @@
    },
    "IngestIn": {
     "properties": {
+     "bundle_id": {
+      "maxLength": 128,
+      "title": "Bundle Id",
+      "type": "string"
+     },
      "canary_leak": {
       "default": false,
       "title": "Canary Leak",
       "type": "boolean"
+     },
+     "digest": {
+      "maxLength": 512,
+      "title": "Digest",
+      "type": "string"
      },
      "endpoint_note": {
       "default": "",
@@ -3723,23 +4110,24 @@
       "type": "string"
      },
      "model_label": {
-      "maxLength": 200,
+      "maxLength": 300,
       "minLength": 1,
       "title": "Model Label",
       "type": "string"
      },
      "results": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/RunnerResult"
       },
-      "maxItems": 5000,
+      "maxItems": 500,
       "minItems": 1,
       "title": "Results",
       "type": "array"
      }
     },
     "required": [
+     "bundle_id",
+     "digest",
      "model_label",
      "results"
     ],
@@ -3939,10 +4327,74 @@
     "title": "JobIn",
     "type": "object"
    },
+   "JournalEdit": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "policies": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "maxLength": 20000,
+         "type": "string"
+        },
+        "maxProperties": 5,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Policies"
+     }
+    },
+    "title": "JournalEdit",
+    "type": "object"
+   },
    "JournalIn": {
     "properties": {
-     "field": {
+     "description": {
+      "default": "",
       "maxLength": 20000,
+      "title": "Description",
+      "type": "string"
+     },
+     "field": {
+      "maxLength": 300,
       "title": "Field",
       "type": "string"
      },
@@ -3953,9 +4405,11 @@
      },
      "policies": {
       "additionalProperties": {
+       "maxLength": 20000,
        "type": "string"
       },
       "default": {},
+      "maxProperties": 5,
       "title": "Policies",
       "type": "object"
      }
@@ -3971,7 +4425,7 @@
     "properties": {
      "answer": {
       "default": "",
-      "maxLength": 8000,
+      "maxLength": 4000,
       "title": "Answer",
       "type": "string"
      },
@@ -3981,7 +4435,7 @@
      },
      "correction": {
       "default": "",
-      "maxLength": 8000,
+      "maxLength": 4000,
       "title": "Correction",
       "type": "string"
      },
@@ -4292,6 +4746,26 @@
     "title": "MatchAnswersIn",
     "type": "object"
    },
+   "MaterialIn": {
+    "properties": {
+     "kind": {
+      "default": "material",
+      "maxLength": 40,
+      "title": "Kind",
+      "type": "string"
+     },
+     "text": {
+      "maxLength": 20000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "MaterialIn",
+    "type": "object"
+   },
    "MediatorIn": {
     "properties": {
      "mediator_id": {
@@ -4382,6 +4856,18 @@
        }
       ],
       "title": "Abstract"
+     },
+     "format": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Format"
      },
      "funding": {
       "anyOf": [
@@ -4560,25 +5046,55 @@
    },
    "ModelIn": {
     "properties": {
-     "label": {
+     "api_key": {
+      "default": "",
+      "maxLength": 512,
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     },
+     "api_style": {
+      "default": "openai",
+      "enum": [
+       "openai",
+       "anthropic"
+      ],
+      "title": "Api Style",
+      "type": "string"
+     },
+     "base_url": {
+      "default": "",
       "maxLength": 300,
+      "title": "Base Url",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Label",
       "type": "string"
      },
+     "model_name": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Model Name",
+      "type": "string"
+     },
      "provider": {
-      "default": "fake",
+      "default": "builtin:standard",
       "maxLength": 64,
       "title": "Provider",
       "type": "string"
      },
      "vendor": {
-      "maxLength": 20000,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Vendor",
       "type": "string"
      },
      "vendor_domains": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 253,
        "type": "string"
       },
       "maxItems": 200,
@@ -4596,6 +5112,34 @@
      "vendor"
     ],
     "title": "ModelIn",
+    "type": "object"
+   },
+   "ModelPatch": {
+    "properties": {
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "zero_retention": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Zero Retention"
+     }
+    },
+    "title": "ModelPatch",
     "type": "object"
    },
    "MutedIn": {
@@ -4635,6 +5179,38 @@
      "phrase"
     ],
     "title": "MutedWordIn",
+    "type": "object"
+   },
+   "NewDatasetIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Description",
+      "type": "string"
+     },
+     "listed": {
+      "default": false,
+      "title": "Listed",
+      "type": "boolean"
+     },
+     "owner_group_id": {
+      "maxLength": 128,
+      "title": "Owner Group Id",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "owner_group_id"
+    ],
+    "title": "NewDatasetIn",
     "type": "object"
    },
    "NewFitIn": {
@@ -5096,6 +5672,51 @@
     "title": "OrgPatch",
     "type": "object"
    },
+   "OutputSchemaIn": {
+    "properties": {
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ColumnIn"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Columns",
+      "type": "array"
+     },
+     "max_bytes": {
+      "default": 65536,
+      "maximum": 1000000.0,
+      "minimum": 1.0,
+      "title": "Max Bytes",
+      "type": "integer"
+     },
+     "max_columns": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Columns"
+     },
+     "max_rows": {
+      "default": 100,
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Max Rows",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "columns"
+    ],
+    "title": "OutputSchemaIn",
+    "type": "object"
+   },
    "OwnerIn": {
     "properties": {
      "basis": {
@@ -5266,6 +5887,7 @@
     "properties": {
      "payload_b64": {
       "maxLength": 5000000,
+      "minLength": 1,
       "title": "Payload B64",
       "type": "string"
      }
@@ -5613,6 +6235,42 @@
     "title": "PolicyIn",
     "type": "object"
    },
+   "PredictionIn": {
+    "properties": {
+     "commitment": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commitment"
+     },
+     "custody": {
+      "default": "agora",
+      "enum": [
+       "agora",
+       "team"
+      ],
+      "title": "Custody",
+      "type": "string"
+     },
+     "payload_b64": {
+      "maxLength": 5000000,
+      "minLength": 1,
+      "title": "Payload B64",
+      "type": "string"
+     }
+    },
+    "required": [
+     "payload_b64"
+    ],
+    "title": "PredictionIn",
+    "type": "object"
+   },
    "PreferencesIn": {
     "properties": {
      "home_default": {
@@ -5676,7 +6334,7 @@
      },
      "target": {
       "default": "zenodo",
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Target",
       "type": "string"
      },
@@ -5787,7 +6445,17 @@
      },
      "bounty_table": {
       "additionalProperties": {
+       "maximum": 100000000.0,
+       "minimum": 0.0,
        "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+       ]
       },
       "title": "Bounty Table",
       "type": "object"
@@ -5800,11 +6468,13 @@
      },
      "disclosure_days": {
       "default": 90,
+      "maximum": 365.0,
+      "minimum": 7.0,
       "title": "Disclosure Days",
       "type": "integer"
      },
      "domain": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Domain",
       "type": "string"
      },
@@ -5848,6 +6518,13 @@
       "minLength": 1,
       "title": "Title",
       "type": "string"
+     },
+     "triage_days": {
+      "default": 14,
+      "maximum": 60.0,
+      "minimum": 3.0,
+      "title": "Triage Days",
+      "type": "integer"
      }
     },
     "required": [
@@ -5938,7 +6615,8 @@
     "properties": {
      "approved_providers": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 64,
+       "minLength": 1,
        "type": "string"
       },
       "maxItems": 200,
@@ -5993,7 +6671,7 @@
     "properties": {
      "decoy": {
       "default": "",
-      "maxLength": 20000,
+      "maxLength": 8000,
       "title": "Decoy",
       "type": "string"
      },
@@ -6026,6 +6704,7 @@
     "properties": {
      "questions": {
       "items": {
+       "maxLength": 800,
        "type": "string"
       },
       "maxItems": 5,
@@ -6087,6 +6766,30 @@
      "message_id"
     ],
     "title": "ReadIn",
+    "type": "object"
+   },
+   "ReadingIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     },
+     "reading": {
+      "enum": [
+       "held",
+       "did_not_hold",
+       "unclear"
+      ],
+      "title": "Reading",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reading"
+    ],
+    "title": "ReadingIn",
     "type": "object"
    },
    "RealityIn": {
@@ -6336,6 +7039,69 @@
      "rules"
     ],
     "title": "RulesIn",
+    "type": "object"
+   },
+   "RunnerResult": {
+    "properties": {
+     "answer": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer"
+     },
+     "graded_by": {
+      "default": "runner",
+      "maxLength": 20,
+      "title": "Graded By",
+      "type": "string"
+     },
+     "item_id": {
+      "maxLength": 128,
+      "title": "Item Id",
+      "type": "string"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "RunnerResult",
+    "type": "object"
+   },
+   "SchemaIn": {
+    "properties": {
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/FieldIn"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Fields",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fields"
+    ],
+    "title": "SchemaIn",
     "type": "object"
    },
    "ScopeIn": {
@@ -6648,6 +7414,24 @@
      "tests"
     ],
     "title": "SkillIn",
+    "type": "object"
+   },
+   "SkipIn": {
+    "properties": {
+     "reason": {
+      "enum": [
+       "cannot_judge",
+       "unclear",
+       "identifies_someone"
+      ],
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "SkipIn",
     "type": "object"
    },
    "SourceIn": {
@@ -7270,6 +8054,27 @@
     "title": "SyncIn",
     "type": "object"
    },
+   "TargetIn": {
+    "properties": {
+     "files": {
+      "additionalProperties": {
+       "maxLength": 700000,
+       "type": "string"
+      },
+      "maxProperties": 50,
+      "propertyNames": {
+       "maxLength": 100
+      },
+      "title": "Files",
+      "type": "object"
+     }
+    },
+    "required": [
+     "files"
+    ],
+    "title": "TargetIn",
+    "type": "object"
+   },
    "TaskDoneIn": {
     "properties": {
      "instance_ref": {
@@ -7576,14 +8381,41 @@
    "TriageIn": {
     "properties": {
      "decision": {
-      "maxLength": 64,
+      "enum": [
+       "accept",
+       "reject",
+       "duplicate"
+      ],
       "title": "Decision",
+      "type": "string"
+     },
+     "duplicate_of": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duplicate Of"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
       "type": "string"
      },
      "severity": {
       "anyOf": [
        {
-        "maxLength": 64,
+        "enum": [
+         "low",
+         "medium",
+         "high",
+         "critical"
+        ],
         "type": "string"
        },
        {
@@ -7721,31 +8553,17 @@
     "title": "VerifiedImportIn",
     "type": "object"
    },
-   "VersionIn": {
-    "properties": {
-     "content": {
-      "maxLength": 5000000,
-      "title": "Content",
-      "type": "string"
-     },
-     "note": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Note",
-      "type": "string"
-     }
-    },
-    "required": [
-     "content"
-    ],
-    "title": "VersionIn",
-    "type": "object"
-   },
    "VetIn": {
     "properties": {
      "approve": {
       "title": "Approve",
       "type": "boolean"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Note",
+      "type": "string"
      }
     },
     "required": [
@@ -8228,10 +9046,30 @@
     "title": "VisibilityIn",
     "type": "object"
    },
+   "agora__modules__blindvalidation__router__AcceptIn": {
+    "properties": {
+     "agree_publication": {
+      "title": "Agree Publication",
+      "type": "boolean"
+     },
+     "independent": {
+      "description": "No stake in the outcome",
+      "title": "Independent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "agree_publication",
+     "independent"
+    ],
+    "title": "AcceptIn",
+    "type": "object"
+   },
    "agora__modules__blindvalidation__router__LabIn": {
     "properties": {
      "lab_id": {
       "maxLength": 128,
+      "minLength": 1,
       "title": "Lab Id",
       "type": "string"
      }
@@ -8242,10 +9080,40 @@
     "title": "LabIn",
     "type": "object"
    },
+   "agora__modules__blindvalidation__router__NoteIn": {
+    "properties": {
+     "note": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "note"
+    ],
+    "title": "NoteIn",
+    "type": "object"
+   },
+   "agora__modules__blindvalidation__router__OpenIn": {
+    "properties": {
+     "key_b64": {
+      "maxLength": 512,
+      "title": "Key B64",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key_b64"
+    ],
+    "title": "OpenIn",
+    "type": "object"
+   },
    "agora__modules__blindvalidation__router__ResultIn": {
     "properties": {
      "payload_b64": {
       "maxLength": 5000000,
+      "minLength": 1,
       "title": "Payload B64",
       "type": "string"
      },
@@ -8264,6 +9132,11 @@
    },
    "agora__modules__blindvalidation__router__StudyIn": {
     "properties": {
+     "agree_publication": {
+      "description": "The outcome is published whatever it is",
+      "title": "Agree Publication",
+      "type": "boolean"
+     },
      "currency": {
       "default": "USD",
       "maxLength": 64,
@@ -8272,12 +9145,14 @@
      },
      "field": {
       "default": "",
-      "maxLength": 20000,
+      "maxLength": 100,
       "title": "Field",
       "type": "string"
      },
      "price_minor": {
-      "exclusiveMinimum": 0.0,
+      "default": 0,
+      "maximum": 100000000.0,
+      "minimum": 0.0,
       "title": "Price Minor",
       "type": "integer"
      },
@@ -8302,7 +9177,7 @@
     },
     "required": [
      "title",
-     "price_minor"
+     "agree_publication"
     ],
     "title": "StudyIn",
     "type": "object"
@@ -9367,7 +10242,11 @@
    "agora__modules__fieldverdict__router__VoteIn": {
     "properties": {
      "choice": {
-      "maxLength": 20000,
+      "enum": [
+       "A",
+       "B",
+       "tie"
+      ],
       "title": "Choice",
       "type": "string"
      }
@@ -9407,7 +10286,7 @@
    "agora__modules__folklore__router__VoteIn": {
     "properties": {
      "vote": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Vote",
       "type": "string"
      }
@@ -10204,8 +11083,7 @@
     "properties": {
      "material": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/MaterialIn"
       },
       "maxItems": 20,
       "minItems": 1,
@@ -10223,7 +11101,11 @@
     "properties": {
      "kind": {
       "default": "rubric",
-      "maxLength": 64,
+      "enum": [
+       "exact",
+       "numeric",
+       "rubric"
+      ],
       "title": "Kind",
       "type": "string"
      },
@@ -10246,12 +11128,13 @@
      },
      "rubric": {
       "default": "",
-      "maxLength": 20000,
+      "maxLength": 4000,
       "title": "Rubric",
       "type": "string"
      },
      "tolerance": {
       "default": 0.0,
+      "minimum": 0.0,
       "title": "Tolerance",
       "type": "number"
      }
@@ -10272,14 +11155,12 @@
      "edits": {
       "anyOf": [
        {
-        "additionalProperties": true,
-        "type": "object"
+        "$ref": "#/components/schemas/EditsIn"
        },
        {
         "type": "null"
        }
-      ],
-      "title": "Edits"
+      ]
      }
     },
     "required": [
@@ -10290,9 +11171,15 @@
    },
    "agora__modules__houseexam__router__RunIn": {
     "properties": {
+     "ai_grading": {
+      "default": false,
+      "title": "Ai Grading",
+      "type": "boolean"
+     },
      "consent_providers": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 64,
+       "minLength": 1,
        "type": "string"
       },
       "maxItems": 200,
@@ -10301,12 +11188,13 @@
      },
      "model_label": {
       "default": "",
-      "maxLength": 300,
+      "maxLength": 200,
       "title": "Model Label",
       "type": "string"
      },
      "provider": {
       "maxLength": 64,
+      "minLength": 1,
       "title": "Provider",
       "type": "string"
      }
@@ -11074,6 +11962,32 @@
      "key_b64"
     ],
     "title": "DepositIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__VersionIn": {
+    "properties": {
+     "version": {
+      "maxLength": 64,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "agora__modules__manyhands__router__JoinIn": {
@@ -12190,6 +13104,34 @@
     "title": "ThanksIn",
     "type": "object"
    },
+   "agora__modules__outsidetesters__router__AnswerIn": {
+    "properties": {
+     "accept": {
+      "title": "Accept",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "accept"
+    ],
+    "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__outsidetesters__router__AskIn": {
+    "properties": {
+     "question": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "AskIn",
+    "type": "object"
+   },
    "agora__modules__outsidetesters__router__DisputeIn": {
     "properties": {
      "statement": {
@@ -12203,6 +13145,32 @@
      "statement"
     ],
     "title": "DisputeIn",
+    "type": "object"
+   },
+   "agora__modules__outsidetesters__router__EvidenceIn": {
+    "properties": {
+     "answer": {
+      "maxLength": 200000,
+      "title": "Answer",
+      "type": "string"
+     },
+     "probe_id": {
+      "maxLength": 128,
+      "title": "Probe Id",
+      "type": "string"
+     },
+     "question": {
+      "maxLength": 8000,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "probe_id",
+     "question",
+     "answer"
+    ],
+    "title": "EvidenceIn",
     "type": "object"
    },
    "agora__modules__overmyshoulder__router__ConsentIn": {
@@ -12901,39 +13869,36 @@
     "type": "object"
    },
    "agora__modules__publishing__router__ConfirmIn": {
+    "description": "`approval`: the code from the manuscript page the author looked at (text, details and author list).",
     "properties": {
+     "approval": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Approval",
+      "type": "string"
+     },
      "orcid_consent": {
       "default": false,
       "title": "Orcid Consent",
       "type": "boolean"
-     }
-    },
-    "title": "ConfirmIn",
-    "type": "object"
-   },
-   "agora__modules__publishing__router__InviteIn": {
-    "properties": {
-     "due_days": {
-      "default": 21,
-      "title": "Due Days",
-      "type": "integer"
      },
-     "reviewer_id": {
-      "maxLength": 128,
-      "title": "Reviewer Id",
-      "type": "string"
-     },
-     "why": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Why",
-      "type": "string"
+     "version_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version Id"
      }
     },
     "required": [
-     "reviewer_id"
+     "approval"
     ],
-    "title": "InviteIn",
+    "title": "ConfirmIn",
     "type": "object"
    },
    "agora__modules__publishing__router__OpenIn": {
@@ -12974,7 +13939,117 @@
     "title": "OpenIn",
     "type": "object"
    },
-   "agora__modules__publishing__router__RespondIn": {
+   "agora__modules__publishing__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 4000,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router__VersionIn": {
+    "properties": {
+     "content": {
+      "maxLength": 5000000,
+      "title": "Content",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "title": "VersionIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_journals__AnswerIn": {
+    "properties": {
+     "accept": {
+      "title": "Accept",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "accept"
+    ],
+    "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__DraftIn": {
+    "properties": {
+     "comments": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Comments",
+      "type": "string"
+     },
+     "recommendation": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Recommendation",
+      "type": "string"
+     },
+     "strengths": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Strengths",
+      "type": "string"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Summary",
+      "type": "string"
+     },
+     "weaknesses": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Weaknesses",
+      "type": "string"
+     }
+    },
+    "title": "DraftIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__InviteIn": {
+    "properties": {
+     "due_days": {
+      "default": 21,
+      "maximum": 120.0,
+      "minimum": 1.0,
+      "title": "Due Days",
+      "type": "integer"
+     },
+     "reviewer_id": {
+      "maxLength": 128,
+      "title": "Reviewer Id",
+      "type": "string"
+     },
+     "why": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reviewer_id"
+    ],
+    "title": "InviteIn",
+    "type": "object"
+   },
+   "agora__modules__publishing__router_review__RespondIn": {
     "properties": {
      "accept": {
       "title": "Accept",
@@ -12992,7 +14067,7 @@
     "title": "RespondIn",
     "type": "object"
    },
-   "agora__modules__publishing__router__ReviewIn": {
+   "agora__modules__publishing__router_review__ReviewIn": {
     "properties": {
      "comments": {
       "default": "",
@@ -13006,7 +14081,7 @@
       "type": "boolean"
      },
      "recommendation": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Recommendation",
       "type": "string"
      },
@@ -13376,6 +14451,8 @@
    "agora__modules__referee__router__ApproveIn": {
     "properties": {
      "version": {
+      "maximum": 1000000.0,
+      "minimum": 1.0,
       "title": "Version",
       "type": "integer"
      }
@@ -13402,6 +14479,7 @@
      },
      "questions": {
       "items": {
+       "maxLength": 800,
        "type": "string"
       },
       "maxItems": 5,
@@ -13474,6 +14552,23 @@
     "title": "DecideIn",
     "type": "object"
    },
+   "agora__modules__requests__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     },
+     "share_note": {
+      "default": false,
+      "title": "Share Note",
+      "type": "boolean"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
    "agora__modules__requests__router__RateIn": {
     "properties": {
      "good_fit": {
@@ -13523,6 +14618,19 @@
      "to_user_id"
     ],
     "title": "RequestIn",
+    "type": "object"
+   },
+   "agora__modules__rosetta__router__ConsentIn": {
+    "properties": {
+     "search": {
+      "title": "Search",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "search"
+    ],
+    "title": "ConsentIn",
     "type": "object"
    },
    "agora__modules__rosetta__router__FeedbackIn": {
@@ -13577,10 +14685,9 @@
      },
      "items": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/FileIn"
       },
-      "maxItems": 200,
+      "maxItems": 50,
       "minItems": 1,
       "title": "Items",
       "type": "array"
@@ -13608,10 +14715,11 @@
      },
      "metrics": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 80,
        "type": "string"
       },
-      "maxItems": 200,
+      "maxItems": 12,
+      "minItems": 1,
       "title": "Metrics",
       "type": "array"
      },
@@ -13622,13 +14730,13 @@
      },
      "price_minor": {
       "default": 0,
+      "maximum": 100000000.0,
+      "minimum": 0.0,
       "title": "Price Minor",
       "type": "integer"
      },
      "sheet_schema": {
-      "additionalProperties": true,
-      "title": "Sheet Schema",
-      "type": "object"
+      "$ref": "#/components/schemas/SchemaIn"
      },
      "title": {
       "maxLength": 200,
@@ -13651,6 +14759,20 @@
      "sheet_schema"
     ],
     "title": "ProposalIn",
+    "type": "object"
+   },
+   "agora__modules__score__router__SignIn": {
+    "properties": {
+     "sheet_sha256": {
+      "maxLength": 64,
+      "title": "Sheet Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sheet_sha256"
+    ],
+    "title": "SignIn",
     "type": "object"
    },
    "agora__modules__seal__router__VerifyIn": {
@@ -14483,11 +15605,52 @@
     "title": "DecideIn",
     "type": "object"
    },
+   "agora__modules__travelinganalysis__router__ManifestIn": {
+    "properties": {
+     "allow_free_text": {
+      "default": false,
+      "title": "Allow Free Text",
+      "type": "boolean"
+     },
+     "entrypoint": {
+      "maxLength": 200,
+      "title": "Entrypoint",
+      "type": "string"
+     },
+     "language": {
+      "maxLength": 16,
+      "title": "Language",
+      "type": "string"
+     },
+     "output_schema": {
+      "$ref": "#/components/schemas/OutputSchemaIn"
+     }
+    },
+    "required": [
+     "language",
+     "entrypoint",
+     "output_schema"
+    ],
+    "title": "ManifestIn",
+    "type": "object"
+   },
    "agora__modules__travelinganalysis__router__ReviewIn": {
     "properties": {
      "approve": {
       "title": "Approve",
       "type": "boolean"
+     },
+     "code_sha256": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code Sha256"
      },
      "min_count": {
       "anyOf": [
@@ -14524,8 +15687,8 @@
       "type": "string"
      },
      "data_ref": {
-      "default": "",
-      "maxLength": 200,
+      "maxLength": 128,
+      "minLength": 1,
       "title": "Data Ref",
       "type": "string"
      },
@@ -14536,9 +15699,7 @@
       "type": "string"
      },
      "manifest": {
-      "additionalProperties": true,
-      "title": "Manifest",
-      "type": "object"
+      "$ref": "#/components/schemas/agora__modules__travelinganalysis__router__ManifestIn"
      },
      "owner_group_id": {
       "maxLength": 128,
@@ -14547,6 +15708,7 @@
      },
      "title": {
       "maxLength": 200,
+      "minLength": 1,
       "title": "Title",
       "type": "string"
      }
@@ -14554,6 +15716,7 @@
     "required": [
      "owner_group_id",
      "title",
+     "data_ref",
      "code_sha256",
      "manifest"
     ],
@@ -19708,6 +20871,125 @@
     ]
    }
   },
+  "/v1/blindvalidation/options": {
+   "get": {
+    "operationId": "options_v1_blindvalidation_options_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Options V1 Blindvalidation Options Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Options",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/public": {
+   "get": {
+    "operationId": "public_list_v1_blindvalidation_public_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Public List V1 Blindvalidation Public Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public List",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
   "/v1/blindvalidation/public/{study_id}": {
    "get": {
     "operationId": "public_v1_blindvalidation_public__study_id__get",
@@ -19769,6 +21051,58 @@
    }
   },
   "/v1/blindvalidation/studies": {
+   "get": {
+    "operationId": "mine_v1_blindvalidation_studies_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Mine V1 Blindvalidation Studies Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mine",
+    "tags": [
+     "blindvalidation"
+    ]
+   },
    "post": {
     "operationId": "create_v1_blindvalidation_studies_post",
     "parameters": [
@@ -19884,6 +21218,136 @@
      }
     },
     "summary": "Get",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_blindvalidation_studies__study_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Blindvalidation Studies  Study Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/deadline": {
+   "post": {
+    "operationId": "deadline_v1_blindvalidation_studies__study_id__deadline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeadlineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Deadline V1 Blindvalidation Studies  Study Id  Deadline Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Deadline",
     "tags": [
      "blindvalidation"
     ]
@@ -20019,9 +21483,150 @@
     ]
    }
   },
+  "/v1/blindvalidation/studies/{study_id}/lab-candidates": {
+   "get": {
+    "operationId": "lab_candidates_v1_blindvalidation_studies__study_id__lab_candidates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 100,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Lab Candidates V1 Blindvalidation Studies  Study Id  Lab Candidates Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lab Candidates",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
   "/v1/blindvalidation/studies/{study_id}/lab/accept": {
    "post": {
     "operationId": "accept_v1_blindvalidation_studies__study_id__lab_accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__blindvalidation__router__AcceptIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Accept V1 Blindvalidation Studies  Study Id  Lab Accept Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/lab/decline": {
+   "post": {
+    "operationId": "decline_v1_blindvalidation_studies__study_id__lab_decline_post",
     "parameters": [
      {
       "in": "path",
@@ -20055,7 +21660,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Accept V1 Blindvalidation Studies  Study Id  Lab Accept Post",
+         "title": "Response Decline V1 Blindvalidation Studies  Study Id  Lab Decline Post",
          "type": "object"
         }
        }
@@ -20073,7 +21678,207 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Accept",
+    "summary": "Decline",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/lab/withdraw": {
+   "post": {
+    "operationId": "lab_withdraw_v1_blindvalidation_studies__study_id__lab_withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__blindvalidation__router__NoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Lab Withdraw V1 Blindvalidation Studies  Study Id  Lab Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lab Withdraw",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/lab/withdraw-invitation": {
+   "post": {
+    "operationId": "withdraw_invitation_v1_blindvalidation_studies__study_id__lab_withdraw_invitation_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Invitation V1 Blindvalidation Studies  Study Id  Lab Withdraw Invitation Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Invitation",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/open": {
+   "post": {
+    "operationId": "open_prediction_v1_blindvalidation_studies__study_id__open_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__blindvalidation__router__OpenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Open Prediction V1 Blindvalidation Studies  Study Id  Open Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Open Prediction",
     "tags": [
      "blindvalidation"
     ]
@@ -20173,7 +21978,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/PayloadIn"
+        "$ref": "#/components/schemas/PredictionIn"
        }
       }
      },
@@ -20367,6 +22172,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgreeIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -20392,6 +22207,76 @@
      }
     },
     "summary": "Agree",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/protocol/request-changes": {
+   "post": {
+    "operationId": "request_changes_v1_blindvalidation_studies__study_id__protocol_request_changes_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__blindvalidation__router__NoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Request Changes V1 Blindvalidation Studies  Study Id  Protocol Request Changes Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request Changes",
     "tags": [
      "blindvalidation"
     ]
@@ -20452,6 +22337,76 @@
      }
     },
     "summary": "Publish",
+    "tags": [
+     "blindvalidation"
+    ]
+   }
+  },
+  "/v1/blindvalidation/studies/{study_id}/reading": {
+   "post": {
+    "operationId": "reading_v1_blindvalidation_studies__study_id__reading_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reading V1 Blindvalidation Studies  Study Id  Reading Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading",
     "tags": [
      "blindvalidation"
     ]
@@ -33691,6 +35646,77 @@
     ]
    }
   },
+  "/v1/fieldverdict/admin/models/{model_id}": {
+   "patch": {
+    "description": "Pause a model (it leaves the ranking and new match-ups) or correct what its maker's terms say.",
+    "operationId": "change_model_v1_fieldverdict_admin_models__model_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "model_id",
+      "required": true,
+      "schema": {
+       "title": "Model Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModelPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Change Model V1 Fieldverdict Admin Models  Model Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Model",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/admin/rotate": {
    "post": {
     "operationId": "rotate_v1_fieldverdict_admin_rotate_post",
@@ -33803,8 +35829,71 @@
     ]
    }
   },
+  "/v1/fieldverdict/conflicts/withdraw": {
+   "post": {
+    "description": "The conflict still binds for 90 days.",
+    "operationId": "withdraw_v1_fieldverdict_conflicts_withdraw_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConflictIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Fieldverdict Conflicts Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/fields/{field}/matchup": {
    "get": {
+    "description": "`include_own` also offers your own questions; votes on those never count.",
     "operationId": "matchup_v1_fieldverdict_fields__field__matchup_get",
     "parameters": [
      {
@@ -33873,6 +35962,32 @@
     ]
    }
   },
+  "/v1/fieldverdict/leaderboard": {
+   "get": {
+    "operationId": "leaderboards_v1_fieldverdict_leaderboard_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Leaderboards V1 Fieldverdict Leaderboard Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Leaderboards",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/leaderboard/{field}": {
    "get": {
     "operationId": "leaderboard_v1_fieldverdict_leaderboard__field__get",
@@ -33912,6 +36027,76 @@
      }
     },
     "summary": "Leaderboard",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
+  "/v1/fieldverdict/matchups/{mid}/skip": {
+   "post": {
+    "operationId": "skip_v1_fieldverdict_matchups__mid__skip_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "mid",
+      "required": true,
+      "schema": {
+       "title": "Mid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SkipIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Skip V1 Fieldverdict Matchups  Mid  Skip Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Skip",
     "tags": [
      "fieldverdict"
     ]
@@ -34153,6 +36338,67 @@
     ]
    }
   },
+  "/v1/fieldverdict/questions/{qid}": {
+   "delete": {
+    "description": "Retire the question and erase its text and the models' answers.",
+    "operationId": "erase_v1_fieldverdict_questions__qid__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Erase V1 Fieldverdict Questions  Qid  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erase",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/questions/{qid}/retire": {
    "post": {
     "operationId": "retire_v1_fieldverdict_questions__qid__retire_post",
@@ -34208,6 +36454,60 @@
      }
     },
     "summary": "Retire",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
+  "/v1/fieldverdict/vendors": {
+   "get": {
+    "description": "Makers whose models take part (to declare a conflict of interest).",
+    "operationId": "list_vendors_v1_fieldverdict_vendors_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response List Vendors V1 Fieldverdict Vendors Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Vendors",
     "tags": [
      "fieldverdict"
     ]
@@ -34398,6 +36698,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 64,
        "title": "Scope Kind",
        "type": "string"
       }
@@ -34408,8 +36709,32 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Scope Name",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -34629,6 +36954,58 @@
      }
     },
     "summary": "Vote",
+    "tags": [
+     "folklore"
+    ]
+   }
+  },
+  "/v1/folklore/scopes": {
+   "get": {
+    "description": "What the member can write about (their verified topics, fields and badges), and the rules of the bar.",
+    "operationId": "scopes_v1_folklore_scopes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Scopes V1 Folklore Scopes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Scopes",
     "tags": [
      "folklore"
     ]
@@ -43551,6 +45928,75 @@
    }
   },
   "/v1/houseexam/exams": {
+   "get": {
+    "operationId": "list_exams_v1_houseexam_exams_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Exams V1 Houseexam Exams Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Exams",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "post": {
     "operationId": "create_exam_v1_houseexam_exams_post",
     "parameters": [
@@ -43612,6 +46058,65 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}": {
+   "delete": {
+    "description": "Group admins only. Erases the questions, the models' answers and every run.",
+    "operationId": "delete_exam_v1_houseexam_exams__exam_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Exam V1 Houseexam Exams  Exam Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Exam",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "get": {
     "operationId": "get_exam_v1_houseexam_exams__exam_id__get",
     "parameters": [
@@ -43669,6 +46174,74 @@
     "tags": [
      "houseexam"
     ]
+   },
+   "patch": {
+    "operationId": "update_exam_v1_houseexam_exams__exam_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExamPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update Exam V1 Houseexam Exams  Exam Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Exam",
+    "tags": [
+     "houseexam"
+    ]
    }
   },
   "/v1/houseexam/exams/{exam_id}/compare": {
@@ -43689,6 +46262,7 @@
       "name": "current",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Current",
        "type": "string"
       }
@@ -43698,6 +46272,7 @@
       "name": "candidate",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Candidate",
        "type": "string"
       }
@@ -43823,6 +46398,67 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}/endpoints": {
+   "get": {
+    "operationId": "list_endpoints_v1_houseexam_exams__exam_id__endpoints_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Endpoints V1 Houseexam Exams  Exam Id  Endpoints Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Endpoints",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "post": {
     "operationId": "add_endpoint_v1_houseexam_exams__exam_id__endpoints_post",
     "parameters": [
@@ -43892,6 +46528,145 @@
     ]
    }
   },
+  "/v1/houseexam/exams/{exam_id}/endpoints/{endpoint_id}": {
+   "delete": {
+    "operationId": "remove_endpoint_v1_houseexam_exams__exam_id__endpoints__endpoint_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "endpoint_id",
+      "required": true,
+      "schema": {
+       "title": "Endpoint Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Endpoint V1 Houseexam Exams  Exam Id  Endpoints  Endpoint Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Endpoint",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/endpoints/{endpoint_id}/check": {
+   "post": {
+    "description": "Ask the endpoint one harmless question (never an exam question).",
+    "operationId": "check_endpoint_v1_houseexam_exams__exam_id__endpoints__endpoint_id__check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "endpoint_id",
+      "required": true,
+      "schema": {
+       "title": "Endpoint Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check Endpoint V1 Houseexam Exams  Exam Id  Endpoints  Endpoint Id  Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Endpoint",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
   "/v1/houseexam/exams/{exam_id}/items": {
    "get": {
     "operationId": "list_items_v1_houseexam_exams__exam_id__items_get",
@@ -43903,6 +46678,50 @@
       "schema": {
        "title": "Exam Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "draft",
+          "approved",
+          "retired"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 300,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
       }
      },
      {
@@ -44312,9 +47131,9 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}/runner-bundle": {
-   "get": {
-    "description": "For infra/exam-runner: approved items and canary. Download only onto the group's own server.",
-    "operationId": "runner_bundle_v1_houseexam_exams__exam_id__runner_bundle_get",
+   "post": {
+    "description": "The approved questions with a one-time bundle id. Save it only on the group's own server.",
+    "operationId": "runner_bundle_v1_houseexam_exams__exam_id__runner_bundle_post",
     "parameters": [
      {
       "in": "path",
@@ -44348,7 +47167,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Runner Bundle V1 Houseexam Exams  Exam Id  Runner Bundle Get",
+         "title": "Response Runner Bundle V1 Houseexam Exams  Exam Id  Runner Bundle Post",
          "type": "object"
         }
        }
@@ -44444,7 +47263,8 @@
   },
   "/v1/houseexam/exams/{exam_id}/runs": {
    "get": {
-    "operationId": "runs_v1_houseexam_exams__exam_id__runs_get",
+    "description": "The latest runs, oldest first.",
+    "operationId": "list_runs_v1_houseexam_exams__exam_id__runs_get",
     "parameters": [
      {
       "in": "path",
@@ -44453,6 +47273,18 @@
       "schema": {
        "title": "Exam Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
       }
      },
      {
@@ -44481,7 +47313,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Runs V1 Houseexam Exams  Exam Id  Runs Get",
+         "title": "Response List Runs V1 Houseexam Exams  Exam Id  Runs Get",
          "type": "array"
         }
        }
@@ -44499,12 +47331,13 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Runs",
+    "summary": "List Runs",
     "tags": [
      "houseexam"
     ]
    },
    "post": {
+    "description": "Start a run. It answers at once with status `queued`; the worker asks the questions.",
     "operationId": "run_v1_houseexam_exams__exam_id__runs_post",
     "parameters": [
      {
@@ -44568,6 +47401,535 @@
      }
     },
     "summary": "Run",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}": {
+   "get": {
+    "operationId": "get_run_v1_houseexam_exams__exam_id__runs__run_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Run V1 Houseexam Exams  Exam Id  Runs  Run Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Run",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/answers": {
+   "get": {
+    "description": "Question, reference answer and the model's answer, to grade or check. `waiting` = only those without a mark.",
+    "operationId": "run_answers_v1_houseexam_exams__exam_id__runs__run_id__answers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "waiting",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Waiting",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Run Answers V1 Houseexam Exams  Exam Id  Runs  Run Id  Answers Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run Answers",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_houseexam_exams__exam_id__runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Houseexam Exams  Exam Id  Runs  Run Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/confirm": {
+   "post": {
+    "description": "Another member vouches for results uploaded from the group's own server.",
+    "operationId": "confirm_v1_houseexam_exams__exam_id__runs__run_id__confirm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Confirm V1 Houseexam Exams  Exam Id  Runs  Run Id  Confirm Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/items/{item_id}/grade": {
+   "post": {
+    "operationId": "grade_v1_houseexam_exams__exam_id__runs__run_id__items__item_id__grade_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GradeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Grade V1 Houseexam Exams  Exam Id  Runs  Run Id  Items  Item Id  Grade Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Grade",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/retry": {
+   "post": {
+    "operationId": "retry_v1_houseexam_exams__exam_id__runs__run_id__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Retry V1 Houseexam Exams  Exam Id  Runs  Run Id  Retry Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/storage/{group_id}": {
+   "get": {
+    "description": "Where a new exam of this group can keep its questions.",
+    "operationId": "storage_v1_houseexam_storage__group_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Storage V1 Houseexam Storage  Group Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Storage",
     "tags": [
      "houseexam"
     ]
@@ -51715,6 +55077,54 @@
     ]
    }
   },
+  "/v1/makingof/dead-ends": {
+   "get": {
+    "description": "The member's own dead ends, to choose from: only these can be offered to a story.",
+    "operationId": "my_dead_ends_v1_makingof_dead_ends_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Dead Ends",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/optins": {
    "get": {
     "operationId": "my_optins_v1_makingof_optins_get",
@@ -51881,10 +55291,18 @@
      {
       "in": "query",
       "name": "group_id",
-      "required": true,
+      "required": false,
       "schema": {
-       "title": "Group Id",
-       "type": "string"
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
       }
      },
      {
@@ -51986,6 +55404,60 @@
    }
   },
   "/v1/makingof/stories/{story_id}": {
+   "delete": {
+    "operationId": "delete_story_v1_makingof_stories__story_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Story",
+    "tags": [
+     "makingof"
+    ]
+   },
    "get": {
     "operationId": "get_story_v1_makingof_stories__story_id__get",
     "parameters": [
@@ -52071,6 +55543,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -52163,6 +55645,72 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/decline": {
+   "post": {
+    "operationId": "decline_v1_makingof_stories__story_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__DeclineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/keep-private": {
    "post": {
     "operationId": "keep_private_v1_makingof_stories__story_id__keep_private_post",
@@ -52249,6 +55797,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -52331,6 +55889,62 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/reopen": {
+   "post": {
+    "operationId": "reopen_v1_makingof_stories__story_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/timeline": {
    "get": {
     "description": "Plain timeline export (the cheap first version): evidence only, no narrative.",
@@ -52383,6 +55997,62 @@
      }
     },
     "summary": "Export Timeline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
+  "/v1/makingof/stories/{story_id}/unpublish": {
+   "post": {
+    "operationId": "unpublish_v1_makingof_stories__story_id__unpublish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unpublish",
     "tags": [
      "makingof"
     ]
@@ -62709,7 +66379,269 @@
     ]
    }
   },
+  "/v1/outsidetesters/arbiter-candidates": {
+   "get": {
+    "operationId": "arbiter_candidates_v1_outsidetesters_arbiter_candidates_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "maxLength": 128,
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 100,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Arbiter Candidates V1 Outsidetesters Arbiter Candidates Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Arbiter Candidates",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/mine": {
+   "get": {
+    "operationId": "mine_v1_outsidetesters_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Mine V1 Outsidetesters Mine Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mine",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/options": {
+   "get": {
+    "operationId": "options_v1_outsidetesters_options_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Options V1 Outsidetesters Options Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Options",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
   "/v1/outsidetesters/programmes": {
+   "get": {
+    "operationId": "browse_v1_outsidetesters_programmes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 100,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "domain",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 64,
+       "title": "Domain",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Browse V1 Outsidetesters Programmes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Browse",
+    "tags": [
+     "outsidetesters"
+    ]
+   },
    "post": {
     "operationId": "create_v1_outsidetesters_programmes_post",
     "parameters": [
@@ -62830,6 +66762,206 @@
     ]
    }
   },
+  "/v1/outsidetesters/programmes/{pid}/arbiter": {
+   "post": {
+    "operationId": "replace_arbiter_v1_outsidetesters_programmes__pid__arbiter_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ArbiterIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Replace Arbiter V1 Outsidetesters Programmes  Pid  Arbiter Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replace Arbiter",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/arbiter/resign": {
+   "post": {
+    "operationId": "arbiter_resign_v1_outsidetesters_programmes__pid__arbiter_resign_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Arbiter Resign V1 Outsidetesters Programmes  Pid  Arbiter Resign Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Arbiter Resign",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/arbiter/respond": {
+   "post": {
+    "operationId": "arbiter_respond_v1_outsidetesters_programmes__pid__arbiter_respond_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__outsidetesters__router__AnswerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Arbiter Respond V1 Outsidetesters Programmes  Pid  Arbiter Respond Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Arbiter Respond",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
   "/v1/outsidetesters/programmes/{pid}/badge": {
    "get": {
     "operationId": "badge_v1_outsidetesters_programmes__pid__badge_get",
@@ -62869,6 +67001,66 @@
      }
     },
     "summary": "Badge",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/close": {
+   "post": {
+    "operationId": "close_v1_outsidetesters_programmes__pid__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Close V1 Outsidetesters Programmes  Pid  Close Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close",
     "tags": [
      "outsidetesters"
     ]
@@ -63135,7 +67327,7 @@
   },
   "/v1/outsidetesters/programmes/{pid}/findings": {
    "get": {
-    "operationId": "findings_v1_outsidetesters_programmes__pid__findings_get",
+    "operationId": "list_findings_v1_outsidetesters_programmes__pid__findings_get",
     "parameters": [
      {
       "in": "path",
@@ -63172,7 +67364,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Findings V1 Outsidetesters Programmes  Pid  Findings Get",
+         "title": "Response List Findings V1 Outsidetesters Programmes  Pid  Findings Get",
          "type": "array"
         }
        }
@@ -63190,7 +67382,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Findings",
+    "summary": "List Findings",
     "tags": [
      "outsidetesters"
     ]
@@ -63343,6 +67535,75 @@
     ]
    }
   },
+  "/v1/outsidetesters/programmes/{pid}/findings/{fid}/disclose": {
+   "post": {
+    "operationId": "disclose_v1_outsidetesters_programmes__pid__findings__fid__disclose_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "fid",
+      "required": true,
+      "schema": {
+       "title": "Fid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Disclose V1 Outsidetesters Programmes  Pid  Findings  Fid  Disclose Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disclose",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
   "/v1/outsidetesters/programmes/{pid}/findings/{fid}/dispute": {
    "post": {
     "operationId": "dispute_v1_outsidetesters_programmes__pid__findings__fid__dispute_post",
@@ -63417,6 +67678,75 @@
      }
     },
     "summary": "Dispute",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/findings/{fid}/payout": {
+   "post": {
+    "operationId": "payout_v1_outsidetesters_programmes__pid__findings__fid__payout_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "fid",
+      "required": true,
+      "schema": {
+       "title": "Fid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Payout V1 Outsidetesters Programmes  Pid  Findings  Fid  Payout Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Payout",
     "tags": [
      "outsidetesters"
     ]
@@ -63501,6 +67831,135 @@
     ]
    }
   },
+  "/v1/outsidetesters/programmes/{pid}/findings/{fid}/withdraw": {
+   "post": {
+    "operationId": "withdraw_finding_v1_outsidetesters_programmes__pid__findings__fid__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "fid",
+      "required": true,
+      "schema": {
+       "title": "Fid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw Finding V1 Outsidetesters Programmes  Pid  Findings  Fid  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Finding",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/leave": {
+   "post": {
+    "operationId": "leave_v1_outsidetesters_programmes__pid__leave_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Leave V1 Outsidetesters Programmes  Pid  Leave Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Leave",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
   "/v1/outsidetesters/programmes/{pid}/sessions": {
    "post": {
     "operationId": "open_room_v1_outsidetesters_programmes__pid__sessions_post",
@@ -63556,6 +68015,85 @@
      }
     },
     "summary": "Open Room",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/sessions/{sid}/ask": {
+   "post": {
+    "operationId": "ask_v1_outsidetesters_programmes__pid__sessions__sid__ask_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__outsidetesters__router__AskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Ask V1 Outsidetesters Programmes  Pid  Sessions  Sid  Ask Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ask",
     "tags": [
      "outsidetesters"
     ]
@@ -63625,6 +68163,76 @@
      }
     },
     "summary": "Close Room",
+    "tags": [
+     "outsidetesters"
+    ]
+   }
+  },
+  "/v1/outsidetesters/programmes/{pid}/target": {
+   "put": {
+    "operationId": "set_target_v1_outsidetesters_programmes__pid__target_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TargetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set Target V1 Outsidetesters Programmes  Pid  Target Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Target",
     "tags": [
      "outsidetesters"
     ]
@@ -71413,6 +76021,54 @@
     ]
    }
   },
+  "/v1/publishing/admin/conflicts": {
+   "get": {
+    "description": "Admin: refused invitations and recusals with the exact reason members are not told.",
+    "operationId": "conflict_log_v1_publishing_admin_conflicts_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Conflict Log",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/admin/journals": {
    "get": {
     "description": "Admin: every journal with what still blocks its activation.",
@@ -71508,6 +76164,125 @@
     ]
    }
   },
+  "/v1/publishing/invitations/{inv_id}": {
+   "get": {
+    "description": "Everything the invited person needs to decide, to go on with a draft, or to look back at their review.",
+    "operationId": "one_invitation_v1_publishing_invitations__inv_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "inv_id",
+      "required": true,
+      "schema": {
+       "title": "Inv Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One Invitation",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/invitations/{inv_id}/draft": {
+   "put": {
+    "description": "Keep an unfinished review. Only the reviewer can read it.",
+    "operationId": "save_draft_v1_publishing_invitations__inv_id__draft_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "inv_id",
+      "required": true,
+      "schema": {
+       "title": "Inv Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__DraftIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Draft",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/invitations/{inv_id}/manuscript": {
    "get": {
     "operationId": "review_copy_v1_publishing_invitations__inv_id__manuscript_get",
@@ -71598,7 +76373,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__RespondIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__RespondIn"
        }
       }
      },
@@ -71664,7 +76439,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__ReviewIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__ReviewIn"
        }
       }
      },
@@ -71697,6 +76472,51 @@
    }
   },
   "/v1/publishing/journals": {
+   "get": {
+    "operationId": "journals_for_me_v1_publishing_journals_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journals For Me",
+    "tags": [
+     "publishing"
+    ]
+   },
    "post": {
     "operationId": "create_journal_v1_publishing_journals_post",
     "parameters": [
@@ -71807,6 +76627,71 @@
     "tags": [
      "publishing"
     ]
+   },
+   "patch": {
+    "description": "Name, description and policies: the editor in chief or an admin.",
+    "operationId": "edit_journal_v1_publishing_journals__jid__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JournalEdit"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Journal",
+    "tags": [
+     "publishing"
+    ]
    }
   },
   "/v1/publishing/journals/{jid}/activate": {
@@ -71877,6 +76762,7 @@
   },
   "/v1/publishing/journals/{jid}/board": {
    "post": {
+    "description": "Invite someone to the board, or change a member's role.",
     "operationId": "add_board_v1_publishing_journals__jid__board_post",
     "parameters": [
      {
@@ -71941,8 +76827,242 @@
     ]
    }
   },
-  "/v1/publishing/journals/{jid}/submissions": {
+  "/v1/publishing/journals/{jid}/board/answer": {
    "post": {
+    "operationId": "answer_board_v1_publishing_journals__jid__board_answer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router_journals__AnswerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Answer Board",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/board/{user_id}": {
+   "delete": {
+    "description": "An admin removes a member, or a member leaves the board.",
+    "operationId": "remove_board_v1_publishing_journals__jid__board__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Board",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/candidates": {
+   "get": {
+    "description": "Board: posted, reviewed preprints that no journal is considering.",
+    "operationId": "candidates_v1_publishing_journals__jid__candidates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Candidates",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions": {
+   "get": {
+    "operationId": "board_list_v1_publishing_journals__jid__submissions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Board List",
+    "tags": [
+     "publishing"
+    ]
+   },
+   "post": {
+    "description": "An editor picks a reviewed preprint.",
     "operationId": "select_for_journal_v1_publishing_journals__jid__submissions_post",
     "parameters": [
      {
@@ -72002,6 +77122,72 @@
      }
     },
     "summary": "Select For Journal",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions/{sid}": {
+   "get": {
+    "description": "Board: the paper, its reviews, the screening report and earlier decisions.",
+    "operationId": "desk_v1_publishing_journals__jid__submissions__sid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Desk",
     "tags": [
      "publishing"
     ]
@@ -72212,17 +77398,223 @@
     ]
    }
   },
+  "/v1/publishing/journals/{jid}/submissions/{sid}/resubmit": {
+   "post": {
+    "description": "An author sends the revised, re-reviewed version after a \"revise\" decision.",
+    "operationId": "resubmit_v1_publishing_journals__jid__submissions__sid__resubmit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resubmit",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submissions/{sid}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_publishing_journals__jid__submissions__sid__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sid",
+      "required": true,
+      "schema": {
+       "title": "Sid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/journals/{jid}/submit": {
+   "post": {
+    "description": "An author sends their reviewed preprint to the journal.",
+    "operationId": "submit_to_journal_v1_publishing_journals__jid__submit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "jid",
+      "required": true,
+      "schema": {
+       "title": "Jid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SelectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit To Journal",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts": {
    "get": {
+    "description": "One group's manuscripts, or without `group_id` all the caller can work on. Newest change first.",
     "operationId": "list_mine_v1_publishing_manuscripts_get",
     "parameters": [
      {
       "in": "query",
       "name": "group_id",
-      "required": true,
+      "required": false,
       "schema": {
-       "title": "Group Id",
-       "type": "string"
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
       }
      },
      {
@@ -72324,6 +77716,56 @@
    }
   },
   "/v1/publishing/manuscripts/{ms_id}": {
+   "delete": {
+    "description": "Delete an unposted draft with all its versions.",
+    "operationId": "delete_draft_v1_publishing_manuscripts__ms_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Draft",
+    "tags": [
+     "publishing"
+    ]
+   },
    "get": {
     "operationId": "get_one_v1_publishing_manuscripts__ms_id__get",
     "parameters": [
@@ -72514,6 +77956,58 @@
      }
     },
     "summary": "Confirm",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/authors/step-down": {
+   "post": {
+    "description": "The caller takes themselves off the author list (before posting).",
+    "operationId": "step_down_v1_publishing_manuscripts__ms_id__authors_step_down_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Step Down",
     "tags": [
      "publishing"
     ]
@@ -72763,6 +78257,67 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/deposits/{dep_id}": {
+   "delete": {
+    "description": "Drop a prepared package or a failed deposit.",
+    "operationId": "cancel_deposit_v1_publishing_manuscripts__ms_id__deposits__dep_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dep_id",
+      "required": true,
+      "schema": {
+       "title": "Dep Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Deposit",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/deposits/{dep_id}/confirm": {
    "post": {
     "operationId": "confirm_external_v1_publishing_manuscripts__ms_id__deposits__dep_id__confirm_post",
@@ -72838,7 +78393,135 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/diff": {
+   "get": {
+    "operationId": "diff_v1_publishing_manuscripts__ms_id__diff_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "old",
+      "required": true,
+      "schema": {
+       "title": "Old",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "new",
+      "required": true,
+      "schema": {
+       "title": "New",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Diff",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/figures": {
+   "get": {
+    "operationId": "list_figures_v1_publishing_manuscripts__ms_id__figures_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Figures",
+    "tags": [
+     "publishing"
+    ]
+   },
    "post": {
     "description": "Register a figure image for duplicate detection (hashes only are stored).",
     "operationId": "upload_figure_v1_publishing_manuscripts__ms_id__figures_post",
@@ -72905,6 +78588,66 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/figures/{figure_id}": {
+   "delete": {
+    "operationId": "remove_figure_v1_publishing_manuscripts__ms_id__figures__figure_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "figure_id",
+      "required": true,
+      "schema": {
+       "title": "Figure Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Figure",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/integrity": {
    "get": {
     "description": "Local screening report for the latest version: text overlap, duplicate figures, reference checks.",
@@ -72964,7 +78707,8 @@
   },
   "/v1/publishing/manuscripts/{ms_id}/invitations": {
    "get": {
-    "operationId": "invitations_v1_publishing_manuscripts__ms_id__invitations_get",
+    "description": "How the review round is going, without who answered what.",
+    "operationId": "round_state_v1_publishing_manuscripts__ms_id__invitations_get",
     "parameters": [
      {
       "in": "path",
@@ -73012,7 +78756,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Invitations",
+    "summary": "Round State",
     "tags": [
      "publishing"
     ]
@@ -73050,7 +78794,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__publishing__router__InviteIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router_review__InviteIn"
        }
       }
      },
@@ -73082,8 +78826,70 @@
     ]
    }
   },
+  "/v1/publishing/manuscripts/{ms_id}/invitations/{reviewer_id}": {
+   "delete": {
+    "description": "Take back an unanswered invitation the caller sent. Always answers the same.",
+    "operationId": "withdraw_invitation_v1_publishing_manuscripts__ms_id__invitations__reviewer_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "reviewer_id",
+      "required": true,
+      "schema": {
+       "title": "Reviewer Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw Invitation",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
   "/v1/publishing/manuscripts/{ms_id}/preprint": {
    "post": {
+    "description": "Post the newest version (also: try a failed deposit again). Status `sending` until the archive has answered.",
     "operationId": "preprint_v1_publishing_manuscripts__ms_id__preprint_post",
     "parameters": [
      {
@@ -73199,6 +79005,63 @@
      }
     },
     "summary": "Ready",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/reopen": {
+   "post": {
+    "description": "Back from ready to draft; confirmations are cleared.",
+    "operationId": "reopen_v1_publishing_manuscripts__ms_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
     "tags": [
      "publishing"
     ]
@@ -73360,7 +79223,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -73387,6 +79250,62 @@
      }
     },
     "summary": "Revision",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/submissions": {
+   "get": {
+    "operationId": "of_manuscript_v1_publishing_manuscripts__ms_id__submissions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Manuscript",
     "tags": [
      "publishing"
     ]
@@ -73426,7 +79345,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -73453,6 +79372,245 @@
      }
     },
     "summary": "Add Version",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/versions/{number}": {
+   "get": {
+    "operationId": "get_version_v1_publishing_manuscripts__ms_id__versions__number__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Version",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/versions/{number}/download": {
+   "get": {
+    "description": "The source text as a file (.md or .tex).",
+    "operationId": "download_v1_publishing_manuscripts__ms_id__versions__number__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/manuscripts/{ms_id}/withdraw": {
+   "post": {
+    "description": "Mark a posted paper as withdrawn, with a public reason. It cannot be unpublished.",
+    "operationId": "withdraw_v1_publishing_manuscripts__ms_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__publishing__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/v1/publishing/public/papers/{ms_id}": {
+   "get": {
+    "description": "No sign-in: the landing page of a posted paper, its finished reviews and its journal articles.",
+    "operationId": "public_paper_v1_publishing_public_papers__ms_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ms_id",
+      "required": true,
+      "schema": {
+       "title": "Ms Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public Paper",
     "tags": [
      "publishing"
     ]
@@ -76670,6 +82828,58 @@
     ]
    }
   },
+  "/v1/referee/info": {
+   "get": {
+    "description": "Is a referee set up here, where does it read the texts, and what are the limits?",
+    "operationId": "info_v1_referee_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Referee Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "referee"
+    ]
+   }
+  },
   "/v1/referee/screen": {
    "post": {
     "operationId": "screen_v1_referee_screen_post",
@@ -79051,7 +85261,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/DeclineIn"
+          "$ref": "#/components/schemas/agora__modules__requests__router__DeclineIn"
          },
          {
           "type": "null"
@@ -79152,6 +85362,68 @@
     ]
    }
   },
+  "/v1/rosetta/consent": {
+   "put": {
+    "description": "Agree (or withdraw agreement) to send research queries to the outside literature search.",
+    "operationId": "consent_v1_rosetta_consent_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__rosetta__router__ConsentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Consent V1 Rosetta Consent Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Consent",
+    "tags": [
+     "rosetta"
+    ]
+   }
+  },
   "/v1/rosetta/feedback": {
    "post": {
     "operationId": "feedback_v1_rosetta_feedback_post",
@@ -79214,8 +85486,57 @@
    }
   },
   "/v1/rosetta/report": {
+   "delete": {
+    "operationId": "delete_report_v1_rosetta_report_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Report V1 Rosetta Report Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Report",
+    "tags": [
+     "rosetta"
+    ]
+   },
    "get": {
-    "description": "Own report. Generated (an LLM reads the member's profile) only for members who opted in to AI features\n(privacy default: no content used for AI unless opted in); otherwise an empty report says how to opt in.\nA stale report is refreshed only when the last run is old enough; otherwise it is returned marked stale.",
+    "description": "Own report and its state. Written on first read, or refreshed when stale, only for members who opted in to AI\nfeatures AND agreed to the outside literature search; otherwise the answer says what is missing.",
     "operationId": "get_report_v1_rosetta_report_get",
     "parameters": [
      {
@@ -79645,6 +85966,58 @@
     ]
    }
   },
+  "/v1/score/info": {
+   "get": {
+    "description": "Is there a sealed place to run a score here, and what are the limits?",
+    "operationId": "info_v1_score_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Score Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "score"
+    ]
+   }
+  },
   "/v1/score/proposals": {
    "get": {
     "operationId": "mine_v1_score_proposals_get",
@@ -79880,7 +86253,7 @@
   },
   "/v1/score/proposals/{pid}/inputs": {
    "post": {
-    "description": "Raw body = the bytes of a sealed manifest item; staged read-only on the ground (model side: /in/a, with the\nscoring entrypoint; data side: /in/b). Forwards to `neutralground.api.stage_input` (which checks the hash).",
+    "description": "Raw body = the bytes of a listed file; staged read-only on the ground (model side: /in/a, with the\nscoring entrypoint; data side: /in/b). Forwards to `neutralground.api.stage_input` (which checks the hash).",
     "operationId": "stage_input_v1_score_proposals__pid__inputs_post",
     "parameters": [
      {
@@ -79897,6 +86270,7 @@
       "name": "group_id",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Group Id",
        "type": "string"
       }
@@ -79906,7 +86280,7 @@
       "name": "name",
       "required": true,
       "schema": {
-       "maxLength": 256,
+       "maxLength": 120,
        "title": "Name",
        "type": "string"
       }
@@ -80123,9 +86497,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Run V1 Score Proposals  Pid  Run Post",
-         "type": "object"
+         "title": "Response Run V1 Score Proposals  Pid  Run Post"
         }
        }
       },
@@ -80178,6 +86550,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__score__router__SignIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -89391,6 +95780,455 @@
     ]
    }
   },
+  "/v1/travelinganalysis/datasets": {
+   "get": {
+    "operationId": "list_datasets_v1_travelinganalysis_datasets_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Datasets V1 Travelinganalysis Datasets Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Datasets",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "post": {
+    "operationId": "create_dataset_v1_travelinganalysis_datasets_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewDatasetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Dataset V1 Travelinganalysis Datasets Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/datasets/{dataset_id}": {
+   "delete": {
+    "operationId": "delete_dataset_v1_travelinganalysis_datasets__dataset_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Dataset V1 Travelinganalysis Datasets  Dataset Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "put": {
+    "operationId": "update_dataset_v1_travelinganalysis_datasets__dataset_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DatasetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update Dataset V1 Travelinganalysis Datasets  Dataset Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/datasets/{dataset_id}/files": {
+   "delete": {
+    "operationId": "remove_dataset_file_v1_travelinganalysis_datasets__dataset_id__files_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Dataset File V1 Travelinganalysis Datasets  Dataset Id  Files Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Dataset File",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "post": {
+    "description": "Raw body = one data file. Only this group's admins can see that it exists.",
+    "operationId": "add_dataset_file_v1_travelinganalysis_datasets__dataset_id__files_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Add Dataset File V1 Travelinganalysis Datasets  Dataset Id  Files Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Dataset File",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/info": {
+   "get": {
+    "description": "Can analyses run here, in which languages, and what are the limits?",
+    "operationId": "info_v1_travelinganalysis_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Travelinganalysis Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
   "/v1/travelinganalysis/packages": {
    "get": {
     "operationId": "mine_v1_travelinganalysis_packages_get",
@@ -89565,6 +96403,60 @@
    }
   },
   "/v1/travelinganalysis/packages/{pkg_id}/archive": {
+   "get": {
+    "operationId": "download_archive_v1_travelinganalysis_packages__pkg_id__archive_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Archive",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
    "post": {
     "description": "Raw body = the code archive (tar.gz) whose sha256 is the sealed code_sha256 (requester only).",
     "operationId": "upload_archive_v1_travelinganalysis_packages__pkg_id__archive_post",
@@ -89683,6 +96575,77 @@
      }
     },
     "summary": "Audit",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/packages/{pkg_id}/code": {
+   "get": {
+    "description": "One file of the uploaded code as text, for reading before approving.",
+    "operationId": "code_file_v1_travelinganalysis_packages__pkg_id__code_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "maxLength": 500,
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Code File V1 Travelinganalysis Packages  Pkg Id  Code Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Code File",
     "tags": [
      "travelinganalysis"
     ]
@@ -89813,6 +96776,66 @@
      }
     },
     "summary": "Run",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/packages/{pkg_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_travelinganalysis_packages__pkg_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Travelinganalysis Packages  Pkg Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
     "tags": [
      "travelinganalysis"
     ]

@@ -28,7 +28,12 @@ def _spec(total: int) -> bytes:
 def test_defaults():
     s = get_settings()
     assert (s.max_body_bytes, s.upload_max_body_bytes) == (MIB, 12 * MIB)
-    assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [r"^/v1/publishing/manuscripts/[^/]+/figures$"]
+    assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [
+        r"^/v1/publishing/manuscripts/[^/]+/figures$",
+        r"^/v1/travelinganalysis/packages/[^/]+/archive$",
+        r"^/v1/travelinganalysis/datasets/[^/]+/files$",
+        r"^/v1/score/proposals/[^/]+/inputs$",
+    ]
 
 
 @pytest.mark.parametrize("chunked", [False, True])
