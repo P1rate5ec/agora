@@ -1,37 +1,63 @@
-"""Rows in every table of the database as it is now, by reflection (run in the api container). seed.py <rows>"""
-import sys, os, datetime as dt
+"""Rows in every table of the database as it is now, found by reflection, so that migrations meet data everywhere.
+Runs in the api container: python - <rows per table>. Values are made up from the column types only."""
+import datetime as dt
+import os
+import sys
+
 import sqlalchemy as sa
-n = int(sys.argv[1]); e = sa.create_engine(os.environ["AGORA_DATABASE_URL"])
-insp = sa.inspect(e); done = skipped = 0; bad = {}
-now = dt.datetime.now(dt.timezone.utc)
-for t in insp.get_table_names():
-    if t in ("alembic_version", "core_job_runs"): continue
-    cols = insp.get_columns(t); pk = set(insp.get_pk_constraint(t)["constrained_columns"])
-    names, exprs = [], []
-    def lit(c, i):
-        ty = str(c["type"]).upper(); nm = c["name"]
-        if "VECTOR" in ty or c["type"].__class__.__name__ == "NullType": return ("[" + ",".join(["0.1"] * 256) + "]")
-        if "JSON" in ty: return "{}"
-        if "BOOL" in ty: return False
-        if "TIMESTAMP" in ty: return now
-        if ty == "DATE": return now.date()
-        if any(k in ty for k in ("INT", "NUMERIC", "FLOAT", "DOUBLE", "REAL")): return i + 1
-        if "BYTEA" in ty: return b"x" * 64
-        v = f"seed{i}"
-        if nm == "email": v = f"seed{i}@example.test"
-        ln = getattr(c["type"], "length", None)
-        return v[:ln] if ln else v
-    use = [c for c in cols if not (c.get("default") and c["name"] not in pk)]
-    with e.connect() as cx:
-        cx.execute(sa.text("set session_replication_role = replica"))
-        ok = 0
-        for i in range(n):
-            q = sa.text(f'insert into "{t}" ({",".join(chr(34)+c["name"]+chr(34) for c in use)}) values ({",".join("cast(:p%d as %s)" % (k, "vector" if c["type"].__class__.__name__=="NullType" else ("jsonb" if "JSONB" in str(c["type"]).upper() else c["type"].compile(e.dialect))) for k, c in enumerate(use))})')
+
+rows = int(sys.argv[1])
+engine = sa.create_engine(os.environ["AGORA_DATABASE_URL"])
+NOW = dt.datetime.now(dt.UTC)
+VECTOR = "[" + ",".join(["0.1"] * 256) + "]"
+
+
+def kind(column: dict) -> str:
+    # pgvector's type is unknown to plain SQLAlchemy reflection
+    return "vector" if isinstance(column["type"], sa.types.NullType) else column["type"].compile(engine.dialect)
+
+
+def value(column: dict, i: int) -> object:
+    t = kind(column).upper()
+    if t == "VECTOR":
+        return VECTOR
+    if "JSON" in t:
+        return "{}"
+    if "BOOL" in t:
+        return False
+    if "TIMESTAMP" in t:
+        return NOW
+    if t == "DATE":
+        return NOW.date()
+    if any(k in t for k in ("INT", "NUMERIC", "FLOAT", "DOUBLE", "REAL")):
+        return i + 1
+    if "BYTEA" in t:
+        return b"x" * 64
+    text = f"seed{i}@example.test" if column["name"] == "email" else f"seed{i}"
+    return text[: getattr(column["type"], "length", None) or 1000]
+
+
+tables = sa.inspect(engine)
+empty: dict[str, str] = {}
+names = [t for t in tables.get_table_names() if t not in ("alembic_version", "core_job_runs")]
+with engine.connect() as db:
+    db.execute(sa.text("set session_replication_role = replica"))  # no foreign key checks
+    for table in names:
+        keys = set(tables.get_pk_constraint(table)["constrained_columns"])
+        columns = [c for c in tables.get_columns(table) if c["name"] in keys or not c.get("default")]
+        into = ", ".join(f'"{c["name"]}"' for c in columns)
+        values = ", ".join(f"cast(:p{n} as {kind(c)})" for n, c in enumerate(columns))
+        done = 0
+        for i in range(rows):
             try:
-                with cx.begin_nested(): cx.execute(q, {f"p{k}": lit(c, i) for k, c in enumerate(use)})
-                ok += 1
-            except Exception as x: bad[t] = str(x).splitlines()[0][:160]
-        cx.commit()
-    done += bool(ok); skipped += not ok
-print("tables filled", done, "not filled", skipped)
-for t, x in bad.items(): print(" ", t, x)
+                with db.begin_nested():
+                    db.execute(sa.text(f'insert into "{table}" ({into}) values ({values})'), {f"p{n}": value(c, i) for n, c in enumerate(columns)})
+                done += 1
+            except sa.exc.DBAPIError as e:
+                why = str(e).splitlines()[0][:150]
+        if not done:
+            empty[table] = why
+    db.commit()
+print(f"rows in {len(names) - len(empty)} of {len(names)} tables")
+for table, why in empty.items():
+    print(f"  none in {table}: {why}")

@@ -1,19 +1,28 @@
-"""patch-tree.py <repo> [ca]: the small server's overlay with the engine stand-in instead of the two engines. With "ca", also
-the base images server-drill.sh makes (DRILL_CA) instead of the pinned ones."""
+"""patch-tree.py <repo> [ca]: the small server's overlay with the stand-ins (engine/) instead of the chat and feed engines.
+With "ca", also the base images server-drill.sh makes (DRILL_CA) instead of the pinned ones."""
 import re
 import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+
+
+def edit(path: Path, pattern: str, new: str) -> None:
+    text, n = re.subn(pattern, lambda m: m.expand(new), path.read_text(), flags=re.MULTILINE)
+    assert n == 1, f"{path}: {pattern} found {n} times"
+    path.write_text(text)
+
 
 if "ca" in sys.argv[2:]:
-    for path, arg, kind in (("services", "PYTHON_IMAGE", "python"), ("web", "NODE_IMAGE", "node")):
-        f = f"{sys.argv[1]}/{path}/Dockerfile"
-        text, n = re.subn(rf"(?m)^ARG {arg}=(.+)$", rf"# drill: {kind} from \1\nARG {arg}=agora-test/{kind}:1", open(f).read())
-        assert n == 1, f
-        open(f, "w").write(text)
-p = sys.argv[1] + "/infra/deploy/small-server/compose.small.yml"; s = open(p).read()
-for svc in ("zulip", "mastodon-web", "mastodon-streaming", "mastodon-sidekiq"):
-    s, n = re.subn(rf"(?m)^  {svc}:\n", f"  {svc}:\n    image: agora-test/engine:1\n    pull_policy: never\n    command: !override [\"python\", \"/engine.py\"]\n", s); assert n == 1
-for svc in ("zulip-db", "zulip-memcached", "zulip-rabbitmq", "zulip-redis"):
-    img = {"zulip-db": "postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"}.get(svc, "redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe")
-    extra = "" if svc == "zulip-db" else '    command: !override ["sleep", "infinity"]\n'
-    s, n = re.subn(rf"(?m)^  {svc}:\n", f"  {svc}:\n    image: {img}\n{extra}", s); assert n == 1
-open(p, "w").write(s)
+    for folder, arg, kind in (("services", "PYTHON_IMAGE", "python"), ("web", "NODE_IMAGE", "node")):
+        edit(root / folder / "Dockerfile", rf"^ARG {arg}=(.+)$", rf"# drill: {kind} from \1\nARG {arg}=agora-test/{kind}:1")
+
+overlay = root / "infra/deploy/small-server/compose.small.yml"
+compose = (root / "infra/docker-compose.yml").read_text()
+postgres, redis = (re.search(rf"image: ({name}@sha256:[0-9a-f]{{64}})", compose)[1] for name in ("postgres:16-alpine", "redis:7-alpine"))
+ENGINE = 'image: agora-test/engine:1\n    pull_policy: never\n    command: !override ["python", "/engine.py"]'
+IDLE = f'image: {redis}\n    command: !override ["sleep", "infinity"]'
+stand_ins = {"zulip": ENGINE + "\n    ulimits: !reset {}", "mastodon-web": ENGINE, "mastodon-streaming": ENGINE, "mastodon-sidekiq": ENGINE,
+             "zulip-db": f"image: {postgres}", "zulip-memcached": IDLE, "zulip-rabbitmq": IDLE, "zulip-redis": IDLE}
+for service, lines in stand_ins.items():
+    edit(overlay, rf"^  {service}:$", f"  {service}:\n    {lines}")

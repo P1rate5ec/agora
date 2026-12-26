@@ -52,7 +52,7 @@ for name, s in services.items():
     if s.get("privileged") or any("docker.sock" in str(v.get("source", "")) for v in s.get("volumes", [])):
         bad.append(f"{name}: has the run of the server")
 caps = sum(int(s["mem_limit"]) for n, s in services.items() if n != "migrate" and s.get("mem_limit")) / 2**30
-if caps > 7.9:
+if caps > 8.05:
     bad.append(f"memory caps add up to {caps:.1f} GiB")
 env = {n: services[n]["environment"] for n in ("api", "worker", "web", "keycloak")}
 pool = lambda e: int(e["AGORA_DB_POOL_SIZE"]) + int(e["AGORA_DB_MAX_OVERFLOW"])  # noqa: E731

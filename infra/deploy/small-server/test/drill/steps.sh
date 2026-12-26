@@ -17,7 +17,7 @@ prepare)  # the code (old version), a stand-in for the tunnel, a bucket outside 
   # /etc/hosts is made anew by Docker at every start of the pretend server
   printf '[Service]\nType=oneshot\nExecStart=/bin/sh -c "grep -q %s /etc/hosts || echo 127.0.0.1 %s >>/etc/hosts"\n[Install]\nWantedBy=multi-user.target\n' \
     "$D" "$(for h in app api id chat social media; do printf '%s ' $P$h.$D; done)" >/etc/systemd/system/drill-hosts.service
-  systemctl daemon-reload; systemctl enable --now cloudflared drill-hosts 2>/dev/null
+  systemctl daemon-reload; systemctl enable cloudflared drill-hosts 2>/dev/null; systemctl restart cloudflared drill-hosts
   docker run -d --restart unless-stopped --name bucket -p 127.0.0.1:9900:9000 -e MINIO_ROOT_USER=drill -e MINIO_ROOT_PASSWORD=drill-secret-1 \
     -e MINIO_DEFAULT_BUCKETS=agora-backups "$(grep -oE 'bitnamilegacy/minio:[^ ]+' $SM/compose.small.yml)" >/dev/null
   age-keygen -o /srv/recovery.key 2>/dev/null; docker tag agora/api:old agora/api:small; docker tag agora/web:old agora/web:small ;;
@@ -33,15 +33,15 @@ install)
   check "nightly backup on" systemctl is-active agora-small-backup.timer
   check "regular health check on, and it runs" sh -c 'systemctl is-active agora-health.timer && systemctl start agora-health.service'
   cp /etc/agora/recovery-sheet.env /srv/sheet.env
-  check "only loopback ports besides the pretend bucket" sh -c 'test "$(docker ps --format "{{.Ports}}" | grep -oE "[0-9.:\[\]]*:[0-9]+->" | grep -v ^127.0.0.1: | wc -l)" = 0' ;;
+  check "only loopback ports" sh -c '! docker ps --format "{{.Ports}}" | tr , "\n" | grep -e "->" | grep -v " *127\.0\.0\.1:"' ;;
 
 seed)  # a few rows in every table, and a lot of members, messages, posts and photos
   $DC exec -T api python - 3 <"$(dirname "$V")/seed.py"
   q agora-db agora "insert into users(id,email,display_name,status,is_admin,is_agent,adult_confirmed,age_checked,created_at,updated_at) select 'bulk'||g,'bulk'||g||'@example.test','Member '||g,'active',false,false,true,true,now(),now() from generate_series(1,2000) g"
   q zulip-db zulip "insert into zulip.zerver_message(content) select md5(g::text) from generate_series(1,5000) g"
   q mastodon-db mastodon "insert into statuses(text) select md5(g::text) from generate_series(1,3000) g"
-  $DC exec -T minio sh -c 'export MC_CONFIG_DIR=/tmp/.mc; mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
-    for i in $(seq 40); do head -c 200000 /dev/urandom | mc pipe -q local/mastodon-media/photos/$i.jpg >/dev/null; done'
+  $DC exec -T minio sh -c 'export MC_CONFIG_DIR=/tmp/.mc; mkdir -p /tmp/photos; for i in $(seq 40); do head -c 200000 /dev/urandom >/tmp/photos/$i.jpg; done
+    mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc cp -q -r /tmp/photos local/mastodon-media/ >/dev/null; rm -r /tmp/photos'
   echo "a file sent in a chat" | $DC exec -T zulip sh -c 'cat >/data/upload-1'
   counts >$W/seeded; grep ^sum: $W/seeded; echo "tables with rows: $(grep -v ^sum: $W/seeded | grep -vc ' 0$') of $(grep -vc ^sum: $W/seeded)" ;;
 

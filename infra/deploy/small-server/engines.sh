@@ -13,6 +13,7 @@ echo "== media storage"
 env_of() { sed -n "s/^$1=//p" .env; }
 # Media storage can still be starting right after `up` (a first install once lost this step): wait until it answers.
 for i in $(seq 30); do "${DC[@]}" exec -T minio curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/ready 2>/dev/null && break; sleep 5; done
+storage() {
 "${DC[@]}" exec -T -e MC_CONFIG_DIR=/tmp/.mc minio sh -euc '
   mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
   for b in "$0" "$1" zulip-avatars; do mc mb --ignore-existing "local/$b" >/dev/null; done
@@ -23,6 +24,9 @@ for i in $(seq 30); do "${DC[@]}" exec -T minio curl -fsS -o /dev/null http://12
   printf "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::%s/*\"]}]}" "$0" >/tmp/.mc/anon.json
   mc anonymous set-json /tmp/.mc/anon.json "local/$0" >/dev/null' \
   "$(env_of MINIO_MASTODON_BUCKET)" "$(env_of MINIO_ZULIP_BUCKET)" "$(env_of MINIO_APP_ACCESS_KEY)" "$(env_of MINIO_APP_SECRET_KEY)"
+}
+# Everything in it can be done twice, so a client that lost its connection just tries again.
+storage || { sleep 10; storage; } || { sleep 30; storage; } || { echo "media storage could not be set up: dc logs --tail 50 minio" >&2; exit 1; }
 
 echo "== feed engine"
 "${DC[@]}" exec -T -e AGORA_DOMAIN="$maildom" -e AGORA_API_HOST="${prefix}api.$domain" mastodon-web bin/rails runner - <"$HERE/../test-server/mastodon-bootstrap.rb" 2>/dev/null \

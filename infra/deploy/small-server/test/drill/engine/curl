@@ -1,2 +1,6 @@
 #!/opt/venv/bin/python
-import sys, urllib.request; print(urllib.request.urlopen(sys.argv[-1], timeout=10).read().decode())
+"""curl -fsS <address>, for the checks that run inside an engine."""
+import sys
+import urllib.request
+
+print(urllib.request.urlopen(sys.argv[-1], timeout=10).read().decode())

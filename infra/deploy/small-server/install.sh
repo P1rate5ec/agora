@@ -24,7 +24,9 @@ cd "$HERE/../.."   # infra/
 domain="${1:?usage: install.sh <domain>   (e.g. agora.example.com)}"
 [[ "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "not a domain name: $domain" >&2; exit 1; }
 DC=("$HERE/dc")
-say() { printf '\n== %s\n' "$*"; }
+at=start; say() { at="$*"; printf '\n== %s\n' "$*"; }
+# Never end without a word: which part, and that trying again is safe.
+trap 'rc=$?; echo "INSTALL STOPPED in the part \"$at\" (exit $rc). Running install.sh again is safe: it goes on from what is there." >&2' ERR
 need() { command -v "$1" >/dev/null || { echo "missing: $1 ($2)" >&2; exit 1; }; }
 need docker "Docker Engine 24 or newer"; need openssl "openssl"; need python3 "python3"; need curl "curl"
 docker compose version >/dev/null 2>&1 || { echo "missing: the docker compose v2 plugin" >&2; exit 1; }
@@ -138,7 +140,8 @@ wait_healthy 900 api worker || true
 say "engines: media storage, feed and chat service accounts, branding"
 "$HERE/engines.sh"
 
-wait_healthy 300 || true
+# The next two parts talk to the sign-in service, which can take minutes to start on 2 CPUs.
+wait_healthy 600 || true
 
 say "sign-in service: security settings, the API's account-admin client (deletion, sign-out), web push keys"
 # Shared with the test server. It calls sudo; as root without sudo installed, run its commands directly.

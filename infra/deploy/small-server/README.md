@@ -99,7 +99,7 @@ calls (the API's per-member rate limit answered most of them). Caps are `mem_lim
 | mastodon-sidekiq | same | 320-330 MiB | 512m |
 | mastodon-streaming | ghcr.io/mastodon/mastodon-streaming:v4.7.7 | 62 MiB | 128m |
 | mastodon-db, mastodon-redis | postgres:16-alpine, redis:7-alpine | 33, 5 MiB | 384m, 96m |
-| minio (media) | bitnamilegacy/minio:2025.7.23 | 78 MiB | 256m |
+| minio (media) | bitnamilegacy/minio:2025.7.23 | 78 MiB | 448m |
 | engine-edge (sign-in rate limits) | nginx:1-alpine | 6 MiB | 64m |
 | caddy | caddy:2 (2.11) | 15-22 MiB | 128m |
 | mailpit (mail catcher) | axllent/mailpit:v1.34.1 | 10 MiB | 64m |
