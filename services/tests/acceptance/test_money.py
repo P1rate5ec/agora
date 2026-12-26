@@ -182,6 +182,7 @@ def test_gov_3_one_member_one_vote(client, make_user):
 
 def test_gov_4_dispute_notes_parties_only(client, make_user):
     a, b, c = make_user(), make_user(), make_user()
+    connect(client, a, c)  # a dispute can name only people the opener knows
     disp = ok(client.post("/v1/governance/disputes", json={"subject_kind": "other", "subject_id": "x",
                                                            "parties": [a.id, c.id], "statement": "zq8 secret"},
                           headers=auth(a)))
