@@ -238,6 +238,7 @@ work's record id) does the seller's share move, after the last step was paid. `/
   `client_of(header, user_agent)`
 - `deal_status(db, deal_id) -> dict` (no permission check: callers must check membership)
 - `export_user_data(db, user_id) -> dict` (`{"escrow_deals": [... with audit]}`)
+- `on_switched_on(db, off_since, now)` (worker, after escrow was off: running time-outs move by that time)
 
 ## Events
 

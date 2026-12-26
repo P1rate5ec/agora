@@ -192,3 +192,21 @@ def test_old_deposits_with_very_short_periods_still_get_a_full_notice(db, make_u
     out = run_worker(db, t0 + timedelta(days=3), 2)
     assert out[0] == "missed_heartbeat"
     assert "releasable" not in out
+
+
+def test_switched_on_after_a_long_pause_starts_a_full_new_period(db, make_user):
+    """The first notices after a pause are quiet (core/release_resume.py): they must not count as the warning."""
+    from agora.modules.ifwevanish import api
+
+    w = world(db, make_user)
+    t0 = utcnow()
+    run_worker(db, t0, 25)
+    back = t0 + timedelta(days=150)
+    before = len(notices(db, w.admin))
+    api.on_switched_on(db, t0 + timedelta(days=25), back)
+    assert watch.check_heartbeats(db, back) == [] and len(notices(db, w.admin)) == before  # nothing is due yet
+    assert run_worker(db, back, 29) == [] and w.d.state == "active"
+    assert run_worker(db, back + timedelta(days=29.5), 1.5) == ["missed_heartbeat"]
+    again = back + timedelta(days=200)  # off once more, now while the waiting period runs
+    api.on_switched_on(db, back + timedelta(days=32), again)
+    assert run_worker(db, again, w.d.challenge_days - 1) == [] and w.d.state == "release_pending"

@@ -66,7 +66,8 @@ Agora keeps the encrypted copy up to about 600 KB; a larger one is stored by the
 
 ## api.py
 `deposit_status(db, id)` (no permission check) · `check_heartbeats(db, now=None)` (job) ·
-`record_verification(db, id, ok, source)` · `export_user_data(db, user_id)` · `delete_user_data(db, user_id)`
+`record_verification(db, id, ok, source)` · `export_user_data(db, user_id)` · `delete_user_data(db, user_id)` ·
+`on_switched_on(db, off_since, now)` (worker, after the feature was off: counts as a check-in, waiting periods start again)
 
 When an account is deleted its name is taken out everywhere. A group's deposit stays with the group; a personal
 deposit keeps its clock, because the depositor going away is the case it was made for.

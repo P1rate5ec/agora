@@ -5,8 +5,11 @@ half-finished deals behind. After the test body this plugin moves every date in 
 worker that the module was off all that time, switches it on and lets the worker run as it would on the server. What
 then reaches members (pushes, e-mails, chat messages, posts) is written to AGORA_TIMETRAVEL_OUT, one JSON line per test.
 
-    AGORA_TIMETRAVEL=missingpiece AGORA_TIMETRAVEL_OUT=/tmp/out.jsonl pytest -p tests.release.timetravel tests/missingpiece
+    AGORA_TIMETRAVEL_ALONE=after AGORA_TIMETRAVEL_OUT=/tmp/out.jsonl pytest -p tests.release.timetravel tests/missingpiece
 
+AGORA_TIMETRAVEL_ALONE: only the launch core, the module and what it requires are on, as on a server where this one
+feature was just switched on: `after` for the worker's part only (the test itself may use every feature, as before the
+pause), `1` for the test as well (then many tests fail because they need another feature; useful to read, not to gate).
 AGORA_TIMETRAVEL_RAW=1 leaves the pause unnoticed (what would happen without core.release_resume).
 `test_backlog.py` runs it over a sample of every off module's tests; leave AGORA_TIMETRAVEL_STEP out for all of them."""
 from __future__ import annotations
@@ -100,6 +103,7 @@ def travel(db, module: str) -> dict:
     db.commit()
     before = outside(db)
     db.commit()
+    assert release.is_running(module), f"{module} is not running: {release.state().modules[module].reason}"
     status: dict[str, str] = {}
     for after in PASSES:
         for name, st in run_pass(now + after, jobs=jobs, threads=1).items():
@@ -125,12 +129,14 @@ def with_requires(module: str) -> list[str]:
     return out
 
 
+def _alone(module: str) -> str:
+    return ",".join(f"{m}=ga" for m in with_requires(module))
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    """AGORA_TIMETRAVEL_ALONE=1: only the launch core, the module under test and what it requires are on, as on a
-    server where this one feature was just switched on."""
-    if os.environ.get("AGORA_TIMETRAVEL_ALONE"):
-        os.environ["AGORA_FEATURES_ENABLED"] = ",".join(f"{m}=ga" for m in with_requires(_module(item)))
+    if os.environ.get("AGORA_TIMETRAVEL_ALONE") == "1":
+        os.environ["AGORA_FEATURES_ENABLED"] = _alone(_module(item))
 
 
 @pytest.hookimpl(wrapper=True)
@@ -150,12 +156,19 @@ def pytest_runtest_call(item: pytest.Item):
         if mine is not None:
             mine.commit()
         db = session_factory()()
+        before = os.environ.get("AGORA_FEATURES_ENABLED")
+        if os.environ.get("AGORA_TIMETRAVEL_ALONE"):
+            os.environ["AGORA_FEATURES_ENABLED"] = _alone(module)
         try:
             line = {"module": module, "test": item.nodeid, **travel(db, module)}
         except Exception as exc:  # noqa: BLE001 - reported per test, judged by the reader
             line = {"module": module, "test": item.nodeid, "broken": f"{type(exc).__name__}: {exc}"[:300]}
         finally:
             db.close()
+            if before is None:
+                os.environ.pop("AGORA_FEATURES_ENABLED", None)
+            else:
+                os.environ["AGORA_FEATURES_ENABLED"] = before
         _note(out, line)
         gc.collect()  # every test makes its own app; hundreds of them in one process add up to gigabytes
     return res

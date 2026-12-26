@@ -182,6 +182,7 @@ address must be allowed in the web app's `connect-src` and in the storage server
 - `finish_ended(db, now=None) -> int` (job, also while the module is off: finishes wipes a group asked for, cuts off
   revoked devices; never bills or rents)
 - `delete_user_data(db, user_id)`
+- `on_late_side_effect(db, kind, payload)`: a server ordered before a long pause is not rented; an admin can try again.
 - `export_user_data(db, user_id) -> dict` (keys, export requests, actions; never workspace contents)
 
 ## Events and side effects

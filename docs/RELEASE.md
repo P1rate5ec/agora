@@ -43,7 +43,8 @@ worker notices (it keeps a row `release:<module>` in `core_job_runs`) and prepar
 - Its old unread notifications come back as read.
 - If the preparation fails, the module's jobs and outbound work wait and the worker tries again at its next pass.
 
-A module can add `api.on_switched_on(db, off_since, now)` (move deadlines nobody could keep) and
+A module can add `api.on_switched_on(db, off_since, now)` (move deadlines nobody could keep; seals, If We Vanish and
+escrow do, so no silence during the pause opens, releases, pays or refunds anything) and
 `api.on_late_side_effect(db, kind, payload)` (put its own row right when waiting work is dropped).
 `tests/release/test_backlog.py` proves it for every module with data its own tests leave behind, moved back four months.
 
