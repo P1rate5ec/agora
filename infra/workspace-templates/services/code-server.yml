@@ -1,6 +1,6 @@
-# Code: code-server (MIT). Image tag UNVERIFIED.
+# Code: code-server (MIT). Images pinned by digest (2026-12-26): update on purpose.
 code-server:
-  image: codercom/code-server:4
+  image: codercom/code-server:4.151.0@sha256:b38b1610d4571f3d63ef45ee6382ec5737fc333224f3e2e5a10e53bcead028ea
   restart: unless-stopped
   env_file: /srv/workspace/secrets/code-server.env
   volumes: ["/srv/workspace/code:/home/coder/project"]

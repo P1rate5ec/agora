@@ -49,6 +49,8 @@ x-agora-base: &agora-base
   AGORA_INTERNAL_WEBHOOK_SECRET: ${AGORA_INTERNAL_WEBHOOK_SECRET}
   # Fernet key for secrets at rest (required in production; scripts/gen-secrets.sh fills it).
   AGORA_SECRETS_KEY: ${AGORA_SECRETS_KEY}
+  # Key for payloads sealed on the server (base64 of 32 bytes; production seals nothing without it).
+  AGORA_SEAL_SERVER_KEY: ${AGORA_SEAL_SERVER_KEY:-}
   # Empty = hashing embedder. Image must be built with the embeddings extra for a model (see services/Dockerfile).
   AGORA_EMBEDDING_MODEL: ${AGORA_EMBEDDING_MODEL:-}
   AGORA_EMBEDDING_CACHE_DIR: /app/.cache/embeddings

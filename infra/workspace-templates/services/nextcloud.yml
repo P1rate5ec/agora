@@ -1,11 +1,11 @@
-# Files: Nextcloud (AGPL-3.0). Image tag UNVERIFIED: pin to a checked major before launch.
+# Files: Nextcloud (AGPL-3.0). Images pinned by digest (2026-12-26): update on purpose.
 nextcloud-db:
-  image: postgres:16-alpine
+  image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
   restart: unless-stopped
   env_file: /srv/workspace/secrets/nextcloud.env
   volumes: ["/srv/workspace/nextcloud-db:/var/lib/postgresql/data"]
 nextcloud:
-  image: nextcloud:30-apache
+  image: nextcloud:30-apache@sha256:fb966733647ea03f0446b0c22eac9733c8eb616d37b960caca9d4c3010e14a08
   restart: unless-stopped
   depends_on: [nextcloud-db]
   env_file: /srv/workspace/secrets/nextcloud.env
