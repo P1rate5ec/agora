@@ -8,7 +8,7 @@
 #   sudo infra/deploy/small-server/update.sh --recover          only finishes going back when an update was cut off (a reboot,
 #                                                               a killed process); a timer calls it while an update runs
 # Options: --no-backup (go on although the off-server backup is not set up or fails), --force (although Agora is unhealthy now).
-# Members cannot reach Agora from the stop until the end: 3 to 10 minutes. What somebody writes in the last of those
+# Members cannot reach Agora from the stop until the end: 3 to 10 minutes, 20 to 30 when it has to go back. What somebody writes in the last of those
 # minutes, after the new version is up but before the check fails, is lost if it goes back.
 set -euo pipefail
 HERE="$(cd "${AGORA_SMALL_DIR:-$(dirname "$0")}" && pwd)"; INFRA="$(cd "$HERE/../.." && pwd)"; REPO="$(cd "$INFRA/.." && pwd)"

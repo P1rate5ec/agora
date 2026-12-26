@@ -296,7 +296,8 @@ sudo infra/deploy/small-server/update.sh --from new-server.zip # from a new serv
 Run it in `tmux` or `screen`, so that a lost connection does not end it. In order: checks (healthy now? enough disk?), a
 backup, new code and images while Agora keeps running, stop, a copy of the data on this server, start with the database
 migrations, health check. **If anything fails it puts the old version, settings and data back by itself** and says so.
-Members cannot reach Agora for about 3 to 10 minutes near the end; pick a quiet hour.
+Members cannot reach Agora for about 3 to 10 minutes near the end, and for 20 to 30 when the new version does not start and
+it has to go back; pick a quiet hour.
 **If the server restarts or the update is killed half way**, it also goes back by itself: within a minute or two of the
 restart, or five minutes after the end of what was still running (systemd timer `agora-update-recover`, on only during an
 update). `sudo infra/deploy/small-server/update.sh --rollback` does the same at once. Each update also removes images that
