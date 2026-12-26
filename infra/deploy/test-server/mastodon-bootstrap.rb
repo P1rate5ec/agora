@@ -18,7 +18,7 @@ tok = Doorkeeper::AccessToken.where(application: bridge, resource_owner_id: user
       Doorkeeper::AccessToken.create!(application: bridge, resource_owner_id: user.id,
                                       scopes: "read write follow push admin:read admin:write")
 agora = Doorkeeper::Application.find_or_create_by!(name: "Agora") do |a|
-  a.redirect_uri = "https://api.#{domain}/v1/account/feed/callback"
+  a.redirect_uri = "https://#{ENV.fetch("AGORA_API_HOST", "api.#{domain}")}/v1/account/feed/callback"
   a.scopes = "read write"
 end
 Setting.registrations_mode = "none"

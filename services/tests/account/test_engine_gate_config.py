@@ -114,7 +114,7 @@ def test_caddy_hides_feed_discovery_and_the_anonymous_instance_api():
 
 def test_feed_engine_source_link_and_offer_are_wired():
     compose = (INFRA / "docker-compose.yml").read_text()
-    assert "SOURCE_BASE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/licences/feed" in compose
+    assert "SOURCE_BASE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}/licences/feed" in compose
     assert "./engine-brand/mastodon:/srv/agora-engine-source/feed-engine:ro" in compose
     edge = (INFRA / "engine-brand" / "edge" / "feed-engine.conf").read_text()
     assert "location ^~ /agora-engine/source/" in edge and "alias /srv/agora-engine-source/;" in edge

@@ -94,14 +94,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://app.${AGORA_DOMAIN}/*"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/*"
       ],
       "webOrigins": [
-        "https://app.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://app.${AGORA_DOMAIN}/*"
+        "post.logout.redirect.uris": "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/*"
       },
       "defaultClientScopes": [
         "web-origins",
@@ -159,7 +159,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "org.agora.app:/oauth2redirect",
-        "https://app.${AGORA_DOMAIN}/mobile/callback"
+        "https://${AGORA_HOST_PREFIX}app.${AGORA_DOMAIN}/mobile/callback"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
@@ -221,10 +221,10 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://chat.${AGORA_DOMAIN}/complete/oidc/"
+        "https://${AGORA_HOST_PREFIX}chat.${AGORA_DOMAIN}/complete/oidc/"
       ],
       "webOrigins": [
-        "https://chat.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}chat.${AGORA_DOMAIN}"
       ],
       "defaultClientScopes": [
         "acr",
@@ -244,10 +244,10 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://social.${AGORA_DOMAIN}/auth/auth/openid_connect/callback"
+        "https://${AGORA_HOST_PREFIX}social.${AGORA_DOMAIN}/auth/auth/openid_connect/callback"
       ],
       "webOrigins": [
-        "https://social.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}social.${AGORA_DOMAIN}"
       ],
       "defaultClientScopes": [
         "acr",
@@ -266,14 +266,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://admin.${AGORA_DOMAIN}/*"
+        "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}/*"
       ],
       "webOrigins": [
-        "https://admin.${AGORA_DOMAIN}"
+        "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://admin.${AGORA_DOMAIN}/*",
+        "post.logout.redirect.uris": "https://${AGORA_HOST_PREFIX}admin.${AGORA_DOMAIN}/*",
         "access.token.lifespan": "120",
         "client.session.idle.timeout": "900",
         "client.session.max.lifespan": "28800"

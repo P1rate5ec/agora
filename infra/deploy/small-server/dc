@@ -1,0 +1,7 @@
+#!/bin/sh
+# docker compose for Agora's small server: the shared file + compose.small.yml (+ compose.tunnel.yml when
+# AGORA_INGRESS=tunnel in infra/.env), launch-core profiles only. Usage: infra/deploy/small-server/dc <args>
+cd "$(dirname "$0")/../.." || exit 1
+set -- --profile core --profile id --profile proxy --profile chat --profile social --profile media "$@"
+if grep -q '^AGORA_INGRESS=tunnel' .env 2>/dev/null; then set -- -f deploy/small-server/compose.tunnel.yml "$@"; fi
+exec docker compose -f docker-compose.yml -f deploy/small-server/compose.small.yml "$@"
