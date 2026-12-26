@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/agora_models.dart';
 import '../api/mastodon.dart';
 import '../links.dart';
+import '../notif_words.dart';
 import '../notifications_merge.dart';
 import '../push/push.dart';
 import '../services.dart';
@@ -12,6 +13,34 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+
+/// The web's filters over what is loaded (web/src/components/notifications/notifKinds.ts).
+enum NotifFilter {
+  all('All'), mentions('Mentions'), requests('Requests'), groups('Groups');
+
+  const NotifFilter(this.label);
+
+  final String label;
+
+  bool keeps(MergedNotification n) {
+    final kind = n.item?.kind ?? '';
+    return switch (this) {
+      all => true,
+      mentions => kind.contains('mention'),
+      requests => notifRow(kind)?.category == 'requests' || RegExp(r'_request$|\.request$|invite').hasMatch(kind),
+      groups => kind.startsWith('group') || kind.startsWith('club_') || kind.startsWith('governance.')
+        || n.item?.data['group_id'] is String,
+    };
+  }
+}
+
+/// "Today", "This week" (the six days before) or "Earlier".
+String notifDay(DateTime? t, DateTime now) {
+  final start = DateTime(now.year, now.month, now.day);
+  final at = t?.toLocal();
+  return at == null || at.isBefore(start.subtract(const Duration(days: 6))) ? 'Earlier'
+    : at.isBefore(start) ? 'This week' : 'Today';
+}
 
 /// Notifications from Agora, chat and the feed in one list, newest first; older ones load as the reader nears
 /// the end.
@@ -32,6 +61,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Object? _error;
   Object? _moreError;
   bool _loading = false;
+  NotifFilter _filter = NotifFilter.all;
   int _seq = 0;
 
   @override
@@ -128,34 +158,50 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return _error != null ? AgoraErrorState(error: _error!, onRetry: _reload)
         : const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading'));
     }
-    final rows = _rows;
+    final all = _rows;
+    final now = DateTime.now();
+    final rows = <Object>[]; // a heading (String) or a notification
+    String? day;
+    for (final n in all) {
+      if (!_filter.keeps(n)) continue;
+      final d = notifDay(n.createdAt, now);
+      if (d != day) rows.add(day = d);
+      rows.add(n);
+    }
     return NotificationListener<ScrollNotification>(onNotification: _onScroll, child: RefreshIndicator(
       onRefresh: _reload,
-      child: rows.isEmpty && _next == null && _error == null ? emptyList('Nothing new.') : ListView.builder(
+      child: all.isEmpty && _next == null && _error == null ? emptyList('Nothing new.') : ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: rows.length + 2,
-        itemBuilder: (context, i) {
-          if (i == 0) return _top();
-          if (i == rows.length + 1) return _end();
-          final n = rows[i - 1];
-          final read = _isRead(n);
-          return ListTile(
-            leading: AgoraGlyph(switch (n.source) {
-              'feed' => 'voice',
-              'chat' => 'talk',
-              _ => 'bell',
-            }),
-            title: Text(n.title, semanticsLabel: read ? null : 'Unread: ${n.title}',
-              style: read ? null : const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: n.body.isEmpty ? null : Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-            onTap: () => _open(n));
-        })));
+        itemBuilder: (context, i) => i == 0 ? _top(empty: rows.isEmpty) : i == rows.length + 1 ? _end()
+          : switch (rows[i - 1]) {
+              final MergedNotification n => _row(n),
+              final Object heading => SectionTitle('$heading'),
+            })));
   }
 
-  Widget _top() => Column(children: [
+  Widget _row(MergedNotification n) {
+    final read = _isRead(n);
+    return ListTile(
+      leading: AgoraGlyph(notifGlyph(n.item?.kind ?? '', n.source)),
+      title: Text(n.title, semanticsLabel: read ? null : 'Unread: ${n.title}',
+        style: read ? null : const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (n.body.isNotEmpty) Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+        if (n.createdAt != null) Text(agoWords(n.createdAt), style: Theme.of(context).textTheme.bodySmall),
+      ]),
+      onTap: () => _open(n));
+  }
+
+  Widget _top({required bool empty}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     if (_error != null) PartProblem(text: "Couldn't refresh your notifications", error: _error!, onRetry: _reload),
-    Align(alignment: AlignmentDirectional.centerEnd,
-      child: TextButton(onPressed: _markAll, child: const Text('Mark all read'))),
+    Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 0), child: Wrap(spacing: 8, runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final f in NotifFilter.values) ChoiceChip(key: Key('notif-${f.name}'), label: Text(f.label),
+          selected: _filter == f, onSelected: (_) => setState(() => _filter = f)),
+        TextButton(onPressed: _markAll, child: const Text('Mark all read')),
+      ])),
+    if (empty) HelpText(_next == null ? 'Nothing here.' : 'Nothing here among the latest ones.'),
   ]);
 
   Widget _end() {

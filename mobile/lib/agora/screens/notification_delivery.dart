@@ -9,6 +9,7 @@ import '../widgets/parts.dart';
 
 const _pauses = {'1h': '1 hour', '8h': '8 hours', '24h': '24 hours', 'forever': 'Until I turn them back on'};
 
+const _digests = {'daily': 'Every day', 'weekly': 'Every week'};
 const _languages = {'en': 'English', 'fr': 'Français'};
 
 TimeOfDay? _parse(String? hm) {
@@ -227,11 +228,21 @@ class _Email extends StatelessWidget {
       const SectionTitle('E-mail'),
       HelpText(c.emailAddress == null ? 'Your account has no e-mail address, so Agora cannot e-mail you.'
         : 'We send e-mail to ${c.emailAddress}.'),
+      if (c.emailProblem case final String why) ...[
+        Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), child: ProblemText(why == 'bounce'
+          ? 'Mail to this address came back, so Agora stopped writing to it. Check the address, or try again if the '
+            'mailbox works.'
+          : 'A mail from Agora was reported as spam, so only security notices are sent to this address.')),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Align(
+          alignment: AlignmentDirectional.centerStart, child: OutlinedButton(key: const Key('mail-retry'),
+            onPressed: () => _apply(context, api.retryMail, 'Agora writes to this address again.', reload),
+            child: const Text('Write to this address again')))),
+      ],
       if (c.emailOptedOut) HelpText(all ? 'You stopped all e-mail from Agora, except security notices about your account.'
         : 'You unsubscribed from e-mail digests.')
       else ...[
-        HelpText(n > 0 ? 'Daily digest is on for ${kinds(n)}. Choose them on the previous screen.'
-          : 'Daily digest is off. Turn on "Daily e-mail digest" for any kind on the previous screen to get one.'),
+        HelpText(n > 0 ? 'The digest is on for ${kinds(n)}. Choose them on the previous screen.'
+          : 'The digest is off. Turn on "E-mail digest" for any kind on the previous screen to get one.'),
         if (all) HelpText(now > 0 ? 'E-mail at once is on for ${kinds(now)}.'
           : 'E-mail at once is off. You can turn it on for requests, invitations and interviews on the previous screen.'),
       ],
@@ -249,6 +260,16 @@ class _Email extends StatelessWidget {
             (false, true) => 'Turn e-mail digests back on',
             (false, false) => 'Stop all e-mail digests',
           })))),
+      if (c.digestEvery case final String every when n > 0 && !c.emailOptedOut) Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: DropdownButtonFormField<String>(
+          key: ValueKey('digest-every-$every'), isExpanded: true, initialValue: _digests.containsKey(every) ? every : null,
+          decoration: const InputDecoration(labelText: 'Send the digest'),
+          items: [for (final e in _digests.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: (v) {
+            if (v == null || v == every) return;
+            _apply(context, () => api.setEmail(digestEvery: v), v == 'weekly' ? 'One digest a week.' : 'One digest a day.',
+              reload);
+          })),
       if (c.prefs.asksLanguage) Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         child: DropdownButtonFormField<String>(key: ValueKey('email-language-${c.prefs.language}'), isExpanded: true,
           initialValue: _languages.containsKey(c.prefs.language) ? c.prefs.language : null,

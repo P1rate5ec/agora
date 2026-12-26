@@ -146,7 +146,7 @@ AppLink? linkFor(AgoraNotification n) {
   if (notificationSource(n.source) != 'feed') {
     // No screen for it here: the page the server names (`link`: never one of a feature that is off for this member).
     final page = _id(d['link']);
-    return page != null && page.startsWith('/') && !page.startsWith('//') ? AppLink(webPath: page) : null;
+    return page != null && RegExp(r'^/[A-Za-z0-9]').hasMatch(page) && !page.contains('\\') ? AppLink(webPath: page) : null;
   }
   final post = _id(d['status_id']);
   return post == null ? const AppLink(tab: AgoraTab.home) : AppLink(screen: () => PostThreadScreen(postId: post));

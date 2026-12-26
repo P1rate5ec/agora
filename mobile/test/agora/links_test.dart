@@ -27,9 +27,14 @@ int tab(WidgetTester tester) => tester.widget<NavigationBar>(find.byType(Navigat
 void main() {
   test('without a screen here, the page the server names opens; never another site', () {
     check(linkFor(note('labrefs.asked', {'link': '/references?tab=asked'}))!.webPath).equals('/references?tab=asked');
-    check(linkFor(note('labrefs.asked', {}))).isNull();
-    check(linkFor(note('labrefs.asked', {'link': '//evil.example'}))).isNull();
-    check(linkFor(note('labrefs.asked', {'link': 'https://evil.example'}))).isNull();
+    // Without a usable address a tool that lives on the website opens its own page, and only while it is on.
+    for (final link in [null, '//evil.example', 'https://evil.example', '/\\evil.example']) {
+      check(linkFor(note('labrefs.asked', {'link': ?link}))!)
+        ..has((l) => l.webPath, 'page').equals('/references')
+        ..has((l) => l.feature, 'feature').equals('labrefs');
+      check(linkFor(note('newthing.happened', {'link': ?link}))).isNull();
+    }
+    check(linkFor(note('newthing.happened', {'link': '/new?a=1'}))!.webPath).equals('/new?a=1');
   });
 
   test('what each notification opens', () {

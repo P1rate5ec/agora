@@ -31,6 +31,8 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed, earlier keys and a recovery request's temporary key in secure storage), `vault_key_file.dart` (backup file shared with the web), `vault_recovery.dart` (recovery key, trusted contacts), `vault_content.dart` (notes, files, proof files), `vault_api.dart`, and the screens in `screens/` |
 | `securemsg/` | Secure messages (module `securemsg`, behind its launch switch): `openpgp/` (keys, messages and signatures), the client logic, and `ui/` (screens). See "Secure messages" below |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
+| `widgets/report_content.dart` | `ReportContent('<module>:<key>', id, 'this note')`: the Report button for anything a member wrote; the server reads the words and their writer itself. `test/agora/report_content_test.dart` fails when the server names something no phone screen can report |
+| `notif_kinds.g.dart`, `notif_words.dart` | What each kind of notification is about: feature, category, icon and switch, generated from the server's table by `scripts/notification_kinds.py` (never edited by hand), and the words for them. `test/agora/notif_kinds_test.dart` keeps every kind named, drawn and leading somewhere |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
 | `social/` | Tickles, Settle It, Surveys & polls, Startups & business, each shown only when the server lists the module: see `social/README.md` |
 

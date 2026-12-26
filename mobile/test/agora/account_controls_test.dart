@@ -201,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('In app · E-mail'), findsOneWidget);
       await tapShown(tester, find.byKey(const Key('kind-chat.message')));
-      expect(find.text('Daily e-mail digest'), findsOneWidget);
+      expect(find.text('E-mail digest'), findsOneWidget);
       expect(find.text('E-mail at once'), findsNothing);
     });
 

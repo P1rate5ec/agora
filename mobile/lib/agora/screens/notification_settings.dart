@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/mvp_models.dart';
 import '../api/matching.dart' show NewFitNotice;
+import '../notif_words.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
@@ -10,25 +11,12 @@ import 'notification_delivery.dart';
 
 export 'notification_delivery.dart' show DeliveryScreen, TimezonePicker, timeLeft, timeText;
 
-/// Kinds with a row of their own, in the web's words (`settings.notif.kind.*`). `*` and `feed` stand for every kind
-/// under them; a choice for a finer kind wins over them.
-const _kinds = {
-  '*': 'Everything (default)',
-  'connect_request': 'Connect requests',
-  'request_accepted': 'Accepted connections',
-  'chat.message': 'Chat messages and mentions',
-  'feed': 'Everything from the feed',
-  'feed.mention': 'Feed mentions',
-  'feed.follow': 'New followers',
-  'group_invite': 'Group invitations',
-  'group_join_request': 'Requests to join your groups',
-  'group_join_approved': 'Your requests to join groups',
-  'group_interview': 'Interview invitations',
-  'group_interview_decision': 'Interview decisions',
-};
+const _everything = '*';
+
+String _label(String kind) => kind == _everything ? 'Everything (default)' : notifSwitchWords[kind] ?? notifTitle(kind);
 
 const _channels = {'in_app': 'In the app', 'push': 'Push to your devices', 'email': 'E-mail at once',
-  'email_digest': 'Daily e-mail digest'};
+  'email_digest': 'E-mail digest'};
 const _short = {'in_app': 'In app', 'push': 'Push', 'email': 'E-mail', 'email_digest': 'Digest'};
 
 /// What reaches this member and when: channels per kind, previews, pause, quiet hours and e-mail.
@@ -51,6 +39,9 @@ class NotificationPrefsScreen extends StatelessWidget {
             final on = [for (final c in prefs.channelsOf(kind)) if (prefs.isOn(kind, c)) _short[c]!];
             return on.isEmpty ? 'Off' : on.join(' · ');
           }
+          Widget kindRow(String kind) => ListTile(key: Key('kind-$kind'), title: Text(_label(kind)),
+            subtitle: Text(summary(kind)), trailing: const Icon(Icons.chevron_right),
+            onTap: () => go(KindPrefsScreen(kind: kind, prefs: prefs)));
           return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
             // Honest about this phone: without a push registration only the in-app list works.
             if (AgoraScope.of(context).push.registeredToken == null) const Padding(
@@ -63,13 +54,15 @@ class NotificationPrefsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right), onTap: () => go(const DeliveryScreen())),
             const Divider(),
             const SectionTitle('What notifies you'),
-            HelpText('In-app and push are on and the daily digest is off until you change them.'
+            HelpText('In-app and push are on and the e-mail digest is off until you change them.'
               '${prefs.emailKinds.isEmpty ? ''
                 : ' Agora can also e-mail you at once about requests, invitations and interviews.'}'),
-            for (final e in _kinds.entries) ListTile(key: Key('kind-${e.key}'), title: Text(e.value),
-              subtitle: Text(summary(e.key)), trailing: const Icon(Icons.chevron_right),
-              onTap: () => go(KindPrefsScreen(kind: e.key, prefs: prefs))),
-            const NewFitSwitch(),
+            kindRow(_everything),
+            for (final MapEntry(key: category, value: kinds) in notifSwitches(AgoraScope.of(context).launchFeatures).entries) ...[
+              SectionTitle(notifCategoryWords[category] ?? category),
+              for (final k in kinds) kindRow(k),
+              if (category == 'discover') const NewFitSwitch(),
+            ],
             const Divider(),
             SwitchListTile(value: prefs.pushIncludeBody,
               title: const Text('Show previews in push notifications'),
@@ -121,16 +114,19 @@ class _KindPrefsScreenState extends State<KindPrefsScreen> {
       'is sent for what you already saw here.',
     'email_digest' when _prefs.emailOptOut => 'You stopped e-mail from Agora, so no digest is sent. Turn it back on '
       'under Pause, quiet hours and e-mail.',
-    'email_digest' => 'One e-mail a day with what you have not read.',
+    'email_digest' => 'One e-mail with what you have not read, every day or every week. Choose which under Pause, quiet '
+      'hours and e-mail.',
     _ => null,
   };
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_kinds[widget.kind]!)),
+    appBar: AppBar(title: Text(_label(widget.kind))),
     body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
       if (widget.kind == '*' || widget.kind == 'feed')
         const HelpText('Applies to every kind you did not choose for separately.'),
+      if (notifPrivate(widget.kind)) const HelpText('Outside the app these say only that something waits for you, never '
+        'what it is.'),
       for (final c in _prefs.channelsOf(widget.kind)) SwitchListTile(key: Key('$c-${widget.kind}'),
         // While it saves, the switch already shows the new choice.
         value: _prefs.isOn(widget.kind, c) != (_saving == c), title: Text(_channels[c]!),

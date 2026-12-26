@@ -139,7 +139,8 @@ class ContactPrefs {
 /// `GET /v1/notifications/controls`: preferences plus pause and e-mail delivery.
 class DeliveryControls {
   const DeliveryControls({this.prefs = const NotificationPrefs(), this.pausedUntil, this.pausedIndefinitely = false,
-    this.emailAddress, this.digestKinds = 0, this.noticeKinds, this.emailOptedOut = false, this.emailIncludeBody = false});
+    this.emailAddress, this.digestKinds = 0, this.noticeKinds, this.emailOptedOut = false, this.emailIncludeBody = false,
+    this.digestEvery, this.emailProblem});
 
   factory DeliveryControls.fromJson(Json j) {
     final e = obj(j['email']);
@@ -147,7 +148,8 @@ class DeliveryControls {
       pausedIndefinitely: boolean(j['paused_indefinitely']), emailAddress: strOrNull(e['address']),
       digestKinds: strList(e['digest_kinds']).length,
       noticeKinds: e['notice_kinds'] is List ? strList(e['notice_kinds']).length : null, emailOptedOut: boolean(e['opted_out']),
-      emailIncludeBody: boolean(j['email_include_body']));
+      emailIncludeBody: boolean(j['email_include_body']), digestEvery: strOrNull(j['digest_every']),
+      emailProblem: strOrNull(e['problem']));
   }
 
   final NotificationPrefs prefs;
@@ -160,6 +162,12 @@ class DeliveryControls {
   final int? noticeKinds;
   final bool emailOptedOut;
   final bool emailIncludeBody;
+
+  /// `daily` or `weekly`; null from a server that has only the daily digest.
+  final String? digestEvery;
+
+  /// Why Agora stopped writing to the address: `bounce`, `complaint`, or null.
+  final String? emailProblem;
 
   bool isPaused(DateTime now) => pausedIndefinitely || (pausedUntil?.isAfter(now) ?? false);
 }
@@ -243,9 +251,12 @@ class AccountControlsClient {
 
   Future<void> clearQuietHours() => http.put('$_v/notifications/preferences', body: {'clear_quiet': true});
 
-  Future<void> setEmail({bool? optOut, bool? includeBody, String? language}) =>
-    http.put('$_v/notifications/preferences',
-      body: {'email_opt_out': ?optOut, 'email_include_body': ?includeBody, 'language': ?language});
+  Future<void> setEmail({bool? optOut, bool? includeBody, String? language, String? digestEvery}) =>
+    http.put('$_v/notifications/preferences', body: {'email_opt_out': ?optOut, 'email_include_body': ?includeBody,
+      'language': ?language, 'digest_every': ?digestEvery});
+
+  /// "My mailbox works again": Agora writes to the address once more.
+  Future<void> retryMail() => http.post('$_v/notifications/mail-retry');
 
   /// Sends one test notification; returns how many devices it went to.
   Future<int> sendTest() async => integer(obj(await http.post('$_v/notifications/test'))['devices']);

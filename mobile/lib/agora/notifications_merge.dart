@@ -1,5 +1,6 @@
 import 'api/agora_models.dart';
 import 'api/mastodon.dart';
+import 'notif_words.dart';
 
 /// One row in the merged Notifications tab.
 class MergedNotification {
@@ -36,11 +37,13 @@ String mastodonTitle(MastodonNotification n) {
   return switch (n.type) {
     'mention' => '$who mentioned you',
     'favourite' => '$who liked your post',
-    'reblog' => '$who boosted your post',
+    'reblog' => '$who reposted your post',
     'follow' => '$who followed you',
     'follow_request' => '$who asked to follow you',
     'status' => '$who posted',
-    _ => '$who: ${n.type}',
+    'poll' => 'A poll you took part in has ended',
+    'update' => '$who changed a post',
+    _ => 'Something new from $who',
   };
 }
 
@@ -55,7 +58,7 @@ List<MergedNotification> mergeNotifications(
   final out = <MergedNotification>[
     for (final n in agora)
       MergedNotification(id: 'agora:${n.id}', agoraId: n.id, item: n, source: notificationSource(n.source),
-        title: n.title.isNotEmpty ? n.title : n.kind, body: n.body,
+        title: n.title.isNotEmpty ? n.title : notifTitle(n.kind), body: n.body,
         createdAt: n.createdAt, read: n.read),
     if (!serverMerged)
       for (final n in mastodon)
