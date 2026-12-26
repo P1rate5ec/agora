@@ -1,6 +1,6 @@
 #!/bin/bash
 # version.sh <kind>: make the next version of the code and push it to the pretend origin (inside the pretend server).
-set -e; cd /srv/work; git checkout -q main; git reset -q --hard origin/main
+set -e; cd /srv/work; git checkout -q main; git fetch -q; git reset -q --hard origin/main
 migration() {  # migration <12 hex> <python line>: on top of the newest one
   local head all; all="$(grep -rhoE '^revision(: str)? = .*' services/migrations/versions | grep -oE '[0-9a-f]{12}' | sort)"
   head="$(comm -23 <(echo "$all") <(grep -rhE '^down_revision' services/migrations/versions | grep -oE '[0-9a-f]{12}' | sort -u))"

@@ -60,7 +60,6 @@ RB
   fi
   $DC exec -T minio sh -c 'export MC_CONFIG_DIR=/tmp/.mc; mkdir -p /tmp/photos; for i in $(seq 40); do head -c 200000 /dev/urandom >/tmp/photos/$i.jpg; done
     mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc cp -q -r /tmp/photos local/mastodon-media/ >/dev/null; rm -r /tmp/photos'
-  for i in 1 2 3; do systemctl start agora-watchdog.service; done   # what it has to say about stand-ins is said before the updates
   echo "a file sent in a chat" | $DC exec -T zulip sh -c 'cat >/data/upload-1'
   counts >$W/seeded; grep ^sum: $W/seeded; echo "tables with rows: $(grep -v ^sum: $W/seeded | grep -vc ' 0$') of $(grep -vc ^sum: $W/seeded)" ;;
 
@@ -131,7 +130,7 @@ tunnel)
   systemctl start cloudflared; sleep 2; check "tunnel back: healthy without a restart" healthy 3 ;;
 watch)  # the owner is told once when something breaks and once when it works again
   systemctl stop agora-watchdog.timer; look() { systemctl start agora-watchdog.service; }
-  look; look; told; pings="$(wc -l <$W/pings)"
+  told; pings="$(wc -l <$W/pings)"
   check "test message" sh -c "$SM/watchdog.py test && tail -n 1 $W/messages | grep -q 'can reach you'"; told
   $DC stop web >/dev/null 2>&1; look; check "one bad look: silent" not_told
   look; look; check "website stopped: one message" sh -c "tail -n +$(($(cat $W/told) + 1)) $W/messages | grep -c '^== ' | grep -qx 1"

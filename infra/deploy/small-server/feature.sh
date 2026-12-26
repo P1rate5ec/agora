@@ -64,6 +64,13 @@ good() {  # good <module> <channel>: within WAIT seconds
     sleep 5
   done
 }
+well() {  # well <seconds>: every service answers within that time (right after a restart they need a moment)
+  local until=$(($(date +%s) + $1))
+  until "$HERE/health.sh" --services >"$COPY/health.log" 2>&1; do
+    [ "$(date +%s)" -lt "$until" ] || { grep FAIL "$COPY/health.log" || true; return 1; }
+    sleep 5
+  done
+}
 settings_back() {
   local f
   for f in "$COPY"/env/*.env; do if [ -f "$f" ]; then cat "$f" >"$ENVS/$(basename "$f")"; fi; done
@@ -103,7 +110,10 @@ make_keys() {
     [ -n "$mine" ] || mine="${theirs:-$(openssl rand -base64 32)}"
     put_all "$name" "$mine"; changed=1; echo "set   $name"
   done <<<"$list"
-  [ "$changed" = 0 ] || { restart; echo "Make a backup now, it holds these keys too: sudo $HERE/backup.sh run"; }
+  [ "$changed" = 0 ] && return
+  say "restarting api and worker"; restart
+  well "$WAIT" || die "THE KEYS ARE SET, but Agora is not healthy: look at $HERE/health.sh and $HERE/dc logs api worker"
+  echo "Make a backup now, it holds these keys too: sudo $HERE/backup.sh run"
 }
 
 main() {
@@ -143,7 +153,7 @@ main() {
   fi
 
   say "checks"
-  "$HERE/health.sh" --services >"$COPY/health.log" 2>&1 || { grep FAIL "$COPY/health.log" || true; die "Agora is not healthy now, so a change could not be judged. Repair it first. Nothing was changed."; }
+  well 60 || die "Agora is not healthy now, so a change could not be judged. Repair it first. Nothing was changed."
   now="$(tool needs "$module" | tr -d '\r')" || die "nothing was changed"
   switch="$(sed -n 's/^switch //p' <<<"$now")"; now="$(sed -n 's/^channel //p' <<<"$now")"
   if [ "$own" = 1 ] && [ -n "$switch" ]; then ask -e "$switch=1" api python -m agora.ops.feature preflight "$module" --channel "$channel" || die "Nothing was changed."

@@ -36,9 +36,8 @@ start_server() {
   [ -z "${DRILL_PREPARE:-}" ] || "$DRILL_PREPARE" "$N"
   in_server systemctl start docker
 }
-version_with_real_engines() {
-  rm -rf "$work/trees"; DRILL_ENGINES=real tree new "$new"
-  in_server rm -rf /srv/trees/new; tar -C "$work" -cf - trees | docker exec -i "$N" tar -C /srv -xf -; in_server bash /srv/drill/version.sh new
+next_version() {  # what "update" brings: DRILL_NEW as it is now, on a server kept from a run before
+  rm -rf "$work/trees"; tree new "$new"; in_server rm -rf /srv/trees/new; tar -C "$work" -cf - trees | docker exec -i "$N" tar -C /srv -xf -
 }
 tree() {  # tree <name> <revision>: the code of that revision, with the stand-ins for the engines
   local t="$work/trees/$1"; mkdir -p "$t"
@@ -75,7 +74,8 @@ run() {
     cut-by-restart) step cut good; restart; step restarted ;;
     reboot) step snapshot; restart; step reboot-check ;;
     loses-members|bad-migration) step broken "$1" ;;
-    real-engines) version_with_real_engines; for t in wipe install seed memory feature backup; do step "$t"; done
+    next-version) next_version ;;
+    real-engines) DRILL_ENGINES=real; next_version; DRILL_ENGINES=""; in_server bash /srv/drill/version.sh new; for t in wipe install seed memory feature backup; do step "$t"; done
       run practice-restore; step restore; step memory ;;
     fresh-install) step wipe; step install ;;   # this version from nothing
     practice-restore) step wipe; step restore --drill; step wipe ;;

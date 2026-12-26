@@ -33,7 +33,7 @@ X
 small="$work/repo/infra/deploy/small-server"; envs="$work/repo/infra/env"
 mkdir -p "$small" "$work/repo/services/agora/modules/vault"
 cp "$src/feature.sh" "$small/"
-printf '#!/bin/sh\n[ ! -e "$STUB/unhealthy" ] || { echo "FAIL  API"; exit 1; }\necho "ok    API"\n' >"$small/health.sh"
+printf '#!/bin/sh\n[ ! -e "$STUB/still-starting" ] || { rm "$STUB/still-starting"; echo "FAIL  API"; exit 1; }\n[ ! -e "$STUB/unhealthy" ] || { echo "FAIL  API"; exit 1; }\necho "ok    API"\n' >"$small/health.sh"
 # docker compose: "up" makes the containers read the settings files; "exec" answers from what they read then.
 cat >"$small/dc" <<'X'
 #!/usr/bin/env bash
@@ -70,7 +70,7 @@ X
 chmod +x "$small"/*
 
 fresh() {
-  rm -rf "$envs" "$work/running" "$work/rollback" "$work"/{unhealthy,breaks-when-on,worker-dead,api-down,has-data,up.log}; mkdir -p "$envs"
+  rm -rf "$envs" "$work/running" "$work/rollback" "$work"/{unhealthy,breaks-when-on,worker-dead,api-down,has-data,still-starting,up.log}; mkdir -p "$envs"
   echo AGORA_ROSETTA_SEARCH=auto >"$envs/api.env"; echo "# worker" >"$envs/worker.env"
   printf 'AGORA_VAULT_KEY=same\nAGORA_FLAG_VAULT=1\n' | tee "$envs/api-transitional.env" >"$envs/worker-transitional.env"
   cp -a "$envs" "$work/running"; cp -a "$envs" "$work/original"
@@ -114,6 +114,9 @@ renew; touch "$work/unhealthy"
 check "unhealthy before on: refuses" refused on vault
 check "  nothing changed" untouched
 
+renew; touch "$work/still-starting"
+check "just restarted: waits instead of refusing" feature on vault
+
 renew; feature on vault; touch "$work/unhealthy" "$work/api-down"
 check "off while the API is down: reports it" refused off vault
 check "  but it is off" is off
@@ -147,5 +150,5 @@ exec 7>"$work/rollback/lock"; flock 7
 check "during an update: refuses" refused on vault
 exec 7>&-
 
-echo; if [ "$fails" = 0 ]; then echo "all good"; else echo "$fails failed"; fi
+echo; if [ "$fails" = 0 ]; then echo "all good"; else echo "$fails failed"; exit 1; fi
 exit "$fails"
