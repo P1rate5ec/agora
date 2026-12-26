@@ -24,7 +24,7 @@ describe("judging", () => {
     expect(await screen.findByText(/minimum number of replicate mesocosms/)).toBeInTheDocument();
     expect(screen.getByText("Vote saved. Thank you.")).toBeInTheDocument();
     expect(screen.getByText("59 votes left today")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "The question" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "The question" })).toHaveFocus());
   });
   it("offers a reason to skip, and says when nothing is left", async () => {
     const skip = vi.spyOn(fieldVerdict, "skip");

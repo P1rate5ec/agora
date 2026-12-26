@@ -155,6 +155,8 @@ def test_class_budget_is_shared_by_two_api_processes_over_http(monkeypatch, make
     u = make_user("Searcher")
     one = _app(monkeypatch, r, AGORA_RATE_CLASS_SEARCH_PER_MINUTE="2")
     two = _app(monkeypatch, r, AGORA_RATE_CLASS_SEARCH_PER_MINUTE="2")
+    now = core_http.time.time()
+    monkeypatch.setattr(core_http.time, "time", lambda: now)  # the budget is per clock minute: stay inside one
     with TestClient(one) as c1, TestClient(two) as c2:
         assert c1.get("/v1/search?q=ab", headers=auth(u)).status_code == 200
         assert c2.get("/v1/search?q=ab", headers=auth(u)).status_code == 200
