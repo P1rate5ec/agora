@@ -56,7 +56,7 @@ export const avatars = {
   batch: (ids: string[]) => http.get<{ items: Record<string, PublicAvatar | null> }>("/avatars/batch", { ids: ids.join(",") }),
   /** The picture as a blob (the route needs the Agora token, so a plain <img src> cannot load it). */
   photoBlob: async (url: string): Promise<Blob> => {
-    if (isMock()) {
+    if (process.env.AGORA_MOCK_BUILD !== "0" && isMock()) {
       const b = (await import("./mock/avatars")).mockPhoto();
       if (!b) throw new Error("picture unavailable");
       return b;

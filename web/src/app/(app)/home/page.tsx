@@ -7,7 +7,7 @@ import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
 import { EmptyState, IconButton, PullToRefresh, TabPanel, Tabs } from "@/components/kit";
-import { FeedList, OfflineNote } from "@/components/feed/FeedList";
+import { FeedList } from "@/components/feed/FeedList";
 import { HomeComposer } from "@/components/feed/HomeComposer";
 import { Suggestions } from "@/components/feed/Suggestions";
 import { useReloadPromise } from "@/components/feed/hooks";
@@ -16,6 +16,7 @@ import { FeedLinkEmpty } from "@/components/FeedLink";
 import { useT } from "@/lib/i18n";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { readSeen } from "@/lib/feed/seen";
+import { keep, restored } from "@/lib/feed/restore";
 import "@/styles/home.css";
 
 type Tab = "following" | "foryou" | "saved";
@@ -40,8 +41,9 @@ function useFirstVisit(): boolean {
 export default function HomePage() {
   const t = useT();
   // Home opens on Following (newest first) unless the member chose For you in Settings > Home feed.
-  const prefs = useApi(() => feed.preferences());
-  const [picked, setTab] = useState<Tab | null>(null);
+  const prefs = useApi(() => feed.preferences(), [], { key: ["feed", "preferences"], staleMs: 0 });
+  const [picked, setTab] = useState<Tab | null>(() => restored<Tab>("home.tab") ?? null);
+  useEffect(() => { if (picked) keep("home.tab", picked); }, [picked]);
   const tab: Tab = picked ?? (prefs.data?.home_default === "for_you" ? "foryou" : "following");
   // Your own new posts, shown at once: the feed engine adds a post to timelines in a background job, so the reload
   // right after posting can come back without it (seen on the test server under load).
@@ -53,8 +55,8 @@ export default function HomePage() {
     setTab(v);
     if ((anchor.current?.getBoundingClientRect().top ?? 0) < 0) anchor.current?.scrollIntoView?.({ block: "start" });
   };
-  const timeline = usePagedFeed((c) => feed.homeTimeline(PAGE, c));
-  const forYou = usePagedFeed((c) => feed.forYouTimeline(PAGE, c ? [] : readSeen(), c));
+  const timeline = usePagedFeed((c) => feed.homeTimeline(PAGE, c), [], { keepAs: "home.following" });
+  const forYou = usePagedFeed((c) => feed.forYouTimeline(PAGE, c ? [] : readSeen(), c), [], { keepAs: "home.foryou" });
   // Saved posts page like Home (`max_id` = the previous `next_max_id`), read when the tab opens.
   const saved = usePagedFeed((c) => feed.bookmarks(PAGE, c), [], { enabled: tab === "saved" });
   const firstVisit = useFirstVisit();
@@ -87,7 +89,6 @@ export default function HomePage() {
       <PageHeader title={t("home.title")} subtitle={t("home.subtitle")}
         actions={<IconButton icon="↻" label={t("feed.refresh")} className={`kit-narrow-hide feed-refresh${current.fetching && current.data ? " is-busy" : ""}`}
           onClick={() => void refresh()} disabled={current.fetching && !!current.data} />} />
-      <OfflineNote />
       <div className="home-layout">
         <div className="home-main">
           {!unlinked && (
@@ -114,7 +115,7 @@ export default function HomePage() {
             </PullToRefresh>
           </TabPanel>
         </div>
-        <aside className="home-aside" aria-label={t("home.suggestions")}>
+        <aside className={`home-aside${current.data || current.error ? "" : " is-waiting"}`} aria-label={t("home.suggestions")}>
           <Suggestions />
           <WhenEnabled module="rosetta"><BlindSpotCard /></WhenEnabled>
         </aside>

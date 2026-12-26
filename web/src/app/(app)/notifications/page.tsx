@@ -31,7 +31,7 @@ export default function NotificationsPage() {
     const page = await notifications.page();
     setNext(page.next_before ?? null);
     return page.items;
-  });
+  }, [], { key: ["notifications", "list"], staleMs: 0 });  // Back shows the last list at once, then refreshes
   const [err, setErr] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const items = list.data ?? [];

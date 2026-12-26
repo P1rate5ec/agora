@@ -243,9 +243,14 @@ export default function DiscoverPage() {
           )}
         </Async>
         <WhenEnabled module="missingpiece"><p className="muted">Stuck on something? <Link href="/missing-piece/new">Ask the people who can help</Link></p></WhenEnabled>
-        <ColleaguesRow state={colleagues} />
-        <MatchQuestions state={answers} onSaved={() => { answers.reload(); list.reload(); }} />
-        <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />
+        {/* Only under a list that has arrived: drawn earlier, they are pushed down by it (layout shift). */}
+        {(list.data !== undefined || !!list.error) && (
+          <>
+            <ColleaguesRow state={colleagues} />
+            <MatchQuestions state={answers} onSaved={() => { answers.reload(); list.reload(); }} />
+            <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />
+          </>
+        )}
       </PullToRefresh>
     </div>
   );

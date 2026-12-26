@@ -1,7 +1,7 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
 import { evidenceLink } from "@/lib/evidence/links";
 import { http } from "./http";
-import { FEATURES } from "../features";
+import { FEATURE_INDEX } from "../features-index";  // not the full registry: this is in every page
 import { chatsHref } from "../chatLinks";
 import { safeAppPath } from "../auth/returnTo";
 
@@ -160,7 +160,7 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id), str(d.group_id));
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
   if (CUSTOM[prefix]) return CUSTOM[prefix]!;
-  const f = prefix ? FEATURES.find((x) => x.module === prefix) : undefined;
+  const f = prefix ? FEATURE_INDEX.find((x) => x.module === prefix) : undefined;
   return f ? `/${f.slug}` : null;
 }
 

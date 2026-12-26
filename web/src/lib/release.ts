@@ -4,7 +4,7 @@
  * navigation shows enabled modules, unreleased screens show "not available yet", and labs/alpha/beta tools carry a
  * release-state label. Nothing here grants access.
  */
-import { featureBySlug } from "./features";
+import { FEATURE_INDEX } from "./features-index";
 import type { Channel, FeatureSet } from "./api/features";
 
 export type { Channel, FeatureSet };
@@ -35,7 +35,7 @@ export function moduleForPath(pathname: string): string | undefined {
     if (pathname === href || pathname.startsWith(`${href}/`)) return mod;
   }
   const slug = pathname.split("/")[1] ?? "";
-  return slug ? featureBySlug(slug)?.module : undefined;
+  return slug ? FEATURE_INDEX.find((f) => f.slug === slug)?.module : undefined;
 }
 
 /** Whether `module` is usable by this member. No module = a core page. Unknown state (still loading) = false. */

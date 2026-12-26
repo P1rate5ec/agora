@@ -4,7 +4,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { MAIN_NAV, visibleToolNav } from "@/lib/nav";
-import { featureBySlug, probePath } from "@/lib/features";
 import { tools } from "@/lib/api/tools";
 import { account, notifications } from "@/lib/api";
 import { AccountMenu } from "./AccountMenu";
@@ -13,6 +12,7 @@ import { useApi } from "@/lib/useApi";
 import { useChatUnread } from "@/lib/useChatUnread";
 import { OnboardingReminder } from "./OnboardingReminder";
 import { TermsNotice } from "./TermsNotice";
+import { OfflineNote } from "./OfflineNote";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { useT, type T } from "@/lib/i18n";
@@ -72,6 +72,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hidden = useApi(async () => {
     if (!session || !features.data) return [] as string[];
     const flagged = toolNav.flatMap((g) => g.items).filter((n) => n.flagged);
+    if (!flagged.length) return [] as string[];
+    // The full registry (every tool's forms and lists) loads only for a member who may use a flagged tool.
+    const { featureBySlug, probePath } = await import("@/lib/features");
     const res = await Promise.all(flagged.map(async (n) => {
       const f = featureBySlug(n.href.slice(1));
       const list = f && probePath(f);
@@ -143,6 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div id="content" className="content" tabIndex={-1} data-width={widthFor(pathname)}>
+          <OfflineNote />
           {me.data && <TermsNotice terms={me.data.terms} onAccepted={me.reload} />}
           <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} pathname={pathname} />
           <PageFade routeKey={pathname}>{content}</PageFade>

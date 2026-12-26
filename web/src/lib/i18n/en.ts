@@ -353,7 +353,7 @@ export const en = {
   "post.discard": "Discard draft",
   "post.cancel": "Cancel",
   "post.draftRestored": "Your unsent draft is back. It is kept only in this tab.",
-  "post.offline": "You're offline. Posts and actions will fail until your connection is back.",
+  "shell.offline": "You're offline. What you typed stays on this page. Sending works again when your connection is back.",
   "post.loading": "Loading posts…",
   "post.retry": "Try again",
   "post.empty": "Nothing here yet. Follow people from Discover or the suggestions to fill your timeline.",

@@ -355,7 +355,7 @@ export const fr: Record<MessageKey, string> = {
   "post.discard": "Supprimer le brouillon",
   "post.cancel": "Annuler",
   "post.draftRestored": "Votre brouillon non envoyé est de retour. Il est conservé seulement dans cet onglet.",
-  "post.offline": "Vous êtes hors ligne. Les publications et actions échoueront jusqu'au retour de la connexion.",
+  "shell.offline": "Vous êtes hors ligne. Ce que vous avez saisi reste sur cette page. L'envoi reprendra au retour de la connexion.",
   "post.loading": "Chargement des publications…",
   "post.retry": "Réessayer",
   "post.empty": "Rien ici pour l'instant. Suivez des personnes depuis Découvrir ou les suggestions pour remplir votre fil.",

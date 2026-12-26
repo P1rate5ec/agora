@@ -1,6 +1,7 @@
 "use client";
+import { keep, restored } from "@/lib/feed/restore";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   questions, QUESTION_SCOPES, QUESTION_SORTS, TOP_WINDOWS,
@@ -57,7 +58,10 @@ function Forum() {
   const timed = sort === "top" || sort === "controversial";
   const filters = { scope, sort, t: timed ? t : undefined, c: community || undefined, field: field || undefined, tag: tag || undefined, q: q || undefined };
 
-  const [extra, setExtra] = useState<{ key: string; items: QuestionBrief[]; next: number | null }>({ key: "", items: [], next: null });
+  // Back from a question shows the further pages that were loaded, not only the first one.
+  const [extra, setExtra] = useState<{ key: string; items: QuestionBrief[]; next: number | null }>(
+    () => restored("questions.more") ?? { key: "", items: [], next: null });
+  useEffect(() => { if (extra.items.length) keep("questions.more", extra); }, [extra]);
   const key = [scope, sort, t, community, field, tag, q].join("|");
   // Cached per filter (instant back-navigation), refreshed when older than a few seconds and after any change.
   const page = useQuery(["questions", "list", key], () => questions.list({ ...filters, limit: 20 }), { staleMs: 5000 });

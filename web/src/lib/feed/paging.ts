@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, isAbortError } from "@/lib/api/http";
 import type { FeedStatus, Timeline } from "@/lib/api/feed";
+import { keep, restored } from "@/lib/feed/restore";
 
 /** Pages read in one go while they come back empty with a cursor (then the member can ask for more). */
 export const MAX_EMPTY_PAGES = 4;
@@ -60,12 +61,14 @@ export interface PagedFeed {
 const keyOf = (s: FeedStatus) => s.timeline_id ?? s.id;
 const message = (e: unknown) => (e instanceof Error && e.message ? e.message : "Could not load the feed.");
 
-/** A paged feed list. `fetchPage(null)` is the first page. `enabled: false` loads nothing (a tab not shown yet). */
-export function usePagedFeed(fetchPage: FetchPage, deps: unknown[] = [], { enabled = true }: { enabled?: boolean } = {}): PagedFeed {
-  const [data, setData] = useState<Timeline | undefined>(undefined);
+/** A paged feed list. `fetchPage(null)` is the first page. `enabled: false` loads nothing (a tab not shown yet).
+ * `keepAs` names the list, so that Back to it shows the same posts at once (lib/feed/restore). */
+export function usePagedFeed(fetchPage: FetchPage, deps: unknown[] = [], { enabled = true, keepAs }: { enabled?: boolean; keepAs?: string } = {}): PagedFeed {
+  const [was] = useState(() => (keepAs ? restored<{ data: Timeline; cursor: string | null }>(keepAs) : undefined));
+  const [data, setData] = useState<Timeline | undefined>(was?.data);
   const [error, setError] = useState<string | null>(null);
-  const [fetching, setFetching] = useState(enabled);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(enabled && !was);
+  const [cursor, setCursor] = useState<string | null>(was?.cursor ?? null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const gen = useRef(0);
@@ -75,9 +78,10 @@ export function usePagedFeed(fetchPage: FetchPage, deps: unknown[] = [], { enabl
   const dataRef = useRef<Timeline | undefined>(undefined);
   const inFlight = useRef<string | null>(null);
   useEffect(() => { dataRef.current = data; });
+  useEffect(() => { if (keepAs && data) keep(keepAs, { data, cursor }); }, [keepAs, data, cursor]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || (was && tick === 0)) return;  // shown from the kept copy until reloaded
     const id = ++gen.current;
     readUntilItems((c) => fetcher.current(c), null).then(({ page, items, next }) => {
       if (id !== gen.current) return;

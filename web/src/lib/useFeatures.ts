@@ -25,7 +25,9 @@ async function fetchFor(userId: string | undefined): Promise<FeatureSet> {
 export function useFeatures(): ApiState<FeatureSet> {
   const { session, expired } = useSyncExternalStore(subscribeSession, getSessionState, getServerSessionState);
   const userId = session?.userId;
-  const live = useApi(() => fetchFor(userId), [userId]);
+  // Keyed: the shell and every gated widget ask at once and share one request. A later screen shows the last answer
+  // at once and asks again (staleMs 0), so a switched-off feature never lingers.
+  const live = useApi(() => fetchFor(userId), [userId], { key: ["features", userId ?? ""], staleMs: 0 });
   const kept = userId ? lastByMember.get(userId) : undefined;
   if (kept && (expired || live.error) && (live.error || !live.data)) {
     return { ...live, data: kept, error: null, loading: false, isPending: false };

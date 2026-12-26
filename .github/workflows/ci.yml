@@ -134,6 +134,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test --if-present
       - run: npm run build
+      - run: npm run budget  # first-load size per core route; no mock data in the build
 
   # Agora is developed on Linux and on Macs: the backend suite, the web checks and the helper scripts on macOS, with
   # the bash 3.2 and BSD tools every Mac has (no Docker on these runners, so the container jobs stay on Linux).

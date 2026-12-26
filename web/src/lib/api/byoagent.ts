@@ -1,7 +1,7 @@
 // Matches services/agora/modules/byoagent (oauth_router.py, router.py). "Connect your AI": members add Agora to the AI
 // they already use (Claude, ChatGPT, an editor) by pasting one link. Free for individuals.
-import { http, isMock } from "./http";
-import { byoagentMock as mock } from "./mock/byoagent";
+import { ApiError, http, isMock } from "./http";
+import { NO_MOCK } from "./mockBuild";
 
 export interface ScopeInfo {
   scope: string; text: string; label?: string; default?: boolean; sensitive?: boolean;
@@ -54,51 +54,56 @@ export interface Handshake {
 }
 
 const enc = encodeURIComponent;
-const post = <T,>(path: string, body: unknown, fake: () => T) =>
-  isMock() ? Promise.resolve().then(fake) : http.post<T>(path, body);
-const get = <T,>(path: string, fake: () => T) => (isMock() ? Promise.resolve().then(fake) : http.get<T>(path));
-const del = (path: string, fake: () => void) => (isMock() ? Promise.resolve().then(fake) : http.del<unknown>(path));
+type Mock = typeof import("./mock/byoagent").byoagentMock;
+/** A mock-mode answer. The fixtures load only when asked for and are not in a real build (see ./mockBuild). */
+async function fake<T>(f: (mock: Mock) => T): Promise<T> {
+  if (process.env.AGORA_MOCK_BUILD !== "0") return f((await import("./mock/byoagent")).byoagentMock);
+  throw new ApiError(0, NO_MOCK);
+}
+const post = <T,>(path: string, body: unknown, f: (mock: Mock) => T) => (isMock() ? fake(f) : http.post<T>(path, body));
+const get = <T,>(path: string, f: (mock: Mock) => T) => (isMock() ? fake(f) : http.get<T>(path));
+const del = (path: string, f: (mock: Mock) => void) => (isMock() ? fake(f) : http.del<unknown>(path));
 
 export const byoagent = {
-  setup: () => get<Setup>("/byoagent/setup", mock.setup),
-  usage: () => get<Usage>("/byoagent/usage", mock.usage),
-  connections: () => get<Connection[]>("/byoagent/connections", mock.connections),
+  setup: () => get<Setup>("/byoagent/setup", (mock) => mock.setup()),
+  usage: () => get<Usage>("/byoagent/usage", (mock) => mock.usage()),
+  connections: () => get<Connection[]>("/byoagent/connections", (mock) => mock.connections()),
   /** Takes effect at once, without reconnecting. */
   setPermissions: (grantId: string, scopes: string[]) =>
-    isMock() ? Promise.resolve().then(() => mock.setPermissions(grantId, scopes))
+    isMock() ? fake((mock) => mock.setPermissions(grantId, scopes))
       : http.patch<Connection>(`/byoagent/connections/${enc(grantId)}`, { scopes }),
-  disconnect: (grantId: string) => del(`/byoagent/connections/${enc(grantId)}`, () => mock.disconnect(grantId)),
+  disconnect: (grantId: string) => del(`/byoagent/connections/${enc(grantId)}`, (mock) => mock.disconnect(grantId)),
 
-  request: (id: string) => get<ConsentRequest>(`/byoagent/oauth/requests/${enc(id)}`, () => mock.request(id)),
+  request: (id: string) => get<ConsentRequest>(`/byoagent/oauth/requests/${enc(id)}`, (mock) => mock.request(id)),
   approve: (id: string, scopes: string[]) =>
     post(`/byoagent/oauth/requests/${enc(id)}/approve`, { scopes }, () => ({ redirect_to: "about:blank#approved" })),
   deny: (id: string) => post(`/byoagent/oauth/requests/${enc(id)}/deny`, {}, () => ({ redirect_to: "about:blank#denied" })),
 
-  postingWarning: () => get<{ text: string }>("/byoagent/posting-warning", mock.postingWarning),
+  postingWarning: () => get<{ text: string }>("/byoagent/posting-warning", (mock) => mock.postingWarning()),
   /** "direct" needs `understood`: the member read the warning. */
   setPosting: (agentId: string, after_reading: AfterReading, understood: boolean) =>
-    isMock() ? Promise.resolve().then(() => mock.setPosting(agentId, after_reading))
+    isMock() ? fake((mock) => mock.setPosting(agentId, after_reading))
       : http.put<OwnAgent>(`/byoagent/agents/${enc(agentId)}/posting`, { after_reading, understood }),
 
   /** Drafts waiting for the member's OK; they are reviewed on the shared approvals screen. */
-  pendingApprovals: () => get<{ id: string }[]>("/byoagent/approvals?status=pending", mock.pendingApprovals),
-  activity: (agentId: string) => get<AuditRow[]>(`/byoagent/audit?agent_id=${enc(agentId)}&limit=200`, () => mock.activity(agentId)),
+  pendingApprovals: () => get<{ id: string }[]>("/byoagent/approvals?status=pending", (mock) => mock.pendingApprovals()),
+  activity: (agentId: string) => get<AuditRow[]>(`/byoagent/audit?agent_id=${enc(agentId)}&limit=200`, (mock) => mock.activity(agentId)),
 
-  agentGroups: (agentId: string) => get<AgentGroups>(`/byoagent/agents/${enc(agentId)}/groups`, () => mock.agentGroups(agentId)),
+  agentGroups: (agentId: string) => get<AgentGroups>(`/byoagent/agents/${enc(agentId)}/groups`, (mock) => mock.agentGroups(agentId)),
   /** Replaces the whole set: a group left out is removed. */
   setAgentGroups: (agentId: string, list: { group_id: string; scopes: string[] }[]) =>
-    isMock() ? Promise.resolve().then(() => mock.setAgentGroups(agentId, list))
+    isMock() ? fake((mock) => mock.setAgentGroups(agentId, list))
       : http.put<AgentGroups>(`/byoagent/agents/${enc(agentId)}/groups`, { groups: list }),
-  groupAgents: (groupId: string) => get<GroupAgent[]>(`/byoagent/groups/${enc(groupId)}/agent-grants`, () => mock.groupAgents(groupId)),
+  groupAgents: (groupId: string) => get<GroupAgent[]>(`/byoagent/groups/${enc(groupId)}/agent-grants`, (mock) => mock.groupAgents(groupId)),
   removeGroupAgent: (groupId: string, grantId: string) =>
-    del(`/byoagent/groups/${enc(groupId)}/agent-grants/${enc(grantId)}`, () => mock.removeGroupAgent(grantId)),
+    del(`/byoagent/groups/${enc(groupId)}/agent-grants/${enc(grantId)}`, (mock) => mock.removeGroupAgent(grantId)),
 
-  agents: () => get<OwnAgent[]>("/byoagent/agents", mock.agents),
-  createAgent: (name: string) => post<OwnAgent>("/byoagent/agents", { name }, () => mock.createAgent(name)),
-  removeAgent: (agentId: string) => del(`/byoagent/agents/${enc(agentId)}`, () => mock.removeAgent(agentId)),
-  keys: (agentId: string) => get<AccessKey[]>(`/byoagent/agents/${enc(agentId)}/tokens`, () => mock.keys(agentId)),
+  agents: () => get<OwnAgent[]>("/byoagent/agents", (mock) => mock.agents()),
+  createAgent: (name: string) => post<OwnAgent>("/byoagent/agents", { name }, (mock) => mock.createAgent(name)),
+  removeAgent: (agentId: string) => del(`/byoagent/agents/${enc(agentId)}`, (mock) => mock.removeAgent(agentId)),
+  keys: (agentId: string) => get<AccessKey[]>(`/byoagent/agents/${enc(agentId)}/tokens`, (mock) => mock.keys(agentId)),
   createKey: (agentId: string, body: { scopes: string[]; expires_in_days: number; label: string }) =>
-    post<NewAccessKey>(`/byoagent/agents/${enc(agentId)}/tokens`, body, () => mock.createKey(agentId, body)),
-  revokeKey: (keyId: string) => del(`/byoagent/tokens/${enc(keyId)}`, () => mock.revokeKey(keyId)),
-  handshakes: () => get<Handshake[]>("/byoagent/handshakes", mock.handshakes),
+    post<NewAccessKey>(`/byoagent/agents/${enc(agentId)}/tokens`, body, (mock) => mock.createKey(agentId, body)),
+  revokeKey: (keyId: string) => del(`/byoagent/tokens/${enc(keyId)}`, (mock) => mock.revokeKey(keyId)),
+  handshakes: () => get<Handshake[]>("/byoagent/handshakes", (mock) => mock.handshakes()),
 };

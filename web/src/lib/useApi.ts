@@ -122,6 +122,13 @@ export function useApi<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknown
     setTick((t) => t + 1);
   }, []);
 
+  // A load that failed (no connection, server hiccup) tries again by itself when the connection comes back.
+  useEffect(() => {
+    if (!error) return;
+    window.addEventListener("online", reload);
+    return () => window.removeEventListener("online", reload);
+  }, [error, reload]);
+
   // Another screen changed this record (invalidate): refetch quietly.
   useEffect(() => {
     if (!key) return;

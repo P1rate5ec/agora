@@ -8,7 +8,8 @@
  * labelled with its release state (Labs, Alpha, Beta). `account` and `staff` entries sit at the bottom.
  * Navigation is never a release endorsement: the server answers 404 for anything not enabled for the member.
  */
-import { FEATURES, NAV_GROUPS, type NavGroup } from "./features";
+import type { NavGroup } from "./features";
+import { FEATURE_INDEX, NAV_GROUPS } from "./features-index";
 import { isEnabled, type FeatureSet } from "./release";
 import { QUEUE_MODULES } from "./staffModules";
 
@@ -65,14 +66,14 @@ export function visibleStaffNav(set: FeatureSet | undefined): NavItem[] {
 }
 
 /** Tools nav, grouped (Discover, Groups, Research tools, Trust and deals, AI, Publishing, Settings). Built from
- * the feature registry in src/lib/features.ts; every entry has a real screen. */
+ * the index of the feature registry (src/lib/features-index.ts, kept equal to features.ts by a test); every entry has a real screen. */
 export interface ToolNavGroup {
   group: NavGroup;
   items: (NavItem & { flagged?: boolean; module: string })[];
 }
 export const TOOL_NAV: ToolNavGroup[] = NAV_GROUPS.map((group) => ({
   group,
-  items: FEATURES.filter((f) => f.group === group).map((f) => ({ href: `/${f.slug}`, label: f.label, status: "live" as const, description: f.description, flagged: f.flagged, module: f.module })),
+  items: FEATURE_INDEX.filter((f) => f.group === group).map((f) => ({ href: `/${f.slug}`, label: f.label, status: "live" as const, description: f.description, flagged: f.flagged, module: f.module })),
 })).filter((g) => g.items.length > 0);
 
 /** Tool groups with only the tools this member may use (empty groups dropped). */

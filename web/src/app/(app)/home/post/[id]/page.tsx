@@ -9,7 +9,7 @@ import { Avatar, EmptyState, ErrorState, PullToRefresh, SectionHeading } from "@
 import { useMyUserId } from "@/lib/feed/me";
 import { PostCard } from "@/components/feed/PostCard";
 import { ReplySheet } from "@/components/feed/PostSheets";
-import { FeedSkeleton, OfflineNote } from "@/components/feed/FeedList";
+import { FeedSkeleton } from "@/components/feed/FeedList";
 import { useReloadPromise } from "@/components/feed/hooks";
 import { useT } from "@/lib/i18n";
 import { FeedLinkCard } from "@/components/FeedLink";
@@ -39,7 +39,6 @@ export default function PostPage() {
   return (
     <>
       <PageHeader title={t("post.threadTitle")} back={{ href: "/home", label: t("nav./home") }} />
-      <OfflineNote />
       {th.error && !d && paused ? <FeedLinkCard unavailable />
         : th.error && !d ? <ErrorState message={th.error} onRetry={th.reload} retryLabel={t("post.retry")} />
         : !d ? <FeedSkeleton n={2} /> : (

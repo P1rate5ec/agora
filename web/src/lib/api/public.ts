@@ -5,10 +5,10 @@
  * and a signed-in member's identity is never attached to a waitlist action. Same base URL, mock mode and error shape
  * (ApiError with the FastAPI `detail`) as `request`.
  */
-import { ApiError, buildUrl, errorMessage, isMock } from "./http";
+import { ApiError, buildUrl, errorMessage, isMock, mockHandle } from "./http";
 
 export async function publicRequest<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
-  if (isMock()) return (await import("./mock/router")).mockHandle<T>(method, path, body);
+  if (isMock()) return mockHandle<T>(method, path, body);
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res: Response;

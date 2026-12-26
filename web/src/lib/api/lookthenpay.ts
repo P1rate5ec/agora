@@ -79,7 +79,7 @@ export const lookThenPay = {
   },
   /** The encrypted file, exactly as it was checked. */
   file: async (id: string): Promise<Blob> => {
-    if (isMock()) return (await import("./mock/lookthenpay")).mockPackage(id);
+    if (process.env.AGORA_MOCK_BUILD !== "0" && isMock()) return (await import("./mock/lookthenpay")).mockPackage(id);
     const res = await authedFetch("GET", `${L}/purchases/${e(id)}/file`);
     if (!res.ok) throw new Error(res.status === 409 ? "This file is no longer available for download." : "Could not download the file. Try again.");
     return res.blob();

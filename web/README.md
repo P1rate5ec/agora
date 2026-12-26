@@ -27,7 +27,7 @@ starts the app with mock and dev auth off, and `web/e2e/mvp.live.mjs` walks the 
 | Var | Default | Meaning |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Agora API; client calls `<url>/v1/...` |
-| `NEXT_PUBLIC_API_MOCK` | off | `1` = in-memory fixtures (`src/lib/api/mock/`), no network |
+| `NEXT_PUBLIC_API_MOCK` | off | `1` = in-memory fixtures (`src/lib/api/mock/`), no network. A production build carries them only when built with `1` |
 | `NEXT_PUBLIC_DEV_AUTH` | off | `1` = dev sign-in form, `Bearer dev:<user_id>`. Never in production |
 | `NEXT_PUBLIC_OIDC_ISSUER` | `http://localhost:8080/realms/agora` | Keycloak realm issuer |
 | `NEXT_PUBLIC_OIDC_CLIENT_ID` | `agora-web` | Public OIDC client (PKCE, no secret) |
@@ -39,6 +39,16 @@ These are read **at request time** by the root layout (`src/app/RuntimeConfig.ts
 `infra/docker-compose.yml` without a rebuild. Build-time values are the fallback. Only public values belong here.
 
 With mock on and dev auth off, the app signs you in as the fixture user `u_ada` (a moderator) automatically.
+
+## Speed
+
+- `npm run budget` (CI, after `npm run build`): gzip size of the JavaScript and CSS each core route loads, and no mock
+  data in a real build (`scripts/budget.mjs`). A new tool loads on its own route or with `import()`.
+- The shell knows the tools from `src/lib/features-index.ts`, not the full registry. After changing a tool's name, group
+  or description: `UPDATE_FEATURE_INDEX=1 npx vitest run features-index`.
+- `e2e/perf.live.mjs`: LCP, CLS, blocking time, bytes and API calls per route on a throttled phone (needs a running
+  web app and an API with dev auth).
+- Back to a feed or the questions list shows what was there (`src/lib/feed/restore.ts`).
 
 ## Auth
 

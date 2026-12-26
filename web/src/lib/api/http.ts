@@ -5,9 +5,13 @@
 import { config } from "@/lib/config";
 import { authHeader, isSessionExpired, type Session } from "@/lib/auth/session";
 import { endSession, freshSession, refreshSession } from "@/lib/auth/tokens";
+import { NO_MOCK } from "./mockBuild";
 // The mock router (fixtures for every module) is loaded only in mock mode, so it is not in a real build's first load.
-const mockHandle = async <T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot?: boolean): Promise<T> =>
-  (await import("./mock/router")).mockHandle<T>(method, path, body, query, boot);
+export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot?: boolean): Promise<T> {
+  // Literal check, kept in place: the bundler drops the import from real production builds (see ./mockBuild).
+  if (process.env.AGORA_MOCK_BUILD !== "0") return (await import("./mock/router")).mockHandle<T>(method, path, body, query, boot);
+  throw new ApiError(0, NO_MOCK);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -81,6 +85,12 @@ export function isMock(): boolean {
   return mockOverride ?? config.mock;
 }
 
+let sent = 0;
+/** How many changes (anything but a GET) this tab has sent: a kept list is stale after one (lib/feed/restore). */
+export function mutationCount(): number {
+  return sent;
+}
+
 export function buildUrl(path: string, query?: Query, baseUrl?: string): string {
   const base = baseUrl ?? `${config.apiUrl}/v1`;
   const qs = new URLSearchParams();
@@ -152,6 +162,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   const signal = opts.signal ?? ambientSignal;
   const keepalive = opts.keepalive ?? ambientKeepalive;
   if (signal?.aborted) throw abortError();
+  if (method !== "GET") sent += 1;
   if (isMock()) {
     const out = await mockHandle<T>(method, path, opts.body, opts.query, opts.boot);
     if (signal?.aborted) throw abortError();
@@ -222,6 +233,7 @@ function safeJson(text: string): unknown {
  * upload progress). Same token handling as `request`: refresh
  * before expiry, and one refresh + retry on a 401. */
 export async function upload<T>(path: string, form: FormData | Blob, onProgress?: (fraction: number) => void): Promise<T> {
+  sent += 1;
   if (isMock()) {
     onProgress?.(1);
     return mockHandle<T>("POST", path, form instanceof FormData ? Object.fromEntries(form.entries()) : { size: form.size });

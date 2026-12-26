@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": ["**/*.css", "./src/test/**"],
   "engines": {
     "node": "^22.22.2 || ^24.15.0"
   },
@@ -13,6 +14,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "budget": "node scripts/budget.mjs",
     "pretest": "node scripts/check-node.mjs",
     "test": "vitest run",
     "openapi": "cd .. && services/.venv/bin/python scripts/web_contract.py --write",

@@ -99,7 +99,7 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
 - The CSP was not checked under `next dev` or behind Caddy in this lane.
 
 ## How to verify
-1. `cd web && npm run build && NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_DEV_AUTH=1 npx next start -p 3000`
+1. `cd web && NEXT_PUBLIC_API_MOCK=1 npm run build && NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_DEV_AUTH=1 npx next start -p 3000`
 2. `curl -sI http://localhost:3000/signin`: expect `content-security-policy` with a `'nonce-…'` that changes on every
    request, plus the headers above. `curl -s http://localhost:3000/signin | grep -o 'nonce="[^"]*"' | sort | uniq -c`:
    every `<script>` (including `#agora-config`) carries that request's nonce.
