@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SERVICES = Path(__file__).resolve().parents[2]
 
 
@@ -20,10 +22,19 @@ def _alembic(url: str, *args: str) -> subprocess.CompletedProcess:
                           env=env, capture_output=True, text=True, timeout=600)
 
 
-def test_migrations_match_models(tmp_path):
-    url = os.environ.get("AGORA_TEST_MIGRATIONS_URL") or f"sqlite+pysqlite:///{tmp_path / 'migrations.db'}"
+@pytest.fixture(scope="module")
+def at_head(tmp_path_factory) -> str:
+    """URL of a database migrated from empty to head. Both tests start from it (and leave it at head), so the longest
+    step runs once."""
+    path = tmp_path_factory.mktemp("migrations") / "migrations.db"
+    url = os.environ.get("AGORA_TEST_MIGRATIONS_URL") or f"sqlite+pysqlite:///{path}"
     up = _alembic(url, "upgrade", "head")
     assert up.returncode == 0, up.stderr[-2000:]
+    return url
+
+
+def test_migrations_match_models(at_head):
+    url = at_head
     check = _alembic(url, "check")
     assert check.returncode == 0, (check.stdout + check.stderr)[-2000:]
     assert "No new upgrade operations detected" in check.stdout + check.stderr
@@ -32,11 +43,11 @@ def test_migrations_match_models(tmp_path):
 PARTIAL_DOWN = "7e2c9a4b1d60"  # the account/safety merge: downgrading past it exercises every later migration
 
 
-def test_every_migration_downgrades_and_reapplies(tmp_path):
+def test_every_migration_downgrades_and_reapplies(at_head):
     # "downgrade -1" is ambiguous at a merge revision, so walk all the way down to base and back up, then down to a
     # mid-history merge and up again, and check the schema still matches the models.
-    url = os.environ.get("AGORA_TEST_MIGRATIONS_URL") or f"sqlite+pysqlite:///{tmp_path / 'roundtrip.db'}"
-    for step in (("upgrade", "head"), ("downgrade", "base"), ("upgrade", "head"),
+    url = at_head
+    for step in (("downgrade", "base"), ("upgrade", "head"),
                  ("downgrade", PARTIAL_DOWN), ("upgrade", "head"), ("check",)):
         res = _alembic(url, *step)
         assert res.returncode == 0, (step, (res.stdout + res.stderr)[-2000:])

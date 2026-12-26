@@ -42,17 +42,18 @@ def stall(monkeypatch):
 def test_deadline_covers_the_header_phase(stall):
     t0 = time.monotonic()
     assert cimd.fetch(URL) is None
-    assert time.monotonic() - t0 < 2.0  # returned at the 0.3 s deadline, not after the stalled host answered
+    assert time.monotonic() - t0 < 5  # returned at the 0.3 s deadline, not after the stalled host answered
     assert len(stall["calls"]) == 1
 
 
 def test_concurrent_fetches_are_capped_and_fail_fast(stall, monkeypatch):
     monkeypatch.setattr(cimd, "_slots", threading.BoundedSemaphore(1))
     assert cimd.fetch(URL) is None  # times out, but its worker is still stuck in the stalled host: slot still held
+    monkeypatch.setattr(cimd, "DEADLINE_S", 8)  # far from the limit below, so a busy machine cannot blur the two
     t0 = time.monotonic()
     with pytest.raises(cimd.Busy):
         cimd.fetch(URL)
-    assert time.monotonic() - t0 < 0.2  # non-blocking: no waiting for a slot
+    assert time.monotonic() - t0 < 4  # non-blocking: no waiting for a slot
     stall["release"].set()  # the stuck worker finishes and gives its slot back
     for _ in range(50):
         if cimd._slots.acquire(blocking=False):

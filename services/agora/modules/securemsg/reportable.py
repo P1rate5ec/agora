@@ -5,4 +5,5 @@ _LOCKED = "encrypted on the members' devices: Agora cannot read it. A member rep
 NOT_SHOWN = {
     "securemsg_messages": _LOCKED, "securemsg_deliveries": _LOCKED, "securemsg_devices": "keys, and a name only the owner sees",
     "securemsg_key_events": "keys",
+    "securemsg_key_owners": "fingerprints of keys",
 }

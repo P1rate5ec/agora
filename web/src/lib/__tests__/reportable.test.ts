@@ -11,6 +11,7 @@ const C = "components";
 /** The feature's own report button: file and the call in it. */
 const OWN: Record<string, [string, string]> = {
   "anomaly:entry": [`${C}/anomaly/MatchView.tsx`, "anomaly.report("],
+  "byoagent:agent": [`${C}/groups/GroupMembers.tsx`, 'surface="agents:agent" agent'],
   "business:org": [`${C}/business/OrgDetail.tsx`, "business.report("],
   "coldread:reading": [`${C}/coldread/ReadingCard.tsx`, "coldread.reportReading("],
   "coldread:submission": [`${C}/coldread/Reader.tsx`, "coldread.reportAbstract("],
@@ -33,27 +34,13 @@ const OWN: Record<string, [string, string]> = {
   "tickles:proposal": [`${C}/tickles/ProposalCard.tsx`, '<Report target="proposal"'],
   "tickles:tickle": [`${C}/tickles/TickleDetail.tsx`, '<Report target="tickle"'],
 };
-/** Shown only inside something else that has a control: reported together with it. */
-const WITH: Record<string, string> = {
-  "coopmodel:statement": "coopmodel:coop", "escrow:dispute": "escrow:deal", "escrow:dispute_note": "escrow:deal",
-  "frontdesk:note": "frontdesk:desk", "ftlabs:event": "ftlabs:engagement", "ftlabs:handover": "ftlabs:engagement", "ftlabs:test_note": "ftlabs:engagement",
-  "ftlabs:staff_title": "ftlabs:lab", "governance:mediation_note": "governance:dispute", "governance:mediator": "governance:dispute",
-  "handover:terms": "handover:agreement", "houseexam:endpoint": "houseexam:exam", "houseexam:run": "houseexam:exam", "ideamarket:score": "ideamarket:idea",
-  "ifwevanish:licence": "ifwevanish:deposit", "ifwevanish:version": "ifwevanish:deposit", "integrations:work": "profile:profile", "profile:pen_name": "profile:profile",
-  "ipregistry:version": "ipregistry:record", "labrefs:message": "labrefs:thread", "ledger:review": "ledger:contribution", "ledger:version": "ledger:agreement",
-  "manyhands:lab": "manyhands:study", "manyhands:submission": "manyhands:study", "neutralground:file": "neutralground:session",
-  "outsideear:adviser": "outsideear:thanks", "overmyshoulder:helper": "overmyshoulder:request", "overmyshoulder:rating": "overmyshoulder:request",
-  "pilotmatch:checkin": "pilotmatch:pilot", "pilotmatch:feedback": "pilotmatch:pilot", "proam:credit": "proam:submission",
-  "publishing:author": "publishing:manuscript", "publishing:decision": "publishing:journal", "publishing:figure": "publishing:manuscript",
-  "publishing:response": "publishing:review", "publishing:version": "publishing:manuscript", "requests:answer": "requests:request", "requests:rating": "requests:request",
-  "rulebooks:rulebook": "governance:proposal", "secondopinion:answer": "secondopinion:question", "secondopinion:expert": "secondopinion:question",
-  "settleit:claim": "settleit:record", "settleit:response": "settleit:record", "settleit:result": "settleit:record", "settleit:test": "settleit:record",
-  "signedskills:skill": "signedskills:version", "signedskills:withdrawal": "signedskills:version", "tally:answer": "tally:question", "tally:draft": "tally:question",
-  "favorloops:item": "favorloops:leg", "datafinder:card": "datafinder:request", "tickles:branch": "tickles:proposal", "tickles:revision": "tickles:canon",
-};
+/** Shown only inside something else that has a control (`within` in the server's list): staff see each part under the
+ * whole and can point the report at it. The pen name is only seen in a conversation, which can be reported. */
+const WITH: Record<string, string> = { "profile:pen_name": "labrefs:thread",
+  ...Object.fromEntries(Object.entries(surfaces as Record<string, { within?: string }>).flatMap(([ref, s]) => (s.within ? [[ref, s.within]] : []))) };
 /** No screen of the web app shows it to anybody but its author. */
-const NOT_ON_SCREEN = ["bots:skill", "bots:swap", "byoagent:agent", "byoagent:exchange", "feed:dead_end",
-  "passport:terms", "passport:test", "payments:plan", "questions:ban", "raceradar:watch", "reputation:award", "rulebooks:objection",
+const NOT_ON_SCREEN = ["bots:skill", "bots:swap", "byoagent:exchange", "feed:dead_end",
+  "passport:terms", "passport:test", "payments:plan", "questions:ban", "raceradar:watch", "reputation:award", "requests:rating", "rulebooks:objection",
   "surveys:answer", "workspaces:export"];
 
 function files(dir: string): string[] {

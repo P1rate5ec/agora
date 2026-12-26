@@ -40,6 +40,12 @@ export interface Report {
 export interface ReportedContent {
   label: string; state: "shown" | "removed" | "gone" | "elsewhere" | "unreachable"; text: { name: string; text: string }[];
   author_id: string | null; author_hidden: boolean; written_at: string | null; pictures?: number;
+  /** What others wrote inside it, each with its own author. */
+  parts?: ReportedPart[];
+}
+export interface ReportedPart {
+  target_id: string; label: string; text: { name: string; text: string }[]; removed: boolean;
+  author_id: string | null; author_name: string | null; author_hidden: boolean; written_at: string | null;
 }
 
 /** An appeal a member filed against a moderator action (staff view). */
@@ -66,8 +72,11 @@ export const moderation = {
   unban: (userId: string) => http.post<UnbanResult>(`/moderation/users/${encodeURIComponent(userId)}/unban`),
   /** `contact_email` is "" when the operator set none: send people to the contact page then. */
   policy: () => http.get<{ minimum_age: number; summary: string[]; contact_email: string; contact_page?: string }>("/moderation/policy"),
-  queue: (status = "open") => http.get<Report[]>("/moderation/queue", { status }),
+  /** Everything undecided, also what somebody has taken: a taken report must not vanish before it is decided. */
+  queue: (status = "pending") => http.get<Report[]>("/moderation/queue", { status }),
   /** The reported words, opened on request; each opening is logged. */
+  /** The report is about this part of what was reported: decisions then reach whoever wrote that part. */
+  pointAtPart: (id: string, targetId: string) => http.post<Report>(`/moderation/queue/${encodeURIComponent(id)}/part`, { target_id: targetId }),
   reported: (id: string) => http.get<ReportedContent>(`/moderation/queue/${encodeURIComponent(id)}/content`),
   // targetUserId: only for reports the server could not bind (chat message, group, other); the moderator names the author.
   // withoutCopy: remove content even though the evidence copy could not be made (the API answered 409 first).

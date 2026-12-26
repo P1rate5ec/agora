@@ -59,6 +59,7 @@ def test_blocked_and_moderated(client, make_user, monkeypatch):
     mod.is_blocked = lambda db, x, y: True
     mod.check_text = lambda t: (False, ["bad"])
     mod.can_request = lambda db, x, y: (True, "ok")
+    mod.new_account_cap = lambda db, user_id, action: None
     pkg = types.ModuleType("agora.modules.moderation")
     monkeypatch.setitem(sys.modules, "agora.modules.moderation", pkg)
     monkeypatch.setitem(sys.modules, "agora.modules.moderation.api", mod)

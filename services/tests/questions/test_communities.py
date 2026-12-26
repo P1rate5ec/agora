@@ -15,7 +15,8 @@ def staff(make_user):
 
 
 def request(client, user, slug="kelp-lab", expect=201, **kw):
-    body = {"slug": slug, "name": kw.pop("name", "Kelp lab"), "description": "Growing kelp indoors", **kw}
+    # A name belongs to one community, so each address gets its own.
+    body = {"slug": slug, "name": kw.pop("name", "Kelp lab" if slug == "kelp-lab" else f"Kelp lab {slug!a}"), "description": "Growing kelp indoors", **kw}
     r = client.post(C, json=body, headers=auth(user))
     assert r.status_code == expect, r.text
     return r.json()

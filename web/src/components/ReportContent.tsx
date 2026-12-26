@@ -8,7 +8,7 @@ import { useAction } from "@/lib/useAction";
 
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export interface ReportPart { surface: string; id: string | null | undefined; what: string; mine?: boolean }
+export interface ReportPart { surface: string; id: string | null | undefined; what: string; mine?: boolean; /** An AI agent in a list may be one of two kinds; its member id says which. */ agent?: boolean }
 
 /** Report anything a member wrote, in two taps: "Report", then what is wrong with it. One line in any screen:
  *
@@ -31,7 +31,7 @@ export function ReportContent(props: ReportPart | { parts: ReportPart[] }) {
   const name = parts.length === 1 ? parts[0]!.what : "something here";
   async function send(reason: ReportReason) {
     if (act.busy || !one) return;
-    if (await act.run(async () => { await moderation.report({ kind: "content", target_id: `${one.surface}:${one.id}`, reason, details: details.trim() || undefined }); return true; })) {
+    if (await act.run(async () => { await moderation.report({ ...(one.agent ? { kind: "agent" as const, target_id: one.id! } : { kind: "content" as const, target_id: `${one.surface}:${one.id}` }), reason, details: details.trim() || undefined }); return true; })) {
       setOpen(false);
       setSent(true);
     }

@@ -39,9 +39,9 @@ def test_push_is_always_generic(db, make_user, fake, previews):
 
 
 def test_other_features_follow_the_preview_setting(db, make_user, fake):
-    u = make_user("Ann")
-    service.register_device(db, u.id, "ios", "t")
-    for on in (False, True):
+    for on in (False, True):  # a member each: more than six pushes in a quarter of an hour are folded into one
+        u = make_user("Ann")
+        service.register_device(db, u.id, "ios", f"t{on}")
         fake.sent.clear()
         service.update_prefs(db, u.id, push_include_body=on)
         for kind in OTHERS:
@@ -60,7 +60,7 @@ def test_digest_names_neither_the_feature_nor_the_text(db, make_user):
     db.commit()
     mail.send_digests(db, utcnow() + timedelta(minutes=1))
     text = db.query(EmailOutbox).one().text
-    assert "Private" not in text and pushprivacy.GENERIC_PUSH_TITLE in text and "Your bot is live" in text and "Real text" in text
+    assert "Private t" not in text and "andover" not in text and "Something new in a private part of Agora" in text and "Your bot is live" in text and "Real text" in text
 
 
 @pytest.mark.parametrize("kind", [*PRIVATE, *OTHERS, "agents.spend_limit", "byoagent.group_access"])

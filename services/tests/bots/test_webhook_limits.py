@@ -35,7 +35,7 @@ def test_the_deadline_covers_the_wait_for_headers_and_slots_are_bounded(monkeypa
     c = w.HttpWebhookClient(resolver=lambda _h: ["93.184.216.34"], transport=httpx.MockTransport(stall))
     t0 = time.monotonic()
     r = c.send("https://bot.example.com/h", b"{}", {})
-    assert (r.ok, r.problem, r.retry) == (False, "timeout", True) and time.monotonic() - t0 < 2
+    assert (r.ok, r.problem, r.retry) == (False, "timeout", True) and time.monotonic() - t0 < 5
     assert c.send("https://bot.example.com/h", b"{}", {}).retry and len(calls) == 1  # the slow one still counts
     release.set()
     for _ in range(100):

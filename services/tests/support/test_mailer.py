@@ -68,7 +68,7 @@ def test_smtp_mailer_uses_starttls_login_and_a_stable_message_id():
     msg = log[3][1]
     assert msg["To"] == "a@example.org" and msg["From"] == "Agora support <help@example.org>"
     assert msg["Message-ID"] == "<msg123.support@example.org>" and msg["Auto-Submitted"] == "auto-replied"
-    assert msg.get_content().strip() == "Body text"
+    assert msg.get_body(("plain",)).get_content().strip() == "Body text" and "Body text" in msg.get_body(("html",)).get_content()
     again: list = []
     SmtpMailer("mail.example.org", 587, sender="help@example.org", smtp_factory=Smtp(again)).send(
         "a@example.org", "Re: Hello", "Body text", key="msg123")

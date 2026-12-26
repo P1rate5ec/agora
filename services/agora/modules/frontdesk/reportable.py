@@ -25,6 +25,7 @@ SURFACES = [
                    "takedown_reason": "written by staff"}),
     Surface("question", "Question at a desk", DeskQuestion, text=("text", "answer", "draft_answer", "citations"),
             author="asker_id", anonymous=True, settle=_stays),
-    Surface("note", "Desk note", DeskNote, text=("title", "body")),
+    Surface("note", "Desk note", DeskNote, text=("title", "body"),
+            within=("desk", "desk_id")),
 ]
 WAITING = [Waiting("Desks waiting for an author check", Desk, lambda: [Desk.status == "pending_verification"])]

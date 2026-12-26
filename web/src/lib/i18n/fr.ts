@@ -633,6 +633,8 @@ export const fr: Record<MessageKey, string> = {
   "settings.notif.kind.staffaudit": "Équipe : travail en attente",
   "settings.notif.kind.agents.spend_limit": "Équipe : limite de dépenses d’IA",
   "settings.notif.kind.payments.ledger_check_failed": "Équipe : vérification des livres de paiement",
+  "settings.notif.kind.payments.staff_refund_failed": "Équipe : un remboursement n’est pas arrivé",
+  "settings.notif.kind.escrow_staff_refund_failed": "Équipe : le paiement d’un accord n’a pas pu être renvoyé",
   "settings.notif.kind.business": "Présentations et places d’affaires",
   "settings.notif.kind.assists": "Coups de main",
   "settings.notif.kind.seal": "Sceaux",

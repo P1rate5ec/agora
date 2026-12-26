@@ -146,9 +146,12 @@ def test_which_answers_are_tried_again(code, retry):
 
 
 def test_slow_name_lookup_stops_waiting(monkeypatch):
+    import threading
     import time
 
+    answer = threading.Event()
     monkeypatch.setattr(webhook, "DNS_TIMEOUT", 0.05)
-    monkeypatch.setattr(webhook.socket, "getaddrinfo", lambda *a, **k: time.sleep(1))
+    monkeypatch.setattr(webhook.socket, "getaddrinfo", lambda *a, **k: answer.wait(20))
     t = time.monotonic()
-    assert webhook.resolve_public("slow.example.org") is None and time.monotonic() - t < 0.8
+    assert webhook.resolve_public("slow.example.org") is None and time.monotonic() - t < 10
+    answer.set()

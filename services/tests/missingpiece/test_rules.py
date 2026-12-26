@@ -83,7 +83,8 @@ def test_only_the_cohort_is_asked_before_general_release(db, people, monkeypatch
 def test_why_and_offers_never_leak_a_hidden_field(client, db, make_user):
     author, helper = make_user("Author"), make_user("Helper")
     r = client.patch("/v1/profile/me", headers=auth(helper), json={
-        "methods": ["cryotomography"], "topics": ["ribosomes"], "bio": "I do cryotomography of ribosomes",
+        # three words matching may read: fewer say too little to match anybody on (matching/textsim.MIN_WORDS)
+        "methods": ["cryotomography"], "topics": ["ribosomes", "membranes"], "bio": "I do cryotomography of ribosomes",
         "visibility": {"methods": "matches", "topics": "public", "bio": "private"}})
     assert r.status_code == 200, r.text
     from agora.modules.matching import api as matching

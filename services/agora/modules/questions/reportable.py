@@ -34,7 +34,8 @@ def _suspend(db: Session, c: Any, reason: str) -> None:
 SURFACES = [
     Surface("question", "Question", Question, text=("title", "body", "fields", "tags"), author="author_id",
             anonymous=lambda q: bool(q.anonymous), hide=_remove("question"), unhide=_restore("question"),
-            other={"removed_reason": "written by staff or a community admin"}),
+            other={"removed_reason": "written by staff or a community admin",
+                   "community": "the short name of a community"}),
     Surface("post", "Answer or reply", QuestionPost, text=("body",), author="author_id", anonymous=lambda p: bool(p.anonymous),
             hide=_remove("post"), unhide=_restore("post"),
             other={"removed_reason": "written by staff or a community admin", "shadow_for": "ids"}),

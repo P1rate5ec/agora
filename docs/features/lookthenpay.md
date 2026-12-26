@@ -25,7 +25,7 @@ Adults who are people buy and sell. A pass confirms the listed claims only, not 
 
 ## What starts running
 
-- Worker jobs: `lookthenpay.sweep` (every 15 minutes)
+- Worker jobs: `lookthenpay.sweep` (every 15 minutes), `lookthenpay.purge_held` (every hour, also while the feature is off)
 - A job every 15 minutes applies the 14-day step limits, reminds, refunds and removes unowned files. Reacts to `escrow.funded` and `escrow.cancelled`.
 
 ## What to watch

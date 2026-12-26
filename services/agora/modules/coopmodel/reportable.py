@@ -26,7 +26,9 @@ SURFACES = [
             other={"location": "where it ran", "weights": "numbers", "changes": "ids and reasons from a fixed list"}),
     Surface("licence", "Co-op licence", CMLicense, text=("licensee", "terms"), author=_coop_owner),
     Surface("statement", "Co-op statement", CMStatement, text=("lines",), author=_coop_owner,
-            fixed="Money statements are records the groups voted on. Act on the account, or ask the groups to correct it."),
+            fixed="Money statements are records the groups voted on. Act on the account, or ask the groups to correct it.",
+            within=("coop", "coop_id"),
+            other={"period": "a month"}),
 ]
 NOT_SHOWN = {
     "coopmodel_versions": "worked out by Agora from the round and the vote",

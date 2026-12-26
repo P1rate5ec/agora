@@ -68,7 +68,7 @@ def test_items_about_an_unreachable_member_are_neutral(client, db, make_user, st
     assert len(items) == 3
     req = items["connect_request"]
     assert req["actor"] is None and req["body"] == "" and req["title"] == "New notification on Agora"
-    assert req["data"] == {"request_id": "r1"}
+    assert req["data"] == {"request_id": "r1", "link": "/requests"}  # leads to the list, names nobody
     assert items["group_join_approved"]["title"] == "You joined Kelp lab"  # items about no one are unchanged
     one = client.post(f"/v1/notifications/{req['id']}/read", headers=auth(ann))
     assert one.status_code == 200 and "Zephyrine" not in one.text and zed.id not in one.text

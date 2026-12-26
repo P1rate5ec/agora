@@ -30,5 +30,6 @@ SURFACES = [
     Surface("pitch", "Pitch for an idea", IdeaMatch, text=("pitch",), author="builder_id",
             other={"terms": "numbers and choices", "agreement": "made by Agora from the terms, kept as signed",
                    "overlap": "answers from a fixed list"}),
-    Surface("score", "Expert note on an idea", IdeaScore, text=("note",), author="expert_id"),
+    Surface("score", "Expert note on an idea", IdeaScore, text=("note",), author="expert_id",
+            within=("idea", "idea_id")),
 ]

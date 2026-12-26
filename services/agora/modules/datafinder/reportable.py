@@ -6,7 +6,8 @@ from agora.modules.moderation.api import Surface
 from .models import DataCard, DataRequest
 
 SURFACES = [
-    Surface("card", "Data card", DataCard, text=("modality", "organism", "conditions")),
+    Surface("card", "Data card", DataCard, text=("modality", "organism", "conditions"),
+            within=("request", "id", "card_id")),
     Surface("request", "Request for data", DataRequest, text=("message",), author="searcher_id", anonymous=True),
 ]
 NOT_SHOWN = {"datafinder_searches": "only the person who searched sees it"}

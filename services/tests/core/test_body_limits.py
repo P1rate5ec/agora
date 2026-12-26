@@ -1,10 +1,12 @@
 """How big a request body the API really accepts. This is the only bound on free-form `dict` fields: 1 MiB on every
-route, whether the length is declared or the body is chunked; 12 MiB only on the paper-figure upload."""
+route, whether the length is declared or the body is chunked; 12 MiB only on the file and photo uploads."""
 from __future__ import annotations
 
+import io
 import json
 
 import pytest
+from PIL import Image
 
 from agora.core.config import get_settings
 from agora.core.http import UPLOAD_PATH_PATTERNS
@@ -29,6 +31,7 @@ def test_defaults():
     s = get_settings()
     assert (s.max_body_bytes, s.upload_max_body_bytes) == (MIB, 12 * MIB)
     assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [
+        r"^/v1/(feed/media|avatars/me/photo)$",
         r"^/v1/publishing/manuscripts/[^/]+/figures$",
         r"^/v1/travelinganalysis/packages/[^/]+/archive$",
         r"^/v1/travelinganalysis/datasets/[^/]+/files$",
@@ -69,6 +72,17 @@ def test_only_the_file_uploads_take_twelve_mib(client, make_user, chunked):
     for method, path in (("POST", FIGURE + "/x"), ("PATCH", FIGURE), ("POST", "/v1/publishing/manuscripts"),
                          ("POST", "/v1/payments/webhooks/fake"), ("POST", "/v1/nowhere")):
         assert send(method, path, 2 * MIB) in ((404, 405, 413) if chunked else (413,)), (method, path)
+
+
+@pytest.mark.parametrize("path,data", [("/v1/feed/media", {"alt": "Noise"}), ("/v1/avatars/me/photo", {})])
+def test_a_phone_photo_fits(client, make_user, path, data):
+    """Both screens promise "up to 8 MB". A photo straight from a phone is 2 to 6 MB: the general 1 MiB limit used to
+    refuse it before the route saw it."""
+    out = io.BytesIO()
+    Image.effect_noise((2400, 1800), 90).convert("RGB").save(out, "JPEG", quality=92)
+    assert 2 * MIB < len(out.getvalue()) < 8 * MIB
+    r = client.post(path, files={"file": ("photo.jpg", out.getvalue(), "image/jpeg")}, data=data, headers=auth(make_user()))
+    assert r.status_code in (200, 201), (r.status_code, r.text[:200])
 
 
 def test_deeply_nested_json_is_a_plain_refusal(client, make_user):

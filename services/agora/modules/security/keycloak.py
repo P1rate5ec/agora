@@ -6,11 +6,13 @@ and optional AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: the realm the client lives in and
 same realm; normally leave it empty). Keycloak 26 admin calls need the client's default scope kc-admin-api (admin API
 audience), or every call is 401; see infra/keycloak/CHANGES-security.md step 5.
 The client is a confidential client in the agora realm with a service account holding realm-management roles
-view-users + manage-users (see infra/keycloak/CHANGES-security.md). Unset URL = the fake (tests, dev).
+view-users + manage-users (see infra/keycloak/CHANGES-security.md). Unset URL = the fake (tests, dev);
+in production every call then fails instead of pretending.
 """
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
@@ -18,6 +20,10 @@ from typing import Any, Protocol
 from urllib.parse import urlencode
 
 import httpx
+
+from agora.core.config import get_settings
+
+log = logging.getLogger("agora.security")
 
 # Event types the poller reads (LOGIN for new-sign-in alerts, credential changes, and REGISTER/DELETE_ACCOUNT so the
 # account module also learns of them when no webhook listener is installed).
@@ -209,6 +215,20 @@ class FakeKeycloakAdmin:
         return True
 
 
+class UnconfiguredKeycloakAdmin:
+    """Production without AGORA_KEYCLOAK_ADMIN_URL: every call fails (and is retried where it is queued). The in-memory
+    stand-in would report sign-outs, bans and deleted sign-in accounts that never happened."""
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+
+        def refuse(*_args: Any, **_kwargs: Any) -> Any:
+            raise KeycloakUnavailable("AGORA_KEYCLOAK_ADMIN_URL is not set")
+
+        return refuse
+
+
 _admin: KeycloakAdminLike | None = None
 
 
@@ -231,6 +251,9 @@ def get_admin() -> KeycloakAdminLike:
                                    os.environ.get("AGORA_KEYCLOAK_ADMIN_CLIENT_ID", "agora-security"),
                                    os.environ.get("AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET", ""),
                                    token_realm=os.environ.get("AGORA_KEYCLOAK_ADMIN_TOKEN_REALM", ""))
+        elif get_settings().is_production:
+            log.error("AGORA_KEYCLOAK_ADMIN_URL is not set: sign-outs, bans and account deletion wait for it")
+            return UnconfiguredKeycloakAdmin()  # type: ignore[return-value]
         else:
             _admin = FakeKeycloakAdmin()
     return _admin

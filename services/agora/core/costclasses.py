@@ -12,7 +12,9 @@ budget per caller, counted on the shared store (agora.core.ratelimit) on top of 
 | search    | 120         | member (anonymous: client IP)  | closed           | GET search, matching suggestions, group explore |
 | ai        | 30          | member (anonymous: client IP)  | closed           | agent ask/assistant/brief/drafts/prescreen/rooms|
 |           |             |                                |                  | front desk ask, second-opinion and assist posts,|
-|           |             |                                |                  | blind spot report, Making Of drafts, exam runs  |
+|           |             |                                |                  | blind spot report, Making Of drafts, exam runs, |
+|           |             |                                |                  | cold reader, exit interview, paper summaries,   |
+|           |             |                                |                  | desk previews, tally drafts, skill tests, ...   |
 | upload    | 30          | member (anonymous: client IP)  | closed           | feed media, avatar photo                        |
 | messaging | 120         | member (anonymous: client IP)  | closed           | connect requests, posts/replies, invites, join  |
 |           |             |                                |                  | requests, secure messages, questions/answers    |
@@ -56,6 +58,11 @@ _ROUTES: list[tuple[str, frozenset[str], re.Pattern[str]]] = [
         r"^/v1/(agents/(groups/[^/]+/(ask|assistant)|personal/(brief|drafts)|prescreen|rooms|rooms/[^/]+/run)"
         r"|frontdesk/(desks|public)/[^/]+/ask|secondopinion/escalations|assists"
         r"|rosetta/report/regenerate|makingof/stories(/[^/]+/redraft)?|houseexam/exams/[^/]+/(draft|runs))/?$")),
+    ("ai", frozenset({"POST"}), re.compile(  # POST only: PUT on some of these paths saves a member's own text
+        r"^/v1/(coldread/submissions/[^/]+/(ai-reader|compare)|frontdesk/desks/[^/]+/(preview|questions/[^/]+/draft)"
+        r"|handover/interviews/[^/]+/(answer|skip|draft)|paperrooms(/translate|/[^/]+/regenerate)?|tally/inbox/[^/]+/draft"
+        r"|signedskills/versions/[^/]+/test|referee/sessions/[^/]+/approve"
+        r"|houseexam/exams/[^/]+/(endpoints/[^/]+/check|runner-results|runs/[^/]+/retry))/?$")),
     ("upload", _WRITE, re.compile(r"^/v1/(feed/media|avatars/me/photo)/?$")),
     ("messaging", frozenset({"POST"}), re.compile(
         r"^/v1/(requests|requests/group-interviews|feed/posts|feed/posts/[^/]+/replies|groups/[^/]+/(invites|join-requests)"

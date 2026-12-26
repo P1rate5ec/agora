@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+import pytest
 from fastapi.testclient import TestClient
 
 from agora.core import costclasses
@@ -94,6 +95,19 @@ def test_cost_classes_classify_routes():
     budgets = costclasses.class_budgets()
     assert set(budgets) == {"auth", "external", "search", "ai", "upload", "messaging"}
     assert all(closed for _, closed in budgets.values()) and not costclasses.fails_closed("read")
+
+
+@pytest.mark.parametrize("path", [
+    "coldread/submissions/s/ai-reader", "coldread/submissions/s/compare", "frontdesk/desks/d/preview",
+    "frontdesk/desks/d/questions/q/draft", "handover/interviews/i/answer", "handover/interviews/i/draft", "paperrooms",
+    "paperrooms/translate", "paperrooms/r/regenerate", "tally/inbox/d/draft", "signedskills/versions/v/test",
+    "referee/sessions/s/approve", "houseexam/exams/e/runner-results", "houseexam/exams/e/runs/r/retry",
+])
+def test_every_route_that_asks_the_ai_has_the_ai_budget(path):
+    """Features built on separate branches: each of these starts a model call."""
+    assert costclasses.classify("POST", f"/v1/{path}") == "ai"
+    assert costclasses.classify("PUT", "/v1/handover/interviews/i/draft") is None  # saving one's own text
+    assert costclasses.classify("POST", "/v1/paperrooms/r/join") is None
 
 
 def test_class_budget_env_override(monkeypatch):

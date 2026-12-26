@@ -9,9 +9,11 @@ SURFACES = [
     Surface("agreement", "Group agreement", LedgerAgreement, text=("title", "end_reason")),
     Surface("version", "Text of a group agreement", LedgerAgreementVersion, text=("sections", "change_note", "returned"),
             fixed="People signed this text, so it stays. The group can replace it; act on the account if needed.",
-            other={"authorship_order": "ids", "parties": "ids", "sealed_text": "the same text as signed"}),
+            other={"authorship_order": "ids", "parties": "ids", "sealed_text": "the same text as signed"},
+            within=("agreement", "agreement_id")),
     Surface("contribution", "Entry in the ledger", LedgerContribution, text=("description", "links"), author="user_id",
             other={"subject_id": "an id", "hashes": "fingerprints of files", "credit_roles": "from a fixed list"}),
-    Surface("review", "Note on a ledger entry", LedgerReview, text=("note",), author="user_id"),
+    Surface("review", "Note on a ledger entry", LedgerReview, text=("note",), author="user_id",
+            within=("contribution", "contribution_id")),
 ]
 NOT_SHOWN = {"ledger_credit_mappings": "from a fixed list"}

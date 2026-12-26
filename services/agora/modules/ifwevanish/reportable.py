@@ -19,7 +19,9 @@ SURFACES = [
     Surface("deposit", "Deposit", IwvDeposit, text=("title", "trigger"), wipe=("title",), author="company_id",
             other={"ciphertext": "encrypted", "ciphertext_location": "where the encrypted copy is", "owner_envelope": "encrypted",
                    "notices": "Agora's own log", "history": "Agora's own log"}),
-    Surface("version", "Note on a deposit version", IwvVersion, text=("note",), author=_depositor),
-    Surface("licence", "Licence reference in a deposit", IwvBeneficiary, text=("licence_ref",), author=_depositor),
+    Surface("version", "Note on a deposit version", IwvVersion, text=("note",), author=_depositor,
+            within=("deposit", "deposit_id")),
+    Surface("licence", "Licence reference in a deposit", IwvBeneficiary, text=("licence_ref",), author=_depositor,
+            within=("deposit", "deposit_id")),
 ]
 NOT_SHOWN = {"ifwevanish_agents": "encrypted key pieces", "ifwevanish_handovers": "encrypted key pieces"}

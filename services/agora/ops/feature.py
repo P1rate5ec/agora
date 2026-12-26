@@ -173,10 +173,16 @@ def show(rep: Report) -> str:
 
 def settings_for(module: str, channel: str) -> list[str]:
     """The lines that switch it on, dependencies first."""
-    st, out, todo = release.state(), [], [module]
+    st, out, todo = release.state(), [], []
+
+    def add(m: str) -> None:
+        for r in release.manifest_entry(m).get("requires", ()):
+            if r not in todo:
+                add(r)
+        todo.append(m)
+
+    add(module)
     for m in todo:
-        todo += [r for r in release.manifest_entry(m).get("requires", ()) if r not in todo]
-    for m in reversed(todo):
         entry = release.manifest_entry(m)
         out += [f"{k}=<{what}>" for k, what in entry.get("env", {}).items() if not is_set(k)]
         key = modulekeys.MODULE_KEYS.get(m)

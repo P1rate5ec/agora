@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from agora.core import release, release_resume, sideeffects
+from agora.core import groups, release, release_resume, sideeffects
 from agora.core.ids import utcnow
 from agora.core.models import JobRun
 from agora.core.notify import notify
@@ -99,6 +99,26 @@ def test_a_flood_does_not_light_up_the_badge(launch, db, make_user):
     run_pass(now, jobs=[_telling_job(u.id, n=40)])
     items = db.query(NotificationItem).filter(NotificationItem.user_id == u.id).all()
     assert len(items) == 40 and sum(i.read_at is None for i in items) == 3
+
+
+def test_a_quiet_job_says_nothing_in_a_group_chat(launch, db, chat, make_user):
+    u = make_user()
+    g = groups.create_group(db, "Reading", u.id)
+    sideeffects.drain(db)
+    db.commit()
+    now = utcnow()
+    job = Job("favorloops.find_loops", lambda db: groups.post_to_group(db, g.id, "Next meeting"), 60, source="favorloops.api")
+
+    def said() -> int:
+        return sum(c[0] == "send_channel_message" for c in chat.calls)
+
+    run_pass(now - AWAY, jobs=[job])
+    _on(launch, "favorloops")
+    before = said()
+    run_pass(now, jobs=[job])
+    assert said() == before
+    run_pass(now + timedelta(minutes=30), jobs=[job])
+    assert said() == before + 1
 
 
 def test_security_notices_are_never_quiet(launch, db, make_user):

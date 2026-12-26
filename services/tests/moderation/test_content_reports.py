@@ -6,11 +6,12 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from agora.core.ids import utcnow
-from agora.core.models import Group, Notification, User
+from agora.core.models import Group, User
 from agora.modules.moderation import content, desk
 from agora.modules.moderation import service as mod
 from agora.modules.moderation.models import ModAction, Removed, Report
 from agora.modules.nearmiss.models import NMReport
+from agora.modules.notifications.models import NotificationItem
 from agora.modules.questions.models import Question
 from agora.modules.surveys.models import Survey, SurveyComment, SurveyResponse
 from tests.conftest import auth
@@ -38,7 +39,7 @@ def _resolve(client, who, rid, action, note=""):
 
 def _notices(db, uid):
     db.expire_all()
-    return [(n.kind, n.title, n.body) for n in db.scalars(select(Notification).where(Notification.user_id == uid))]
+    return [(n.kind, n.title, n.body) for n in db.scalars(select(NotificationItem).where(NotificationItem.user_id == uid))]
 
 
 def test_from_report_to_granted_appeal(client, db, make_user):
@@ -101,6 +102,7 @@ def test_a_removed_question_is_not_shown_and_comes_back(client, db, make_user):
     db.commit()
     _resolve(client, staff, _report(client, member, q.id, "question").json()["id"], "remove_content")
     assert "Bad words" not in client.get(f"/v1/questions/{q.id}", headers=auth(member)).text
+    db.expire_all()  # the removal was another session's: what this one read before is out of date
     act = db.scalars(select(ModAction)).one()
     ap = mod.file_appeal(db, author.id, act.id, "please")
     mod.decide_appeal(db, ap.id, other.id, True)

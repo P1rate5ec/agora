@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from agora.core import events, release, sideeffects
+from agora.core import events, release
 
 _LAZY = re.compile(r"lazy|optional|_mod|_api|module")  # helpers like `lazy("vault")` that import another module
 
@@ -94,24 +94,10 @@ def handlers(module: str) -> list[str]:
 
 
 def notification_kinds(module: str) -> list[str]:
-    """Kinds of notification the module can send."""
-    from agora.jobs import all_jobs
-    from agora.modules.notifications import hidden
+    """Kinds of notification the module can send (the table that tests/notifications holds against the code)."""
+    from agora.modules.notifications import kinds
 
-    other = set(events._handlers) | set(sideeffects.registered_kinds()) | {j.name for j in all_jobs()} | _published(module)
-    return sorted(s for s in _strings(module)
-                  if re.fullmatch(r"[a-z_]+(\.[a-z_]+)*", s) and s != module and s not in other
-                  and ("." in s or s in hidden.KIND_ALIASES or s.startswith(tuple(hidden.PREFIX_ALIASES)))
-                  and hidden.owner(s, names()) == module)
-
-
-def _published(module: str) -> set[str]:
-    out = set()
-    for tree in _trees(module):
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) in ("publish", "emit"):
-                out |= {a.value for a in n.args if isinstance(a, ast.Constant) and isinstance(a.value, str)}
-    return out
+    return sorted(k.name for k in kinds.table().kinds.values() if k.module == module)
 
 
 def tables(module: str) -> list[Any]:

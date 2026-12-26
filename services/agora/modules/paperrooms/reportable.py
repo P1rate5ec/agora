@@ -18,7 +18,8 @@ SURFACES = [
     Surface("room", "Paper room", PaperRoom, text=("title", "abstract", "summary", "member_summary", "questions", "links", "url"),
             wipe=("summary", "member_summary", "questions", "links"), author=_summary_writer,
             other={"key": "a reference", "doi": "a reference", "authors": "from the paper", "references": "from the paper"}),
-    Surface("club", "Reading club", JournalClub, text=("name",), other={"burden": "numbers"}),
+    Surface("club", "Reading club", JournalClub, text=("name",), other={"burden": "numbers",
+                   "timezone": "from a list"}),
     Surface("paper", "Paper proposed to a club", ClubPaper, text=("title", "url", "meta"), wipe=("title", "url"), author="proposed_by",
             other={"key": "a reference"}),
 ]

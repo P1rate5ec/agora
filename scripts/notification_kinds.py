@@ -27,7 +27,10 @@ def text() -> str:
     for module, row in raw["modules"].items():
         prefix = row.get("prefix", f"{module}.")
         kinds = {k: own for k, own in row["kinds"].items() if own or not (prefix and k.startswith(prefix))}
-        rows[module] = {**{k: v for k, v in row.items() if k not in ("kinds", "prefix")}, "prefix": prefix, "kinds": kinds}
+        base = {k: v for k, v in row.items() if k not in ("kinds", "prefix")}
+        if all("switch" in own for own in row["kinds"].values()):
+            base["switch"] = None  # every kind has its own: the feature's would be a switch that does nothing
+        rows[module] = {**base, "prefix": prefix, "kinds": kinds}
 
     def line(value: object) -> str:
         return json.dumps(value, ensure_ascii=False)

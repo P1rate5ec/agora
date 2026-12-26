@@ -19,8 +19,8 @@ next pass):
 3. `api.on_switched_on(db, off_since, now)`, when the module has one, moves deadlines nobody could keep.
 
 Then it is QUIET: the first run of each of its jobs, and every job run within QUIET, may change state, but what those
-jobs tell members goes to the in-app list only (no push, no e-mail; see notifications.service.deliver). What members
-do themselves through the API notifies as always."""
+jobs tell members goes to the in-app list only (no push, no e-mail; see notifications.service.deliver; no message in a
+group's chat: groups.post_to_group). What members do themselves through the API notifies as always."""
 from __future__ import annotations
 
 import importlib
