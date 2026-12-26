@@ -189,9 +189,10 @@ describe("confirm and unsubscribe pages", () => {
   });
 
   it("token parsing prefers the fragment and refuses odd characters", () => {
-    expect(tokenFromLocation({ hash: "#token=abc.DEF_-1", search: "?token=zzz" })).toBe("abc.DEF_-1");
-    expect(tokenFromLocation({ hash: "", search: "?token=q1" })).toBe("q1");
-    expect(tokenFromLocation({ hash: "#token=<script>", search: "" })).toBe("");
+    expect(tokenFromLocation({ hash: "#token=abc.DEF_-1" })).toBe("abc.DEF_-1");
+    const inQuery = new URL("https://agora.test/waitlist/confirm?token=q1");
+    expect(tokenFromLocation(inQuery)).toBe("");
+    expect(tokenFromLocation({ hash: "#token=<script>" })).toBe("");
   });
 });
 
