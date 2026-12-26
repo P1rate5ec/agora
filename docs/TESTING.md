@@ -9,6 +9,16 @@ scripts/ci_local.sh                      # default set (below)
 scripts/ci_local.sh services-postgres    # one job
 scripts/ci_local.sh lock                 # regenerate the dependency locks after editing services/pyproject.toml
 scripts/ci_local.sh pg-down              # remove the throwaway Postgres container
+CI_SHARD=2/4 scripts/ci_local.sh services-sqlite   # one quarter of the backend suite, as one CI shard runs it
+```
+
+First time, from a fresh clone (Mac and Linux alike):
+
+```sh
+cd services && python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.lock \
+  && .venv/bin/pip install --no-deps -e . && cd ..
+scripts/ci_local.sh lint services-sqlite            # backend; needs nothing else
+scripts/ci_local.sh web                             # web; needs Node from web/.nvmrc
 ```
 
 | Job | What it proves | Where it runs |
@@ -22,7 +32,9 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `web-contract` | `scripts/web_contract.py`: the API schema the web tests check every call against (`web/src/lib/__tests__/fixtures/openapi.json`) equals the one generated from the code with every module on; names what drifted. Fix: `npm run openapi` in `web/`, always the whole file, then the web tests | push (services job), local (part of `web`) |
 | `web` | `web-contract`, `npm ci`, lint, vitest, `next build` | push, local |
 | `flutter` | `flutter pub get`, `flutter analyze`, `flutter test` in `mobile/` (skipped locally when no Flutter is installed) | push, local |
-| `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page. Then `journey`, `viewports`, `consistency`, `shell`, `waitlist`, `invite` and `chat-embed` (same folder; each file's header says what it checks) | push, local |
+| `server-scripts` | the server's own scripts with stand-ins for Docker: small-server update/rollback and mail set-up (skipped on a Mac where the script needs Linux `flock`), and the workspace install catalogue and `agora-install` in fake mode. No Docker, no root | push, local |
+| `pip-audit` | `scripts/pip_audit.py`: `pip-audit` over every hashed lock (installed into `~/.cache` when missing; needs the network). See "Advisories" below | push, nightly, local |
+| `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page | push, local |
 | `compose` | `docker compose config` for all profiles, realm JSON parses, every image in `infra/docker-compose.yml` and both Dockerfile base images pinned by digest, the Caddyfile validates on the pinned Caddy image (when Docker is there), the chat e-mail template override matches the pinned engine version | push, local |
 | `edge` | `infra/caddy/test/`: the real Caddyfile and `engine-edge` service on the pinned images with a stub in Keycloak's place: sign-in passes, bursts get 429, forged forwarding headers change nothing, addresses are independent (IPv6 per /64), theme files are never limited, no address in any log, access logs roll and are deleted; plus the host log cleanup on a temp folder. Needs Docker, ~3 min | push, local |
 | `docs` | `scripts/check_docs.py`: the launch-core list and module counts in the docs equal `services/agora/release_manifest.json` and the module folders | push (compose job), local |
@@ -32,14 +44,34 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 | - | `scripts/live_hidden.sh`: the switched-off features (payments, deals, Look Then Pay, idea market, IP registry, Clean Title, seals, ledger, Settle It, tickles, business, surveys) walked in Chromium by six members on the real API with a throwaway Postgres; stand-in payment, chat and feed services only (~10 min; `LIVE_HIDDEN_ONLY=seal,ledger` for some, `LIVE_HIDDEN_PG_URL` for your own Postgres) | local on request |
 
-Chats inside Agora: `web/e2e/chat-embed.mock.mjs` (part of `e2e-mock`; its header has the commands to run it alone) opens conversations
+Chats inside Agora: `web/e2e/chat-embed.mock.mjs` is run by hand (its header has the two commands). It opens conversations
 in a frame against a stand-in chat server that serves the real `infra/engine-brand/static/embed.js`. For the real engine run
 `scripts/live_embed.sh`: the chat engine and Keycloak behind the production edge files, the API and a production build of the
 web app on `https://{app,api,chat,id}.agora.test` (app, chat and sign-in must be on one https site for the session cookies to
 reach the frame), then `web/e2e/chat-embed.live.mjs` on a desktop and two emulated phones. Run it after every chat engine
 upgrade. In the plain harness, `LIVE_LOCAL_CHAT_EMBED=1 LIVE_LOCAL_APP_ORIGIN=<web origin>` only switches the edge.
 
-Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
+Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge server-scripts docs portable pip-audit`.
+
+## How CI runs it
+
+- The backend suite is too long for one runner, so it is split: `services` runs four shards, `postgres` three, `mac`
+  three plus one for the scripts and the web app. `CI_SHARD=i/N` picks the folders (`scripts/test_shards.py`, weights in
+  `scripts/test_weights.txt`; a new folder counts as 30 s, refresh the weights from a CI log when shards drift apart).
+- A new push to a pull request cancels its older `ci` and `codeql` runs; runs on `main` finish.
+- `codeql.yml` analyses Python, TypeScript/JavaScript and the workflows on pull requests, `main` and weekly; results are
+  under Security > Code scanning. There is no local job for it.
+- The other checks only CI runs: `npm audit --omit=dev --audit-level=high` (in `web/`), `gitleaks detect --config
+  .gitleaks.toml`, `trivy config infra/`, `scripts/public_guard.sh` and the SBOM.
+- `services/tests/supplychain` fails when a workflow action is not pinned to a commit, a job has no time limit, or a
+  shard split would drop a folder.
+
+## Advisories
+
+When `pip-audit` reports a package: update it (`scripts/ci_local.sh lock` after moving the pin) if a fixed release
+exists. If none does and Agora cannot reach the faulty code, add a line to `services/pip-audit-ignore.txt` with the
+advisory, an expiry date at most 60 days away and the reason, plus a test that holds the reason true. On the expiry date
+the audit fails again.
 
 ## Sign-in rules
 
@@ -55,27 +87,6 @@ cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p n
 
 Run it after changing the realm file, the script, the sign-in theme or the Keycloak version (`AGORA_KEYCLOAK_IMAGE=...` for
 another one). `tests/account/test_signin_rules_config.py` checks the same rules in the file itself, in every run.
-
-## Who may do what
-
-`services/tests/authz` walks the API's real route table, so a new route is covered without adding a test for it:
-
-- `test_gates.py`: every route is called without a sign-in, by unchecked, held, suspended, deactivated and deleted accounts,
-  by an AI agent, a plain member and the wrong staff role. A new route without a sign-in, or a changing route an AI agent may
-  call, fails until it is listed with its reason in `gates.py`.
-- `test_objects.py`: every table gets one row of one member (`seed.py`); a visitor, a stranger, a blocked member and an agent
-  then try every route on it. Routes where that is meant to work are listed with the reason in `objects_allowed.py`.
-- `test_staff_log.py`: every staff route writes to the staff access log or is listed with the reason it need not.
-
-Before a release, and after changing who may see something, run the deeper check on the modules you touched. It repeats
-every successful request of the module's own tests, from the same database state, as people who should not be able to:
-
-```sh
-cd services && AGORA_AUTHZ_REPLAY=/tmp/replay.jsonl PYTHONPATH=$PWD .venv/bin/pytest -p tests.authz.replay tests/groups -q
-.venv/bin/python -m tests.authz.replay_report /tmp/replay.jsonl
-```
-
-It never fails by itself: read the list and decide which answers are meant to be.
 
 ## Looking at the screens
 
@@ -97,7 +108,7 @@ AGORA_SMOKE_WEB_URL=http://localhost:3100 AGORA_VISUAL_SHOTS=/tmp/shots node e2e
 The same commands work on macOS with its own bash 3.2 and BSD tools; nothing GNU has to be installed. You need Python
 3.12, the Node version above and, for the Postgres, compose, edge, container and live jobs, Docker Desktop (or another
 Docker with `docker compose`). The CI job `mac` runs `portable`, `lint`, `services-sqlite`, the web checks and the
-host log-cleanup test on two macOS runners (server and web parts) with `/bin/bash`; the jobs that need Docker run in CI on Linux only, because
+host log-cleanup test on macOS runners with `/bin/bash`; the jobs that need Docker run in CI on Linux only, because
 hosted macOS runners have no Docker. Server-side scripts (`infra/deploy/`, `infra/workspace-*`, the backup timers)
 are for Linux. New scripts: keep `scripts/ci_local.sh portable` green.
 

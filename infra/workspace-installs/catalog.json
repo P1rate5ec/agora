@@ -1192,7 +1192,7 @@
    ]
   }
  },
- "generated_from": "8f9a8dea99d9913fbb674a185d31e319a91643cc2b48974e0ab0d640ccdbdca4",
+ "generated_from": "1ec264f39243c3f999edd81ac5239aa7777072f64de085faa70e24e0a454f428",
  "privacy_env": {
   "ANONYMIZED_TELEMETRY": "False",
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",

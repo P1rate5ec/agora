@@ -43,4 +43,4 @@ if [[ $LOCK -eq 1 ]]; then
   trap 'nft delete table inet agora_exam 2>/dev/null || true' EXIT
   echo "$RULES" | nft -f -
 fi
-python3 "$HERE/exam_runner.py" "${ARGS[@]}"
+python3 "$HERE/exam_runner.py" ${ARGS[@]+"${ARGS[@]}"}

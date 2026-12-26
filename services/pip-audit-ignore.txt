@@ -1,0 +1,3 @@
+# Advisories scripts/pip_audit.py accepts for now: `<id> <expires YYYY-MM-DD> <reason>`. The entry stops counting on
+# that date and the audit fails again. Add one only when no fixed release exists AND the code cannot be reached.
+CVE-2026-137940 2027-01-25 Pillow ImageMath integer divide/modulo crash; no fixed release on PyPI (13.0.0 is the latest); Agora never calls ImageMath (tests/supplychain/test_pip_audit.py)

@@ -3,11 +3,11 @@
 # .github/workflows/ci.yml calls this same script, so a job means the same thing in both places). docs/TESTING.md.
 #
 #   scripts/ci_local.sh                 the default set: lock-check lint services-sqlite services-postgres concurrency
-#                                       migrations web flutter e2e-mock compose edge docs portable
+#                                       migrations web flutter e2e-mock compose edge server-scripts docs portable pip-audit
 #   scripts/ci_local.sh <job> [job...]  only those jobs
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
-# Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
+# Jobs: pip-audit server-scripts lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
 #       edge docs portable docker-build container-smoke web-contract (part of web) pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
 #       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
 #       production mode: scripts/container_smoke.sh) are not in the default set.
@@ -18,7 +18,8 @@
 #   CI_PG_PREFIX      prefix of the databases this script creates and drops (default ci): <prefix>_s1.., <prefix>_mig,
 #                     <prefix>_conc. They are dropped and recreated on every run.
 #   CI_FOLDER_TIMEOUT seconds per test folder before it counts as failed (default 3600; exit code 124 in the log)
-#   CI_PARALLEL       pytest processes for the per-folder jobs (default 4; each Postgres shard gets its own database)
+#   CI_PARALLEL       pytest processes for the per-folder jobs (default 4; each Postgres worker gets its own database)
+#   CI_SHARD          "i/N": run only the i-th of N even parts of the test folders (the CI matrix; default: all)
 #   CI_LOGS           folder for per-folder logs (default /tmp/agora-ci)
 #   FLUTTER           flutter binary (default: flutter on PATH, else ~/flutter/bin/flutter); job skipped if none
 set -uo pipefail
@@ -75,6 +76,17 @@ job_lock_check() {  # fails when pyproject.toml dependencies changed without reg
   return $rc
 }
 
+PIP_AUDIT_VERSION="2.10.1"
+# Known advisories in every locked set; accepted ones are listed, with an expiry date, in services/pip-audit-ignore.txt.
+job_pip_audit() {
+  local venv="${CI_AUDIT_VENV:-$HOME/.cache/agora-ci-pip-audit-$PIP_AUDIT_VERSION}"
+  if ! command -v pip-audit >/dev/null 2>&1; then
+    [ -x "$venv/bin/pip-audit" ] || { python3 -m venv "$venv" && "$venv/bin/pip" install -q "pip-audit==$PIP_AUDIT_VERSION"; } || return 1
+    PATH="$venv/bin:$PATH" python3 "$ROOT/scripts/pip_audit.py"; return
+  fi
+  python3 "$ROOT/scripts/pip_audit.py"
+}
+
 job_lint() { (cd "$SVC" && "$PY/ruff" check agora tests); }
 
 # ------------------------------------------------------------------ Postgres helpers
@@ -122,11 +134,12 @@ test_folders() {  # every tests/<dir>/ except pg (its own job; it skips without 
     d="$(basename "$d")"; case "$d" in __pycache__|pg) continue;; esac; echo "$d"; done
 }
 
-run_shard() {  # $1 shard number, $2 backend (sqlite|postgres), rest: folders. Writes <logs>/<backend>/<folder>.{log,rc}
-  local shard="$1" backend="$2"; shift 2
+run_worker() {  # $1 worker number, $2 backend (sqlite|postgres), rest: folders, slowest first. Each worker takes the next
+  local worker="$1" backend="$2"; shift 2                  # folder nobody has claimed. Writes <logs>/<backend>/<folder>.{log,rc}
   local url="" d
-  [ "$backend" = postgres ] && url="${PG_URL}/${PREFIX}_s${shard}"
+  [ "$backend" = postgres ] && url="${PG_URL}/${PREFIX}_s${worker}"
   for d in "$@"; do
+    mkdir "$LOGS/$backend/$d.claim" 2>/dev/null || continue
     # timeout: a test that leaves a transaction open blocks the next TRUNCATE on Postgres forever.
     (cd "$SVC" && AGORA_TEST_DATABASE_URL="$url" run_timeout "${CI_FOLDER_TIMEOUT:-3600}" "$PY/pytest" -o addopts= -p no:cacheprovider -q \
       -p no:warnings "tests/$d" >"$LOGS/$backend/$d.log" 2>&1)
@@ -135,20 +148,19 @@ run_shard() {  # $1 shard number, $2 backend (sqlite|postgres), rest: folders. W
 }
 
 run_suite() {  # $1 backend
-  local backend="$1" i n=0 rc=0 d line
-  local -a folders shards
+  local backend="$1" i rc=0 d line picked
+  local -a folders
   folders=(); while IFS= read -r d; do folders+=("$d"); done < <(test_folders)
+  # CI_SHARD=i/N keeps the i-th even part (scripts/test_shards.py); 1/1 is everything, slowest first.
+  picked="$("$PY/python" "$ROOT/scripts/test_shards.py" "${CI_SHARD:-1/1}" "${folders[@]}")" || return 1
+  folders=(); while IFS= read -r d; do [ -n "$d" ] && folders+=("$d"); done <<<"$picked"
+  [ ${#folders[@]} -gt 0 ] || { echo "no test folders in shard ${CI_SHARD:-1/1}"; return 1; }
   rm -rf "${LOGS:?}/$backend"; mkdir -p "$LOGS/$backend"
-  for ((i = 1; i <= PAR; i++)); do shards[i]=""; done
-  for d in "${folders[@]}"; do shards[$((n % PAR + 1))]+="$d "; n=$((n + 1)); done
   if [ "$backend" = postgres ]; then
     ensure_pg || return 1
     for ((i = 1; i <= PAR; i++)); do fresh_db "${PREFIX}_s$i" || return 1; done
   fi
-  for ((i = 1; i <= PAR; i++)); do
-    # shellcheck disable=SC2086
-    run_shard "$i" "$backend" ${shards[i]} &
-  done
+  for ((i = 1; i <= PAR; i++)); do run_worker "$i" "$backend" "${folders[@]}" & done
   wait
   for d in "${folders[@]}"; do
     line="$(grep -E '[0-9]+ (passed|failed|error)' "$LOGS/$backend/$d.log" | tail -n 1)"
@@ -314,6 +326,8 @@ job_compose() {
   local unpinned; unpinned="$(grep -nE '^[[:space:]]+image:' "$ROOT/infra/docker-compose.yml" | grep -v '@sha256:' \
     | grep -v 'quay.io/minio/minio:')"
   [ -z "$unpinned" ] || { echo "images without a digest in infra/docker-compose.yml:"; echo "$unpinned"; return 1; }
+  grep -qF "image: $PG_IMAGE" "$ROOT/infra/docker-compose.yml" \
+    || { echo "PG_IMAGE in scripts/ci_local.sh is not the database image of infra/docker-compose.yml: the tests must run on it"; return 1; }
   grep -qE '^FROM \$\{PYTHON_IMAGE\}' "$SVC/Dockerfile" && grep -qE '^ARG PYTHON_IMAGE=.*@sha256:' "$SVC/Dockerfile" \
     || { echo "services/Dockerfile base image is not pinned by digest"; return 1; }
   grep -qE '^ARG NODE_IMAGE=.*@sha256:' "$ROOT/web/Dockerfile" \
@@ -343,12 +357,18 @@ job_compose() {
 # images with a stub in Keycloak's place (infra/caddy/test/), about five minutes; needs a Docker daemon.
 job_edge() {
   "$ROOT/infra/caddy/test/log-cleanup-test.sh" || return 1
-  # the small server's update and mail set-up, with stand-ins for Docker
-  "$ROOT/infra/deploy/small-server/test/rollback-test.sh" || return 1
-  "$ROOT/infra/deploy/small-server/test/mail-test.sh" || return 1
   docker info >/dev/null 2>&1 || { echo "no Docker daemon: the edge test needs one"; return 1; }
   "$ROOT/infra/caddy/test/edge-test.sh" || return 1
   "$ROOT/infra/caddy/test/visitor-test.sh"  # whose address the services see on the small server, tunnel and direct
+}
+
+# The server's own scripts with stand-ins for Docker (no root): the small server's update/rollback and mail set-up, and
+# the workspace install catalogue with agora-install in fake mode. The server scripts are Linux-only (flock).
+job_server_scripts() {
+  "$ROOT/infra/deploy/small-server/test/rollback-test.sh" || return 1
+  "$ROOT/infra/deploy/small-server/test/mail-test.sh" || return 1
+  "$PY/pytest" -o addopts= -p no:cacheprovider -q --rootdir "$ROOT/infra/workspace-installs" \
+    "$ROOT/infra/workspace-installs/tests"
 }
 
 # Developer scripts stay runnable on a stock Mac (bash 3.2, BSD tools) as well as on Linux.
@@ -366,7 +386,7 @@ job_docker_build() {
 }
 
 # ------------------------------------------------------------------ main
-DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs portable)
+DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge server-scripts docs portable pip-audit)
 JOBS=("$@"); [ ${#JOBS[@]} -gt 0 ] || JOBS=("${DEFAULT[@]}")
 overall=0
 for j in "${JOBS[@]}"; do
