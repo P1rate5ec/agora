@@ -31,6 +31,6 @@ class Tunnel(http.server.BaseHTTPRequestHandler):
 
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 tls.load_cert_chain("/srv/tunnel/cert.pem", "/srv/tunnel/key.pem")
-listener = http.server.ThreadingHTTPServer(("127.0.0.1", 443), Tunnel)
+listener = http.server.ThreadingHTTPServer(("", 443), Tunnel)
 listener.socket = tls.wrap_socket(listener.socket, server_side=True)
 listener.serve_forever()

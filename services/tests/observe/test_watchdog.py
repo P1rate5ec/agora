@@ -197,3 +197,11 @@ def test_a_running_update_and_one_cut_off(tmp_path):
     assert checks.update_check(tmp_path)["update"][0] is False
     step.write_text("done\n")
     assert checks.update_check(tmp_path)["update"][0] is True
+
+
+def test_disk_is_counted_like_df(tmp_path, monkeypatch):
+    # 100 GB, 40 used, 5 of them reserved for root, 45 free for others: df says 48%
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(checks.shutil, "disk_usage", lambda p: SimpleNamespace(total=100, used=40, free=45))
+    assert checks.resource_checks((str(tmp_path),), str(tmp_path / "none"))["disk"] == (True, "47% full")

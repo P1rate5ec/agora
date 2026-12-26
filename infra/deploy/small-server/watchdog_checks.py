@@ -95,7 +95,8 @@ def public_check(url: str, connect: str | None = None, expect: str = "") -> tupl
 
 def resource_checks(disk_paths: tuple[str, ...], meminfo: str = "/proc/meminfo") -> Result:
     out: Result = {}
-    used = [(100 * (u.total - u.free) // u.total, p) for p in disk_paths if os.path.exists(p)
+    # As df counts: what is reserved for root counts neither as used nor as free.
+    used = [(100 * u.used // max(u.used + u.free, 1), p) for p in disk_paths if os.path.exists(p)
             for u in [shutil.disk_usage(p)]]
     if used:
         percent = max(used)[0]
