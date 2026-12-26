@@ -237,6 +237,12 @@ with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric fi
   tooling: https://zulip.readthedocs.io/en/latest/production/export-and-import.html
 
 ## Upgrades
+
+**Agora's own database.** `migrate` runs every new Alembic step in one transaction: all of it or nothing. Stop the API and
+the worker first (`infra/deploy/small-server/update.sh` does): tables stay locked until the last step is done, so nothing
+is built `CONCURRENTLY`. Allow about two minutes per 100,000 members, groups, posts and works on a small server; nearly
+all of that is the keyword search indexes, once. The database needs `max_locks_per_transaction=256` (both compose files set
+it): a new install locks about 5,500 tables and indexes at once. After an update across many steps, run `ANALYZE` once.
 Zulip and Mastodon are pinned to exact upstream releases. We run upstream images; if we fork, keep patches minimal and
 rebase onto each release tag.
 1. Read the release notes (Zulip: docker-zulip releases + zulip release notes; Mastodon: GitHub release, especially "Upgrade notes").
