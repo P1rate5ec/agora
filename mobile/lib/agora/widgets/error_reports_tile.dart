@@ -1,7 +1,7 @@
 /// The member's switch for error reports from this phone (crash_report.dart).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../crash_report.dart';
 
