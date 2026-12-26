@@ -339,7 +339,7 @@ def exchange_code(db: Session, form: dict[str, str]) -> dict:
         raise OAuthError("invalid_grant", "code is invalid, used or expired")
     if client_id != req.client_id:
         raise OAuthError("invalid_grant", "code was issued to another client")
-    if form.get("redirect_uri") and form["redirect_uri"] != req.redirect_uri:
+    if form.get("redirect_uri") and form["redirect_uri"] != req.redirect_uri:  # OAuth 2.1 clients leave it out; PKCE binds the code
         raise OAuthError("invalid_grant", "redirect_uri does not match")
     if not _pkce_ok(form.get("code_verifier", ""), req.code_challenge):
         raise OAuthError("invalid_grant", "PKCE verification failed")

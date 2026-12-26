@@ -9,6 +9,7 @@ Contact details are never shared. On accept, a direct chat opens and that is the
 """
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -24,6 +25,8 @@ from agora.core.notify import notify
 from . import plans as P
 from . import service as S
 from .models import BusinessBrief, BusinessInterest, BusinessIntro, BusinessOptIn, BusinessOrg
+
+log = logging.getLogger("agora.business")
 
 NOT_AVAILABLE = "this member is not taking intro requests for that"
 
@@ -58,8 +61,9 @@ def _blocked(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation import api as mod
         return mod.is_blocked(db, a, b)
-    except Exception:  # noqa: BLE001
-        return False
+    except Exception:
+        log.exception("block check failed: treated as blocked")
+        return True
 
 
 def _open_dm(db: Session, user_ids: list[str], first: str) -> str | None:

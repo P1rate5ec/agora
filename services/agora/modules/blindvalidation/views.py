@@ -53,7 +53,7 @@ def actions(s: BvStudy, role: str) -> list[str]:
         out = ["add_reading"]
         if not s.published and not (s.publish_consent or {}).get(role):
             out.append("publish")
-        if role == "team" and s.prediction_withheld and s.custody == "team":
+        if role == "team" and s.prediction_withheld and s.custody == "team" and not (s.readings or {}).get("opened_late"):
             out.append("open_prediction")
         return out
     out = list((team if role == "team" else lab).get(s.state, []))

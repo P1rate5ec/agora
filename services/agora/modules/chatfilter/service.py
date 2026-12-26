@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
@@ -68,7 +69,11 @@ def screen(db: Session, payload: dict[str, Any]) -> bool:
             hits = [*hits, "teen_contact"]
     if not hits:
         return False
-    sideeffects.enqueue(db, HIDE_KIND, {"message_id": message_id}, key=f"chatfilter:hide:{message_id}")
+    key = f"chatfilter:hide:{message_id}"
+    if db.scalar(select(sideeffects.SideEffect.id).where(sideeffects.SideEffect.key == key).limit(1)) is not None:
+        return True  # the webhook and the poller both deliver a message: one report and one notice are enough
+    if sideeffects.enqueue(db, HIDE_KIND, {"message_id": message_id}, key=key) is None:
+        return True
     moderation.report(db, None, "chat_message", message_id, "minor",  # type: ignore[arg-type]  # None = automatic
                       details=f"auto-hidden (teen protection) from sender {sender_id}: " + ", ".join(hits))
     from agora.core.notify import notify

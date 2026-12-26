@@ -94,7 +94,13 @@ def test_stalled_project_teaser_terms_then_disclosure(client, db, make_user, mon
                     headers=auth(admin))
     assert r.status_code == 200, r.text
     assert client.post(f"/v1/handover/offers/{mid}/accept", json={"accept": True}, headers=auth(stranger)).status_code == 404
-    r = client.post(f"/v1/handover/offers/{mid}/accept", json={"accept": True}, headers=auth(helper))
+    seen = client.get("/v1/handover/offers", headers=auth(helper)).json()[0]["terms_id"]
+    client.post(f"/v1/handover/stalled/{pid}/matches/{mid}/terms", json={"terms": "No credit"}, headers=auth(admin))
+    for body in ({"accept": True}, {"accept": True, "terms_id": seen}):  # swapped after the helper read them
+        assert client.post(f"/v1/handover/offers/{mid}/accept", json=body, headers=auth(helper)).status_code == 409
+    client.post(f"/v1/handover/stalled/{pid}/matches/{mid}/terms", json={"terms": "Middle author, CRediT: investigation"},
+                headers=auth(admin))
+    r = client.post(f"/v1/handover/offers/{mid}/accept", json={"accept": True, "terms_id": seen}, headers=auth(helper))
     assert r.status_code == 200, r.text
     assert r.json()["title"] == "Secret zebrafish screen" and r.json()["group_id"] == gid
     from agora.modules.ledger import api as ledger

@@ -46,11 +46,12 @@ def _clean_offer(o: Any) -> dict[str, Any]:
     description = str(o.get("description") or "").strip()[:500]
     from agora.modules.moderation import api as mod
 
-    allowed, reasons = mod.check_text(f"{rt}\n{description}")
+    limits = _clean_limits(o.get("limits") or {})
+    allowed, reasons = mod.check_text("\n".join([rt, description, *(f"{k} {v}" for k, v in limits.items())]))
     if not allowed:
         raise BadRequest("this text is not allowed: " + ", ".join(reasons))
     return {"request_type": rt, "description": description, "price_minor": price, "currency": currency, "response_hours": hours,
-            "limits": _clean_limits(o.get("limits") or {})}
+            "limits": limits}
 
 
 def _require_may_publish(db: Session, user_id: str, kind: str, subject_id: str) -> None:

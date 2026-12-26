@@ -8,12 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.errors import BadRequest, Conflict
+from agora.core.errors import BadRequest, Conflict, Forbidden
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
 from .common import (
+    author_ids,
     authors_of,
     canonical_sha,
     clean,
@@ -54,6 +55,10 @@ def sync_authors(db: Session, ms: PubManuscript, user_id: str, manual: list[dict
     CRediT roles come from the contribution ledger. Any change asks every author to confirm again."""
     require_group_member(db, ms, user_id)
     ms = locked(db, ms)
+    listed = author_ids(db, ms.id)
+    mine = groups.membership(db, ms.group_id, user_id)
+    if listed and user_id not in (*listed, ms.created_by) and (mine is None or mine.role != "admin"):
+        raise Forbidden("only an author, the person who started the paper or a group admin can change the author list")
     if ms.status not in OPEN:
         raise Conflict("author list is frozen once a preprint is posted")
     rows, source = list(manual or []), "manual"

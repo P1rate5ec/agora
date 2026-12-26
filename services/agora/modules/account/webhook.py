@@ -81,6 +81,8 @@ def verify(body: bytes, timestamp: str | None, signature: str | None, client_ip:
         ts = int(timestamp)
     except ValueError as exc:
         raise WebhookAuthError(401, "bad timestamp") from exc
+    if timestamp != str(ts):  # one spelling only: "+1", "01" and "1" would be three different calls to `remember`
+        raise WebhookAuthError(401, "bad timestamp")
     if abs((time.time() if now is None else now) - ts) > WINDOW_SECONDS:
         raise WebhookAuthError(401, "stale timestamp")
     expected = sign(body, secret, ts)[SIG_HEADER]

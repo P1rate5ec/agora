@@ -18,9 +18,10 @@ TZ = sa.DateTime(timezone=True)
 
 
 def _later(table: str, same: str) -> str:
-    """SQL: a newer row (version, then id) exists in `table` for the same `same` columns."""
+    """SQL: a newer row (version, then time, then id) exists in `table` for the same `same` columns."""
     return (f"EXISTS (SELECT 1 FROM {table} n WHERE {same} AND (n.version > r.version "
-            f"OR (n.version = r.version AND n.id > r.id)))")
+            f"OR (n.version = r.version AND (n.created_at > r.created_at "
+            f"OR (n.created_at = r.created_at AND n.id > r.id)))))")
 
 
 def _tidy() -> None:
@@ -37,8 +38,10 @@ def _tidy() -> None:
                                    "ORDER BY version, created_at, id"), {"g": gid}).scalars().all()
         for n, rid in enumerate(ids, 1):
             conn.execute(sa.text("UPDATE rulebooks_rulebooks SET version = :v WHERE id = :i"), {"v": n, "i": rid})
-    conn.execute(sa.text("DELETE FROM rulebooks_objections WHERE id NOT IN "
-                         "(SELECT MIN(id) FROM rulebooks_objections GROUP BY title_id, user_id)"))
+    # the first objection of each person stays
+    conn.execute(sa.text("DELETE FROM rulebooks_objections AS r WHERE EXISTS (SELECT 1 FROM rulebooks_objections n "
+                         "WHERE n.title_id = r.title_id AND n.user_id = r.user_id AND (n.created_at < r.created_at "
+                         "OR (n.created_at = r.created_at AND n.id < r.id)))"))
 
 
 def _stamped(name: str, *columns: sa.Column) -> None:

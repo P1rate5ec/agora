@@ -61,9 +61,12 @@ class FakeGroundProvider:
     name: str = "fake"
     grounds: dict[str, dict] = field(default_factory=dict)
     fail_provision: bool = False
+    inert: bool = False  # production without a real provider: opens nothing and never reports a run as done
     job: FakeJob | None = None  # (inputs {"a/name": bytes}, command) -> outputs {name: bytes}
 
     def provision(self, session_id: str, group_ids: list[str], ttl_days: int) -> dict:
+        if self.inert:
+            raise RuntimeError("no execution provider is set up on this server")
         if self.fail_provision:
             raise RuntimeError("fake provider: provisioning failed")
         ref = new_id("ground")
@@ -91,6 +94,8 @@ class FakeGroundProvider:
         return {"removed": self._live(ref).get("inputs", {}).pop(f"{slot}/{name}", None) is not None}
 
     def stage(self, ref: str, slot: str, name: str, data: bytes) -> dict:
+        if slot not in ("a", "b"):
+            raise RuntimeError("bad slot")
         self._live(ref).setdefault("inputs", {})[f"{slot}/{name}"] = data
         return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
@@ -98,6 +103,8 @@ class FakeGroundProvider:
             inputs: dict[str, list[str]] | None = None, inputs_exact: bool = False,
             output_schema: dict | None = None) -> dict:
         g = self._live(ref)
+        if self.inert:
+            raise RuntimeError("no execution provider is set up on this server")
         if inputs is not None:
             have = {slot: sorted(hashlib.sha256(d).hexdigest() for k, d in g.get("inputs", {}).items()
                                  if k.startswith(slot + "/")) for slot in ("a", "b")}
@@ -150,7 +157,7 @@ def build_provider() -> GroundProvider:
         return ContainerGroundProvider(DockerCLIClient(s.docker_bin), s)
     if s.provider != "fake":
         raise ValueError(f"unknown AGORA_NEUTRALGROUND_PROVIDER {s.provider!r}")
-    return FakeGroundProvider()
+    return FakeGroundProvider(inert=core.is_production)
 
 
 def get_provider() -> GroundProvider:

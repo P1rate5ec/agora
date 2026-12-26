@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_adult_human, require_human
@@ -80,7 +80,9 @@ def create(body: CreateIn, p: Principal = Depends(require_adult_human), db: Sess
 @router.get("/disputes")
 def mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
     rows = db.execute(select(SIDispute).where(or_(SIDispute.party_a_id == p.user_id, SIDispute.party_b_id == p.user_id,
-                                                  SIDispute.lab_user_id == p.user_id)).order_by(SIDispute.created_at.desc())).scalars()
+                                                  # a lab hears of a dispute once both parties asked it (as in svc.get)
+                                                  and_(SIDispute.lab_user_id == p.user_id,
+                                                       SIDispute.status.in_(svc.LAB_SEES)))).order_by(SIDispute.created_at.desc())).scalars()
     return [_brief(d) for d in rows]
 
 

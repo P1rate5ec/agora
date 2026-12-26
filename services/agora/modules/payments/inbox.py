@@ -53,12 +53,13 @@ def store(db: Session, provider_name: str, body: bytes, headers: dict[str, str])
     if row is not None:
         return row
     applied = ev.kind in APPLIED_KINDS
+    held = ev.hold if applied else ""
     row = WebhookInbox(provider=provider_name, event_id=event_id, kind=ev.kind if applied else "ignored",
                        raw_type=(ev.raw_type or "")[:64], checkout_id=(ev.checkout_id or "")[:64],
                        provider_ref=(ev.provider_ref or "")[:200],
                        amount_minor=int(ev.amount_minor) if ev.amount_minor is not None else None,
-                       currency=(ev.currency or "")[:8], status="pending" if applied else "ignored",
-                       result="" if applied else "ignored", attempts=0, received_at=utcnow())
+                       currency=(ev.currency or "")[:8], status="held" if held else "pending" if applied else "ignored",
+                       result=held if applied else "ignored", last_error=held, attempts=0, received_at=utcnow())
     try:
         with db.begin_nested():
             db.add(row)

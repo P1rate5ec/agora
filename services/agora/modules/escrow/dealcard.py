@@ -23,6 +23,7 @@ from .models import EscrowDeal, EscrowDispute
 log = logging.getLogger("agora.escrow")
 
 ARBITER_OUTCOMES = frozenset({"pay_seller", "refund_buyer", "split"})
+MAX_HOURS = 24 * 366  # longest review window or grace period a card can carry
 CARD_KEYS = ("deliverable", "check", "licence", "review_window_hours", "delivery_deadline", "grace_hours",
              "expertise", "banned_items_ack")
 PAYMENT_LABELS = {
@@ -54,7 +55,7 @@ def normalize_card(card: dict[str, Any]) -> dict[str, Any]:
     }
     if not isinstance(out["check"], dict):
         out["check"] = {"kind": str(out["check"])[:200]}
-    if out["review_window_hours"] <= 0 or out["grace_hours"] < 0:
+    if not 0 < out["review_window_hours"] <= MAX_HOURS or not 0 <= out["grace_hours"] <= MAX_HOURS:
         raise BadRequest("review window must be positive and grace non-negative")
     if card.get("delivery_deadline"):
         dl = card["delivery_deadline"]

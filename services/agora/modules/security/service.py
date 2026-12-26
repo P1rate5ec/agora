@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -166,6 +167,11 @@ def setup_url(method: str) -> dict[str, Any]:
 
 
 # ---- sign-in alerts ------------------------------------------------------------------------------------------------
+def _device_word(value: Any) -> str:
+    """The browser or system name of a sign-in, which the caller's own User-Agent chose: letters, digits and . - only."""
+    return " ".join(re.sub(r"[^A-Za-z0-9 .\-]", " ", str(value or "")).split())[:40]
+
+
 def _label(browser: str, os_name: str) -> str:
     if browser and os_name:
         return f"{browser} on {os_name}"
@@ -189,7 +195,7 @@ def record_login(db: Session, payload: dict[str, Any], now: datetime | None = No
         db.flush()
         return False
     had_any = db.execute(select(LoginFingerprint.id).where(LoginFingerprint.user_id == user_id).limit(1)).first()
-    label = _label(browser, os_name)
+    label = _label(_device_word(browser), _device_word(os_name))
     db.add(LoginFingerprint(user_id=user_id, fingerprint=fp, label=label[:80], first_seen=now, last_seen=now))
     db.flush()
     if not had_any:

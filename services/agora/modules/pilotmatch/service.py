@@ -22,12 +22,11 @@ NOT_ADVICE = "Pilot terms are an agreement between the maker and the lab. This i
 
 
 def _check(text: str) -> None:
-    with contextlib.suppress(Exception):
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, reasons = mod.check_text(text)
-        if not ok:
-            raise BadRequest(f"text not allowed: {', '.join(reasons)}")
+    ok, reasons = mod.check_text(text)
+    if not ok:
+        raise BadRequest(f"text not allowed: {', '.join(reasons)}")
 
 
 def create_pilot(db: Session, maker_id: str, data: dict[str, Any]) -> PMPilot:
@@ -225,7 +224,7 @@ def submit_feedback(db: Session, user_id: str, invite_id: str, data: dict[str, A
         raise Conflict("pilot not in progress")
     if data["outcome"] not in ("worked", "partly", "did_not"):
         raise BadRequest("outcome must be worked, partly or did_not")
-    _check(f"{data.get('blockers', '')} {data.get('verdict_text', '')}")
+    _check(f"{data.get('blockers', '')} {data.get('comments', '')} {data.get('verdict_text', '')}")
     if data.get("publish_verdict") and not data.get("verdict_text"):
         raise BadRequest("a verdict text is needed to publish")
     fb = db.execute(select(PMFeedback).where(PMFeedback.invite_id == inv.id)).scalar_one_or_none()

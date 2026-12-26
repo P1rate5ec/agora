@@ -131,7 +131,7 @@ def create_lab(db: Session, user_id: str, name: str, pi_orcid: str, institution_
 def list_labs(db: Session, q: str = "") -> list[Lab]:
     stmt = select(Lab).order_by(Lab.name).limit(50)
     if q:
-        stmt = stmt.where(Lab.name.ilike(f"%{q}%"))
+        stmt = stmt.where(Lab.name.icontains(q, autoescape=True))
     return list(db.execute(stmt).scalars())
 
 

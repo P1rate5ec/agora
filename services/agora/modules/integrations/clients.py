@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from typing import Any, ClassVar
+from urllib.parse import quote
 
 import httpx
 from defusedxml import ElementTree as ET
@@ -24,13 +25,24 @@ def user_agent() -> str:
 MAX_PAGES = 3
 
 
+DOI = re.compile(r"10\.\d[\d.]{0,20}/[^\s\x00-\x1f]{1,300}")
+
+
 def clean_doi(value: str | None) -> str | None:
     if not value:
         return None
     v = value.strip().lower()
     v = re.sub(r"^(https?://)?(dx\.)?doi\.org/", "", v)
     v = re.sub(r"^doi:\s*", "", v)
-    return v if v.startswith("10.") else None
+    return v if DOI.fullmatch(v) and not {".", ".."} & set(v.split("/")) else None
+
+
+def _doi_path(doi: str) -> str:
+    """A DOI as part of a request path: `?`, `#` and the like stay part of the DOI."""
+    v = clean_doi(doi)
+    if v is None:
+        raise ValueError("not a DOI")
+    return quote(v, safe="/:;()")
 
 
 def strip_tags(text: str | None) -> str:
@@ -201,7 +213,7 @@ class OpenAlexClient(BaseClient):
 
     def lookup_doi(self, doi: str) -> dict[str, Any] | None:
         try:
-            r = self._get(f"/works/https://doi.org/{doi}").json()
+            r = self._get(f"/works/https://doi.org/{_doi_path(doi)}").json()
         except httpx.HTTPStatusError:
             return None
         w = self._parse(r)
@@ -213,7 +225,7 @@ class CrossrefClient(BaseClient):
 
     def lookup_doi(self, doi: str) -> dict[str, Any] | None:
         try:
-            m = self._get(f"/works/{doi}").json().get("message") or {}
+            m = self._get(f"/works/{_doi_path(doi)}").json().get("message") or {}
         except httpx.HTTPStatusError:
             return None
         parts = ((m.get("issued") or {}).get("date-parts") or [[None]])[0]

@@ -6,6 +6,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_NAMES = ("production", "prod")
+OTHER_ENVS = ("dev", "development", "local", "test", "testing", "ci", "staging")
 
 
 class Settings(BaseSettings):
@@ -164,7 +165,11 @@ class Settings(BaseSettings):
     @classmethod
     def _norm_env(cls, v: str) -> str:
         v = (v or "dev").strip().lower()
-        return "production" if v in PRODUCTION_NAMES else v
+        if v in PRODUCTION_NAMES:
+            return "production"
+        if v not in OTHER_ENVS:  # a typo must not switch off everything production insists on
+            raise ValueError(f"AGORA_ENV must be production or one of {', '.join(OTHER_ENVS)}")
+        return v
 
     @property
     def is_production(self) -> bool:

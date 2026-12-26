@@ -43,6 +43,7 @@ class TermsIn(BaseModel):
 
 class AcceptIn(BaseModel):
     accept: bool
+    terms_id: str | None = Field(default=None, max_length=64)  # `terms_id` of the offer as read; needed to accept
 
 
 @router.get("/interviews")
@@ -118,4 +119,4 @@ def interest(match_id: str, body: InterestIn, p: Principal = Depends(require_adu
 
 @router.post("/offers/{match_id}/accept")
 def accept(match_id: str, body: AcceptIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
-    return st.accept_terms(db, match_id, p.user_id, body.accept)
+    return st.accept_terms(db, match_id, p.user_id, body.accept, body.terms_id)

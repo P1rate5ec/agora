@@ -16,6 +16,7 @@ SUBJECT_KINDS = {"post", "paper", "registry"}
 OUTCOMES = {"replicated", "partially", "not_replicated"}
 _HASH = re.compile(r"^(sha256:)?[0-9a-fA-F]{64}$")
 BADGE = "reproducible"
+MIN_AGREEING = 2  # one person's word, perhaps a friend's, is not independent reproduction
 
 
 def view(c: ReplicationChallenge) -> dict:
@@ -36,7 +37,7 @@ def open_challenge(db: Session, owner_id: str, subject_kind: str, subject_id: st
     mp.check_text(title, description)
     c = ReplicationChallenge(subject_kind=subject_kind, subject_id=subject_id, owner_id=owner_id, title=title.strip(),
                              description=description, code_url=code_url, data_url=data_url,
-                             required_agreeing=max(1, min(required_agreeing, 10)))
+                             required_agreeing=max(MIN_AGREEING, min(required_agreeing, 10)))
     db.add(c)
     db.flush()
     return c
@@ -115,7 +116,7 @@ def close_challenge(db: Session, challenge_id: str, owner_id: str) -> Replicatio
 def _challenge_badges(db: Session, c: ReplicationChallenge) -> list[str]:
     rows = db.execute(select(ReplicationResult).where(ReplicationResult.challenge_id == c.id)).scalars().all()
     agreeing = {r.user_id for r in rows if r.outcome == "replicated" and r.user_id != c.owner_id}
-    return [BADGE] if len(agreeing) >= c.required_agreeing else []
+    return [BADGE] if len(agreeing) >= max(MIN_AGREEING, c.required_agreeing) else []
 
 
 def badges_for(c: ReplicationChallenge, db: Session | None = None) -> list[str]:

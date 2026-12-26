@@ -10,6 +10,7 @@ from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.bots import service, webhook
 from agora.modules.bots.builtin import papers
 from agora.modules.bots.builtin.reading import propose_slots
+from agora.modules.bots.models import BotCall
 from tests.conftest import auth
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -238,6 +239,11 @@ def test_third_party_rate_limit_and_humans_only(client, db, world, chat):
         db.expire_all()
         for i in range(25):
             say(db, w, w.b, f"msg {i}")
+        assert len(fake.sent) == 20
+        w.g.ai_policy = "humans_only"  # decided after the bot was installed: it hears nothing more (pen test 33)
+        db.query(BotCall).delete()
+        db.commit()
+        say(db, w, w.b, "people only")
         assert len(fake.sent) == 20
         g2 = core.create_group(db, "Humans", w.a.id, [], ai_policy="humans_only")
         drain_side_effects(db)  # the channel is made after commit (Kimi M5)

@@ -161,5 +161,12 @@ def check(doc: dict[str, Any]) -> str:
         return "bad_signature"
 
 
+def is_test_key(signature: dict[str, Any]) -> bool:
+    """Was a checked signature made with this server's throw-away key? Asked of the key itself: the `ephemeral` mark in
+    a passport is outside the signed bytes, so anyone could change it."""
+    k = _ed_key()
+    return k is not None and k[1] and signature.get("alg") == "Ed25519" and signature.get("key_id") == key_id_of(_pub_b64(k[0]))
+
+
 def verify(doc: dict[str, Any]) -> bool:
     return check(doc) == "ok"

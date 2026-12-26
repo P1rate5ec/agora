@@ -23,6 +23,9 @@ def propose_candidates(db: Session, deal_id: str, user_id: str, limit: int = 3) 
     deal = get_deal(db, deal_id)
     require_role(db, deal, user_id)
     _expect(deal, "draft", "proposed")
+    draw, arb = (deal.meta or {}).get("arbiter_draw") or {}, (deal.meta or {}).get("arbiter") or {}
+    if draw.get("struck") and not (len(draw["struck"]) == 2 and arb.get("status") == "declined"):
+        raise Conflict("a draw is under way: a strike cannot be undone by drawing again")
     card = (deal.meta or {}).get("card") or {}
     text = " ".join([*card.get("expertise", []), card.get("deliverable", ""), deal.title]).strip()
     try:

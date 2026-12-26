@@ -112,6 +112,7 @@ def _note(db: Session, note_id: str, user_id: str) -> tuple[TallyNote, bool]:
     m = core_groups.membership(db, n.group_id, user_id) if n is not None else None
     if n is None or m is None:
         raise NotFound("note not found")
+    rules.require_reader(db, n.group_id, user_id)  # an AI member stays out while the group keeps AI out
     return n, m.role == "admin"
 
 

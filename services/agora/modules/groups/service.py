@@ -15,7 +15,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
 from agora.core.notify import notify
 
-from . import discovery, states
+from . import discovery, origin, states
 from . import membership as ms
 from .models import GroupInvite, GroupJoinRequest
 
@@ -257,6 +257,8 @@ def accept_invite(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
     from . import admission
 
     inv = _invite_for(db, invite_id, actor_id)
+    if not origin.shown(db.get(Group, inv.group_id)):
+        raise NotFound("invite not found")
     admission.lock(db, inv.group_id)
     db.refresh(inv)  # it may have been revoked or answered while we waited for the lock
     if inv.status != "pending":
@@ -404,7 +406,9 @@ def change_role(db: Session, group: Group, user_id: str, role: str, actor_id: st
     return target
 
 
-def archive(db: Session, group: Group) -> Group:
+def archive(db: Session, group: Group, actor_id: str | None = None) -> Group:
+    _lock_group(db, group.id)
+    _require_admin_now(db, group.id, actor_id)
     group.status = "archived"
     events.publish(db, "group.archived", {"group_id": group.id})
     return group

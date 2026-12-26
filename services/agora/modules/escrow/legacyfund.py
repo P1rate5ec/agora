@@ -170,6 +170,8 @@ def backfill(conn: Connection, apply: bool = False, now: datetime | None = None)
     deals = conn.execute(sa.select(_deals).where(_deals.c.provider == "group_wallet", _deals.c.id.in_(funded))
                          .order_by(_deals.c.id)).all()
     for deal in deals:
+        if apply:  # two runs at once: the second waits here, then sees what the first one wrote
+            deal = conn.execute(sa.select(_deals).where(_deals.c.id == deal.id).with_for_update()).one()
         state = ((deal.meta or {}).get("legacy_funding") or {}).get("status")
         if _done(conn, deal.id) or state == "quarantined":
             out["already_done"].append({"deal_id": deal.id, "status": state or "funded"})

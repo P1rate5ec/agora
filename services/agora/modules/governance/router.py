@@ -118,6 +118,7 @@ def close_due(p: Principal = Depends(staffaudit.admin_human), db: Session = Depe
 
 @router.post("/disputes", status_code=201)
 def open_dispute(body: DisputeIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    dp.require_known(db, p.user_id, body.parties)
     d = dp.open_dispute(db, p.user_id, body.subject_kind, body.subject_id, body.parties, body.statement, body.group_id, body.money)
     return dp.dispute_status(db, d.id, p.user_id)
 

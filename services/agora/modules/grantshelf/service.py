@@ -71,10 +71,27 @@ def check_envelope(env: Any) -> None:
         raise ValueError("wrapped key must be an agora-vault/v1 envelope {v, epk, nonce, ct}")
 
 
-def create_application(db: Session, lender_id: str, d: dict) -> GrantApplication:
-    audience = d.get("audience") or {"scope": "everyone"}
-    if audience.get("scope") not in SCOPES:
+def _audience(d: dict | None) -> dict:
+    """The audience in the one shape `eligible` reads. ValueError for anything else."""
+    a = d or {"scope": "everyone"}
+    if a.get("scope") not in SCOPES:
         raise ValueError(f"audience.scope must be one of {', '.join(SCOPES)}")
+    out = {"scope": a["scope"]}
+    for k in ("fields", "career_stages"):
+        if a.get(k) is None:
+            continue
+        if not isinstance(a[k], list) or len(a[k]) > 50 or not all(isinstance(x, str) and len(x) <= 200 for x in a[k]):
+            raise ValueError(f"audience.{k} must be a list of up to 50 short texts")
+        out[k] = a[k]
+    return out
+
+
+def _texts(value: Any) -> list[str]:
+    return [x for x in value if isinstance(x, str)] if isinstance(value, list) else []
+
+
+def create_application(db: Session, lender_id: str, d: dict) -> GrantApplication:
+    audience = _audience(d.get("audience"))
     app = GrantApplication(lender_id=lender_id, funder=d["funder"], scheme=d["scheme"], year=d["year"], field=d["field"],
                            outcome=d["outcome"], score_band=d.get("score_band"), audience=audience)
     db.add(app)
@@ -139,10 +156,10 @@ def eligible(db: Session, a: GrantApplication, borrower_id: str) -> bool:
         req = _lazy("requests")
         return bool(req and req.are_connected(db, a.lender_id, borrower_id))
     if scope == "field":
-        wanted = {f.lower() for f in (a.audience.get("fields") or [a.field])}
+        wanted = {f.lower() for f in (_texts(a.audience.get("fields")) or [a.field])}
         return bool(wanted & {f.lower() for f in prof.get("fields") or []})
     if scope == "career_stage":
-        return prof.get("career_stage") in (a.audience.get("career_stages") or [])
+        return prof.get("career_stage") in _texts(a.audience.get("career_stages"))
     return True
 
 

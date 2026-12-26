@@ -32,6 +32,8 @@ from .service import get_provisioning
 log = logging.getLogger("agora.account.feedlink")
 LINK_TTL = timedelta(minutes=10)
 NOT_LINKED = "not_linked"
+MAX_LINKS_PER_DAY = 5  # link attempts a day for a held 13-17 feed account: each one opens it for LINK_TTL
+USED = "used:"  # start of `state` on a row that is only a record of an earlier attempt
 
 
 class LinkError(Exception):
@@ -47,6 +49,27 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)  # SQLite returns naive datetimes
 
 
+def _tries_today(db: Session, user_id: str) -> int:
+    """Links this member started in the last day, finished or not. Ends any that is still open (one at a time) and
+    forgets older ones."""
+    since, tries = utcnow() - timedelta(days=1), 0
+    for row in db.execute(select(AccountFeedLink).where(AccountFeedLink.user_id == user_id)).scalars():
+        if _aware(row.expires_at) < since:
+            db.delete(row)
+            continue
+        tries += 1
+        if not row.state.startswith(USED):
+            _use_up(row)
+    db.flush()
+    return tries
+
+
+def _use_up(row: AccountFeedLink) -> None:
+    """The state and the verifier are gone; that a link was started stays countable for a day."""
+    row.state, row.code_verifier = f"{USED}{row.id}", ""
+    row.expires_at = min(_aware(row.expires_at), utcnow())
+
+
 def start_link(db: Session, user_id: str) -> dict[str, Any]:
     user = db.get(User, user_id)
     if user is None or user.is_agent or user.status in ("banned", "deleted"):
@@ -57,10 +80,19 @@ def start_link(db: Session, user_id: str) -> dict[str, Any]:
     redirect_uri = get_settings().feed_oauth_redirect_uri
     social = get_social_bridge()
     url = social.authorize_url(state, challenge, redirect_uri)
+    if _tries_today(db, user_id) >= MAX_LINKS_PER_DAY and _holdable(user):
+        raise LinkError("too_many_tries", 429)  # starting over and over must not keep a held account open
     db.add(AccountFeedLink(state=state, user_id=user_id, code_verifier=seal_secret(verifier), expires_at=utcnow() + LINK_TTL))
     db.flush()
     _lift_minor_hold(user)
     return {"authorize_url": url, "expires_in": int(LINK_TTL.total_seconds())}
+
+
+def _holdable(user: User) -> bool:
+    """A younger member whose feed account is held until it is linked (membership.py section 4)."""
+    from .membership import eligible, is_minor
+
+    return not user.mastodon_account_id and bool(user.email) and eligible(user) and is_minor(user)
 
 
 def _lift_minor_hold(user: User) -> None:
@@ -68,9 +100,7 @@ def _lift_minor_hold(user: User) -> None:
     cannot give consent: lift the hold now, for this member's own account (exact e-mail) only. The sweep leaves it
     alone while this link is pending and holds it again if the consent is abandoned. Engine failures are logged:
     the consent then fails on the engine side and the member can try again."""
-    from .membership import eligible, is_minor
-
-    if user.mastodon_account_id or not user.email or not eligible(user) or not is_minor(user):
+    if not _holdable(user):
         return
     social = get_social_bridge()
     finder, lift = getattr(social, "find_accounts", None), getattr(social, "unsuspend_account", None)
@@ -84,15 +114,16 @@ def _lift_minor_hold(user: User) -> None:
         log.warning("feed hold could not be lifted for %s: %s", user.id, type(exc).__name__)
 
 
-def _take_state(db: Session, state: str) -> AccountFeedLink:
-    row = db.execute(select(AccountFeedLink).where(AccountFeedLink.state == state)).scalar_one_or_none() if state else None
-    if row is None:
+def _take_state(db: Session, state: str) -> tuple[str, str]:
+    row = db.execute(select(AccountFeedLink).where(AccountFeedLink.state == state)).scalar_one_or_none()
+    if row is None or state.startswith(USED):
         raise LinkError("invalid_state")
-    db.delete(row)  # single use, also when the rest fails (routes answer errors, so this is committed)
+    verifier, expired = row.code_verifier, _aware(row.expires_at) < utcnow()
+    _use_up(row)  # single use, also when the rest fails (routes answer errors, so this is committed)
     db.flush()
-    if _aware(row.expires_at) < utcnow():
+    if expired:
         raise LinkError("expired")
-    return row
+    return row.user_id, verifier
 
 
 def forget_user(db: Session, user_id: str) -> None:
@@ -103,16 +134,16 @@ def forget_user(db: Session, user_id: str) -> None:
 
 
 def finish_link(db: Session, state: str, code: str | None, error: str | None = None) -> dict[str, Any]:
-    link = _take_state(db, state)
+    owner_id, verifier = _take_state(db, state)
     if error or not code:
         raise LinkError("denied" if error == "access_denied" else "no_code")
-    user = db.get(User, link.user_id)
+    user = db.get(User, owner_id)
     if user is None or user.status in ("banned", "deleted"):
         raise LinkError("not_allowed", 403)
     if not user.email:
         raise LinkError("no_email", 409)
     try:
-        out = get_social_bridge().link_account(code, open_secret(link.code_verifier) or "", get_settings().feed_oauth_redirect_uri,
+        out = get_social_bridge().link_account(code, open_secret(verifier) or "", get_settings().feed_oauth_redirect_uri,
                                                expected_email=user.email)
     except Exception as exc:
         log.warning("feed link exchange failed for %s: %s", user.id, type(exc).__name__)

@@ -24,7 +24,8 @@ class AccountProvisioning(Base, IdMixin, TimestampMixin):
 
 
 class AccountFeedLink(Base, IdMixin, TimestampMixin):
-    """A pending feed-engine link: the OAuth `state` sent to the engine, bound to one user, single use (deleted when used), short-lived."""
+    """A pending feed-engine link: the OAuth `state` sent to the engine, bound to one user, single use (its secrets are
+    wiped when used, the row is kept a day to count attempts), short-lived."""
 
     __tablename__ = "account_feed_links"
 

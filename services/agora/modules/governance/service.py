@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import events, groups
@@ -175,8 +176,12 @@ def cast_vote(db: Session, proposal_id: str, user_id: str, choice: str) -> GovVo
     if db.execute(select(GovVote).where(GovVote.proposal_id == p.id, GovVote.user_id == user_id)).scalar_one_or_none():
         raise Conflict("you already voted")
     v = GovVote(proposal_id=p.id, user_id=user_id, choice=choice)
-    db.add(v)
-    db.flush()
+    try:
+        with db.begin_nested():  # one vote per person is a rule of the table: two clicks at once end here
+            db.add(v)
+            db.flush()
+    except IntegrityError:
+        raise Conflict("you already voted") from None
     if len(_votes(db, p.id)) >= len(p.eligible):
         close_proposal(db, p)
     return v
@@ -204,7 +209,33 @@ def tally(db: Session, p: GovProposal) -> dict[str, Any]:
             "threshold": thr, "quorum": p.rules.get("quorum"), "passed": bool(quorum_met and ok)}
 
 
+RETRIES, RETRY_AFTER = 3, timedelta(minutes=10)
+
+
+def _apply(db: Session, p: GovProposal) -> None:
+    """Do what the group decided. What goes wrong is kept in `handler_result` and tried again by `close_due_votes`."""
+    handler, before = _handlers.get(p.action), p.handler_result or {}
+    try:
+        with db.begin_nested():
+            p.handler_result = (handler(db, proposal_dict(db, p)) if handler else None) or {}
+    except Exception as exc:
+        log.exception("governance handler %s failed", p.action)
+        p.handler_result = {"error": type(exc).__name__, "tries": int(before.get("tries", 0)) + 1,
+                            "tried_at": utcnow().isoformat()}
+
+
+def _retry_failed(db: Session, now: datetime) -> None:
+    """Passed votes whose action failed: again after a while, a few times. Then the error stays for people to see."""
+    recent = select(GovProposal).where(GovProposal.status == "passed", GovProposal.closed_at > now - timedelta(days=2))
+    for p in db.execute(recent.with_for_update(skip_locked=True)).scalars().all():
+        r = p.handler_result or {}
+        if "tried_at" in r and r["tries"] <= RETRIES and _aware(datetime.fromisoformat(r["tried_at"])) + RETRY_AFTER <= now:
+            _apply(db, p)
+    db.flush()
+
+
 def close_proposal(db: Session, p: GovProposal) -> GovProposal:
+    db.refresh(p, with_for_update=True)  # two people at once: the second waits, then sees it closed
     if p.status != "open":
         return p
     t = tally(db, p)
@@ -212,15 +243,8 @@ def close_proposal(db: Session, p: GovProposal) -> GovProposal:
     p.status = "passed" if t["passed"] else ("failed" if t["quorum_met"] else "no_quorum")
     p.closed_at = utcnow()
     db.flush()
-    pd = proposal_dict(db, p)
     if t["passed"]:
-        handler = _handlers.get(p.action)
-        try:
-            with db.begin_nested():
-                p.handler_result = (handler(db, pd) if handler else None) or {}
-        except Exception as exc:
-            log.exception("governance handler %s failed", p.action)
-            p.handler_result = {"error": type(exc).__name__}
+        _apply(db, p)
     events.publish(db, "governance.vote_closed", {"proposal_id": p.id, "group_id": p.group_id, "action": p.action,
                                                   "passed": t["passed"]})
     db.flush()
@@ -247,6 +271,7 @@ def close_due_votes(db: Session, now: datetime | None = None) -> list[str]:
         if _aware(p.closes_at) <= _aware(now):
             close_proposal(db, p)
             closed.append(p.id)
+    _retry_failed(db, _aware(now))
     return closed
 
 

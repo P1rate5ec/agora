@@ -19,8 +19,26 @@ def _entry_hash(seq: int, prev_hash: str, sha256_hex: str, seal_id: str, at: str
     return hashlib.sha256(f"{CHAIN_DOMAIN}|{seq}|{prev_hash}|{sha256_hex}|{seal_id}|{at}".encode()).hexdigest()
 
 
+class _Malformed(ValueError):
+    pass
+
+
+def _dict(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise _Malformed
+    return value
+
+
 def verify_bundle(bundle: dict, content: bytes | None = None, sha256_hex: str | None = None) -> dict:
-    """Return {"ok": bool, "checks": [{"name", "ok", "detail"}]}. Give the content or its sha256 hex."""
+    """Return {"ok": bool, "checks": [{"name", "ok", "detail"}]}. Give the content or its sha256 hex. A bundle comes
+    from anyone, so one with fields of the wrong kind is a failed check, never an exception."""
+    try:
+        return _verify(_dict(bundle), content, sha256_hex)
+    except (ValueError, TypeError, AttributeError):
+        return {"ok": False, "checks": [{"name": "bundle", "ok": False, "detail": "the bundle is malformed"}]}
+
+
+def _verify(bundle: dict, content: bytes | None = None, sha256_hex: str | None = None) -> dict:
     checks: list[dict] = []
     expected = bundle.get("sha256", "")
     if content is not None:
@@ -29,10 +47,10 @@ def verify_bundle(bundle: dict, content: bytes | None = None, sha256_hex: str | 
         checks.append({"name": "content_hash", "ok": sha256_hex.lower() == expected,
                        "detail": "content hash matches the sealed hash" if sha256_hex.lower() == expected
                        else "content hash differs from the sealed hash"})
-    proofs = bundle.get("proofs") or []
+    proofs = [_dict(p) for p in bundle.get("proofs") or []]
     local = [p for p in proofs if p.get("method") == "local_chain"]
     for p in local:
-        d = p.get("data") or {}
+        d = _dict(p.get("data") or {})
         recomputed = _entry_hash(int(d.get("seq", 0)), d.get("prev_hash", ""), d.get("sha256", ""),
                                  d.get("seal_id", ""), d.get("at", ""))
         ok = recomputed == d.get("entry_hash") and d.get("sha256") == expected

@@ -23,6 +23,7 @@ log = logging.getLogger("agora.missingpiece")
 DEFAULT_BATCH = 5
 WEEKLY_PING_CAP = 3  # max Missing Piece pings per person per rolling 7 days
 WIDEN_AFTER_HOURS = 72
+REFERS_PER_DAY = 10
 MAX_WAVES = 4
 OFFERS = {"coauthorship", "paid", "acknowledgement", "skill_swap"}
 VISIBILITIES = {"targeted", "board"}
@@ -54,6 +55,12 @@ def blocked_ids(db: Session, user_id: str) -> set[str]:
 def is_blocked(db: Session, a: str, b: str) -> bool:
     from agora.modules.moderation import api as mod
     return bool(mod.is_blocked(db, a, b))
+
+
+def may_reach(db: Session, a: str, b: str) -> bool:
+    """The contact rule (blocks, age pairs, accounts out of reach) and `b`'s own choice about who may write to them."""
+    from agora.modules.moderation import api as mod
+    return bool(mod.may_reach(db, a, b)) and bool(mod.can_request(db, a, b)[0])
 
 
 def search_people(db: Session, text: str, exclude: set[str], limit: int) -> list[dict[str, Any]]:
@@ -172,7 +179,7 @@ def ping_next(db: Session, req: MPRequest, now: datetime | None = None, limit: i
         if len(out) >= n:
             break
         uid = hit["user_id"]
-        if uid in exclude or not _eligible(db, uid) or is_blocked(db, req.author_id, uid):
+        if uid in exclude or not _eligible(db, uid) or not may_reach(db, req.author_id, uid):
             continue
         if pings_this_week(db, uid, now) >= WEEKLY_PING_CAP:
             continue
@@ -255,8 +262,12 @@ def refer(db: Session, request_id: str, referrer_id: str, target_id: str) -> MPP
         raise BadRequest("cannot refer that person")
     if db.execute(select(MPPing.id).where(MPPing.request_id == request_id, MPPing.user_id == target_id)).first():
         raise Conflict("already pinged")
-    if is_blocked(db, req.author_id, target_id) or is_blocked(db, referrer_id, target_id) or not _eligible(db, target_id):
+    if (not _eligible(db, target_id) or not may_reach(db, req.author_id, target_id)
+            or not may_reach(db, referrer_id, target_id)):
         raise BadRequest("that person cannot be referred")
+    from agora.modules.moderation import api as mod
+    if not mod.allow_action(db, referrer_id, "missingpiece.refer", REFERS_PER_DAY, 86400):
+        raise Conflict("that is enough referrals for today")
     if pings_this_week(db, target_id) >= WEEKLY_PING_CAP:
         raise Conflict("that person has reached their weekly limit of pings")
     if ping.status == "pinged":

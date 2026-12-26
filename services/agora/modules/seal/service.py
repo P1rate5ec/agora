@@ -146,7 +146,7 @@ def mark_if_released(db: Session, seal: Seal) -> None:
 def decrypt_payload(seal: Seal) -> bytes | None:
     if seal.ciphertext is None or seal.nonce is None or seal.wrapped_key is None or seal.key_nonce is None:
         return None
-    return crypto.decrypt(seal.id, seal.ciphertext, seal.nonce, seal.wrapped_key, seal.key_nonce)
+    return crypto.decrypt(seal.id, seal.ciphertext, seal.nonce, seal.wrapped_key, seal.key_nonce, seal.key_version)
 
 
 def proof_bundle(db: Session, seal: Seal) -> dict:

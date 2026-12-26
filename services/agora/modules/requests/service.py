@@ -355,6 +355,8 @@ def rate(db: Session, interview_id: str, rater_id: str, good_fit: bool, note: st
         other = iv.newcomer_id or ""
     else:
         other = next(p for p in iv.participant_ids if p != rater_id)
+    if note:
+        _check_note(note)
     row = db.execute(select(FitRating).where(FitRating.interview_id == iv.id, FitRating.rater_id == rater_id)).scalar_one_or_none()
     if row is None:
         row = FitRating(interview_id=iv.id, rater_id=rater_id, other_id=other, good_fit=good_fit, note=note)

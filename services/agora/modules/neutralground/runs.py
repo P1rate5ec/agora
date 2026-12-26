@@ -265,7 +265,7 @@ def run_job(db: Session, session_id: str, user_id: str, command: list[str], summ
     runs. Only in rooms such a module opened; everywhere else both groups approve (`propose_run`)."""
     s = get_session(db, session_id)
     decider_side(db, s, user_id)
-    if s.run_approval and not s.managed:
+    if not s.managed:  # a room opened without run approval is still no place for one side to use this path
         raise Forbidden("both groups must approve a program before it runs in this room")
     refuse_if_paused(db, "execution")
     require_open(s)

@@ -201,8 +201,10 @@ def ensure(chat: Any = None) -> PolicyResult:
 
 # ---- start gate and worker job
 def enforce_mode() -> str:
-    """`AGORA_CHAT_SAFETY_ENFORCE`: strict (default) refuses to start in production while the realm is open; warn logs."""
-    return "warn" if os.environ.get("AGORA_CHAT_SAFETY_ENFORCE", "strict").strip().lower() == "warn" else "strict"
+    """`AGORA_CHAT_SAFETY_ENFORCE`: strict (default) refuses to start in production while the realm is open; verified
+    also refuses while the chat engine cannot be asked (then nothing of Agora runs without it); warn logs."""
+    mode = os.environ.get("AGORA_CHAT_SAFETY_ENFORCE", "strict").strip().lower()
+    return mode if mode in ("warn", "verified") else "strict"
 
 
 def auto_apply() -> bool:
@@ -228,9 +230,11 @@ def startup_gate(role: str, chat: Any = None) -> PolicyResult:
         log.error("chat safety (%s start): %s", role, w)
     if res.status == "unreachable":
         log.error("chat safety (%s start): chat engine unreachable; realm settings not verified", role)
+        if get_settings().is_production and enforce_mode() == "verified":
+            raise ChatRealmOpen("the chat engine cannot be asked about its settings (AGORA_CHAT_SAFETY_ENFORCE=verified)")
     elif res.status == "open":
         msg = "chat engine realm is open (members could bypass Agora's DM rules): " + ", ".join(res.problems)
-        if get_settings().is_production and enforce_mode() == "strict":
+        if get_settings().is_production and enforce_mode() != "warn":
             raise ChatRealmOpen(msg + ". Fix: give AGORA_ZULIP_ADMIN_* an organization owner key so Agora can apply "
                                 "them, or set them by hand (infra/zulip/README.md)")
         log.error("chat safety (%s start): %s", role, msg)

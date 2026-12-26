@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,7 +19,17 @@ from . import service as svc
 from .models import GroupInvite
 from .routes_join import sub as _join_routes
 
-router = APIRouter(prefix="/groups", tags=["groups"])
+
+def _feature_is_on(request: Request, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> None:
+    """Every route with a group's id answers 404 while the feature that made the group is switched off (origin.py).
+    Leaving is always possible."""
+    gid = request.path_params.get("group_id")
+    group = db.get(Group, gid) if gid else None
+    if group is not None and not origin.shown(group) and not request.url.path.endswith("/leave"):
+        raise NotFound("group not found")
+
+
+router = APIRouter(prefix="/groups", tags=["groups"], dependencies=[Depends(_feature_is_on)])
 
 
 class GroupIn(BaseModel):
@@ -212,7 +222,7 @@ def set_policy(group_id: str, body: PolicyIn, p: Principal = Depends(require_hum
 @router.post("/{group_id}/archive")
 def archive(group_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
     _admin(db, group_id, p)
-    return svc.describe(db, svc.archive(db, core.get_group(db, group_id)), p.user_id)
+    return svc.describe(db, svc.archive(db, core.get_group(db, group_id), actor_id=p.user_id), p.user_id)
 
 
 __all__ = ["router"]

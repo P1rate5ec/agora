@@ -32,6 +32,17 @@ def _can_see(db: Session, d: GovDispute, user_id: str) -> bool:
     return bool(d.group_id and groups.is_member(db, d.group_id, user_id))
 
 
+def require_known(db: Session, opened_by: str, parties: list[str]) -> None:
+    """A member can name only people they have something to do with: connected, or in a group together. Modules that
+    open disputes about their own records (a deal, a title) know the parties already."""
+    from agora.modules.requests import api as requests
+
+    mine = {g.id for g in groups.groups_of(db, opened_by)}
+    for uid in set(parties) - {opened_by}:
+        if not requests.are_connected(db, opened_by, uid) and not mine & {g.id for g in groups.groups_of(db, uid)}:
+            raise BadRequest("you can open a dispute only with people you are connected to or share a group with")
+
+
 def open_dispute(db: Session, opened_by: str, subject_kind: str, subject_id: str, parties: list[str], statement: str,
                  group_id: str | None = None, money: bool = False) -> GovDispute:
     parties = list(dict.fromkeys([*parties, opened_by]))

@@ -73,7 +73,7 @@ class FakeTrainingBackend:
 
 
 def directory_datasets(root: str):
-    """Dataset provider for the torch backend: `<root>/<training_location>/train.txt` and `held_out.txt`, one
+    """Dataset provider for the torch backend: `<root>/<training_location>/<engagement id>/train.txt` and `held_out.txt`, one
     example per line, staged on the training host by lab staff. Data never goes through the Agora database."""
     from pathlib import Path
 

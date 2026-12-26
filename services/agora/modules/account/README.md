@@ -5,7 +5,7 @@ One account everywhere: provisions the chat (Zulip) account and links the feed (
 ## Tables
 `account_provisioning` (per user: `zulip_status` pending|awaiting_age|ok|failed|skipped, `mastodon_status` not_linked|ok|skipped, short error strings, `deprovision_error`, `attempts`).
 `account_privacy` (privacy checkup toggles), `account_lifecycle` (prior_status, deactivated_at, deletion_scheduled_at).
-`account_feed_links` (pending feed links: single-use OAuth `state` bound to a user, sealed PKCE verifier, 10 min expiry; deleted when used or when the user is deleted).
+`account_feed_links` (pending feed links: single-use OAuth `state` bound to a user, sealed PKCE verifier, 10 min expiry; its secrets are wiped when used, the row is kept a day so that a held 13-17 account gets at most 5 attempts a day; deleted with the user).
 `account_erasures` (one per deleted user: `source` member|scheduled|keycloak|staff, `status` in_progress|complete, `completed_at`) and `account_erasure_steps` (per step: `kind` module|network, `status` pending|done|failed|skipped, `attempts`, `error` = exception class only, `side_effect_id`).
 `account_age_holds` (per held 13-17 account: `user_id`, `prior_status`; no date or age; see "Minimum age").
 `account_age_refusals` (refusals under the minimum age: keyed hash of the sign-in subject + `expires_at` only; no date, age, email or user id; deleted at expiry by `account.purge_age_refusals` or by a staff reset).

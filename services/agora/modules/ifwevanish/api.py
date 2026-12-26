@@ -7,21 +7,23 @@ from typing import Any
 from sqlalchemy import Text, cast, or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.errors import NotFound
+from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import release, views, watch
+from . import people, release, views, watch
 from .common import locked, record
 from .models import IwvAgent, IwvBeneficiary, IwvDeposit, IwvHandover
 from .service import take_off
 
+VERIFIERS = ("referee", "neutralground")
 
-def deposit_status(db: Session, deposit_id: str) -> dict:
-    """No permission check: callers must check the viewer's role."""
+
+def deposit_status(db: Session, deposit_id: str, viewer_id: str) -> dict:
+    """What `viewer_id` may see of the deposit; 404 for anyone without a part in it."""
     d = db.get(IwvDeposit, deposit_id)
-    if d is None:
+    if d is None or not people.roles_of(db, d, viewer_id):
         raise NotFound("deposit not found")
-    return views.to_dict(db, d, None)
+    return views.to_dict(db, d, viewer_id)
 
 
 def check_heartbeats(db: Session, now: datetime | None = None) -> list[dict]:
@@ -29,15 +31,18 @@ def check_heartbeats(db: Session, now: datetime | None = None) -> list[dict]:
     return watch.check_heartbeats(db, now)
 
 
-def record_verification(db: Session, deposit_id: str, ok: bool, source: str) -> dict:
-    """Referee / Neutral Ground confirms the deposit still runs."""
-
+def record_verification(db: Session, deposit_id: str, ok: bool, source: str, verifier_id: str) -> dict:
+    """Referee / Neutral Ground confirms the deposit still runs, for a check that `verifier_id` ran. Only someone the
+    deposit already trusts with a decision (a release agent or the arbiter) can put their name under it."""
+    if source not in VERIFIERS:
+        raise BadRequest("unknown verification source")
     d = locked(db, deposit_id)
+    people.require_role(db, d, verifier_id, ("agent", "arbiter"), "only a release agent or the arbiter can verify this deposit")
     if ok:
         d.last_verified_at = utcnow()
-    record(d, "verified" if ok else "verification_failed", None, source=source[:64])
+    record(d, "verified" if ok else "verification_failed", verifier_id, source=source)
     db.flush()
-    return views.to_dict(db, d, None)
+    return views.to_dict(db, d, verifier_id)
 
 
 def export_user_data(db: Session, user_id: str) -> dict:

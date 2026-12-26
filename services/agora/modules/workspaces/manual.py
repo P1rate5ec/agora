@@ -69,18 +69,20 @@ class ManualProvider(VpsProvider):
         return next((i for i in ids if self.get_status(i).status not in ("destroyed", "failed")), None)
 
     def get_status(self, instance_id: str) -> InstanceStatus:
-        task = self.db.get(OperatorTask, instance_id.removeprefix("manual:"))
+        tid = instance_id.removeprefix("manual:")
+        task = next((t for t in self._tasks("create") if t.id == tid), None)
         if task is None or self._done("destroy", "instance_id", instance_id):
             return InstanceStatus(instance_id, "destroyed")
         if task.status != "done":
             return InstanceStatus(instance_id, "pending")
-        status = task.result.get("status", "running")
+        result = task.result or {}
+        status = result.get("status", "running")
         moves = sorted((t for a in ("halt", "resume") for t in self._tasks(a)
                         if t.status == "done" and (t.details or {}).get("instance_id") == instance_id),
                        key=lambda t: (t.updated_at, t.id))
         if status == "running" and moves and moves[-1].action == "halt":
             status = "stopped"
-        return InstanceStatus(instance_id, status, task.result.get("main_ip"))
+        return InstanceStatus(instance_id, status, result.get("main_ip"))
 
     def snapshot(self, instance_id: str, description: str) -> str:
         return "manual:" + self._task("snapshot", {"instance_id": instance_id, "description": description},

@@ -10,6 +10,8 @@ import base64
 import binascii
 import hashlib
 
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+
 from agora.core.errors import BadRequest
 
 _CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
@@ -64,7 +66,16 @@ def from_age_recipient(text: str) -> bytes:
     raw = _convertbits(data[:-6], 5, 8, False)
     if raw is None or len(raw) != 32:
         raise BadRequest("age recipient must hold a 32-byte X25519 key")
-    return bytes(raw)
+    return _usable(bytes(raw))
+
+
+def _usable(raw: bytes) -> bytes:
+    """Refuse zero and the other points of small order: what is encrypted to them can be read without any key."""
+    try:
+        X25519PrivateKey.from_private_bytes(b"\x01" * 32).exchange(X25519PublicKey.from_public_bytes(raw))
+    except ValueError:  # the shared secret would be all zero
+        raise BadRequest("all-zero public key is not allowed" if raw == bytes(32) else "this public key is not safe to use") from None
+    return raw
 
 
 def parse_public_key(value: str) -> bytes:
@@ -78,9 +89,7 @@ def parse_public_key(value: str) -> bytes:
         raise BadRequest("public key must be base64 or age1...") from exc
     if len(raw) != 32:
         raise BadRequest("X25519 public key must be 32 bytes")
-    if raw == bytes(32):
-        raise BadRequest("all-zero public key is not allowed")
-    return raw
+    return _usable(raw)
 
 
 def fingerprint(raw: bytes) -> str:
