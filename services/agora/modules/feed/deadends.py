@@ -76,9 +76,7 @@ def get(db: Session, viewer_id: str, dead_end_id: str) -> FeedDeadEnd:
 
 
 def update(db: Session, viewer_id: str, dead_end_id: str, **fields: Any) -> FeedDeadEnd:
-    row = db.get(FeedDeadEnd, dead_end_id)
-    if row is None:
-        raise NotFound("not found")
+    row = get(db, viewer_id, dead_end_id)  # a private one of somebody else reads like one that does not exist
     if row.author_id != viewer_id:
         raise Forbidden("only the author can edit")
     if fields.get("visibility") is not None:
@@ -98,9 +96,7 @@ def update(db: Session, viewer_id: str, dead_end_id: str, **fields: Any) -> Feed
 
 
 def delete(db: Session, viewer_id: str, dead_end_id: str) -> None:
-    row = db.get(FeedDeadEnd, dead_end_id)
-    if row is None:
-        raise NotFound("not found")
+    row = get(db, viewer_id, dead_end_id)  # a private one of somebody else reads like one that does not exist
     if row.author_id != viewer_id:
         raise Forbidden("only the author can delete")
     db.delete(row)

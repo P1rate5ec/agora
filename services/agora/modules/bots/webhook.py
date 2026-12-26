@@ -60,7 +60,7 @@ def _own_hosts() -> set[str]:
     """Agora's own servers: a bot address never points back at them."""
     s = get_settings()
     urls = (s.public_base_url, s.zulip_url, s.mastodon_url, s.mastodon_public_url, s.jitsi_base_url, s.oidc_issuer)
-    return {h.lower() for u in urls if u and (h := urlparse(u).hostname)}
+    return {h.lower().rstrip(".") for u in urls if u and (h := urlparse(u).hostname)}
 
 
 def validate_webhook_url(url: str) -> str:
@@ -78,7 +78,7 @@ def validate_webhook_url(url: str) -> str:
         raise BadRequest("that web address is not valid")
     if port not in (None, 443):
         raise BadRequest("the web address must use the standard https port (443)")
-    if host == "localhost" or host.rstrip(".").endswith((".local", ".internal", ".localhost")) or host in _own_hosts():
+    if host == "localhost" or host.rstrip(".").endswith((".local", ".internal", ".localhost")) or host.rstrip(".") in _own_hosts():
         raise BadRequest("the web address must be a public server of yours")
     try:
         public = _is_public_ip(host)
@@ -165,7 +165,7 @@ class HttpWebhookClient:
         host, port = u.hostname or "", u.port or 443
         if u.scheme != "https" or not host or u.username or u.password or port not in self.allowed_ports:
             return None
-        if host.lower() in _own_hosts():
+        if host.lower().rstrip(".") in _own_hosts():
             return None
         try:
             ip = host if _is_public_ip(host) else None

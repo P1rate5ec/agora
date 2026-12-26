@@ -56,6 +56,27 @@ cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p n
 Run it after changing the realm file, the script, the sign-in theme or the Keycloak version (`AGORA_KEYCLOAK_IMAGE=...` for
 another one). `tests/account/test_signin_rules_config.py` checks the same rules in the file itself, in every run.
 
+## Who may do what
+
+`services/tests/authz` walks the API's real route table, so a new route is covered without adding a test for it:
+
+- `test_gates.py`: every route is called without a sign-in, by unchecked, held, suspended, deactivated and deleted accounts,
+  by an AI agent, a plain member and the wrong staff role. A new route without a sign-in, or a changing route an AI agent may
+  call, fails until it is listed with its reason in `gates.py`.
+- `test_objects.py`: every table gets one row of one member (`seed.py`); a visitor, a stranger, a blocked member and an agent
+  then try every route on it. Routes where that is meant to work are listed with the reason in `objects_allowed.py`.
+- `test_staff_log.py`: every staff route writes to the staff access log or is listed with the reason it need not.
+
+Before a release, and after changing who may see something, run the deeper check on the modules you touched. It repeats
+every successful request of the module's own tests, from the same database state, as people who should not be able to:
+
+```sh
+cd services && AGORA_AUTHZ_REPLAY=/tmp/replay.jsonl PYTHONPATH=$PWD .venv/bin/pytest -p tests.authz.replay tests/groups -q
+.venv/bin/python -m tests.authz.replay_report /tmp/replay.jsonl
+```
+
+It never fails by itself: read the list and decide which answers are meant to be.
+
 ## Looking at the screens
 
 `web/e2e/visual.mock.mjs` is a tool for design work, not a check any job runs. Against a mock-mode web app it opens the

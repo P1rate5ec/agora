@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from agora.core import events
 from agora.core import groups as core
 from agora.core.config import get_settings
+from agora.core.crypto import same_secret
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
@@ -65,7 +66,7 @@ def _from_token(db: Session, token: str) -> GroupInviteLink:
     if not link_id or not sig or len(token) > 200:
         raise NotFound("invite link not found")
     link = db.get(GroupInviteLink, link_id)
-    if link is None or not hmac.compare_digest(sig, _sig(link.id, link.group_id, link.expires_at)):
+    if link is None or not same_secret(sig, _sig(link.id, link.group_id, link.expires_at)):
         raise NotFound("invite link not found")
     return link
 

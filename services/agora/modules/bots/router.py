@@ -11,6 +11,7 @@ from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import CODE, ID, LINE, Name
+from agora.modules.staffaudit import api as staffaudit
 from agora.modules.staffaudit.api import staff_human
 
 from . import access, deliveries, dm, registry, views
@@ -86,7 +87,12 @@ def my_dms(p: Principal = Depends(require_human), db: Session = Depends(get_db))
     return dm.my_bot_dms(db, p.user_id)
 
 
-# ---- staff
+# ---- staff (every decision goes into the staff access log)
+def _decided(db: Session, p: Principal, action: str, bot: Bot, reason: str = "") -> dict[str, Any]:
+    staffaudit.record(db, p, f"bots.{action}", [bot.owner_user_id], ("bot", bot.id), reason)
+    return views.staff_view(db, bot)
+
+
 @router.get("/review")
 def review_queue(p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
     return [views.staff_view(db, b) for b in registry.review_list(db)]
@@ -94,17 +100,17 @@ def review_queue(p: Principal = Depends(staff_human), db: Session = Depends(get_
 
 @router.post("/{bot_id}/review")
 def review(bot_id: str, body: ReviewIn, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
-    return views.staff_view(db, registry.review(db, bot_id, body.decision, body.note, p.user_id))
+    return _decided(db, p, "review", registry.review(db, bot_id, body.decision, body.note, p.user_id), body.note)
 
 
 @router.post("/{bot_id}/suspend")
 def suspend(bot_id: str, body: SuspendIn, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
-    return views.staff_view(db, registry.suspend(db, bot_id, body.reason, p.user_id))
+    return _decided(db, p, "suspend", registry.suspend(db, bot_id, body.reason, p.user_id), body.reason)
 
 
 @router.post("/{bot_id}/unsuspend")
 def unsuspend(bot_id: str, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
-    return views.staff_view(db, registry.unsuspend(db, bot_id, p.user_id))
+    return _decided(db, p, "unsuspend", registry.unsuspend(db, bot_id, p.user_id))
 
 
 # ---- in groups

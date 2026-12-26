@@ -106,6 +106,8 @@ def test_dead_ends_crud_search_privacy(client, db, make_user, monkeypatch):
     assert ids(b, method="crispr") == [priv["id"]]
     assert ids(b, q="CRISPR knockout")[0] == priv["id"]
     assert client.patch(f"/v1/feed/dead-ends/{priv['id']}", json={"title": "x"}, headers=auth(b)).status_code == 403
+    assert client.patch(f"/v1/feed/dead-ends/{priv['id']}", json={"title": "x"}, headers=auth(c)).status_code == 404
+    assert client.delete(f"/v1/feed/dead-ends/{priv['id']}", headers=auth(c)).status_code == 404  # c may not know it exists
     assert client.patch(f"/v1/feed/dead-ends/{priv['id']}", json={"visibility": "public"}, headers=auth(a)).status_code == 200
     assert client.delete(f"/v1/feed/dead-ends/{priv['id']}", headers=auth(b)).status_code == 403
     assert client.delete(f"/v1/feed/dead-ends/{priv['id']}", headers=auth(a)).status_code == 200

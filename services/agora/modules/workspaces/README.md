@@ -167,7 +167,7 @@ sign-off first). Member files live under `files/`; other prefixes (e.g. `houseex
 | GET | `/{id}/storage` | member: usage, quota, backend |
 | GET | `/{id}/storage/objects?prefix&limit&cursor` | member: a page and `next_cursor` |
 | POST | `/{id}/storage/upload-url` `{key, size, expires?, overwrite?}` | member: presigned PUT (413 over quota, 409 when `overwrite` is false and the name is taken) |
-| POST | `/{id}/storage/download-url` `{key, expires?}` | member: presigned GET |
+| POST | `/{id}/storage/download-url` `{key, expires?}` | member: presigned GET, signed so that the storage server always sends the file as a download, never as a page |
 | DELETE | `/{id}/storage/objects?key=` | group admin |
 
 All storage routes are for people only (no AI agents). The browser sends files straight to the storage server, so its

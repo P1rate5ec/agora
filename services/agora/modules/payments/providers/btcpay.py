@@ -15,6 +15,8 @@ import json
 
 import httpx
 
+from agora.core.crypto import same_secret
+
 from ..currencies import EXPONENT as CURRENCY_EXPONENT
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
@@ -138,7 +140,7 @@ class BTCPayProvider:
         if not self.webhook_secret:
             raise WebhookError("webhook secret not configured")
         got = {k.lower(): v for k, v in headers.items()}.get("btcpay-sig", "")
-        if not got or not hmac.compare_digest(got, sign(self.webhook_secret, body)):
+        if not got or not same_secret(got, sign(self.webhook_secret, body)):
             raise WebhookError("bad signature")
         try:
             data = json.loads(body)
