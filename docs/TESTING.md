@@ -38,7 +38,7 @@ Default set: `lock-check lint services-sqlite services-postgres concurrency migr
 The same commands work on macOS with its own bash 3.2 and BSD tools; nothing GNU has to be installed. You need Python
 3.12, the Node version above and, for the Postgres, compose, edge, container and live jobs, Docker Desktop (or another
 Docker with `docker compose`). The CI job `mac` runs `portable`, `lint`, `services-sqlite`, the web checks and the
-host log-cleanup test on a macOS runner with `/bin/bash`; the jobs that need Docker run in CI on Linux only, because
+host log-cleanup test on two macOS runners (server and web parts) with `/bin/bash`; the jobs that need Docker run in CI on Linux only, because
 hosted macOS runners have no Docker. Server-side scripts (`infra/deploy/`, `infra/workspace-*`, the backup timers)
 are for Linux. New scripts: keep `scripts/ci_local.sh portable` green.
 
