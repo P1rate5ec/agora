@@ -82,11 +82,13 @@ def ask(db: Session, opp_id: str, asker_id: str) -> dict:
         uid = hit["user_id"]
         if made >= want:
             break
-        if (uid in skip or not contact.may_ask(db, asker_id, uid, about) or contact.one_shown(db, uid, o.poster_id) is None
-                or contact.pings_this_week(db, uid, now) >= contact.WEEKLY_PING_CAP):
+        said = "no" if uid in skip else contact.verdict(db, asker_id, uid, about)
+        if (said == "no" or (o.poster_id != asker_id and contact.one_shown(db, uid, o.poster_id) is None)
+                or contact.pings_this_week(db, uid, now, asker_id) >= contact.WEEKLY_PING_CAP):
             continue
         skip.add(uid)
-        row = OpportunityAsk(opportunity_id=o.id, asker_id=asker_id, user_id=uid, why=hit.get("why", ""), created_at=now)
+        row = OpportunityAsk(opportunity_id=o.id, asker_id=asker_id, user_id=uid, why=hit.get("why", ""), created_at=now,
+                             status="asked" if said == "ask" else contact.WITHHELD)
         try:
             with db.begin_nested():
                 db.add(row)
@@ -94,6 +96,8 @@ def ask(db: Session, opp_id: str, asker_id: str) -> dict:
         except IntegrityError:  # asked by a parallel request
             continue
         made += 1
+        if said != "ask":
+            continue
         notify(db, uid, "missingpiece.team_ask", "Someone is looking for a team, and your work fits",
                "Open it to see who and for what. They see your name only if you say you are interested.",
                {"ask_id": row.id, "opportunity_id": o.id, "actor_id": asker_id})
@@ -103,12 +107,12 @@ def ask(db: Session, opp_id: str, asker_id: str) -> dict:
 def received(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
     """What I was asked and have not turned down, for calls that are still open."""
     q = select(OpportunityAsk, Opportunity).join(Opportunity, Opportunity.id == OpportunityAsk.opportunity_id).where(
-        OpportunityAsk.user_id == user_id, OpportunityAsk.status != "declined", Opportunity.status == "open").order_by(
+        OpportunityAsk.user_id == user_id, OpportunityAsk.status.not_in(("declined", contact.WITHHELD)), Opportunity.status == "open").order_by(
         OpportunityAsk.created_at.desc(), OpportunityAsk.id)
 
     def show(pairs: list) -> list[dict]:
         names = contact.shown_to(db, user_id, [a.asker_id for a, _o in pairs] + [o.poster_id for _a, o in pairs])
-        invited = set(db.execute(select(TeamInvite.opportunity_id, TeamInvite.inviter_id).where(TeamInvite.user_id == user_id)).tuples())
+        invited = {(oid, uid) for oid, uid in db.execute(select(TeamInvite.opportunity_id, TeamInvite.inviter_id).where(TeamInvite.user_id == user_id))}
         return [{"ask_id": a.id, "asker_id": a.asker_id, "asker_name": names[a.asker_id], "why": a.why, "status": a.status,
                  "created_at": a.created_at, "opportunity": opp.view(o)}
                 for a, o in pairs if a.asker_id in names and o.poster_id in names and opp.is_open(o)
@@ -136,7 +140,7 @@ def answer(db: Session, ask_id: str, user_id: str, interested: bool) -> dict:
     never shown to them, and a yes can be taken back."""
     db.flush()
     row = db.get(OpportunityAsk, ask_id, with_for_update=True, populate_existing=True)
-    if row is None or row.user_id != user_id:
+    if row is None or row.user_id != user_id or row.status == contact.WITHHELD:
         raise NotFound("not found")
     o = db.get(Opportunity, row.opportunity_id)
     if interested:

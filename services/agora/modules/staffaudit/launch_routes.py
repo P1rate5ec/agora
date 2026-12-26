@@ -9,9 +9,16 @@ from agora.core.db import get_db
 from agora.modules.tripwire.api import exports_open
 
 from . import launch_view, service
+from . import today as today_view
 from .api import staff_human
 
 router = APIRouter()
+
+
+@router.get("/today")
+def today(p: Principal = Depends(staff_human), db: Session = Depends(get_db)) -> dict:
+    """The staff start screen: what waits, since when, what is late, and what needs a second person. No content."""
+    return today_view.today(db, p)
 
 
 @router.get("/launch")

@@ -7,6 +7,7 @@ import { SwitchRow } from "@/components/kit/Controls";
 import { formatHm } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { disableBrowserPush, enableBrowserPush, notifyPrefs, remaining, type NotificationControls, type PauseChoice } from "@/lib/api/notifyprefs";
+import { getSession } from "@/lib/auth/session";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { Glyph } from "@/components/Glyph";
@@ -146,7 +147,7 @@ function QuietBlock({ c, merge }: BlockProps) {
 function EmailBlock({ c, merge }: BlockProps) {
   const [msg, setMsg] = useState<string | null>(null);
   const e = c.email;
-  const toggle = async (patch: { email_opt_out?: boolean; email_include_body?: boolean }, done: string) => {
+  const toggle = async (patch: { email_opt_out?: boolean; email_include_body?: boolean; digest_every?: "daily" | "weekly" }, done: string) => {
     try {
       const p = await notifyPrefs.setEmail(patch);
       const optedOut = !!p.email_opt_out;
@@ -159,10 +160,19 @@ function EmailBlock({ c, merge }: BlockProps) {
       <h3 id="email-h" className="st-sub">E-mail</h3>
       {e.address ? <p className="small">We send e-mail to <strong>{e.address}</strong>.</p>
         : <p className="small">Your account has no e-mail address, so Agora cannot e-mail you.</p>}
+      {e.problem && (
+        <div className="alert alert-error small" role="alert">
+          <p>{e.problem === "bounce" ? "Mail to this address came back, so Agora stopped writing to it. Check the address under Account, or try again if the mailbox works."
+            : "A mail from Agora was reported as spam, so only security notices are sent to this address."}</p>
+          <button type="button" className="btn btn-sm" onClick={async () => {
+            try { await notifyPrefs.retryMail(); merge({ email: { ...e, problem: null } }); setMsg("Agora writes to this address again."); } catch (err) { setMsg(errText(err)); }
+          }}>Write to this address again</button>
+        </div>
+      )}
       <p className="small muted">
         {e.opted_out ? "You stopped all e-mail from Agora, except security notices about your account."
-          : e.digest_on ? `Daily digest is on for ${e.digest_kinds.length} kind${e.digest_kinds.length === 1 ? "" : "s"} of notification. Choose them in the list above.`
-            : "Daily digest is off. Turn on \u201cDaily e-mail digest\u201d for any kind in the list above to get one."}
+          : e.digest_on ? `The digest is on for ${e.digest_kinds.length} kind${e.digest_kinds.length === 1 ? "" : "s"} of notification. Choose them in the list above.`
+            : "The digest is off. Turn on \u201cE-mail digest\u201d for any kind in the list above to get one."}
       </p>
       {!e.opted_out && e.notice_kinds && (
         <p className="small muted">{e.notice_kinds.length
@@ -174,6 +184,13 @@ function EmailBlock({ c, merge }: BlockProps) {
           ? <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: false }, "Agora can e-mail you again.")}>Turn e-mail back on</button>
           : <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: true }, "You will get no more e-mail, except security notices.")}>Stop all e-mail</button>}
       </div>
+      {e.digest_on && (
+        <div className="field">
+          <label htmlFor="digest-every">Send the digest</label>
+          <Select id="digest-every" value={c.digest_every ?? "daily"} options={[{ value: "daily", label: "Every day" }, { value: "weekly", label: "Every week" }]}
+            onChange={(v) => toggle({ digest_every: v as "daily" | "weekly" }, v === "weekly" ? "One digest a week." : "One digest a day.")} />
+        </div>
+      )}
       <SwitchRow label="Include message text in e-mail digests" hint="Off: titles only." checked={!!c.email_include_body}
         onChange={(ev) => toggle({ email_include_body: ev.target.checked }, ev.target.checked ? "Digests will include message text." : "Digests will show titles only.")} />
       <Status msg={msg} />
@@ -195,7 +212,7 @@ function BrowserBlock({ c, merge }: BlockProps) {
         : "Browser notifications are off. Your browser asks for permission only after you click the button."}</p>
       <div className="row">
         <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(async () => {
-          const r = await enableBrowserPush();
+          const r = await enableBrowserPush(getSession()?.userId);
           if (r.ok) merge({ webpush: { ...c.webpush, subscriptions: c.webpush.subscriptions + 1 } });
           return r.message;
         })}>Turn on browser notifications</button>

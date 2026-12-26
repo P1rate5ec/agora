@@ -217,7 +217,7 @@ def flag(test_id: str, body: FlagIn, p: Principal = Depends(require_member_human
     release.get_test(db, p.user_id, body.group_id, test_id)
     if not moderation.allow_action(db, p.user_id, "nearmiss.flag", 10, 86400):
         raise HTTPException(429, "too many reports today")
-    moderation.report(db, p.user_id, "other", test_id, body.reason, "near-miss test")
+    moderation.report(db, p.user_id, "other", f"nearmiss:test:{test_id}", body.reason, "near-miss test")
     return {"ok": True}
 
 

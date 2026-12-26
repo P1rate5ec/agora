@@ -81,6 +81,7 @@ def test_connect_your_ai_and_module_keys_reach_api_and_worker():
 
 
 MODERATION_DEFAULTS = {
+    "AGORA_NEW_ACCOUNT_HOURS": "72",
     "AGORA_STAFF_FREEZE": "off", "AGORA_STAFF_FREEZE_HOURS": "72", "AGORA_STAFF_FREEZE_PER_DAY": "5",
     "AGORA_STAFF_FREEZE_ALL_PER_DAY": "20", "AGORA_STAFF_FREEZE_REPEAT_DAYS": "7", "AGORA_EVIDENCE_HOLD": "off",
     "AGORA_EVIDENCE_DAYS": "30", "AGORA_EVIDENCE_REASONS": "minor,violence", "AGORA_IMAGE_SCAN": "off",

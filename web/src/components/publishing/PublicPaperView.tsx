@@ -1,6 +1,7 @@
 import type { PublicPaper } from "@/lib/api/publishing";
 import { Reader } from "./Reader";
 import { doiWords, RECOMMENDATION } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const LICENSE_URL: Record<string, string> = {
   "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/", "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -56,6 +57,7 @@ export function PublicPaperView({ p }: { p: PublicPaper }) {
           </article>
         ))}
       </section>
+      <div><ReportContent parts={[{ surface: "publishing:manuscript", id: p.id, what: "this paper" }, ...p.reviews.map((r) => ({ surface: "publishing:review", id: r.id, what: `the review by ${r.reviewer}` }))]} /></div>
       <p className="notice" role="note">{p.statement}</p>
     </>
   );

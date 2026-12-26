@@ -184,12 +184,16 @@ export function reportApiError(e: ApiError, method: string): void {
   }
 }
 
+const FOR_PROGRAMS = /(^|[\s(])[a-z]+[a-z0-9]*(_[a-z0-9]+)+\b|sha-?256|\bhex (characters|digest)|\bJSON\b|\bpayload\b|minor units|basis points|\binteger/i;
 const LOC_WHERE = new Set(["body", "query", "path", "header", "cookie"]);
 
 /** A sentence a member can act on: FastAPI's string detail as is, its 422 list as "Field: problem", else by status. */
 export function errorMessage(status: number, detail: unknown): string {
   // The general per-member limit answers in two bare words; the sentence below says what to do.
-  if (typeof detail === "string" && detail && !(status === 429 && detail === "too many requests")) return detail;
+  if (typeof detail === "string" && detail && !(status === 429 && detail === "too many requests")) {
+    // A check meant for programs names the field or format it did not like ("fee_bps must be an integer"): `detail` keeps it for a bug report.
+    return FOR_PROGRAMS.test(detail) ? "Something you entered was not accepted. Check it and try again." : detail;
+  }
   if (Array.isArray(detail) && detail.length) {
     const parts = detail.slice(0, 3).map((d) => {
       const o = (d ?? {}) as { loc?: unknown[]; msg?: string };
@@ -207,7 +211,7 @@ export function errorMessage(status: number, detail: unknown): string {
   if (status === 409) return "This changed in the meantime. Reload and try again.";
   if (status === 429) return "Too many tries. Wait a moment and try again.";
   if (status >= 500) return "Agora had a problem on its side. Try again in a moment.";
-  return `Request failed (${status})`;
+  return "That did not work. Try again.";
 }
 
 function safeJson(text: string): unknown {

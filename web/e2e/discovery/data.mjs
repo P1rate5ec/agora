@@ -4,7 +4,7 @@ const DRAFT = "Drought halves carbon transfer through mycorrhizal fungal network
   + "droughted plots. Transfer fell because hyphal growth stopped, not because plants exported less carbon, which changes "
   + "how soil models should represent fungal carbon transport under repeated summer drought in grassland ecosystems.";
 
-export default {
+const flows = {
   async "Who Has This Data"(h) {
     const [ada, cy] = [await h.member("ada"), await h.member("cy")];
     await h.step("lab admin lists a dataset", async () => {
@@ -62,7 +62,7 @@ export default {
     await h.step("alerts start empty and say why", async () => {
       await openRadar(ada, "alpha", /^alerts$/i);
       await h.see(ada, /no alerts/i);
-      await h.see(ada, /preprint watch is not connected/i);
+      await h.see(ada, /new preprints are not being checked yet/i);
     });
     for (const [page, group] of labs) {
       await h.step(`${group} lab adds a draft that may be matched`, async () => {
@@ -147,3 +147,5 @@ export default {
     });
   },
 };
+
+export default flows;

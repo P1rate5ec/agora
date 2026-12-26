@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.meetings import web_url
 from agora.core.models import User
+from agora.smtp import sender_identity
 
 from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPreference
 
@@ -101,13 +102,9 @@ _SUBJECTS: dict[str, dict[str, str]] = {
 }
 _FRAME: dict[str, dict[str, str]] = {
     "en": {"hello": "Hello,", "someone": "Someone", "someone_obj": "someone", "more": "...and {n} more.",
-           "open": "Open Agora: {url}", "about": "Agora: the free market of ideas",
-           "change": "Choose what Agora e-mails you about in Settings > Notifications.",
-           "stop": "Stop these e-mails with one click: {url}"},
+           "open": "Open Agora: {url}"},
     "fr": {"hello": "Bonjour,", "someone": "Quelqu’un", "someone_obj": "quelqu’un", "more": "...et {n} de plus.",
-           "open": "Ouvrir Agora : {url}", "about": "Agora : le libre marché des idées",
-           "change": "Choisissez ce qu’Agora vous envoie par courriel dans Réglages > Notifications.",
-           "stop": "Arrêter ces courriels en un clic : {url}"},
+           "open": "Ouvrir Agora : {url}"},
 }
 _LINKLIKE = re.compile(r"://|www\.|@|\b[a-z0-9-]+\.[a-z]{2,}(?:/|\b)", re.IGNORECASE)
 
@@ -234,20 +231,20 @@ def done(db: Session, ids: list[str], sent_to: str | None = None, now: datetime 
 
 # ---- wording ---------------------------------------------------------------------------------
 
+def looks_like_link(text: str) -> bool:
+    """Would a mail program turn a part of this into a link of somebody else's?"""
+    return _LINKLIKE.search(text) is not None
+
+
 def shown_name(name: str | None) -> str:
     """A member's name on one line, or "" when it cannot be shown in a mail (a "name" that mail programs would turn
     into a link is not repeated under Agora's own sender)."""
     clean = " ".join("".join(c if c.isprintable() else " " for c in name or "").split())[:80]
-    return "" if _LINKLIKE.search(clean) else clean
+    return "" if looks_like_link(clean) else clean
 
 
 # When only the mail is on, no stored notification holds the number.
 _UNCOUNTED = {"en": "New people fit your work. Open Discover to see your suggestions.",
-        "ifwevanish.check_in": "A group you are in needs to check in, or its safekeeping deposit may be released.",
-        "ifwevanish.release_started": "The release of a safekeeping deposit has started. Open Agora to stop it or follow it.",
-        "ifwevanish.decide": "Your decision is needed on a safekeeping deposit.",
-        "ifwevanish.released": "A safekeeping deposit you are named in has been released.",
-        "ifwevanish.needs_care": "A safekeeping deposit needs attention: its set-up no longer works as planned.",
               "fr": "De nouvelles personnes correspondent à vos travaux. Ouvrez Découvrir pour voir vos suggestions."}
 
 
@@ -276,7 +273,7 @@ def _section(lang: str, notices: list[EmailNotice], names: dict[str, str], count
 
 def compose(db: Session, user_id: str, notices: list[EmailNotice], language: str | None) -> tuple[str, str]:
     """(subject, text) in the member's language; both languages when they never said which."""
-    from .mail import unsubscribe_url
+    from .mail import footer
 
     langs = (language,) if language in LANGS else LANGS
     names: dict[str, str] = {}
@@ -293,8 +290,7 @@ def compose(db: Session, user_id: str, notices: list[EmailNotice], language: str
     counts = _counts(db, notices)
     for lg in langs:
         body += [*([""] if body else []), *_section(lg, notices, names, counts)]
-    body += ["", "-- "]
-    for lg in langs:
-        f = _FRAME[lg]
-        body += [f["about"], f["change"], f["stop"].format(url=unsubscribe_url(user_id))]
-    return subject, "\n".join(body) + "\n"
+    text = "\n".join(body) + "\n" + footer(user_id, lang=langs[0])
+    for lg in langs[1:]:  # both languages: one footer after the other, one line of sender details
+        text += "\n".join(x for x in footer(user_id, lang=lg).split("\n")[2:] if x and x != sender_identity()) + "\n"
+    return subject, text

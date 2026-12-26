@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Conflict, NotFound
 
-from . import chargebacks, holds, payout
+from . import chargebacks, holds, payout, returns
 from .holds import REFUND_KIND, refund_rejected_funding  # noqa: F401 - re-exported
 from .models import EscrowDeal, EscrowPayout
 from .providers import get_card_provider
@@ -89,6 +89,10 @@ def _by_payment(deal: EscrowDeal, evt: dict[str, Any]) -> dict[str, Any]:
 def _payout_event(db: Session, evt: dict[str, Any]) -> dict:
     ref = evt.get("object_id")
     row = db.execute(select(EscrowPayout).where(EscrowPayout.provider_ref == ref)).scalars().first() if ref else None
+    if row is None and evt["type"] in ("refund_updated", "refunded"):  # not a step: a payment that went back whole
+        done = returns.on_event(db, evt)
+        if done is not None:
+            return done
     if row is None:  # e.g. the partner answered before our outbox committed the ref: let the partner retry
         raise NotFound("unknown payout")
     status = PAYOUT_EVENTS.get(evt["type"]) or payout.normalize(row.op, evt.get("status"))

@@ -124,6 +124,7 @@ def _tell(db: Session, now: datetime, lead: str, lines: list[tuple[str, str]]) -
         notify(db, uid, "staffaudit.alert", title[:300], "", {"link": lines[0][1]})
     text = "\n".join([f"{lead or 'Waiting for staff:'}".strip(), "",
                       *(f"- {text}: {web_url()}{page}" for text, page in lines), "",
+                      f"Everything on one page: {web_url()}/staff-today", "",
                       "This message carries counts only. Sign in to see the details.", "",
                       "-- ", "Agora staff alert (AGORA_STAFF_ALERT_EMAILS)"]) + "\n"
     ref = hashlib.sha256(f"{now.isoformat()}|{title}".encode()).hexdigest()[:24]  # two alerts never share a Message-ID

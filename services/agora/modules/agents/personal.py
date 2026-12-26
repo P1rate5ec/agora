@@ -76,6 +76,7 @@ def screen_name(name: str) -> None:
         raise BadRequest("give your agent a name")
     if not moderation_api.check_text(name)[0]:
         raise BadRequest("this name is not allowed")
+    moderation_api.check_name(name)
 
 
 def rename(db: Session, owner_id: str, name: str) -> Agent:

@@ -53,7 +53,9 @@ def _checked(pkg: dict[str, Any]) -> dict[str, Any]:
     for text in (content["name"], content["description"], content["changes"], content["instructions"]):
         allowed, reasons = mod.check_text(text) if text else (True, [])
         if not allowed:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
+            from agora.modules.moderation.api import plain_reasons
+
+            raise BadRequest("text not allowed: " + plain_reasons(reasons))
     return content
 
 
@@ -212,7 +214,7 @@ def withdraw_endorsement(db: Session, user_id: str, version_id: str) -> SSVersio
     row = db.execute(select(SSSignature).where(SSSignature.version_id == v.id, SSSignature.signer_id == user_id,
                                                SSSignature.kind == "endorse")).scalar_one_or_none()
     if row is None:
-        raise NotFound("you have not endorsed this version")
+        raise NotFound("version not found")  # the same as for an unknown one: a draft stays unseen
     db.delete(row)
     db.flush()
     return v

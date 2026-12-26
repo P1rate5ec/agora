@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/kit";
-import { Glyph } from "@/components/Glyph";
 import type { Claim, ClaimCatalogue, ClaimKind, ClaimParams } from "@/lib/api/lookthenpay";
 import { CLAIM_HELP, describeClaim, freeId, OFFERED } from "./claims";
 import { ClaimList } from "./ClaimList";

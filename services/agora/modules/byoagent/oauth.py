@@ -22,6 +22,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from agora.core.crypto import same_secret
 from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -218,7 +219,7 @@ def _pkce_ok(verifier: str, challenge: str) -> bool:
     if not 43 <= len(verifier) <= 128:
         return False
     digest = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    return secrets.compare_digest(digest, challenge)
+    return same_secret(challenge, digest)
 
 
 def _issue(db: Session, agent: ByoAgent, grant: OAuthGrant, scopes: list[str], family: str | None = None,

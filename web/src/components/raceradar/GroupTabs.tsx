@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { groups, type Group } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
 import { Select, TabPanel, Tabs, type TabItem } from "@/components/kit";
+import { ownGroups } from "@/components/datafinder/ownGroups";
 import { useFollowed } from "@/components/discovery/parts";
 import { Async, EmptyState } from "@/components/ui";
 
@@ -20,10 +21,11 @@ export function GroupTabs({ base, label, tabs, children }: {
     if (typeof window !== "undefined") window.history.replaceState(null, "", `?group=${encodeURIComponent(g)}&tab=${t}`);
   }, []);
   return (
-    <Async state={mine} empty={(l) => l.length === 0} emptyState={
+    <Async state={mine} empty={(l) => ownGroups(l).length === 0} emptyState={
       <EmptyState k="group" title="You are not in a group yet" text={`${label} works for a group.`}
         actions={[{ label: "Create or find a group", href: "/chats" }]} />}>
-      {(list) => {
+      {(all) => {
+        const list = ownGroups(all);
         const group = list.find((g) => g.id === groupId) ?? list[0]!;
         const go = (t: string) => { setTab(t); remember(group.id, t); };
         return (

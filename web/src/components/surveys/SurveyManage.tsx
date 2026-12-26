@@ -70,6 +70,8 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
   const next = s.status === "draft" ? (needsPay ? "Check your questions, then pay and publish. Nobody can see a draft." : "Check your questions, then publish. Nobody can see a draft.")
     : s.status === "in_review" ? "Agora staff are reviewing it. You will be notified; if it is refused you get a refund."
     : s.status === "live" ? (s.audience === "group" ? "Group members can answer. Totals appear after you close the poll." : "Members can answer. Totals grow by whole groups of people, a little behind.")
+    : s.status === "paused" && s.payment_hold === "open" ? "Paused while the bank checks the payment for it. It goes on by itself if the bank keeps the payment; the end date stays the same."
+    : s.status === "closed" && s.payment_hold === "lost" ? "Ended: the bank gave the payment back. The answers so far are kept; to ask again, duplicate it and publish the copy."
     : s.status === "paused" ? "Paused while Agora staff look at reports from members."
     : s.status === "closed" ? "Closed. No more answers can be added or withdrawn."
     : "Agora took this down. It cannot be published again.";

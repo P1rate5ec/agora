@@ -14,6 +14,7 @@ import { MembershipBadge } from "@/components/groups/MembershipState";
 import { GroupInterviews, interviewError, useGroupInterviews } from "@/components/groups/GroupInterviews";
 import { Avatar, EmptyState, SectionHeading, Skeleton, toast } from "@/components/kit";
 import "@/styles/chats.css";
+import { ReportContent } from "@/components/ReportContent";
 
 function errText(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -245,6 +246,7 @@ export function JoinRequests({ groupId, onChange, state }: {
                   <div className="greq-main">
                     <strong>{r.display_name}</strong>{r.was_removed && <> <span className="tag">Removed before</span></>}
                     {r.note && <p className="small muted flush">{r.note}</p>}
+                    {r.note && <div><ReportContent surface="groups:join_note" id={r.id} what="this note" /></div>}
                   </div>
                   <div className="greq-acts">
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => decide(r.id, true)}>Approve</button>

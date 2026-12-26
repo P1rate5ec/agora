@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { tally, type GroupNote, type GroupSettings, type MyGroup } from "./client";
 import { LIST, LoadMore, Problem, errText, usePages } from "./parts";
+import { ReportContent } from "@/components/ReportContent";
 
 function NoteForm({ group, note, onSaved, onCancel }: { group: MyGroup; note?: GroupNote; onSaved: (n: GroupNote) => void; onCancel?: () => void }) {
   const id = note ? `hat-note-${note.id}` : "hat-note-new";
@@ -47,6 +48,7 @@ function NoteRow({ group, note, onChange, onGone }: { group: MyGroup; note: Grou
   return (
     <li className="card stack" aria-label={`Note by ${note.author_name ?? "a former member"}`}>
       <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.text}</p>
+      <div><ReportContent surface="tally:note" id={note.id} what="this note" mine={note.mine} /></div>
       <p className="small muted" style={{ margin: 0 }}>{note.mine ? "You" : note.author_name ?? "A former member"} · {formatDay(note.created_at)} · {note.ai_ok ? "AI may read it" : "Not for AI"}</p>
       <Problem text={err} />
       {(note.can_edit || note.can_delete) && <div className="row">

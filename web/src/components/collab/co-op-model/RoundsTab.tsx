@@ -10,6 +10,7 @@ import type { TabProps } from "./CoopView";
 import { coops, type LabJob, type Place, type PlaceKind, type Round } from "./client";
 import { FileFingerprintField, Fingerprint, LIST, Part, Problem, isFingerprint, useAction } from "./parts";
 import { PLACES, ROUND_WORD, changeText, groupName, mySeat, records, sentence } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 export function RoundsTab({ coop, changed, go }: TabProps) {
   const state = useApi(() => coops.rounds(coop.id), [coop.id]);
@@ -107,6 +108,7 @@ function RoundCard({ r, coop, after }: { r: Round; coop: TabProps["coop"]; after
         : "Next: a group with data in this round trains the model and records the result."}</p>}
       {r.status === "reported" && <p className="small">{groupName(coop, r.reported_group_id)} recorded a result. Next: {others.length ? others.join(" or ") : "another group"} checks that it holds the same file.</p>}
       {r.note && <p className="small" style={{ overflowWrap: "anywhere" }}><strong>How it was trained:</strong> {r.note}</p>}
+      {r.note && <div><ReportContent surface="coopmodel:round" id={r.id} what="this note" /></div>}
       {r.reported_sha256 && <Fingerprint value={r.reported_sha256} label="Fingerprint of the model" />}
       {r.changes.length > 0 && <ul className="small muted">{r.changes.map((x, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{changeText(coop, x)}</li>)}</ul>}
       <Problem text={error} />

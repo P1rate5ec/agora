@@ -87,6 +87,8 @@ Consumed: `user.deleted` (ideas blanked and withdrawn, scores dropped, open matc
 `seal.api.seal_hash` (hash only; falls back to a random `seal_id = "local:..."`), `moderation.api`
 (`check_text`, `is_blocked`, `blocked_ids`), `matching.api.fields_of`, `referee.api.run_check` (answers only
 are stored), `escrow.api.create_deal`, `propose`, `deal_status`, `matching.api.search_people`, `account.api.is_adult`.
+With `escrow` off, a one-off payment cannot be offered (the screen says so) and terms already stored still go through; with
+`seal` off, ideas are kept with a local fingerprint (`sealing.py`).
 
 ## Stubbed / unverified
 - Prior art: `priorart.LocalPriorArtClient` compares the public title + teaser with other Agora teasers using the

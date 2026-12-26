@@ -25,7 +25,7 @@ REJECT_REASONS = {"incites_violence", "illegal"}
 def queue(db: Session) -> list[dict]:
     rows = db.execute(select(Survey).where(Survey.review_status == "pending", Survey.status == "in_review").order_by(Survey.updated_at)).scalars()
     return [{"id": s.id, "title": s.title, "description": s.description, "sponsor_name": s.sponsor_name,
-             "questions": s.questions, "consent_text": s.consent_text, "targeting": s.targeting,
+             "questions": s.questions, "payment_hold": s.payment_hold, "consent_text": s.consent_text, "targeting": s.targeting,
              "submitted_at": s.updated_at.isoformat() if s.updated_at else None,
              "policy": "Refuse only for direct incitement to violence or illegal content."} for s in rows]
 
@@ -36,6 +36,8 @@ def review(db: Session, survey_id: str, reviewer_id: str, decision: str, reason:
         raise Conflict("this ad is not waiting for review")
     if s.owner_id == reviewer_id:
         raise Forbidden("another moderator must review your own ad")
+    if decision == "approve" and s.payment_hold == "open":
+        raise Conflict("the payment for this ad is contested at the bank; decide once the bank has answered")
     if decision == "approve":
         s.review_status, s.review_reason, s.review_note = "approved", "", note[:2000]
         svc.go_live(s)
@@ -49,7 +51,7 @@ def review(db: Session, survey_id: str, reviewer_id: str, decision: str, reason:
         refunded = billing.refund(db, s, "not approved")
         s.closes_at = utcnow()  # starts the retention clock
         notify(db, s.owner_id, "surveys.ad_rejected", "Your sponsored survey was not approved",
-               f"Reason: {reason}. {note[:300]}" + (f" {billing.REFUND_TEXT[refunded]}" if refunded else ""),
+               f"Reason: {reason.replace('_', ' ')}. {note[:300]}" + (f" {billing.REFUND_TEXT[refunded]}" if refunded else ""),
                {"survey_id": s.id})
     else:
         raise BadRequest("decision must be approve or reject")

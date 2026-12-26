@@ -5,10 +5,10 @@ import base64
 import hmac
 import json
 import os
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,7 @@ from agora.core.models import User
 from agora.fieldlimits import CODE, TEXT
 from agora.modules.staffaudit.api import admin_human
 
-from . import actors, mail, notices, providers, service, webpush
+from . import actors, kinds, mail, mailroutes, notices, providers, service, suppression, webpush
 from .models import NotificationItem
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -30,14 +30,17 @@ STAFF_ADMIN = Depends(admin_human)
 LIMIT = Query(30, ge=1, le=100)
 TOKEN_Q = Query(min_length=1)
 ENDPOINT_Q = Query(min_length=8, max_length=2048)
-UNSUB_Q = Query(min_length=3, max_length=300)
 
 
-def _item(i: NotificationItem, names: dict[str, str] | None = None) -> dict:
+def _item(i: NotificationItem, names: dict[str, str] | None = None, usable: Iterable[str] | None = None) -> dict:
     """`actor` {user_id, display_name} | null: only for the kinds in actors.ACTOR_KEYS, as the recipient sees them.
-    `names` = actors.names_for(...) of the page; without it, items naming another member are shown neutral."""
+    `names` = actors.names_for(...) of the page; without it, items naming another member are shown neutral.
+    `link`: the page of the web app it opens (kinds.link: never a page this member cannot open), null = nothing to open."""
     v = actors.view(i.user_id, i.kind, i.title, i.body, i.data, names or {})
-    return {"id": i.id, "kind": i.kind, "title": v["title"], "body": v["body"], "data": v["data"], "source": i.source,
+    link = kinds.link(i.kind, v["data"], usable)
+    data = {**{k: x for k, x in v["data"].items() if k != "link"}, **({"link": link} if link else {})}
+    return {"id": i.id, "kind": i.kind, "title": v["title"], "body": v["body"], "data": data, "source": i.source,
+            "link": link, "category": kinds.category(i.kind),
             "read": i.read_at is not None, "read_at": i.read_at.isoformat() if i.read_at else None,
             "created_at": i.created_at.isoformat(), "actor": v["actor"]}
 
@@ -49,6 +52,7 @@ def _prefs(p) -> dict:
             "email_kinds": [k for k in notices.EMAIL_KINDS if "." not in k or release.is_running(k.split(".")[0])], "language": p.language, "quiet_start": p.quiet_start,
             "quiet_end": p.quiet_end, "timezone": p.timezone, "push_include_body": p.push_include_body,
             "paused_until": None if until is None or forever else until.isoformat(), "paused_indefinitely": forever,
+            "digest_every": p.digest_every or "daily",
             "email_include_body": bool(p.email_include_body), "email_opt_out": bool(p.email_opt_out)}
 
 
@@ -57,18 +61,21 @@ def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: st
                        cursor: str | None = None, p: Principal = CURRENT, db: Session = DB):
     """Newest first. Page with `cursor` = the previous page's `next_cursor`. `next_before` carries the same opaque
     cursor and is accepted back as `before` (older clients); a bare ISO timestamp in `before` still works too."""
-    items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before)
+    usable = release.usable_modules(p)
+    items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before,
+                               usable=usable)
     nxt = service.encode_cursor(items[-1]) if len(items) == limit else None
     names = actors.names_for(db, p.user_id, items)  # one batch for the page (no query per item)
     if not (cursor or before):
         service.list_opened(db, p.user_id)
-    return {"items": [_item(i, names) for i in items], "unread_count": service.unread_count(db, p.user_id),
+    return {"items": [_item(i, names, usable) for i in items],
+            "unread_count": service.unread_count(db, p.user_id, usable),
             "next_cursor": nxt, "next_before": nxt}
 
 
 @router.get("/unread-count")
 def unread(p: Principal = CURRENT, db: Session = DB):
-    return {"unread_count": service.unread_count(db, p.user_id)}
+    return {"unread_count": service.unread_count(db, p.user_id, release.usable_modules(p))}
 
 
 @router.post("/read-all")
@@ -85,6 +92,7 @@ class PrefsIn(BaseModel):
     push_include_body: bool | None = None
     email_include_body: bool | None = None
     email_opt_out: bool | None = None
+    digest_every: Literal["daily", "weekly"] | None = None
     language: Literal["en", "fr"] | None = Field(None, description="for the e-mail Agora sends the member")
 
 
@@ -99,7 +107,7 @@ def put_preferences(body: PrefsIn, p: Principal = CURRENT, db: Session = DB):
                                        quiet_end=body.quiet_end, timezone_name=body.timezone,
                                        push_include_body=body.push_include_body, clear_quiet=body.clear_quiet,
                                        email_include_body=body.email_include_body, email_opt_out=body.email_opt_out,
-                                       language=body.language))
+                                       digest_every=body.digest_every, language=body.language))
 
 
 class PauseIn(BaseModel):
@@ -126,9 +134,20 @@ def controls(p: Principal = CURRENT, db: Session = DB):
     web = [d for d in service.devices_of(db, p.user_id) if d.platform == "web"]
     return {**_prefs(prefs),
             "email": {"address": user.email if user else None, "digest_kinds": digest_kinds,
+                      "problem": suppression.reason_for(db, user.email if user else None),
                       "digest_on": bool(digest_kinds) and not prefs.email_opt_out, "opted_out": bool(prefs.email_opt_out),
                       "notice_kinds": [k for k in notices.EMAIL_KINDS if notices.wants_email(prefs, k)]},
             "webpush": {"configured": bool(webpush.configured_public_key()), "subscriptions": len(web)}}
+
+
+@router.post("/mail-retry")
+def mail_retry(p: Principal = CURRENT, db: Session = DB):
+    """Agora stopped writing to the member's address (it bounced, or a mail was reported as spam); they say it is fine
+    again. 429 after a few times a day."""
+    user = db.get(User, p.user_id)
+    if user is not None and not suppression.retry(db, user):
+        raise HTTPException(429, "You tried this a few times today. Please check the address, or try again tomorrow.")
+    return {"problem": None}
 
 
 @router.get("/mail-health")
@@ -173,31 +192,7 @@ def webpush_unsubscribe(endpoint: str = ENDPOINT_Q, p: Principal = CURRENT, db: 
     return {"removed": service.remove_web_subscription(db, p.user_id, endpoint)}
 
 
-# ---- one-click e-mail unsubscribe (no sign-in: the signed token names the member) ----------------
-
-def _unsubscribe(token: str, db: Session) -> PlainTextResponse:
-    user_id = mail.user_from_token(token)
-    if user_id is None or db.get(User, user_id) is None:
-        return PlainTextResponse("This unsubscribe link is not valid. You can change e-mail settings in Agora under "
-                                 "Settings > Notifications.", status_code=400)
-    prefs = service.unsubscribe(db, user_id)
-    if prefs.language == "fr":
-        return PlainTextResponse("Vous êtes désabonné des courriels d’Agora (avis et résumés). Les avis de sécurité sur "
-                                 "votre compte sont toujours envoyés. Vous pouvez réactiver les courriels dans "
-                                 "Réglages > Notifications.")
-    return PlainTextResponse("You are unsubscribed from Agora e-mail (notices and digests). Security notices about your "
-                             "own account are still sent. You can turn e-mail back on in Settings > Notifications.")
-
-
-@router.get("/unsubscribe", response_class=PlainTextResponse)
-def unsubscribe_get(token: str = UNSUB_Q, db: Session = DB):
-    return _unsubscribe(token, db)
-
-
-@router.post("/unsubscribe", response_class=PlainTextResponse)
-def unsubscribe_post(token: str = UNSUB_Q, db: Session = DB):
-    """RFC 8058 one-click (mail clients POST "List-Unsubscribe=One-Click")."""
-    return _unsubscribe(token, db)
+router.include_router(mailroutes.router)  # unsubscribe, bounces and complaints
 
 
 class DeviceIn(BaseModel):
@@ -221,7 +216,7 @@ def delete_device(token: str = TOKEN_Q, p: Principal = CURRENT,
 @router.post("/{item_id}/read")
 def read_one(item_id: str, p: Principal = CURRENT, db: Session = DB):
     item = service.mark_read(db, p.user_id, item_id)
-    return _item(item, actors.names_for(db, p.user_id, [item]))
+    return _item(item, actors.names_for(db, p.user_id, [item]), release.usable_modules(p))
 
 
 # ---- Zulip push bouncer compatibility (shape partly UNVERIFIED, see README) -------------------
@@ -229,7 +224,7 @@ def read_one(item_id: str, p: Principal = CURRENT, db: Session = DB):
 def _relay_secret_ok(authorization: str | None, x_secret: str | None) -> bool:
     secret = os.environ.get("AGORA_ZULIP_RELAY_SECRET", "")
     if not secret:
-        raise HTTPException(503, "zulip relay is not configured")
+        raise HTTPException(503, "the push relay is not set up")
     supplied = [x_secret or ""]
     if authorization and authorization.lower().startswith("basic "):
         try:  # Zulip servers authenticate to a bouncer with HTTP basic auth "<server uuid>:<api key>"

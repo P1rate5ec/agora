@@ -9,6 +9,7 @@ import { SectionHeading } from "@/components/kit";
 import { Reader } from "./Reader";
 import { Doi, Problem, ReviewCard, useAct } from "./parts";
 import { INVITATION, RECOMMENDATION } from "./words";
+import { ReportContent } from "@/components/ReportContent";
 
 const EMPTY: ReviewDraft = { recommendation: "", summary: "", strengths: "", weaknesses: "", comments: "" };
 const PARTS = [["summary", "Summary", "What the paper does and whether the main claim holds, in your words.", 5], ["strengths", "Strengths", "What is good and should stay.", 3],
@@ -106,6 +107,7 @@ function Paper({ inv }: { inv: Invitation }) {
           <>
             <SectionHeading glyph="read">The paper{c.version ? `, version ${c.version}` : ""}</SectionHeading>
             <Reader content={c.content} format={c.format} label="Paper" />
+            <div><ReportContent surface="publishing:manuscript" id={inv.manuscript_id} what="this paper" /></div>
             {c.references.length > 0 && <details><summary>References ({c.references.length})</summary><ol>{c.references.map((r, i) => <li key={i} className="pub-plain">{r}</li>)}</ol></details>}
           </>
         )}
@@ -134,6 +136,7 @@ export function ReviewPage({ inv, reload }: Props) {
             <p className="pub-label">Abstract</p><p className="pub-plain">{inv.abstract || "No abstract."}</p>
             {inv.keywords.length > 0 && <p className="small muted">{inv.keywords.join(", ")}</p>}
             {inv.doi && <p className="small"><Doi doi={inv.doi} isTest={/^10\.(5072|5555)\//.test(inv.doi)} /></p>}
+            <div><ReportContent surface="publishing:invitation" id={inv.id} what="this invitation" /></div>
           </section>
           {inv.round_open ? <Answer inv={inv} reload={reload} /> : <p className="card" role="status">This review round is already over.</p>}
         </>

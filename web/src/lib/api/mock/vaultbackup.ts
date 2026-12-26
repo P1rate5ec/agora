@@ -1,5 +1,6 @@
 /** In-memory mock of the vault key recovery routes. Stores only what the client sends, like the real server. */
 import { fingerprint } from "@/lib/vault/fingerprint";
+import { ApiError } from "../http";
 import { mockKeyConflict, mockName, mockVaultKey } from "./vault";
 
 type Obj = Record<string, unknown>;
@@ -23,7 +24,8 @@ export function mockEndRecoveryWait(): void {
 }
 /** Tests only: the sign-in is too old to replace or delete the backup. */
 export function mockStaleSignIn(v = true): void { staleSignIn = v; }
-const REAUTH: Out = { hit: true, status: 401, error: "sign in again to change your vault recovery key" };
+const reauth = () => new ApiError(401, "sign in again to change your vault recovery key", { code: "reauth_required" });
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const id = () => `vrr_${Math.random().toString(36).slice(2, 10)}`;
 const ok = (out: unknown): Out => ({ hit: true, out });
 const err = (status: number, error: string): Out => ({ hit: true, status, error });
@@ -53,8 +55,9 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
     if (method === "PUT") {
       const now = new Date().toISOString();
       const old = backups[me];
+      if (old && ["ciphertext", "nonce", "key_check"].every((k) => old[k] === b[k])) return ok({ ...old, can_change: !staleSignIn }); // sent twice
       if (old && b.expected_key_check !== old.key_check) return err(409, "you already have a recovery key; reload the page and look at it before replacing it");
-      if (old && staleSignIn) return REAUTH;
+      if (old && staleSignIn) throw reauth();
       const mine = mockVaultKey(me);
       const fp = b.key_fingerprint ?? (mine ? fingerprint(mine) : null);
       let previous = (old?.previous ?? []) as Obj[];
@@ -69,16 +72,17 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
       return ok({ ...backups[me], can_change: !staleSignIn });
     }
     if (method === "GET") return backups[me] ? ok({ ...backups[me], can_change: !staleSignIn }) : err(404, "no backup");
-    if (method === "DELETE" && staleSignIn) return REAUTH;
+    if (method === "DELETE" && staleSignIn) throw reauth();
     if (method === "DELETE") { const had = !!backups[me]; delete backups[me]; delete sets[me]; return ok({ deleted: had }); }
   }
   if (path === "/vault/keys/me/backup/previous" && method === "DELETE") {
-    if (staleSignIn) return REAUTH;
+    if (staleSignIn) throw reauth();
     const had = ((backups[me]?.previous ?? []) as Obj[]).length > 0;
     if (backups[me]) backups[me].previous = [];
     return ok({ deleted: had });
   }
   if (path === "/vault/recovery/contacts") {
+    if (method !== "GET" && staleSignIn) throw reauth();
     if (method === "PUT") {
       if (!backups[me]) return err(409, "set up a recovery key backup first");
       const shares = (b.shares ?? []) as { contact_id: string; envelope: unknown; recipient_fingerprint?: string; acknowledge_key_change?: boolean }[];
@@ -92,7 +96,7 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
     }
     if (method === "DELETE") { delete sets[me]; return ok({ deleted: true }); }
     const s = sets[me];
-    return ok({ threshold: s?.threshold ?? null, matches_backup: !!s && s.key_check === backups[me]?.key_check, updated_at: s ? new Date().toISOString() : null,
+    return ok({ can_change: !staleSignIn, threshold: s?.threshold ?? null, matches_backup: !!s && s.key_check === backups[me]?.key_check, updated_at: s ? new Date().toISOString() : null,
       contacts: (s?.shares ?? []).map((x) => ({ contact_id: x.contact_id, display_name: mockName(x.contact_id), ...helpState(x) })) });
   }
   if (method === "GET" && path === "/vault/recovery/held") {
@@ -131,16 +135,18 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
     const sub = m[2] ?? "";
     if (sub === "/approve" || sub === "/decline") {
       if (!sets[String(r.owner_id)]?.shares.some((s) => s.contact_id === me)) return err(404, "recovery request not found");
-      if (!isOpen(r)) return err(409, `request is ${String(r.status)}`);
-      if (responses.some((x) => x.request_id === r.id && x.contact_id === me)) return err(409, "you already answered this request");
       const decision = sub === "/approve" ? "approved" : "declined";
+      const given = responses.find((x) => x.request_id === r.id && x.contact_id === me);
+      if (given?.decision === decision && (decision === "declined" || same(given.envelope, b.envelope))) return ok({ request_id: r.id, decision }); // sent twice
+      if (!isOpen(r)) return err(409, `request is ${String(r.status)}`);
+      if (given) return err(409, "you already answered this request");
       responses.push({ request_id: String(r.id), contact_id: me, decision, envelope: decision === "approved" ? b.envelope : null });
       return ok({ request_id: r.id, decision });
     }
     if (r.owner_id !== me) return err(404, "recovery request not found");
     if (method === "GET" && !sub) return ok(view(r));
-    if (sub === "/cancel") { if (!isOpen(r)) return err(409, "request is closed"); r.status = "cancelled"; return ok(view(r)); }
-    if (sub === "/complete") { if (!released(r)) return err(409, "shares are not released yet"); r.status = "completed"; return ok(view(r)); }
+    if (sub === "/cancel") { if (r.status === "cancelled") return ok(view(r)); if (!isOpen(r)) return err(409, "request is closed"); r.status = "cancelled"; return ok(view(r)); }
+    if (sub === "/complete") { if (r.status === "completed") return ok(view(r)); if (!released(r)) return err(409, "shares are not released yet"); r.status = "completed"; return ok(view(r)); }
   }
   return { hit: false };
 }

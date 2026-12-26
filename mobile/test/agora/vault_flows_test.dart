@@ -328,7 +328,7 @@ void main() {
     await tap(tester, button('Finish recovery'));
     check((await real(tester, v.keys.local))!.publicKeyB64).equals(me.publicKeyB64);
     check(v.request!['status']).equals('completed');
-    check(await real(tester, v.keys.recoveryKey)).isNull();
+    check(await real(tester, () => v.keys.recoveryKey(temp))).isNull();
   });
 
   testWidgets('trusted contacts: a changed key needs the tick, and gets exactly the piece for the key shown', (tester) async {
@@ -444,7 +444,7 @@ void main() {
     await tap(tester, find.text('Restore with help from my trusted contacts'));
     await tap(tester, button('Ask my trusted contacts'));
     await tap(tester, find.byKey(const Key('confirm-run')));
-    check((await real(tester, v.keys.recoveryKey))!.publicKeyB64).equals(temp.publicKeyB64);
+    check((await real(tester, () => v.keys.recoveryKey(temp.publicKeyB64)))!.publicKeyB64).equals(temp.publicKeyB64);
   });
 
   testWidgets('a request started elsewhere is flagged, shows no code, and can be cancelled', (tester) async {
@@ -489,7 +489,7 @@ void main() {
     final a = await v.withKey(1), b = await v.withKey(2);
     await v.keys.saveRecoveryKey(a);
     check((await v.keys.local())!.publicKeyB64).equals(b.publicKeyB64);
-    check((await v.keys.recoveryKey())!.publicKeyB64).equals(a.publicKeyB64);
+    check((await v.keys.recoveryKey(a.publicKeyB64))!.publicKeyB64).equals(a.publicKeyB64);
     check([for (final e in await v.keys.earlier()) e.publicKeyB64]).deepEquals([a.publicKeyB64]);
     await v.keys.saveRecoveryKey(null);
     await v.keys.adopt(a);

@@ -36,6 +36,7 @@ class _NewSealScreenState extends State<NewSealScreen> {
 
   @override
   void dispose() {
+    _file?.file.discard();
     for (final c in [_text, _title, _note, _needed, _days]) {
       c.dispose();
     }

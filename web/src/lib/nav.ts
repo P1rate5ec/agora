@@ -43,6 +43,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/settings", label: "Settings", status: "live", tier: "account" },
   { href: "/account-status", label: "Account status", status: "live", tier: "account" },
   { href: "/help", label: "Help", status: "live", tier: "account" },
+  { href: "/staff-today", label: "Today", status: "live", tier: "staff", staffOnly: true },
   { href: "/moderation", label: "Moderation", status: "live", tier: "staff", staffOnly: true },
   { href: "/support-queue", label: "Support queue", status: "live", tier: "staff", staffOnly: true },
   { href: "/operations", label: "Operations", status: "live", tier: "staff", staffOnly: true },

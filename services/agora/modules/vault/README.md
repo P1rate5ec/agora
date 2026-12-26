@@ -144,6 +144,8 @@ Client reference: `recovery_protocol.py` (Python, used by tests and to make web 
    **An earlier backup is not lost by accident:** replacing needs `expected_key_check` (the backup the member was shown,
    else 409) and a sign-in within the last 20 minutes; a backup of a *different* vault key is kept in `previous` (newest
    first, at most 5), because entries may still be locked to that key and only its own recovery key opens it.
+   The client encrypts the new backup once and sends the identical body again when no answer came: the server returns the
+   stored one, whatever the sign-in. Until the client knows, it tells the member to keep the key shown.
 4. **Trusted contacts**: RK is split with Shamir over GF(2^8) (AES polynomial 0x11B; share = `[x] || y`, x = 1..n),
    n = 3..5, t = 2..n (UI default 2 of 3, 3 of 4, 3 of 5). Each share is wrapped (agora-vault/v1 wrap, step 4 above)
    to the contact's vault key as utf8 JSON `{"v":1,"owner_id","x","t","y": b64,"key_check"}`. `owner_id` stops a
@@ -152,8 +154,11 @@ Client reference: `recovery_protocol.py` (Python, used by tests and to make web 
    server that swapped in keys of its own could otherwise collect enough pieces. Each piece carries the
    `recipient_fingerprint` it was made for, checked by the server like a share (409; `acknowledge_key_change` within
    72 h of a change). A piece made for a key the contact no longer uses shows `key_changed` and does not count as `can_help`.
+   The server cannot see whether the pieces are any good, so choosing (sign-in within 20 minutes) and removing them (5)
+   needs a recent sign-in, and the owner is told every time (`security.vault_recovery_changed`).
 5. **Recovery request** (new device, signed in): the device makes a temporary X25519 key (non-extractable, kept in
-   IndexedDB) and sends its public key. The owner gets `security.vault_recovery_started` (emailed at once) and each
+   IndexedDB) and sends its public key. The key is kept before the request is sent, beside the one of an earlier request,
+   and matched by `temp_public_key`: a request whose answer got lost can still be finished. The owner gets `security.vault_recovery_started` (emailed at once) and each
    contact `vault.recovery_request`. The requester's screen shows a **safety code**: 5 groups of
    5 digits, group i = big-endian uint of bytes `[5i, 5i+5)` mod 100000 of `SHA-256("agora-vault-recovery/v1|verify2" || temp_public_key)`
    (the first version had 8 digits, few enough for a malicious server to search for a matching key of its own); the contact must hear it by call or in person and
@@ -172,7 +177,8 @@ put in the bundle, but the web UI does not add them yet.
 ### Recovery routes (under /v1, all `require_member_human`: AI agents never)
 - `PUT|GET|DELETE /vault/keys/me/backup` store/read/delete my backup (DELETE also removes my trusted contacts and needs a
   recent sign-in; GET says so beforehand with `can_change`); `DELETE /vault/keys/me/backup/previous` forgets earlier backups
-- `PUT /vault/recovery/contacts {threshold, shares: [{contact_id, envelope, recipient_fingerprint, acknowledge_key_change?}]}`, `GET` (metadata), `DELETE`
+- `PUT /vault/recovery/contacts {threshold, shares: [{contact_id, envelope, recipient_fingerprint, acknowledge_key_change?}]}`, `GET` (metadata, `can_change`), `DELETE`;
+  changing them needs a recent sign-in (401 `reauth_required`)
 - `GET /vault/recovery/held` whose shares I hold (owner id, name, threshold; no envelopes); `DELETE /vault/recovery/held/{owner_id}`
   stop helping (deletes my share and tells the owner)
 - `POST /vault/recovery/requests {temp_public_key}` (409 if one is open or no contacts, 429 over the weekly limit)
@@ -180,8 +186,9 @@ put in the bundle, but the web UI does not add them yet.
   only after `release_at`; `POST .../{id}/cancel`, `POST .../{id}/complete` (after release)
 - `GET /vault/recovery/requests/incoming` open requests I hold a share for and have not answered (includes my envelope)
 - `POST .../{id}/approve {envelope}` / `POST .../{id}/decline` contact only, once, not when blocked (403)
+- Sending the same thing twice (cancel, complete, decline, the same approval, the same share) answers like the first time.
 
-Notifications: `security.vault_recovery_started|approved|declined|contact_left` to the owner, `vault.recovery_contact`,
+Notifications: `security.vault_recovery_started|approved|declined|contact_left|changed` to the owner, `vault.recovery_contact`,
 `vault.recovery_request`, `vault.recovery_cancelled` to contacts.
 
 ## api.py

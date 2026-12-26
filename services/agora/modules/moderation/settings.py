@@ -35,6 +35,11 @@ def freeze() -> FreezeSettings:
                           _number("AGORA_STAFF_FREEZE_REPEAT_DAYS", 7, 0, 90))
 
 
+# ---- new accounts (newcomers.py)
+def new_account_hours() -> int:
+    return _number("AGORA_NEW_ACCOUNT_HOURS", 72, 0, 24 * 90)
+
+
 # ---- evidence kept for serious reports (evidence.py)
 EVIDENCE_MAX_DAYS = 365
 

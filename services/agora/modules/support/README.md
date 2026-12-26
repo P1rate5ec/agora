@@ -32,11 +32,8 @@ account. At most 2 in 24 hours, apart from the cap on other tickets.
   `sent` (the mail server took it), or null when nothing goes out by e-mail. A ticket with a failed reply is listed in the
   `open` queue whatever its status, so it is not lost behind "waiting".
 
-- Crash counts (`crashes.py`): `POST /crash {route, digest?}` (public, anonymous; 202, 422 when `route` is not a pattern
-  such as `/chats/[groupId]`, 429 after 10 a minute per network) is what the web app's error page sends;
-  `GET /crashes?days=7` (staff, audited) sums them. Kept: UTC day, route pattern, error digest and a number. Never an
-  address, message, user id or network. At most 200 different rows a day (the rest count as `/[...]`), deleted after
-  30 days (job `support.purge_crash_counts`). Anyone can send one, so read the numbers as a hint.
+- Error counts from the apps (`crashes.py`): see "Errors reported by the apps" below. At most 200 different rows a day
+  (the rest count as `/[...]`); job `support.purge_crash_counts` deletes them after 30 days.
 
 ## api.py
 - `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`,
@@ -53,3 +50,11 @@ account. At most 2 in 24 hours, apart from the cap on other tickets.
   503 to such a reply instead of pretending to send. Never run against a real mail server.
 - Job `support.purge_signed_out` (daily): closed signed-out tickets, with the visitor's address and messages, are
   deleted `AGORA_SUPPORT_SIGNED_OUT_RETENTION_DAYS` (default 180) days after closing. The period needs legal sign-off.
+
+## Errors reported by the apps
+
+`POST /v1/support/crash` (anonymous, rate limited per network): `route` (screen pattern, never an address), `digest`
+(a code), optional `platform` (`web` | `ios` | `android`, default web) and `release`. No message or stack text is
+accepted. `GET /v1/support/crashes` (staff) groups them by app and release. Kept 30 days. The web app reports error
+pages and uncaught errors; the phone app reports Flutter and uncaught errors in release builds. Members switch it off
+in Settings, Privacy (web: this browser, also off for Do Not Track / Global Privacy Control).

@@ -11,6 +11,7 @@ import { AiLabel } from "@/components/ui";
 import { ActionItem, ActionList, Avatar, BottomSheet, EmptyState, ErrorState, IconButton, SectionHeading, Skeleton, toast } from "@/components/kit";
 import { MoreIcon } from "@/components/ChatList";
 import "@/styles/chats.css";
+import { ReportContent } from "@/components/ReportContent";
 
 const PREVIEW = 5;
 
@@ -22,6 +23,7 @@ export function MemberRow({ m, end }: { m: GroupMember; end?: ReactNode }) {
         {m.is_agent ? <strong>{m.display_name}</strong> : <strong><Link href={`/profile/${encodeURIComponent(m.user_id)}`}>{m.display_name}</Link></strong>}
       </span>
       {m.is_agent && <AiLabel />}
+      {m.is_agent && <ReportContent surface="agents:agent" id={m.user_id} what="this AI agent" />}
       {m.role === "admin" && <span className="tag">Admin</span>}
       {end}
     </li>

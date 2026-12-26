@@ -1,4 +1,4 @@
-/** In-memory mock of /v1/rulebooks (and the vote and ledger calls its screen makes) for the group g_bayes. */
+/** In-memory mock of /v1/rulebooks (and the vote call its screen makes) for the group g_bayes; ledger calls go to ./ledger. */
 type Obj = Record<string, unknown>;
 type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
 
@@ -56,7 +56,6 @@ export function rulebooksMock(method: string, path: string, body: unknown): Resu
     if (method === "POST") myVote = String(b.choice);
     return ok({ status: "open", closes_at: day(3), my_vote: myVote });
   }
-  if (method === "GET" && clean === "/ledger/groups/g_bayes/contributions") return ok([{ subject_id: "Sensitivity study" }]);
   const title = /^\/rulebooks\/titles\/([^/]+)\/object$/.exec(clean);
   if (title) {
     const t = titles.find((x) => x.id === title[1]);

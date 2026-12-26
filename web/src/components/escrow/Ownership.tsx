@@ -6,7 +6,7 @@ import type { Deal } from "@/lib/api/escrow";
 import { titles, type Title } from "@/lib/api/ipregistry";
 import { useApi } from "@/lib/useApi";
 import { Fact } from "./parts";
-import type { TermsDraft } from "./terms";
+import type { TermsDraft } from "./termsDraft";
 import { percent } from "./words";
 
 const shareOf = (t: Title, who?: string) => t.owners.filter((o) => o.user_id === who).reduce((s, o) => s + o.share_bps, 0);

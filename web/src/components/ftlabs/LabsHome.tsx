@@ -12,6 +12,7 @@ import { RequestForm } from "./RequestForm";
 import { SOURCE_STATUS, STATUS } from "./labels";
 import { ActError, useAct } from "./useAct";
 import s from "./ftlabs.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 function Projects({ rows, side, label }: { rows: EngagementRow[]; side: "group" | "lab"; label: string }) {
   return (
@@ -35,6 +36,7 @@ function LabCard({ lab, onAsk }: { lab: Lab; onAsk: () => void }) {
     <li className="card stack">
       <div className="spread"><CardTitle as="h2">{lab.name}</CardTitle><span className="tag">{lab.field}</span></div>
       {lab.description && <p className={s.text}>{lab.description}</p>}
+      <ReportContent surface="ftlabs:lab" id={lab.id} what="this lab" mine={lab.is_team} />
       <p className="small muted flush">{lab.staff.length ? lab.staff.map((p) => `${p.name} (${p.title.toLowerCase()})`).join(", ") : "The team is being put together."}</p>
       <p className="small muted flush">{places}</p>
       <div><button type="button" className="btn btn-sm btn-primary" onClick={onAsk} aria-label={`Ask ${lab.name}`}>Ask this lab</button></div>

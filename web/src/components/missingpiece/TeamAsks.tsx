@@ -9,6 +9,7 @@ import { When } from "@/lib/format/When";
 import type { ApiState } from "@/lib/useApi";
 import { errText, OutLink, PersonLine, PlainText, useAct } from "./common";
 import { OPP_KIND_LABELS, TeamSheet } from "./OpportunityCard";
+import { ReportContent } from "@/components/ReportContent";
 
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
@@ -74,18 +75,19 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
   return (
     <section className="mp-section" aria-labelledby="mp-asks-in">
       <SectionHeading id="mp-asks-in" glyph="help">Would you be interested?</SectionHeading>
-      <p className="small muted">These people look for a team and your work fits. They do not know that you were asked.</p>
+      <p className="small muted">These people look for a team and your work fits. Nobody learns that you were asked until you say yes.</p>
       <ul className="mp-list">{items.map((a) => (
         <li key={a.ask_id} className="card mp-card">
           <PersonLine id={a.asker_id} name={a.asker_name}>is looking for a team · <When at={a.created_at} /></PersonLine>
           <CardTitle>{a.opportunity.title}</CardTitle>
           <p className="mp-meta">{OPP_KIND_LABELS[a.opportunity.kind] ?? "Other"}{a.opportunity.deadline && <> · deadline <When at={a.opportunity.deadline} day /></>}</p>
           <PlainText text={a.opportunity.description} clamp />
+          <div><ReportContent surface="missingpiece:ask" id={a.ask_id} what="this message" /></div>
           {a.why && <p className="mp-why">{a.why}</p>}
           {a.opportunity.url && <p className="mp-text"><OutLink url={a.opportunity.url} label="Read the call" /></p>}
           {a.status === "interested" ? (
             <div className="mp-acts"><StatusTag status="accepted" label="You said yes" />
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void answer(a, false)}>No longer interested</button></div>
+              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void answer(a, false)}>No longer interested</button></div>
           ) : (
             <div className="mp-acts">
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void answer(a, true)}>I&apos;m interested</button>

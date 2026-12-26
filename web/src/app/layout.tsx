@@ -7,6 +7,7 @@ import "../styles/questions.css";
 import "../styles/staff.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
+import { ErrorReporting } from "@/components/ErrorReporting";
 import { ThemeColor } from "@/components/ThemeColor";
 import { RuntimeConfig } from "./RuntimeConfig";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <ThemeColor />
+        <ErrorReporting />
         <I18nProvider initial={lang}><AuthProvider>{children}</AuthProvider></I18nProvider>
       </body>
     </html>

@@ -71,7 +71,7 @@ export function Borrowed({ identity }: { identity: Identity | null }) {
                       ? <button type="button" className="btn btn-sm btn-primary" onClick={() => void read(l)}>Read it</button>
                       : <span className="small muted">Unlock your vault key at the top of this page to read it.</span>)}
                     {l.state === "requested" && <ConfirmButton label="Take back my request" yesLabel="Take it back" question="Take back this request?" danger={false} onConfirm={() => act(async () => { await grantshelf.giveBack(l.id); return "Request taken back."; })} />}
-                    {l.state === "active" && <ConfirmButton label="Return it" yesLabel="Return it" question="Return it now? You cannot open it again." danger={false}
+                    {l.state === "active" && <ConfirmButton label="Return it" yesLabel="Return it" question="Return it now? You cannot open it again." danger={false} className="btn-sm"
                       onConfirm={() => act(async () => { await grantshelf.giveBack(l.id); if (opened?.id === l.id) setOpened(null); return "Returned."; })} />}
                     {l.terms_accepted && !l.thanked && <AskButton label="Say thanks" prompt="Thank-you note to the lender" required
                       onSubmit={(t) => act(async () => { await grantshelf.thank(l.id, t.slice(0, 500)); return "Sent. Only the lender sees it."; })} />}

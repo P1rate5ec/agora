@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Forbidden, NotFound
 
-from . import disputes, divide, payout, service, views
-from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone
+from . import disputes, divide, payout, returns, service, views
+from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone, EscrowReturn
 
 LIMIT = 100
 
@@ -89,13 +89,19 @@ def _payouts(db: Session, viewer_id: str) -> list[dict[str, Any]]:
     return out[:LIMIT]
 
 
+def _refund(db: Session, row: EscrowReturn, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
+    return {**_head(db, deal, viewer_id), "refund_id": row.id, "amount_minor": row.amount_minor, "currency": row.currency,
+            "attempt": row.attempt, "since": _iso(row.updated_at)}
+
+
 def queue(db: Session, viewer_id: str) -> dict[str, Any]:
     def deals(state: str) -> list[EscrowDeal]:
         return list(db.scalars(select(EscrowDeal).where(EscrowDeal.state == state).order_by(EscrowDeal.updated_at)
                                .limit(LIMIT)))
 
     return {"held": [_held(db, d, viewer_id) for d in deals("funding_held")],
-            "disputes": [_dispute(db, d, viewer_id) for d in deals("disputed")], "payouts": _payouts(db, viewer_id)}
+            "disputes": [_dispute(db, d, viewer_id) for d in deals("disputed")], "payouts": _payouts(db, viewer_id),
+            "refunds": [_refund(db, r, d, viewer_id) for r, d in returns.failed(db, LIMIT)]}
 
 
 def mediator_cases(db: Session, user_id: str) -> list[dict[str, Any]]:

@@ -32,12 +32,14 @@ describe("Pilot Match for labs", () => {
     await user.type(within(form).getByLabelText(/Note/), "The upload stops at 80 images.");
     await user.click(within(form).getByRole("button", { name: "Check in" }));
     expect(await screen.findByText("The upload stops at 80 images.")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Your verdict" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Finish the pilot" }));
     const verdict = screen.getByRole("form", { name: "Your verdict" });
     await user.click(within(verdict).getByRole("switch", { name: /Publish a short verdict/ }));
-    expect(within(verdict).getByRole("button", { name: "Finish the pilot" })).toBeDisabled();
+    expect(within(verdict).getByRole("button", { name: "Send the verdict" })).toBeDisabled();
     await user.type(within(verdict).getByLabelText("Verdict for everyone"), "Fast, but needs a big screen.");
     expect(await axeViolations(container)).toEqual([]);
-    await user.click(within(verdict).getByRole("button", { name: "Finish the pilot" }));
+    await user.click(within(verdict).getByRole("button", { name: "Send the verdict" }));
     expect(feedback).toHaveBeenCalledWith("pi_1", expect.objectContaining({ outcome: "worked", publish_verdict: true, verdict_text: "Fast, but needs a big screen." }));
     expect(await screen.findByRole("button", { name: "Change or unpublish" })).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Check in" })).not.toBeInTheDocument();
@@ -76,7 +78,7 @@ describe("Pilot Match for makers", () => {
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/where the lab's data stays/);
     await user.type(screen.getByLabelText(/Where does the lab/), "On your laptop.");
-    expect(screen.getByLabelText(/Payment per lab/)).toBeDisabled();
+    expect(screen.queryByLabelText(/Payment per lab/)).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(done).toHaveBeenCalled());

@@ -4,6 +4,8 @@ import nextTs from "eslint-config-next/typescript";
 const config = [
   ...nextVitals,
   ...nextTs,
+  // `_name` marks a value left out on purpose (`const { secret: _s, ...rest } = row`).
+  { rules: { "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }] } },
   { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "coverage/**"] },
 ];
 

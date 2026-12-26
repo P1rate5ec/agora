@@ -1,7 +1,7 @@
 """W3-DEF-1: an agent principal is known to escrow by its User id; passport's allowance is keyed by the agent id."""
 from __future__ import annotations
 
-from agora.modules.escrow import dealcard
+from agora.modules.escrow import agentspend
 from tests.conftest import auth
 
 MS = [{"amount_minor": 800}]
@@ -24,10 +24,10 @@ def _spend_approvals(client, user):
 def test_user_id_maps_to_passport_agent_id(client, make_user, db):
     owner, _peer, agent = _world(client, make_user)
     assert agent["id"] != agent["user_id"]
-    assert dealcard._passport_agent_id(db, agent["user_id"]) == agent["id"]
+    assert agentspend._passport_agent_id(db, agent["user_id"]) == agent["id"]
     # humans and unknown ids are never mapped to somebody's agent: passport then refuses them
-    assert dealcard._passport_agent_id(db, owner.id) == owner.id
-    assert dealcard._passport_agent_id(db, "nope") == "nope"
+    assert agentspend._passport_agent_id(db, owner.id) == owner.id
+    assert agentspend._passport_agent_id(db, "nope") == "nope"
 
 
 def test_agent_inside_allowance_creates_draft_and_reserves(client, make_user):
@@ -75,7 +75,7 @@ def test_builtin_personal_agent_maps_and_can_draft_inside_its_allowance(client, 
     owner, peer = make_user("Owner2"), make_user("Peer2")
     agent = runtime.create_agent(db, "personal", "Helper", owner_user_id=owner.id)
     db.commit()
-    assert dealcard._passport_agent_id(db, agent.user_id) == agent.id
+    assert agentspend._passport_agent_id(db, agent.user_id) == agent.id
     body = {"seller_id": peer.id, "title": "t", "purpose": "dataset", "milestones": MS}
     bot = auth(agent.user_id)
     # no allowance yet: refused, and the owner (nobody else) gets the approval request

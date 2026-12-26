@@ -14,8 +14,7 @@ const MEMBERSHIP_NOTE: Record<string, string> = {
   unavailable: "Chat unavailable",
 };
 
-/** Short time for lists (S15): the shared formatter (lib/format). Kept as names other files import. */
-export function relativeTime(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }
+/** Short time for lists (S15): the shared formatter (lib/format). */
 export function shortTime(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }
 
 export function unreadLabel(c: Pick<ChatConversation, "unread" | "unread_capped">): string {

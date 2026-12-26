@@ -103,7 +103,7 @@ describe("After answering", () => {
     const [first] = await surveys.available();
     await surveys.answer(first!.id, true, { q1: "Yes", q2: 3 });
     const user = userEvent.setup();
-    render(<AnsweredTab />);
+    render(<AnsweredTab onOpen={() => undefined} />);
     const list = await screen.findByRole("list", { name: "Surveys you answered" });
     await user.click(within(list).getByRole("button", { name: "Withdraw my answers" }));
     await user.click(within(list).getByRole("button", { name: "Withdraw" }));

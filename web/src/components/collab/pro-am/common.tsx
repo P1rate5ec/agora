@@ -5,6 +5,7 @@ import { useApi } from "@/lib/useApi";
 import { CREDITS, EQUIPMENT, KINDS, fieldOrder, proam, type DataField, type ProamRequestView } from "@/lib/api/proam";
 import { money } from "@/components/escrow/DealCard";
 import { formatDay } from "@/lib/format";
+import { ReportContent } from "@/components/ReportContent";
 
 export const message = (err: unknown): string => (err instanceof Error ? err.message : "Something went wrong");
 
@@ -99,6 +100,7 @@ function AmateurDetails({ userId }: { userId: string }) {
       <p style={{ margin: 0 }}>{p.data.equipment.map((x) => [EQUIPMENT[x.kind] ?? x.kind, x.detail].filter(Boolean).join(": ")).join("; ") || "No equipment listed"}</p>
       {p.data.skills.length > 0 && <p style={{ margin: 0 }}>Skills: {p.data.skills.join(", ")}</p>}
       {p.data.record.length > 0 && <ul>{p.data.record.map((c, i) => <li key={i}>{c.title} · {CREDITS[c.credit_type] ?? c.credit_type}</li>)}</ul>}
+      <div><ReportContent surface="proam:profile" id={userId} what="this profile" /></div>
     </div>
   );
 }

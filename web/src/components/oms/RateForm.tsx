@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { overmyshoulder, type HelpRequest, type RatingResult } from "@/lib/api/overmyshoulder";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { Select } from "@/components/kit/Select";
 import { REPORT_REASONS } from "@/lib/api/moderation";
 import { message } from "./JoinCall";
@@ -15,6 +16,7 @@ export function RateForm({ request, onDone }: { request: HelpRequest; onDone: ()
   const [stars, setStars] = useState("5");
   const [note, setNote] = useState("");
   const [thank, setThank] = useState(false);
+  const noThanks = useFeatureOff("assists");
   const [done, setDone] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const asker = request.role === "requester";
@@ -42,7 +44,7 @@ export function RateForm({ request, onDone }: { request: HelpRequest; onDone: ()
         <label htmlFor={`note-${request.id}`}>Private note (optional)</label>
         <input id={`note-${request.id}`} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       </div>
-      {asker && (
+      {asker && !noThanks && (
         <label className="check">
           <input type="checkbox" checked={thank} onChange={(e) => setThank(e.target.checked)} />
           <span>Also thank them publicly. It names you and the instrument on their profile; your note stays private.</span>

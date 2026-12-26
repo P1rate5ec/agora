@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { formatDay } from "@/lib/format";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { favorApi, MIN_NOTE, categoryLabel, type Leg, type Listing, type Loop } from "./api";
 import { LoopNotes } from "./LoopNotes";
 import { circleSentence, errorText, hoursText, legSentence, loopState } from "./words";
 import s from "./favor.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 type Run = (act: () => Promise<Loop>) => Promise<void>;
 
@@ -25,6 +27,7 @@ function Details({ label, listing }: { label: string; listing: Listing }) {
 
 function Confirming({ leg, run, busy }: { leg: Leg; run: Run; busy: boolean }) {
   const [note, setNote] = useState("");
+  const noThanks = useFeatureOff("assists");
   const left = MIN_NOTE - note.trim().length;
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); if (left <= 0) void run(() => favorApi.confirm(leg.id, "done", note.trim())); }}>
@@ -32,7 +35,7 @@ function Confirming({ leg, run, busy }: { leg: Leg; run: Run; busy: boolean }) {
         <label htmlFor={`done-${leg.id}`}>What was the help, and what did it unblock?</label>
         <textarea id={`done-${leg.id}`} rows={3} maxLength={2000} value={note} aria-describedby={`done-hint-${leg.id}`} onChange={(e) => setNote(e.target.value)} />
         <span className="hint" id={`done-hint-${leg.id}`}>
-          This becomes a thank-you (an assist) to {leg.giver_name}.{left > 0 ? ` ${left} more characters needed.` : ""}
+          {noThanks ? `${leg.giver_name} can read it.` : `This becomes a thank-you (an assist) to ${leg.giver_name}.`}{left > 0 ? ` ${left} more characters needed.` : ""}
         </span>
       </div>
       <div className="row"><button type="submit" className="btn btn-sm btn-primary" disabled={busy || left > 0}>Confirm I got this help</button></div>
@@ -53,6 +56,7 @@ function Step({ leg, loop, run, busy }: { leg: Leg; loop: Loop; run: Run; busy: 
         <p className="small flush"><span className="tag">{leg.status === "done" ? "Confirmed" : "Will not happen"}</span></p>
       )}
       {leg.note && <p className="small muted flush">Note: {leg.note}</p>}
+      {leg.note && <div><ReportContent surface="favorloops:leg" id={leg.id} what="this note" /></div>}
       {otherId && <p className="small flush"><Link href={`/profile/${encodeURIComponent(otherId)}`}>View {otherName}’s profile</Link></p>}
       {leg.can_confirm && <Confirming leg={leg} run={run} busy={busy} />}
       {leg.can_fail && (

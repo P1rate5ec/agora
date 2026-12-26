@@ -168,7 +168,7 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
     if (s.status !== "closed") return err(409, "close the survey before exporting");
     if (query.format === "csv") {
       if (!results(s).released) return err(409, "nothing can be exported without risking re-identification");
-      if (!s.raw_export) return err(409, "respondents were not told about row-level export; use the JSON summary");
+      if (!s.raw_export) return err(409, "the people who answered were not told that single answers can be downloaded: use the summary");
       const ids = s.questions.map((q) => q.id);
       return ok([ids.join(","), ...(answers[s.id] ?? []).map((r) => ids.map((id) => JSON.stringify(r[id] ?? "")).join(","))].join("\n"));
     }

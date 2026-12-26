@@ -162,6 +162,10 @@ def record(db: Session, deal: EscrowDeal, actor: str | None, action: str, to_sta
     db.add(EscrowEvent(deal_id=deal.id, actor_id=actor, action=action, from_state=before,
                        to_state=deal.state, idem_key=idem_key, data=data))
     db.flush()
+    if to_state:
+        from . import agentspend
+
+        agentspend.on_state(db, deal)
     events.publish(db, f"escrow.{action}", {"deal_id": deal.id, "state": deal.state, "actor_id": actor,
                                             "buyer_id": deal.buyer_id, "seller_id": deal.seller_id})
 

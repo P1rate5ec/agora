@@ -92,7 +92,7 @@ class TitleScreen extends StatelessWidget {
               VisibilityScreenFor(was: str(t['visibility']), groupId: strOrNull(t['group_id']), warning: warning,
                 fixedGroup: str(t['group_id']), save: (v) async {
                   final out = await api.editTitle(titleId, {'visibility': v.visibility,
-                    if (v.visibility == 'public') 'acknowledge_disclosure': t['visibility'] == 'public' || v.understood});
+                    if (v.visibility == 'public' && t['visibility'] != 'public') 'acknowledge_disclosure': v.understood});
                   if (context.mounted && obj(out['change'])['status'] == 'open') {
                     showAgoraSnack(context, 'Sent to the other owners. It stays as it is until they agree.');
                   }
@@ -131,7 +131,7 @@ class TitleScreen extends StatelessWidget {
         ],
         if (isOwner) ButtonRow([OutlinedButton(key: const Key('title-terms'),
           child: Text(terms == null ? 'Attach terms' : 'Change the terms'),
-          onPressed: () => open(TermsScreen(api: api, title: t)))]),
+          onPressed: () => open(TermsScreen(api: api, title: t, warning: warning)))]),
       ]),
       Panel(title: 'Built from', children: [
         if (sources.isEmpty) const Text('Nothing declared. If it uses other data, code or models, list them here.'),

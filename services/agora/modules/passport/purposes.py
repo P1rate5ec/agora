@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 CURRENCIES = ("USD", "EUR", "GBP", "CAD")
-ESCROW_CURRENCIES = ("USD", "EUR", "GBP")  # card deals; Bitcoin deals are never inside an allowance
+ESCROW_CURRENCIES = ("USD", "EUR", "GBP", "CAD")  # card deals; Bitcoin deals are never inside an allowance
 ESCROW_DEALS = {"analysis": "Deals for data analysis", "dataset": "Deals for datasets", "hire": "Deals to hire someone",
                 "replication_bounty": "Deals for replication bounties", "workspace": "Deals for workspaces",
                 "other": "Other deals"}

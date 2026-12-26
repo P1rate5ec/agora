@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from agora.core import release
 
+from . import circle, negotiate, outcome
 from . import common as c
-from . import negotiate, outcome
 from .models import SIDispute, SIResponse
 
 log = logging.getLogger("agora.settleit")
@@ -134,6 +134,10 @@ def brief(db: Session, d: SIDispute, viewer: str) -> dict[str, Any]:
                   "B": _name(db, d.party_b_id, viewer, False, "Party B"),
                   "runner": _name(db, d.lab_user_id, viewer, False, "Runner") if d.lab_user_id else None},
         "runner_is": (c.slot(d, d.lab_user_id) if c.party_runs(d) else "third") if d.lab_user_id else None,
+        "runner_known_to": list(d.lab_known_by or []),
+        # only to the side it is about, before they agree: the other side is never told about it by us
+        "you_know_runner": bool(mine and d.status == "sealed" and circle.invited(d) and c.slot(d, viewer) not in d.lab_known_by
+                                and circle.knows(db, viewer, d.lab_user_id or "")),
         "fee": {"amount_minor": d.fee_minor, "currency": d.fee_currency} if d.fee_minor else None,
         "deadline_at": c.aware(d.deadline_at).isoformat() if d.deadline_at else None,
         "overdue": c.overdue(d), "cancel_requested_by": c.slot(d, d.cancel_requested_by) if d.cancel_requested_by else None,
@@ -174,7 +178,7 @@ def page(db: Session, d: SIDispute, viewer: str | None = None, public: bool = Fa
                            "signed_by": [who[u] for u in t.signed_by if u in who],
                            "agreement": negotiate.agreement(db, d, t) if viewer else None}
                           if t and test and not d.sealed_version else None),
-        "result": res,
+        "result": res, "runner_known_to": list(d.lab_known_by or []),
         "responses": [{"party": who.get(x.user_id, "?"), "text": x.text} for x in resp if x.text],
         "neutral_lab": {"escrow_deal_id": d.escrow_deal_id} if d.lab_user_id and not public else None,
         "paid_available": release.is_running("escrow"), "publish_available": c.publish_flag(), "taken_down": bool(d.publish_blocked) and not public,

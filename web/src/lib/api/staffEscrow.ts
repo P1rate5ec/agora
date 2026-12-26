@@ -16,7 +16,9 @@ export interface StoppedPayout extends DealHead {
   milestone_id: string; position: number; amount_minor: number; state: string; escalated: boolean;
   moves: { op: "release" | "refund"; amount_minor: number; status: string; attempt: number }[]; since: string | null;
 }
-export interface EscrowQueue { held: HeldFunding[]; disputes: EscrowDisputeRow[]; payouts: StoppedPayout[] }
+/** Money that had to go back to the buyer outside a step (a late or refused payment) and did not arrive. */
+export interface FailedRefund extends DealHead { refund_id: string; amount_minor: number; attempt: number; since: string | null }
+export interface EscrowQueue { held: HeldFunding[]; disputes: EscrowDisputeRow[]; payouts: StoppedPayout[]; refunds?: FailedRefund[] }
 export interface EscrowDisputeDetail extends EscrowDisputeRow {
   title: string; statement: string | null; opened_by: string | null;
   deliverable?: string; notes?: CaseNote[];
@@ -38,6 +40,8 @@ export const staffEscrow = {
   resolve: (disputeId: string, s: Split) => http.post<unknown>(`/escrow/disputes/${e(disputeId)}/resolve`, s),
   /** A dispute decided through group governance: staff apply the agreed split. */
   applySplit: (disputeId: string, s: Split) => http.post<unknown>(`/escrow/disputes/${e(disputeId)}/apply-split`, s),
+  /** Admins. "by_hand": the money was returned outside this app and is only recorded here. */
+  settleRefund: (id: string, action: "again" | "by_hand", note: string) => http.post<unknown>(`/escrow/staff/refunds/${e(id)}`, { action, note }),
   retryPayout: (dealId: string, milestoneId: string, reason: string) =>
     http.post<unknown>(`/escrow/deals/${e(dealId)}/milestones/${e(milestoneId)}/retry-payout`, { reason }),
 };

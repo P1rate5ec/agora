@@ -30,7 +30,7 @@ def thanks_view(db: Session, c: Conversation, role: str) -> dict[str, Any] | Non
         return None
     # The requester is not told about a refusal; it reads as still waiting.
     state = "asked" if role == "requester" and t.profile_state == "declined" else t.profile_state
-    return {"text": crypto.dec_or_note(t.text_enc), "profile": state}
+    return {"id": t.id, "text": crypto.dec_or_note(t.text_enc), "profile": state}
 
 
 def thank(db: Session, user_id: str, conv_id: str, text: str, count_on_profile: bool, reveal_ack: bool) -> dict[str, Any]:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from agora.core.models import User
 from agora.modules.integrations.models import IntegrationWork
 from agora.modules.matching import api, overlap, service
@@ -43,11 +45,11 @@ def test_private_works_shape_only_the_owners_own_matching(db, make_user, world):
     _private(db, a)
     _refresh(db, a, b)
     fa = get_fingerprint(db, a.id)
-    # The owner's side moves towards it ...
-    assert api.fingerprint_vector(db, a.id) != own_before
+    # The owner's side moves towards it (by more than the rounding of Postgres' 32-bit vectors) ...
+    assert list(api.fingerprint_vector(db, a.id)) != pytest.approx(list(own_before), abs=1e-6)
     # ... what others are compared with, and every label, does not.
-    assert list(fa.vector) == before_vector
-    assert api.similarity(db, b.id, a.id) == before_b_view
+    assert list(fa.vector) == pytest.approx(before_vector, abs=1e-6)
+    assert api.similarity(db, b.id, a.id) == pytest.approx(before_b_view, abs=1e-6)
     _nothing_shown(json.dumps([fa.fields, fa.methods, fa.topics, fa.keywords, fa.coauthors]))
     seen_by_b = service.suggestions(db, b.id)
     assert any(item["user_id"] == a.id for item in seen_by_b)

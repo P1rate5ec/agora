@@ -37,7 +37,7 @@ echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/90-agora.conf && sudo sysctl -q
 Options (environment variables for `install.sh`, kept in `infra/.env`):
 - `AGORA_INGRESS` `direct` (default) or `tunnel`. `AGORA_TUNNEL_PORT` (default 8480).
 - `AGORA_SIGNUP` `open` (default: anyone can sign up with e-mail and password) or `invite` (only logins made with
-  `accounts.sh`). Opening the real service to the public is the owner's decision, after his pen test and lawyer.
+  `accounts.sh`). Opening the real service to the public is the owner's decision, after a pen test and a lawyer's advice.
 - `AGORA_HOST_PREFIX` (default empty): see Addresses.
 - `AGORA_TEST_LOGINS`: usernames for the test logins (default `owner tester1 tester2`).
 - `AGORA_OPS_ALLOW_IP`: the one address allowed to open the sign-in admin pages (default: none from outside). Direct
@@ -125,6 +125,21 @@ Rate limits and sign-in budgets count per visitor address, so every service must
 - Behind Caddy, the API, the sign-in edge, the chat engine and the feed engine believe `X-Forwarded-For` from Agora's own
   proxies only. `infra/caddy/test/visitor-test.sh` checks both modes, with visitors who send false headers.
 - In the Cloudflare dashboard leave "Remove visitor IP headers" and "Pseudo IPv4: Overwrite headers" off.
+
+## Switching a feature on or off
+
+Everything beyond the launch core is installed but off. `feature.sh` switches one at a time, in about a minute:
+
+```sh
+sudo infra/deploy/small-server/feature.sh list               # every feature and what it still needs
+sudo infra/deploy/small-server/feature.sh status vault       # the full check for one
+sudo infra/deploy/small-server/feature.sh on vault           # staff and invited testers; "on vault ga" = everybody
+sudo infra/deploy/small-server/feature.sh off vault          # takes it back; nothing is deleted
+```
+
+It refuses when something is missing, and puts the settings back by itself when Agora is not healthy afterwards. The
+settings from before the last switch are kept in `/var/lib/agora-rollback/feature`. The weekly routine: `docs/RELEASE.md`.
+Video calls are not on this server, so features that are a call (Over My Shoulder) stay blocked here.
 
 ## Backups
 
@@ -258,7 +273,8 @@ Names only; `install.sh` and `infra/scripts/gen-secrets.sh` write them. Every `*
   in Resend (it asks for DNS records). Then run `install.sh` again: it turns e-mail confirmation on.
 - **Owner enters, optional**: `ANTHROPIC_API_KEY` (real AI replies; without it AI features use a stand-in).
 - **Owner enters, for backups**: `BACKUP_AGE_RECIPIENTS`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`,
-  `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above), `HEALTH_PING_URL` (Health, below).
+  `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above).
+- **Owner enters, to be told when something breaks**: `WATCH_EMAIL`, `WATCH_WEBHOOK_URL`, `WATCH_PING_URL` (Being told, below).
 - Plain settings: `AGORA_TEST_LOGINS` (space-separated usernames), `DOMAIN`, `PUBLIC_SCHEME`, `AGORA_INGRESS`, `AGORA_SIGNUP`, `AGORA_MIN_AGE=18`, `AGORA_OPS_ALLOW_IP`.
 
 `install.sh` sets `SMTP_AUTH` from whether `SMTP_USER` is filled in. Turning confirmation on applies to existing
@@ -272,16 +288,56 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
 
 - `infra/deploy/small-server/health.sh` checks every public name end to end, the background jobs, the tunnel (or the
   certificates), the disk, the age of the newest backup and unfinished updates, and prints memory per container. `--services`:
-  only what the running version is judged by. Exit code 0 = healthy, so it can run from a monitor.
-- **Being told when Agora is down**: make a check at a "dead man's switch" service (it e-mails you when a visit does not come;
-  expect one every 15 minutes), put its address into `infra/.env` as `HEALTH_PING_URL=<address>` and run `install.sh` again.
-  The server then opens that address every 15 minutes, only while `health.sh` finds nothing wrong. So you also hear of a
-  dead server, a dead tunnel, a full disk and missing backups. The address says nothing about members.
+  only what the running version is judged by. Exit code 0 = healthy. It only prints; the watchdog (below) sends the messages.
 - Logs: at most 5 files of 10 MB per container (`dc logs`), Caddy's access log 14 days without visitors' addresses.
 - Web path for an uptime check: `https://Papi.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
   the compose files (`dc ps` shows them).
 - Database migrations: `infra/deploy/small-server/dc run --rm migrate` (Alembic `upgrade head`; `install.sh` runs it).
   Going back: `update.sh --rollback`.
+
+## Being told when something breaks (watchdog)
+
+A small program on the server (`watchdog.py`, no extra containers) looks every 2 minutes at: API, website, sign-in,
+chat, feed, the certificate (and the tunnel, in tunnel mode), every container, the database and its connections, the
+background worker's heartbeat, failing jobs, stuck deliveries, disk, memory, swap and the age of the newest backup.
+
+It sends **one message when something changes**, not one per look: a check must fail twice in a row (about 4 minutes),
+and "recovered" follows after two good looks. A problem that lasts is repeated once a day, never more than 6 messages
+an hour. While `update.sh` or `feature.sh` runs it waits. A message that could not be sent is tried again. Messages hold names of checks and numbers, nothing about
+members.
+
+Turn it on (5 minutes), in `infra/.env` (`sudo nano infra/.env`), one or both:
+```
+WATCH_EMAIL=you@example.org
+WATCH_WEBHOOK_URL=https://ntfy.sh/<a long random topic name>
+```
+(e-mail needs a real mail relay, `SMTP_*`: the on-server mail catcher does not count; the webhook can be any address that
+takes a plain-text POST)
+then `sudo infra/deploy/small-server/watchdog.py setup` and `sudo infra/deploy/small-server/watchdog.py test`.
+`watchdog.py status` looks once and prints, sending nothing. History: `journalctl -u agora-watchdog`.
+
+E-mail leaves through the same relay as Agora's own mail: if the relay is the thing that broke, only the webhook
+reaches you. Set both.
+
+### The outside check (the server cannot report its own death)
+
+Pick at least one; none needs GitHub. Agora signs you up for nothing.
+
+1. **Another computer you have** (a home machine, a second small server): copy `watchdog.py` and `watchdog_checks.py`
+   there and run every 5 minutes (cron, or launchd on a Mac):
+   ```sh
+   WATCH_WEBHOOK_URL=https://ntfy.sh/<topic> python3 watchdog.py outside https://Papi.D/healthz https://Papp.D/signin
+   ```
+   For e-mail there, pass `--env-file` with `WATCH_EMAIL` and `SMTP_*`, and keep `services/agora/smtp.py` at the same
+   relative path (a copy of the repository does).
+2. **A "dead man's switch"** (for example healthchecks.io, free tier, or a self-hosted one): put its address in
+   `WATCH_PING_URL`, tell the service to expect a visit every 5 minutes, and run `watchdog.py setup`. The watchdog opens
+   it after every run, but not while there is a problem it could not tell you about. So this one setting is enough to
+   hear of everything, a dead server included; with `WATCH_EMAIL` or `WATCH_WEBHOOK_URL` as well you also hear what it is.
+3. **A free uptime monitor** of your choice, pointed at `https://Papi.D/healthz` (answers `{"status":"ok"}`).
+
+Staff also see a "Health" tab under Operations in the web app: status in plain words, slowest API routes, error rate,
+queues, and each new feature's first week.
 
 ## If something breaks
 

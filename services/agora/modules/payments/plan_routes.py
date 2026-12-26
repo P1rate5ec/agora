@@ -70,7 +70,8 @@ def list_plans(group_id: str, db: Session = Depends(get_db), p: Principal = Depe
 
 
 @router.post("/groups/{group_id}/plans/preview")
-def preview_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+def preview_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db),
+                 p: Principal = Depends(require_adult_human)) -> dict:
     """Exactly what each person would pay; stores nothing."""
     groups.require_member(db, group_id, p.user_id)
     return {**plans.preview(db, group_id, **body.model_dump()), "needs_vote": charter_requires_vote(db, group_id)}
