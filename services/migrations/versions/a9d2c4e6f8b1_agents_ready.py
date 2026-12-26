@@ -1,7 +1,7 @@
 """agents: briefs, room seats and transcripts, rate-limit rows, sealed chat keys. Expand-only.
 
 Revision ID: a9d2c4e6f8b1
-Revises: c4d7e2a9b153
+Revises: c6a1d9e4f2b7
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from alembic import op
 from agora.core.db import JSONType
 
 revision = "a9d2c4e6f8b1"
-down_revision = "c4d7e2a9b153"
+down_revision = "c6a1d9e4f2b7"
 branch_labels = None
 depends_on = None
 

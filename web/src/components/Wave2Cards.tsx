@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { tools, toItems } from "@/lib/api/tools";
 import { rosetta } from "@/lib/api/rosetta";
 import { useApi } from "@/lib/useApi";
 import { Glyph } from "@/components/Glyph";

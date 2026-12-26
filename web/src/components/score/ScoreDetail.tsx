@@ -21,8 +21,9 @@ export function ScoreDetail({ p, onChange }: Props) {
     <div className="stack" style={{ gap: 16 }}>
       {active && <Steps items={["Agree", "Add files", "Run", "Sign"]} at={p.status === "open" && p.all_ready ? 2 : STEP[p.status]!} />}
       {p.status === "proposed" && <Agree p={p} onChange={onChange} side={side} />}
-      {p.status === "open" && <Files p={p} onChange={onChange} side={side} />}
-      {p.status === "scored" && <Sign p={p} onChange={onChange} side={side} />}
+      {p.erasing && <Turn yours={false} title="The room is closed"><p>Nobody can add, run or sign anything any more. The files are not confirmed erased yet, so Agora keeps trying until they are.</p></Turn>}
+      {p.status === "open" && !p.erasing && <Files p={p} onChange={onChange} side={side} />}
+      {p.status === "scored" && !p.erasing && <Sign p={p} onChange={onChange} side={side} />}
       {p.released && p.sheet && <Signed p={p} onChange={onChange} />}
       {overText(p) && <Turn yours={false} title="This score is over"><p>{overText(p)}</p></Turn>}
       {!p.released && (
@@ -39,7 +40,7 @@ export function ScoreDetail({ p, onChange }: Props) {
         <div className="stack">
           <Deadline at={p.expires_at} />
           <ActionError error={error} />
-          {p.can_act && <div><ConfirmButton label={stop} question="End it for both groups? No numbers come out and the files are erased." yesLabel="Yes, end it" disabled={busy}
+          {p.can_act && !p.erasing && <div><ConfirmButton label={stop} question="End it for both groups? No numbers come out and the files are erased." yesLabel="Yes, end it" disabled={busy}
             onConfirm={async () => { await act(async () => onChange(await (p.status === "proposed" ? score.reject(p.id) : score.wipe(p.id))), "Ended"); }} /></div>}
         </div>
       )}
@@ -126,8 +127,8 @@ function Signed({ p, onChange }: Props) {
       <ActionError error={error} />
       <div className="row">
         {p.visibility === "public" && <CopyPublicLink id={p.id} />}
-        {p.status === "released" && p.can_act && <ConfirmButton label="Erase the files now" question="Erase both groups' files and the room? The signed sheet stays." yesLabel="Yes, erase" disabled={busy}
-          onConfirm={async () => { await act(async () => onChange(await score.wipe(p.id)), "The files were erased"); }} />}
+        {p.status === "released" && p.can_act && !p.erasing && <ConfirmButton label="Erase the files now" question="Erase both groups' files and the room? The signed sheet stays." yesLabel="Yes, erase" disabled={busy}
+          onConfirm={async () => { await act(async () => onChange(await score.wipe(p.id)), "The room is closed"); }} />}
         {p.status === "wiped" && <span className="tag">Both groups&apos; files were erased</span>}
       </div>
     </section>
