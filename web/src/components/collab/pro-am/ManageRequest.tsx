@@ -29,7 +29,7 @@ function OfferRow({ o, r, waitingData, done }: { o: Offer; r: ProamRequestView; 
       </div>
       <p className="small muted" style={{ margin: 0 }}>{[o.region, o.equipment.map((x) => EQUIPMENT[x] ?? x).join(", "), o.tier].filter(Boolean).join(" · ")}</p>
       {o.note && <p className="small" style={{ margin: 0 }}>{o.note}</p>}
-      <div><ReportContent surface="proam:offer" id={o.claim_id} what="this offer" /></div>
+      <div><ReportContent surface="proam:offer" id={o.id} what="this offer" /></div>
       {o.user_id && <AmateurProfileView userId={o.user_id} name={o.display_name} />}
       {o.status === "pending" && (
         <div className="row">

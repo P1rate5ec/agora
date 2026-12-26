@@ -57,9 +57,9 @@ function AppealCard({ appeal: a, onDone }: { appeal: StaffAppeal; onDone: () => 
       {a.text ? <blockquote className="small flush">{a.text}</blockquote> : <p className="small muted flush">The member wrote no explanation.</p>}
       {a.needs_other ? <p className="alert alert-warning flush">Somebody else has to decide this one: you took or proposed the decision, or it is about you. It waits here until then.</p> : (
         <div className="row">
-          <StaffAction label="Keep the decision" title="Keep the decision?" confirm="Keep it" fields={[note]} run={(v) => decide(false, v.note)}
+          <StaffAction label="Keep the decision" title="Keep the decision?" confirm="Keep it" fields={[note]} run={(v) => decide(false, v.note ?? "")}
             effect={<p>Nothing changes for the member. They are told, with your reason. They cannot appeal again.</p>} />
-          <StaffAction label="Reverse the decision" title="Reverse the decision?" confirm="Reverse it" primary fields={[note]} run={(v) => decide(true, v.note)}
+          <StaffAction label="Reverse the decision" title="Reverse the decision?" confirm="Reverse it" primary fields={[note]} run={(v) => decide(true, v.note ?? "")}
             effect={<p>The decision no longer counts: {BACK[a.action ?? ""] ?? "it is undone"}. The member is told, with your reason.</p>} />
         </div>
       )}

@@ -296,7 +296,7 @@ def desk_view(db: Session, journal: PubJournal, submission_id: str, editor_id: s
     if ok and me.role == "editor_in_chief" and sub.status == "accepted" and all(x for _, x in _agreed(db, sub)):
         can.append("publish")
     return {**submission_view(db, sub), "can": can,
-            "paper": {"title": ms.title, "abstract": ms.abstract, "format": ms.fmt, "doi": ms.doi, "license": ms.license,
+            "paper": {"manuscript_id": ms.id, "title": ms.title, "abstract": ms.abstract, "format": ms.fmt, "doi": ms.doi, "license": ms.license,
                       "authors": [a.name for a in _printed(db, sub)], "version": v.number if v else None,
                       "content": v.content if v else "", "references": ms.references},
             "reviews": review.views(db, review.reviews_of(db, ms.id), editor_id)}

@@ -22,7 +22,7 @@ export interface EarMessage { id: string; author: string; role: string; body: st
 export type ProfileThanks = "none" | "asked" | "done" | "declined";
 export interface EarConversation {
   id: string; you: EarFace; counterpart: EarFace; topics: string; situation: string; status: "open" | "closed"; ends_on: string;
-  erased_on: string | null; thanks: { text: string; profile: ProfileThanks } | null; framing: string; crisis: string; messages: EarMessage[];
+  erased_on: string | null; thanks: { id: string; text: string; profile: ProfileThanks } | null; framing: string; crisis: string; messages: EarMessage[];
 }
 export interface EarReportIn { reason: string; note: string; include_messages: boolean; close: boolean }
 export interface PenName { pen_name: string; enabled: boolean; show_badges: string[]; available_badges?: Record<string, string>; career_verified?: boolean }

@@ -347,7 +347,7 @@ def card(db: Session, c: QuestionCommunity, user_id: str, joined_set: set[str] |
 
 def full(db: Session, c: QuestionCommunity, user_id: str) -> dict[str, Any]:
     out = card(db, c, user_id)
-    out.update({"rules": c.rules, "created_at": c.created_at.isoformat() if c.created_at else None,
+    out.update({"id": c.id, "rules": c.rules, "created_at": c.created_at.isoformat() if c.created_at else None,
                 "banned": is_banned(db, c.slug, user_id)})
     if out["role"]:
         if c.pending_edit:

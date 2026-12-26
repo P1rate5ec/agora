@@ -19,7 +19,7 @@ export function kindInfo(kind: string): KindInfo | null {
   for (const [module, m] of Object.entries(KIND_TABLE)) {
     if (m.prefix && kind.startsWith(m.prefix) && (best === null || m.prefix.length > KIND_TABLE[best]!.prefix.length)) best = module;
   }
-  return best && row(best, kind);
+  return best === null ? null : row(best, kind);
 }
 
 /** The feature an address needs, undefined for the pages that are always there. */
