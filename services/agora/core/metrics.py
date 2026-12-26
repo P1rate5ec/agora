@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import re
 import threading
 from datetime import UTC, datetime, timedelta
 
@@ -97,6 +98,25 @@ def percentile(buckets: list[int], q: float) -> int | None:
         if seen >= q * total:
             return BOUNDS_MS[i] if i < len(BOUNDS_MS) else BOUNDS_MS[-1] + 1
     return BOUNDS_MS[-1] + 1
+
+
+_WORD = re.compile(r"[a-z][a-z0-9_-]{0,40}")
+
+
+def full_template(path: str, route: str, params: dict) -> str:
+    """The whole route template. FastAPI reports only the innermost router's part (`/communities`, `/{question_id}`),
+    so the mount prefixes are read from the path; anything there that is not a fixed word is never kept."""
+    tail = [s for s in route.split("/") if s]
+    segments = [s for s in path.split("/") if s]
+    if ":path}" in route:
+        head = segments[:2]  # a catch-all eats any number of segments: keep only "v1" and the module
+        if tail[:len(head)] == head:
+            head = []
+    else:
+        head = segments[:max(0, len(segments) - len(tail))]
+    names = {str(v): k for k, v in params.items()}
+    head = [f"{{{names[s]}}}" if s in names else s if _WORD.fullmatch(s) else "{x}" for s in head]
+    return "/" + "/".join(head + tail)
 
 
 def module_of_route(route: str) -> str:

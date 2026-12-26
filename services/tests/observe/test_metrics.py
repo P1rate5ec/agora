@@ -35,6 +35,17 @@ def test_counts_templates_never_addresses(client, db, make_user):
     assert not any("abc123" in r or "secret" in r for r in routes)
 
 
+def test_the_whole_template_is_rebuilt_and_ids_never_survive():
+    full = metrics.full_template
+    assert full("/v1/questions/communities", "/communities", {}) == "/v1/questions/communities"
+    assert full("/v1/questions/abc123", "/questions/{question_id}", {"question_id": "abc123"}) \
+        == "/v1/questions/{question_id}"
+    assert full("/v1/g/9F-x/notes", "/notes", {"gid": "9F-x"}) == "/v1/g/{gid}/notes"
+    assert full("/v1/g/9F.X/notes", "/notes", {}) == "/v1/g/{x}/notes"
+    assert full("/v1/vault/files/a/secret/b", "/files/{name:path}", {"name": "a/secret/b"}) == "/v1/vault/files/{name:path}"
+    assert full("/healthz", "/healthz", {}) == "/healthz"
+
+
 def test_percentile_and_buckets():
     assert metrics.percentile([0] * 8, 0.95) is None
     assert metrics.percentile([19, 0, 0, 0, 0, 0, 0, 1], 0.5) == 50

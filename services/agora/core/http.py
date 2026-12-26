@@ -209,10 +209,9 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
 
 def _count(request: Request, status: int, start: float) -> None:
     route = getattr(request.scope.get("route"), "path", None)  # unmatched addresses are not counted
-    if route and request.method != "OPTIONS":
-        if request.url.path.startswith("/v1/") and not route.startswith("/v1/"):
-            route = "/v1" + route  # FastAPI reports the router's own template, without the mount prefix
-        metrics.record(request.method, route, status, (time.perf_counter() - start) * 1000,
+    if route is not None and request.method != "OPTIONS":
+        template = metrics.full_template(request.scope["path"], route, request.scope.get("path_params") or {})
+        metrics.record(request.method, template, status, (time.perf_counter() - start) * 1000,
                        getattr(request.state, "agora_member", None))
 
 
