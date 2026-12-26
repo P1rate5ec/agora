@@ -41,8 +41,22 @@ install)
 seed)  # a few rows in every table, and a lot of members, messages, posts and photos
   $DC exec -T api python - 3 <"$(dirname "$V")/seed.py"
   q agora-db agora "insert into users(id,email,display_name,status,is_admin,is_agent,adult_confirmed,age_checked,created_at,updated_at) select 'bulk'||g,'bulk'||g||'@example.test','Member '||g,'active',false,false,true,true,now(),now() from generate_series(1,2000) g"
+  if ! grep -q agora-test/engine $SM/compose.small.yml; then  # the real engines: messages and posts the way they make them
+    $DC exec -T -u zulip zulip /home/zulip/deployments/current/manage.py shell 2>&1 <<'PY' | tail -n 2
+from zerver.actions.message_send import internal_send_private_message
+from zerver.models import UserProfile
+u = UserProfile.objects.get(delivery_email__startswith="chat-owner@")
+print("messages:", len([internal_send_private_message(u, u, f"Message {i} with some words, ünïcode and *marks*") for i in range(300)]))
+PY
+    $DC exec -T mastodon-web bin/rails runner - 2>&1 <<'RB' | tail -n 2
+a = Account.local.joins(:user).first
+300.times { |i| Status.create!(account: a, text: "Post #{i} with some words", visibility: :public) }
+puts "posts: #{Status.count}"
+RB
+  else
   q zulip-db zulip "insert into zulip.zerver_message(content) select md5(g::text) from generate_series(1,5000) g"
   q mastodon-db mastodon "insert into statuses(text) select md5(g::text) from generate_series(1,3000) g"
+  fi
   $DC exec -T minio sh -c 'export MC_CONFIG_DIR=/tmp/.mc; mkdir -p /tmp/photos; for i in $(seq 40); do head -c 200000 /dev/urandom >/tmp/photos/$i.jpg; done
     mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc cp -q -r /tmp/photos local/mastodon-media/ >/dev/null; rm -r /tmp/photos'
   echo "a file sent in a chat" | $DC exec -T zulip sh -c 'cat >/data/upload-1'

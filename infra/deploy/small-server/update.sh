@@ -141,15 +141,14 @@ put_in() {  # everything that changes something; uses new_code from main
   if [ -n "$new_code" ]; then
     tar -C "$new_code" --exclude=./.git -cf "$ROLL/new.tar" .
     put_code "$ROLL/new.tar"; rm -f "$ROLL/new.tar"
+    # install.sh asks git which version this is; a package has none. Moved into place whole, like install.sh does.
+    f="$(mktemp "$INFRA/.env.XXXXXX")"
+    { grep -v '^AGORA_RELEASE_SHA=' "$INFRA/.env"; echo "AGORA_RELEASE_SHA=package-$(date -u +%Y%m%d%H%M)"; } >"$f"
+    chmod --reference="$INFRA/.env" "$f"; chown --reference="$INFRA/.env" "$f"; mv -f "$f" "$INFRA/.env"
   else
     g pull -q --ff-only
     echo "from $(cut -c1-10 "$ROLL/head") to $(g rev-parse HEAD | cut -c1-10)"
   fi
-  # Before the build: the website carries it, so that an error report says which version it came from.
-  if [ -n "$new_code" ]; then v="package-$(date -u +%Y%m%d%H%M)"; else v="$(g rev-parse --short=12 HEAD)"; fi
-  f="$(mktemp "$INFRA/.env.XXXXXX")"   # moved into place whole, like install.sh does
-  { grep -v '^AGORA_RELEASE_SHA=' "$INFRA/.env"; echo "AGORA_RELEASE_SHA=$v"; } >"$f"
-  chmod --reference="$INFRA/.env" "$f"; chown --reference="$INFRA/.env" "$f"; mv -f "$f" "$INFRA/.env"
   f="$HERE/agora-images.tar.gz"
   if [ -n "$new_code" ] && [ -f "$f" ] && [ "$(cksum <"$f")" != "$(cat "$HERE/.images-loaded" 2>/dev/null)" ]; then
     gunzip -c "$f" | docker load >/dev/null; cksum <"$f" >"$HERE/.images-loaded"

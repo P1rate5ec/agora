@@ -5,6 +5,8 @@
 # restore. The chat and feed engines are small stand-ins (drill/engine); everything else is the real thing.
 #   infra/deploy/small-server/test/server-drill.sh [step...]    default: all steps, about an hour; Linux with Docker,
 #                                                               12 GB of disk and 4 GB of memory free
+#   DRILL_KEEP=1 DRILL_NAME=<name> .../server-drill.sh real-engines    afterwards, on a server kept from a run before: this version
+#       from nothing with the REAL chat and feed engines, a feature, a backup, a wipe, a restore; 10 GB more of disk
 # Settings: DRILL_OLD (default origin/main) and DRILL_NEW (default HEAD): git revisions; DRILL_NAME; DRILL_KEEP=1 leaves the
 # server (docker rm -f <name>; docker volume rm <name>-disk); DRILL_CA=<file> an extra certificate authority to trust;
 # DRILL_PREPARE=<script> is run with the server's name once it is up (for example to give its Docker a proxy).
@@ -34,6 +36,10 @@ start_server() {
   [ -z "${DRILL_PREPARE:-}" ] || "$DRILL_PREPARE" "$N"
   in_server systemctl start docker
 }
+version_with_real_engines() {
+  rm -rf "$work/trees"; DRILL_ENGINES=real tree new "$new"
+  in_server rm -rf /srv/trees/new; tar -C "$work" -cf - trees | docker exec -i "$N" tar -C /srv -xf -; in_server bash /srv/drill/version.sh new
+}
 tree() {  # tree <name> <revision>: the code of that revision, with the stand-ins for the engines
   local t="$work/trees/$1"; mkdir -p "$t"
   git -C "$root" archive "$2" infra scripts docs services web .gitignore | tar -x -C "$t"
@@ -41,7 +47,7 @@ tree() {  # tree <name> <revision>: the code of that revision, with the stand-in
     mkdir "$work/own"; cp -R "$t/infra/env" "$t/infra/.env.example" "$work/own/"; rm -rf "$t/infra"
     git -C "$root" archive "$new" infra | tar -x -C "$t"; cp "$work/own/.env.example" "$t/infra/"; cp "$work"/own/env/*.example "$t/infra/env/"
   fi
-  rm -rf "$t/services/tests"; python3 "$here/drill/patch-tree.py" "$t" ${DRILL_CA:+ca}
+  rm -rf "$t/services/tests"; python3 "$here/drill/patch-tree.py" "$t" ${DRILL_CA:+ca} ${DRILL_ENGINES:-}
 }
 build() {
   tree old "$old"; tree new "$new"
@@ -69,6 +75,8 @@ run() {
     cut-by-restart) step cut good; restart; step restarted ;;
     reboot) step snapshot; restart; step reboot-check ;;
     loses-members|bad-migration) step broken "$1" ;;
+    real-engines) version_with_real_engines; for t in wipe install seed memory feature backup; do step "$t"; done
+      run practice-restore; step restore; step memory ;;
     fresh-install) step wipe; step install ;;   # this version from nothing
     practice-restore) step wipe; step restore --drill; step wipe ;;
     *) step "$1" ;;

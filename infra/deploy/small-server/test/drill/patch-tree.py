@@ -1,5 +1,6 @@
-"""patch-tree.py <repo> [ca]: the small server's overlay with the stand-ins (engine/) instead of the chat and feed engines.
-With "ca", also the base images server-drill.sh makes (DRILL_CA) instead of the pinned ones."""
+"""patch-tree.py <repo> [ca] [real]: the small server's overlay with the stand-ins (engine/) instead of the chat and feed engines.
+With "ca", also the base images server-drill.sh makes (DRILL_CA) instead of the pinned ones.
+With "real", the real chat and feed engines stay."""
 import re
 import sys
 from pathlib import Path
@@ -17,6 +18,8 @@ if "ca" in sys.argv[2:]:
     for folder, arg, kind in (("services", "PYTHON_IMAGE", "python"), ("web", "NODE_IMAGE", "node")):
         edit(root / folder / "Dockerfile", rf"^ARG {arg}=(.+)$", rf"# drill: {kind} from \1\nARG {arg}=agora-test/{kind}:1")
 
+if "real" in sys.argv[2:]:
+    sys.exit()
 overlay = root / "infra/deploy/small-server/compose.small.yml"
 compose = (root / "infra/docker-compose.yml").read_text()
 postgres, redis = (re.search(rf"image: ({name}@sha256:[0-9a-f]{{64}})", compose)[1] for name in ("postgres:16-alpine", "redis:7-alpine"))

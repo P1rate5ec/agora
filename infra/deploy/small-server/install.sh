@@ -63,7 +63,7 @@ for kv in "DOMAIN=$domain" "AGORA_HOST_PREFIX=$prefix" "AGORA_MAIL_DOMAIN=$maild
           "AGORA_ALLOW_FAKE_PROVIDERS=llm,embeddings,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters,workspace_storage,workspace_mesh,integrations,rosetta"; do
   set_kv .env "${kv%%=*}" "${kv#*=}"
 done
-# Which version this is, for error counts and the staff release page (a server package without git: update.sh sets it).
+# Which version this is, for error counts and the staff release page (a server package has no git: update.sh writes its date).
 sha="$(git -c safe.directory='*' -C .. rev-parse --short=12 HEAD 2>/dev/null || true)"; [ -z "$sha" ] || set_kv .env AGORA_RELEASE_SHA "$sha"
 [ -n "${AGORA_TEST_LOGINS:-}" ] && set_kv .env AGORA_TEST_LOGINS "$AGORA_TEST_LOGINS"  # usernames for accounts.sh
 [ -n "$(get ANTHROPIC_API_KEY)" ] && set_kv .env AGORA_ALLOW_FAKE_PROVIDERS "$(get AGORA_ALLOW_FAKE_PROVIDERS | sed 's/^llm,//')"

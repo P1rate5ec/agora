@@ -6,6 +6,53 @@ sign-in service, the chat engine, the feed engine, media storage and their datab
 Launch core only. Left out on purpose: video calls (need UDP 10000 and about 1.5 GB more), the self-hosted embedding
 model (matching uses word overlap), payments, workspaces and the code sandbox. Their screens stay hidden.
 
+## Everything to type, on one page
+
+For a rented server with Ubuntu 24.04, 2 CPUs, 8 GB memory and at least 60 GB of disk, behind a Cloudflare tunnel, on a zone
+`example.com` with other sites on it. Sign in to the server (`ssh <user>@<server>`) and type the lines one by one. Every script
+says in plain words what it does and ends with an error when something is wrong; running one again is safe.
+
+**The first day** (about two hours, most of it waiting)
+
+```sh
+# 1. Docker, a few tools, and 4 GB of swap
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx git unzip age restic tmux
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+# 2. Agora's code
+sudo git clone <address of the repository> /opt/agora
+cd /opt/agora
+# 3. The tunnel: in the Cloudflare dashboard, Networks > Tunnels > Create. Copy the install command shown there and run it
+#    here. Then add six public hostnames, all to http://127.0.0.1:8480 :
+#    agora-app, agora-api, agora-id, agora-chat, agora-social, agora-media   (.example.com)
+# 4. Install (tmux: a lost connection does not end it; "tmux attach" brings it back)
+tmux
+sudo AGORA_INGRESS=tunnel AGORA_HOST_PREFIX=agora- infra/deploy/small-server/install.sh example.com
+# 5. Real e-mail, backups and alarms: fill in the lines named under Settings, Backups and "Being told", then the same again
+sudo nano infra/.env
+sudo infra/deploy/small-server/install.sh example.com
+sudo infra/deploy/small-server/watchdog.py test        # a message must reach you now
+sudo cat /etc/agora/recovery-sheet.env                 # into your password manager
+```
+
+**Afterwards** (always `cd /opt/agora` first)
+
+| When | Type |
+|---|---|
+| Is all well? | `sudo infra/deploy/small-server/health.sh` |
+| A new version | `tmux`, then `sudo infra/deploy/small-server/update.sh` (goes back by itself when it fails) |
+| The new version is bad after all | `sudo infra/deploy/small-server/update.sh --rollback` (what was written since is lost) |
+| A feature on, for testers | `sudo infra/deploy/small-server/feature.sh on vault` |
+| ... for everybody, or off | `sudo infra/deploy/small-server/feature.sh on vault ga`, `... feature.sh off vault` |
+| A backup now, or which exist | `sudo infra/deploy/small-server/backup.sh run`, `... backup.sh list` |
+| An alarm came, or a line says FAIL | "If something breaks", below |
+| The server is gone | "Restore", below: a new server, the recovery sheet, the recovery key |
+| A setting in `infra/.env` changed | `sudo infra/deploy/small-server/install.sh example.com` |
+
+One tool per job: `health.sh` looks and prints, `watchdog.py` tells you (every 2 minutes, by itself), `update.sh`,
+`feature.sh` and `backup.sh` change something and judge the result with `health.sh`. While one of them works, the watchdog
+stays quiet.
+
 ## Install
 
 Needs Docker Engine with Compose v2, `openssl`, `python3`, `curl`; 8 GB memory; about 25 GB free disk; linux/amd64.
@@ -255,8 +302,8 @@ update). `sudo infra/deploy/small-server/update.sh --rollback` does the same at 
 no version needs any more, so weekly updates do not fill the disk.
 
 Tests of this folder: `test/rollback-test.sh`, `test/mail-test.sh` (no Docker), `test/config-test.sh` (Compose only) and
-`test/server-drill.sh` (Docker, about an hour: a whole pretend server with systemd that is installed, updated, broken,
-cut off, filled up, restarted, wiped and restored).
+`test/server-drill.sh` (Docker, about two hours: a whole pretend server with systemd that is installed, updated, broken,
+cut off, filled up, restarted, wiped and restored; `server-drill.sh real-engines` with the real chat and feed engines).
 
 If a problem shows up later, `update.sh --rollback` goes back within a week; everything written since the update is then
 lost, so for a small problem wait for a fixed version instead. The copy (`/var/lib/agora-rollback`, readable by root
@@ -341,7 +388,7 @@ queues, and each new feature's first week.
 
 ## If something breaks
 
-Start with `infra/deploy/small-server/health.sh`; the lines with FAIL say what.
+Start with `sudo infra/deploy/small-server/health.sh`; the lines with FAIL say what.
 
 | What you see | Why | Do |
 |---|---|---|
@@ -350,6 +397,9 @@ Start with `infra/deploy/small-server/health.sh`; the lines with FAIL say what.
 | `FAIL  disk` | photos, or backups on this disk | `docker system df`, `sudo du -xh --max-depth=2 /var | sort -h | tail`. Safe to remove: `docker builder prune -f`, `docker image prune -f`. Never `docker volume prune` or `docker system prune --volumes`: that deletes Agora's data. Backups on this disk: move them off (Backups). At 100% the databases stop until there is room, then come back by themselves; nothing already saved is lost |
 | `FAIL  container ...` | it crashed, or ran out of its memory cap | `dc logs --tail 50 <service>`, then `dc up -d <service>` |
 | `FAIL  background jobs` | the worker hangs or cannot start | `dc logs --tail 50 worker`, then `dc restart worker` |
+| `FAIL  an update stopped half way` | the server restarted or the update was killed | wait 10 minutes: it goes back by itself. Still there: `sudo .../update.sh --rollback` |
+| alarm `memory` or `swap` | something uses more than usual | `docker stats --no-stream`; `dc restart <the largest>` |
+| alarm `scheduled jobs` or `stuck deliveries` | one background job fails; members may miss a message | `dc logs --tail 200 worker`; send the lines with "error" to whoever writes the code |
 | `FAIL  backups` | the store refused or was not reached | `sudo journalctl -u agora-small-backup -n 40`; after fixing it `sudo .../backup.sh run` |
 | the server restarted | everything comes back by itself in 3 to 6 minutes; a missed nightly backup is made then | `health.sh` after ten minutes |
 

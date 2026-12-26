@@ -90,6 +90,7 @@ check "  copy kept" kept
 
 old_copy; echo 7999000 >"$work/free"   # short of 8 GB by 1 MB; the old copy holds 3 MB
 check "the old copy counts as free room" update --from "$work/package"
+check "  the version is named after its date" grep -qE "^AGORA_RELEASE_SHA=package-20[0-9]{10}$" "$repo/infra/.env"
 check "  and is replaced by the new one" replaced
 check "  dated, for its removal" test -e "$last/since"
 check "  and the daily removal is set up" test -x "$work/sys/usr/local/sbin/agora-rollback-expire"
