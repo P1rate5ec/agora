@@ -234,6 +234,11 @@ def _replay(client, original, hit, method, url, kwargs, resp, before, bridges) -
             f.writelines(json.dumps(line) + "\n" for line in lines)
 
 
+def pytest_collection_modifyitems(items) -> None:
+    if OUT:  # a test that never calls the API has nothing to repeat
+        items[:] = [i for i in items if any("client" in f for f in getattr(i, "fixturenames", ()))]
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item) -> None:
     global _test
