@@ -8,6 +8,14 @@ updates:
     directory: /web
     schedule: {interval: weekly}
     open-pull-requests-limit: 5
+    # The noble libraries depend on each other exactly: one pull request, so the crypto tests see the set together.
+    groups:
+      noble: {patterns: ["@noble/*"]}
+    # Majors the Next.js lint set does not support yet (typescript-eslint wants TypeScript < 6.1; eslint-plugin-react,
+    # -import and -jsx-a11y stop at ESLint 9). Remove once they do.
+    ignore:
+      - {dependency-name: typescript, update-types: ["version-update:semver-major"]}
+      - {dependency-name: eslint, update-types: ["version-update:semver-major"]}
   - package-ecosystem: docker
     directory: /services
     schedule: {interval: weekly}
@@ -18,6 +26,12 @@ updates:
   - package-ecosystem: docker-compose
     directory: /infra
     schedule: {interval: weekly}
+    # A new major of the chat or feed engine is a planned upgrade (database migrations, theme and API checks), and the
+    # feed's three images move together: not a single-image bump.
+    ignore:
+      - {dependency-name: "zulip/zulip-server", update-types: ["version-update:semver-major"]}
+      - {dependency-name: "mastodon/mastodon", update-types: ["version-update:semver-major"]}
+      - {dependency-name: "mastodon/mastodon-streaming", update-types: ["version-update:semver-major"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
