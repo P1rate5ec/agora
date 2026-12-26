@@ -55,7 +55,7 @@ class Interview(Base, IdMixin, TimestampMixin):
     participant_ids: Mapped[list] = mapped_column(JSONType, default=list)
     # group interviews
     group_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # the real group
-    interview_group_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # private interview channel
+    interview_group_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)  # private interview channel
     newcomer_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     decision: Mapped[str | None] = mapped_column(String(16), nullable=True)  # admitted | declined
     rate_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

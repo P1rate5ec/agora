@@ -13,10 +13,11 @@ target_metadata = Base.metadata
 
 # In the database but not in the models, on purpose: indexes on expressions that only Postgres with an extension has
 # (c4e8a2d7f9b1_matching_vector_index.py, 981d4291d57e_search_keyword_indexes.py), so the models (which also build
-# SQLite) cannot declare them.
+# SQLite) cannot declare them. The last four (b2d9f4a7c6e1_lookup_indexes.py) are on core tables.
 MIGRATION_ONLY_INDEXES = {
     "ix_matching_fingerprints_vector_hnsw", "ix_users_search_trgm", "ix_groups_search_trgm", "ix_feed_posts_search_trgm",
     "ix_integrations_works_search_trgm", "ix_profile_profiles_search_trgm",
+    "ix_users_zulip_user_id", "ix_users_mastodon_account_id", "ix_users_email_lower", "ix_groups_status_created_at",
 }
 
 

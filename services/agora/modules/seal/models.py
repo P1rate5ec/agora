@@ -62,6 +62,6 @@ class Proof(Base, IdMixin, TimestampMixin):
 
     seal_id: Mapped[str] = mapped_column(String(64), index=True)
     method: Mapped[str] = mapped_column(String(32))  # local_chain | rfc3161 | opentimestamps | sandbox
-    status: Mapped[str] = mapped_column(String(16), default="complete")  # complete | pending | failed | test
+    status: Mapped[str] = mapped_column(String(16), index=True, default="complete")  # complete | pending | failed | test
     data: Mapped[dict] = mapped_column(JSONType, default=dict)
     note: Mapped[str] = mapped_column(Text, default="")

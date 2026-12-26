@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -16,6 +16,7 @@ from agora.core.ids import utcnow
 
 class Question(Base, IdMixin, TimestampMixin):
     __tablename__ = "questions_questions"
+    __table_args__ = (Index("ix_questions_questions_created_at", "created_at"),)  # newest first, and the time windows
 
     # None once the author's account is erased (the thread stays for the people who answered).
     author_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)

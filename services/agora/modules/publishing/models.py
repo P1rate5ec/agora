@@ -68,7 +68,7 @@ class PubDeposit(Base, IdMixin, TimestampMixin):
     __tablename__ = "publishing_deposits"
 
     manuscript_id: Mapped[str] = mapped_column(String(64), index=True)
-    version_id: Mapped[str] = mapped_column(String(64))
+    version_id: Mapped[str] = mapped_column(String(64), index=True)
     target: Mapped[str] = mapped_column(String(16))  # zenodo | arxiv | biorxiv | medrxiv
     # sending | published | failed | package_prepared | cancelled
     status: Mapped[str] = mapped_column(String(24))

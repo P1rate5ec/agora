@@ -118,7 +118,7 @@ class Approval(Base, IdMixin, TimestampMixin):
     __tablename__ = "agents_approvals"
 
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
-    agent_id: Mapped[str | None] = mapped_column(String(64))
+    agent_id: Mapped[str | None] = mapped_column(String(64), index=True)
     action: Mapped[str] = mapped_column(String(32))  # post | intro_note | connect_request | accept_request | spend
     payload: Mapped[dict] = mapped_column(JSONType, default=dict)
     # pending | approved | rejected | expired. An approved row executes once: consumed_at is set by one conditional UPDATE.

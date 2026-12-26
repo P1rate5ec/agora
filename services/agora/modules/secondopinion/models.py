@@ -45,7 +45,7 @@ class Escalation(Base, IdMixin, TimestampMixin):
     question: Mapped[str] = mapped_column(Text)
     teaser: Mapped[str] = mapped_column(String(500), default="")
     context_kind: Mapped[str] = mapped_column(String(64), default="other")
-    context_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    context_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
     confidential: Mapped[bool] = mapped_column(Boolean, default=True)
     max_price_minor: Mapped[int] = mapped_column(Integer, default=0)
     exclude_institutions: Mapped[list] = mapped_column(JSONType, default=list)
@@ -61,7 +61,7 @@ class Escalation(Base, IdMixin, TimestampMixin):
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     # none | needs_human_approval | authorized | deal_created | release_requested | released | disputed
     payment_state: Mapped[str] = mapped_column(String(24), default="none")
-    deal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    deal_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     # passport spend reservation held for an agent-initiated paid answer; cleared when it is given back
     spend_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

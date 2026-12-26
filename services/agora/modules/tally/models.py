@@ -77,7 +77,7 @@ class TallyDelivery(Base, IdMixin, TimestampMixin):
     question_id: Mapped[str] = mapped_column(String(64), index=True)
     group_id: Mapped[str] = mapped_column(String(64), index=True)
     # pending | answered | counted | silent
-    status: Mapped[str] = mapped_column(String(16), default="pending")
+    status: Mapped[str] = mapped_column(String(16), index=True, default="pending")
     ai_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 

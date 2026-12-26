@@ -30,8 +30,8 @@ class EscrowDeal(IdMixin, TimestampMixin, Base):
     seller_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # card rail
     provider: Mapped[str | None] = mapped_column(String(32))
-    hold_ref: Mapped[str | None] = mapped_column(String(128))
-    seller_account: Mapped[str | None] = mapped_column(String(128))  # partner's connected-account id
+    hold_ref: Mapped[str | None] = mapped_column(String(128), index=True)
+    seller_account: Mapped[str | None] = mapped_column(String(128), index=True)  # partner's connected-account id
     # crypto rail (public data only)
     network: Mapped[str | None] = mapped_column(String(16))
     buyer_pubkey: Mapped[str | None] = mapped_column(String(66))
@@ -72,7 +72,7 @@ class EscrowEvent(IdMixin, TimestampMixin, Base):
     __table_args__ = (UniqueConstraint("deal_id", "idem_key", name="uq_escrow_event_idem"),)
 
     deal_id: Mapped[str] = mapped_column(String(64), index=True)
-    actor_id: Mapped[str | None] = mapped_column(String(64))
+    actor_id: Mapped[str | None] = mapped_column(String(64), index=True)
     action: Mapped[str] = mapped_column(String(40))
     from_state: Mapped[str | None] = mapped_column(String(24))
     to_state: Mapped[str | None] = mapped_column(String(24))

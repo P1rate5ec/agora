@@ -1,7 +1,7 @@
 """Bridge tables: per-user Mastodon tokens, seen chat message ids and poller cursors."""
 from __future__ import annotations
 
-from sqlalchemy import String, Text
+from sqlalchemy import Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, TimestampMixin
@@ -18,6 +18,7 @@ class MastodonToken(Base, IdMixin, TimestampMixin):
 class ChatSeen(Base, IdMixin, TimestampMixin):
     """Chat message ids already turned into `chat.message` (the webhook and the poller may both see one message)."""
     __tablename__ = "bridge_chat_seen"
+    __table_args__ = (Index("ix_bridge_chat_seen_created_at", "created_at"),)  # old rows go at every poll
 
     message_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
 
@@ -34,5 +35,6 @@ class WebhookDelivery(Base, IdMixin, TimestampMixin):
     """Webhook deliveries already accepted (audit M4): a replay of the same signed body is acknowledged, not re-run.
     `key` is "<source>:<sha256 of the raw body>". Rows older than the freshness window are purged."""
     __tablename__ = "bridge_webhook_deliveries"
+    __table_args__ = (Index("ix_bridge_webhook_deliveries_created_at", "created_at"),)  # old rows go at every delivery
 
     key: Mapped[str] = mapped_column(String(100), unique=True, index=True)
