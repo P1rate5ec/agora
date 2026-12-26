@@ -17,7 +17,7 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `lint` | `ruff check agora tests` | push, local |
 | `services-sqlite` | the backend suite on in-memory SQLite, one pytest process per `tests/<folder>`, `CI_PARALLEL` at a time | push, local |
 | `services-postgres` | the same suite on Postgres 16 + pgvector (row locks, `skip_locked`, pgvector, JSONB), one database per parallel shard | push, local |
-| `concurrency` | `services/tests/pg`: real threads with separate sessions racing on the same rows (escrow approval, group join, connect accept, workspace tick); skipped without Postgres | push, local |
+| `concurrency` | `services/tests/pg`: real threads with separate sessions racing on the same rows (escrow approval, group join, connect accept, workspace tick); and `test_upgrade_with_data.py`: the upgrade from the last released schema with rows in every table, down and up again (own database `<name>_upgrade`); skipped without Postgres | push, local |
 | `migrations` | `alembic upgrade head`, `alembic check` (models == migrations), `downgrade base`, `upgrade head` on an empty Postgres/pgvector database | push, local |
 | `web-contract` | `scripts/web_contract.py`: the API schema the web tests check every call against (`web/src/lib/__tests__/fixtures/openapi.json`) equals the one generated from the code with every module on; names what drifted. Fix: `npm run openapi` in `web/`, always the whole file, then the web tests | push (services job), local (part of `web`) |
 | `web` | `web-contract`, `npm ci`, lint, vitest, `next build` | push, local |
