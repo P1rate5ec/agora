@@ -18,7 +18,7 @@ import sqlalchemy as sa
 
 from agora.core.db import Base
 from tests.core.test_migrations import _alembic
-from tests.pg.upgrade_rows import DOUBLES, ROWS
+from tests.pg.upgrade_rows import DOUBLES, ROWS, SHA
 
 URL = os.environ.get("AGORA_TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL.startswith("postgresql"), reason="needs Postgres")
@@ -174,7 +174,7 @@ def _check_meaning(conn: sa.Connection) -> None:
     one = lambda sql: _all(conn, sql)[0]
     assert one("SELECT display_name, status FROM users WHERE id = 'ada'") == ("Ada", "active")
     assert one("SELECT text, embed_sig FROM feed_posts WHERE id = 'post'") == ("First result", None)
-    assert one("SELECT title FROM vault_entries WHERE id = 'entry'") == ("Buffer recipe",)
+    assert one("SELECT ciphertext, sha256 FROM vault_entries WHERE id = 'entry'") == ("AAAA", SHA)
     assert one("SELECT state, total_minor FROM escrow_deals WHERE id = 'deal'") == ("in_progress", 5000)
     # publishing: no version text lost, numbers in order, the newest version is the one an author confirmed
     assert _all(conn, "SELECT content, number FROM publishing_versions WHERE manuscript_id = 'ms' ORDER BY number") == [
@@ -201,7 +201,7 @@ def _check_meaning(conn: sa.Connection) -> None:
     assert _all(conn, "SELECT user_id, role FROM ipregistry_people WHERE item_id = 'title' ORDER BY 1, 2") == [
         ("ada", "creator"), ("ada", "owner"), ("bo", "contributor")]
     kept, gone = _all(conn, "SELECT test, status FROM nearmiss_reports WHERE id IN ('nplain', 'nregex') ORDER BY id")
-    assert kept[0]["property"]["pattern_absent"] == ["drop table"] and kept[1] == "active"
+    assert kept[0]["property"]["pattern_absent"] == ["drop table"] and kept[1] == "shared"
     assert "regex_absent" not in gone[0]["property"] and gone[1] == "withdrawn"
     # states and times filled in
     assert _all(conn, "SELECT number, status FROM coopmodel_rounds WHERE coop_id = 'coop' ORDER BY number") == [
@@ -248,7 +248,7 @@ def test_upgrade_with_rows_everywhere_and_back(url: str) -> None:
     assert set(diff) <= KEPT_WIDE, json.dumps({k: str(v) for k, v in diff.items()}, indent=1)
     engine = sa.create_engine(url)
     with engine.connect() as conn:
-        for sql in ("SELECT display_name FROM users WHERE id = 'ada'", "SELECT title FROM vault_entries WHERE id = 'entry'",
+        for sql in ("SELECT display_name FROM users WHERE id = 'ada'", "SELECT id FROM vault_entries WHERE ciphertext = 'AAAA'",
                     "SELECT title FROM escrow_deals WHERE id = 'deal'"):
             assert _all(conn, sql)
         assert _all(conn, "SELECT release_agents FROM ifwevanish_deposits WHERE id = 'dep'") == [(["ada", "bo"],)]
