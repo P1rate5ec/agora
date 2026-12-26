@@ -16,7 +16,7 @@ const SIZES = [{ width: 320, height: 640 }, { width: 390, height: 844 }];
 const browser = await chromium.launch({ executablePath: process.env.AGORA_SMOKE_CHROMIUM || undefined, args: ["--disable-dev-shm-usage", "--no-sandbox"] });
 let failed = 0;
 for (const viewport of SIZES) {
-  const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ bypassCSP: true, viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   for (const route of ROUTES) {
     const page = await context.newPage();
     const problems = [];

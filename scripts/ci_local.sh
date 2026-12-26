@@ -235,6 +235,18 @@ playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outsi
   echo "$dir/node_modules"
 }
 
+mock_walks() {  # port walk... -- VAR=value...: serve the mock build with these settings and run the walks (NODE_PATH from $nm)
+  local port="$1" walks=() pid bad=0 w; shift
+  while [ "$1" != "--" ]; do walks+=("$1"); shift; done; shift
+  (cd "$ROOT/web" && exec env NEXT_PUBLIC_API_MOCK=1 "$@" npx next start -p "$port" >"$LOGS/e2e-web-$port.log" 2>&1) & pid=$!
+  for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$port/signin" && break; sleep 1; done
+  for w in "${walks[@]}"; do
+    NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" AGORA_SMOKE_SHOTS="$LOGS/e2e-shots" node "$ROOT/web/e2e/$w.mock.mjs" || bad=1
+  done
+  kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; kill_port "$port"
+  return $bad
+}
+
 job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main screens, the core journey and the responsive/a11y gates
   local port="${CI_E2E_PORT:-3917}" nm pid rc
   rm -f "$LOGS/chromium-path"
@@ -257,19 +269,14 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   # per person, content high enough on desktop (390 and 1280).
   NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" \
     node "$ROOT/web/e2e/consistency.mock.mjs" || rc=$((rc + 1))
-  # Phone shell (nothing behind the bottom bar), the waitlist, and getting in by invite.
-  local walk; for walk in shell waitlist invite; do
-    NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" node "$ROOT/web/e2e/$walk.mock.mjs" || rc=$((rc + 1))
-  done
+  # Phone shell: no sideways scroll, nothing behind the bottom bar.
+  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" node "$ROOT/web/e2e/shell.mock.mjs" || rc=$((rc + 1))
   kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; kill_port "$port"
-  # An open chat inside Agora: the same build with chats in a frame, and a stand-in chat server on the next port.
-  local web2=$((port + 2)) chat=$((port + 1))
-  (cd "$ROOT/web" && NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_CHAT_EMBED=1 NEXT_PUBLIC_CHAT_URL="http://localhost:$chat" \
-    exec npx next start -p "$web2" >"$LOGS/e2e-embed.log" 2>&1) & pid=$!
-  for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$web2/signin" && break; sleep 1; done
-  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$web2" CHAT_EMBED_PORT="$chat" \
-    node "$ROOT/web/e2e/chat-embed.mock.mjs" || rc=$((rc + 1))
-  kill "$pid" 2>/dev/null; pkill -f "next start -p $web2" 2>/dev/null; kill_port "$web2"
+  # The same build with other settings: signed out (dev sign-in) for the waitlist and the invite, then an open chat in a
+  # frame with a stand-in chat server.
+  mock_walks $((port + 1)) waitlist invite -- NEXT_PUBLIC_DEV_AUTH=1 || rc=$((rc + 1))
+  CHAT_EMBED_PORT=$((port + 3)) mock_walks $((port + 2)) chat-embed -- NEXT_PUBLIC_CHAT_EMBED=1 \
+    NEXT_PUBLIC_CHAT_URL="http://localhost:$((port + 3))" || rc=$((rc + 1))
   return $rc
 }
 
