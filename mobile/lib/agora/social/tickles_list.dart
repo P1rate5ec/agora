@@ -3,6 +3,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/agora_models.dart' show AgoraGroup;
 import '../features/launch_features.dart';
 import '../services.dart';
@@ -36,8 +37,8 @@ class _TicklesScreenState extends State<TicklesScreen> {
         builder: (context, items, reload) => [
           const Muted('"What if" questions your groups play with. The group votes on what joins the canon: '
             'shared fiction, not statements of fact.'),
-          if (items.isEmpty) const Padding(padding: EdgeInsets.all(24),
-            child: Text('No tickles yet. Start one in a group you belong to.', textAlign: TextAlign.center)),
+          if (items.isEmpty) const EmptyNote(glyph: 'imagine', title: 'No tickles yet',
+            text: 'Start one in a group you belong to.'),
           for (final t in items) OpenRow(title: t.title,
             lines: [if (t.premise.isNotEmpty) t.premise.length > 120 ? '${t.premise.substring(0, 120)}…' : t.premise],
             tags: [Tag(t.kindLabel), Tag(t.visibility == 'public' ? 'Public' : 'Group only'),

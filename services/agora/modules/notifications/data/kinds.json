@@ -1,0 +1,684 @@
+{
+ "about": "Every notification kind Agora can send, declared once: see README.md (The table of kinds). After a change run scripts/notification_kinds.py.",
+ "categories": ["requests", "messages", "groups", "feed", "discover", "deals", "tools", "ai", "recognition", "account", "staff"],
+ "pages": {
+  "agent-passport": "passport",
+  "agents": "agents",
+  "anomaly-drawer": "anomaly",
+  "approvals": "agents",
+  "assists": "assists",
+  "blind-validation": "blindvalidation",
+  "bots": "bots",
+  "business": "business",
+  "clean-title": "cleantitle",
+  "co-op-model": "coopmodel",
+  "cold-read": "coldread",
+  "connect-ai": "byoagent",
+  "escrow": "escrow",
+  "favor-loops": "favorloops",
+  "field-verdict": "fieldverdict",
+  "fine-tuning-labs": "ftlabs",
+  "folklore": "folklore",
+  "forgetful-referee": "referee",
+  "front-desk": "frontdesk",
+  "governance": "governance",
+  "grant-shelf": "grantshelf",
+  "has-anyone-tried": "tally",
+  "house-exam": "houseexam",
+  "human-hand": "humanhand",
+  "idea-market": "ideamarket",
+  "if-we-vanish": "ifwevanish",
+  "ip-registry": "ipregistry",
+  "ledger": "ledger",
+  "look-then-pay": "lookthenpay",
+  "making-of": "makingof",
+  "many-hands": "manyhands",
+  "missing-piece": "missingpiece",
+  "near-miss": "nearmiss",
+  "neutral-ground": "neutralground",
+  "opportunities": "missingpiece",
+  "outside-ear": "outsideear",
+  "outside-testers": "outsidetesters",
+  "over-my-shoulder": "overmyshoulder",
+  "paper-rooms": "paperrooms",
+  "payments": "payments",
+  "pilot-match": "pilotmatch",
+  "pro-am": "proam",
+  "publishing": "publishing",
+  "race-radar": "raceradar",
+  "references": "labrefs",
+  "replicate": "missingpiece",
+  "reputation": "reputation",
+  "rulebooks": "rulebooks",
+  "score": "score",
+  "seals": "seal",
+  "second-opinion": "secondopinion",
+  "secure": "securemsg",
+  "settle-it": "settleit",
+  "signed-skills": "signedskills",
+  "surveys": "surveys",
+  "tickles": "tickles",
+  "traveling-analysis": "travelinganalysis",
+  "unfinished-business": "handover",
+  "vault": "vault",
+  "who-has-this-data": "datafinder",
+  "workspaces": "workspaces"
+ },
+ "modules": {
+  "requests": {"category": "requests", "icon": "bond", "switch": "requests", "to": ["/requests"], "kinds": {
+    "connect_request": {"switch": "connect_request"},
+    "group_interview": {"switch": "group_interview", "category": "groups", "icon": "talk"},
+    "group_interview_decision": {"switch": "group_interview_decision", "category": "groups", "icon": "group", "to": ["/chats/{group_id}", "/requests"]},
+    "interview_rating_due": {"switch": "interview_rating_due", "icon": "star", "to": ["/requests?tab=connections"]},
+    "request_accepted": {"switch": "request_accepted", "to": ["/requests?tab=connections"]}
+  }},
+  "groups": {"category": "groups", "icon": "group", "switch": "groups", "to": ["/chats/{group_id}", "/chats"], "kinds": {
+    "group_invite": {"switch": "group_invite", "to": ["/chats"]},
+    "group_join_approved": {"switch": "group_join_approved"},
+    "group_join_request": {"switch": "group_join_request", "icon": "bond", "to": ["/chats/{group_id}/manage?open=requests", "/chats"]},
+    "group_link_joined": {"switch": "group_join_request"}
+  }},
+  "chat": {"category": "messages", "icon": "talk", "switch": "chat.message", "to": ["/chats?c={conversation_id}", "/chats?c={channel_id}", "/chats/{group_id}", "/chats"], "kinds": {
+    "chat.hidden": {"icon": "protect"},
+    "chat.message": {}
+  }},
+  "feed": {"category": "feed", "icon": "voice", "switch": "feed", "to": ["/home/post/{status_id}", "/home"], "kinds": {
+    "feed.favourite": {"icon": "star"},
+    "feed.follow": {"switch": "feed.follow", "icon": "bond", "to": ["/home"]},
+    "feed.follow_request": {"switch": "feed.follow", "icon": "bond", "to": ["/home"]},
+    "feed.mention": {"switch": "feed.mention", "icon": "ear"},
+    "feed.other": {},
+    "feed.poll": {"icon": "vote"},
+    "feed.quote": {},
+    "feed.reblog": {"icon": "again"},
+    "feed.status": {},
+    "feed.update": {"icon": "write"}
+  }},
+  "questions": {"category": "feed", "icon": "question", "switch": "questions", "to": ["/questions/{question_id}#p-{post_id}", "/questions/{question_id}", "/questions"], "kinds": {
+    "questions.accepted": {"icon": "done"},
+    "questions.answer": {},
+    "questions.community": {"icon": "group", "to": ["/questions/communities/{slug}", "/questions/communities"]},
+    "questions.reply": {}
+  }},
+  "matching": {"category": "discover", "icon": "seek", "switch": "matching", "to": ["/discover"], "kinds": {
+    "matching.collision": {"switch": "matching.collision", "to": ["/profile/{user_id}", "/discover"]},
+    "matching.new_fit": {"switch": "matching.new_fit"}
+  }},
+  "governance": {"category": "groups", "icon": "govern", "switch": "governance", "to": ["/governance?group={group_id}", "/governance"], "kinds": {
+    "governance.dispute_resolved": {},
+    "governance.mediation_assigned": {},
+    "governance.mediator_assigned": {},
+    "governance.resolution_proposed": {},
+    "governance.vote_opened": {"icon": "vote"}
+  }},
+  "reputation": {"category": "recognition", "icon": "honor", "switch": "reputation", "to": ["/reputation"], "kinds": {
+    "reputation.award": {},
+    "reputation.rank_up": {}
+  }},
+  "support": {"category": "account", "icon": "respond", "switch": "support", "to": ["/settings/help?ticket={ticket_id}#support-h", "/settings/help#support-h"], "kinds": {
+    "support.reply": {}
+  }},
+  "moderation": {"category": "account", "icon": "judge", "switch": "moderation", "to": ["/account-status"], "private": true, "locked": ["in_app"], "kinds": {
+    "moderation.appeal": {},
+    "moderation.removed": {},
+    "moderation.restored": {},
+    "moderation.suspended": {},
+    "moderation.warning": {}
+  }},
+  "security": {"category": "account", "icon": "key", "switch": null, "to": ["/settings/account#security"], "locked": ["in_app", "push"], "kinds": {
+    "security.account_frozen": {"to": ["/account-status"], "icon": "judge"},
+    "security.account_unfrozen": {"to": ["/account-status"], "icon": "judge"},
+    "security.credential_changed": {},
+    "security.deletion_cancelled": {"to": ["/settings/data"]},
+    "security.deletion_scheduled": {"to": ["/settings/data"]},
+    "security.new_login": {},
+    "security.skill_key_changed": {"to": ["/signed-skills?tab=key"]},
+    "security.vault_key_changed": {"to": ["/vault"]},
+    "security.vault_recovery_approved": {"to": ["/settings/account#vault-recovery"]},
+    "security.vault_recovery_changed": {"to": ["/settings/account#vault-recovery"]},
+    "security.vault_recovery_contact_key_changed": {"to": ["/settings/account#vault-recovery"]},
+    "security.vault_recovery_contact_left": {"to": ["/settings/account#vault-recovery"]},
+    "security.vault_recovery_declined": {"to": ["/settings/account#vault-recovery"]},
+    "security.vault_recovery_started": {"to": ["/settings/account#vault-recovery"]}
+  }},
+  "notifications": {"category": "account", "icon": "bell", "switch": null, "to": ["/settings/notifications"], "kinds": {
+    "system.test": {}
+  }},
+  "bridge": {"category": "staff", "icon": "protect", "switch": null, "to": ["/operations?tab=safety"], "locked": ["in_app"], "kinds": {
+    "chat_safety": {}
+  }},
+  "staffaudit": {"category": "staff", "icon": "review", "switch": "staffaudit", "to": ["/moderation"], "kinds": {
+    "staffaudit.alert": {}
+  }},
+  "tripwire": {"category": "staff", "icon": "caution", "switch": null, "to": ["/operations?tab=alarms"], "private": true, "locked": ["in_app", "push"], "kinds": {
+    "tripwire.hit": {},
+    "tripwire.switch": {"to": ["/operations?tab=safety"]}
+  }},
+  "agents": {"category": "ai", "icon": "proxy", "switch": "agents", "to": ["/agents"], "kinds": {
+    "agents.approval": {"icon": "consent", "to": ["/approvals"]},
+    "agents.brief": {"to": ["/agents?brief={brief_id}", "/agents"]},
+    "agents.prescreen": {"to": ["/agents?prescreen={prescreen_id}", "/agents"]},
+    "agents.room_invite": {"to": ["/agents/rooms"]},
+    "agents.room_summary": {"to": ["/agents/rooms/{group_id}", "/agents/rooms"]},
+    "agents.spend_limit": {"category": "staff", "icon": "caution", "switch": "agents.spend_limit", "to": ["/feature-queues?tab=agents"]},
+    "group.ai_policy": {"to": ["/chats/{group_id}", "/chats"]}
+  }},
+  "byoagent": {"category": "ai", "icon": "machine", "switch": "byoagent", "to": ["/connect-ai"], "kinds": {
+    "byoagent.draft_failed": {"icon": "consent", "to": ["/approvals"]},
+    "byoagent.group_access": {"to": ["/chats/{group_id}/manage?open=ai", "/connect-ai"]},
+    "byoagent.group_access_removed": {},
+    "byoagent.prescreen": {}
+  }},
+  "bots": {"category": "ai", "icon": "auto", "switch": "bots", "to": ["/bots/{bot_id}", "/bots"], "kinds": {
+    "bots.failing": {},
+    "bots.installed": {"to": ["/chats/{group_id}", "/bots"]},
+    "bots.removed": {"to": ["/chats/{group_id}", "/bots"]},
+    "bots.status": {}
+  }},
+  "signedskills": {"category": "ai", "icon": "skill", "switch": "signedskills", "to": ["/signed-skills"], "kinds": {
+    "signedskills.endorsed": {},
+    "signedskills.update": {},
+    "signedskills.withdrawn": {"to": ["/signed-skills?tab=installed"]}
+  }},
+  "ftlabs": {"category": "ai", "icon": "tune", "switch": "ftlabs", "to": ["/fine-tuning-labs/{engagement_id}", "/fine-tuning-labs"], "kinds": {
+    "ftlabs.accepted": {},
+    "ftlabs.agreed": {},
+    "ftlabs.data": {},
+    "ftlabs.ended": {},
+    "ftlabs.handover": {},
+    "ftlabs.plan": {},
+    "ftlabs.requested": {},
+    "ftlabs.result": {},
+    "ftlabs.training": {}
+  }},
+  "houseexam": {"category": "ai", "icon": "verify", "switch": "houseexam", "to": ["/house-exam/{exam_id}?run={run_id}", "/house-exam/{exam_id}", "/house-exam"], "kinds": {
+    "houseexam.needs_grading": {},
+    "houseexam.run_failed": {},
+    "houseexam.run_finished": {}
+  }},
+  "fieldverdict": {"category": "ai", "icon": "decide", "switch": "fieldverdict", "to": ["/field-verdict?tab=questions"], "kinds": {
+    "fieldverdict.question_paused": {}
+  }},
+  "score": {"category": "ai", "icon": "point", "switch": "score", "to": ["/score/{proposal_id}", "/score"], "kinds": {
+    "score.closed": {},
+    "score.opened": {},
+    "score.proposed": {},
+    "score.ready": {},
+    "score.released": {},
+    "score.scored": {}
+  }},
+  "coopmodel": {"category": "ai", "icon": "cooperate", "switch": "coopmodel", "to": ["/co-op-model"], "kinds": {
+    "coopmodel.admitted": {},
+    "coopmodel.application": {},
+    "coopmodel.application_declined": {},
+    "coopmodel.check_data": {},
+    "coopmodel.check_model": {},
+    "coopmodel.closed": {},
+    "coopmodel.copies_deleted": {},
+    "coopmodel.data_checked": {},
+    "coopmodel.data_withdrawn": {},
+    "coopmodel.decided": {},
+    "coopmodel.delete_copies": {},
+    "coopmodel.invited": {},
+    "coopmodel.member_left": {},
+    "coopmodel.model_recorded": {},
+    "coopmodel.not_applied": {},
+    "coopmodel.notice_given": {},
+    "coopmodel.notice_taken_back": {},
+    "coopmodel.representative": {},
+    "coopmodel.result_sent_back": {},
+    "coopmodel.round_cancelled": {},
+    "coopmodel.round_changed": {},
+    "coopmodel.rules_changed": {},
+    "coopmodel.seat_empty": {},
+    "coopmodel.vote_withdrawn": {}
+  }},
+  "nearmiss": {"category": "ai", "icon": "danger", "switch": "nearmiss", "to": ["/near-miss?group={group_id}", "/near-miss"], "kinds": {
+    "nearmiss.invite": {},
+    "nearmiss.joined": {},
+    "nearmiss.released": {}
+  }},
+  "outsidetesters": {"category": "ai", "icon": "outside", "switch": "outsidetesters", "to": ["/outside-testers/{programme_id}", "/outside-testers"], "kinds": {
+    "outsidetesters": {}
+  }},
+  "secondopinion": {"category": "ai", "icon": "diagnose", "switch": "secondopinion", "to": ["/second-opinion/{escalation_id}", "/second-opinion"], "kinds": {
+    "secondopinion.answered": {},
+    "secondopinion.approve_spend": {},
+    "secondopinion.auto_accepted": {},
+    "secondopinion.cancelled": {},
+    "secondopinion.claimed": {},
+    "secondopinion.decided": {},
+    "secondopinion.expired": {},
+    "secondopinion.reopened": {},
+    "secondopinion.request": {}
+  }},
+  "escrow": {"category": "deals", "icon": "deposit", "switch": "escrow", "to": ["/escrow/{deal_id}", "/escrow"], "prefix": "escrow_", "kinds": {
+    "escrow_accepted": {},
+    "escrow_agent_draft": {},
+    "escrow_agreed": {},
+    "escrow_approved": {},
+    "escrow_arbiter_accepted": {},
+    "escrow_arbiter_declined": {},
+    "escrow_arbiter_nominated": {},
+    "escrow_arbiter_overdue": {},
+    "escrow_cancelled": {},
+    "escrow_changes": {},
+    "escrow_chargeback": {},
+    "escrow_closed": {},
+    "escrow_decided": {},
+    "escrow_delivered": {},
+    "escrow_dispute_note": {},
+    "escrow_dispute_withdrawn": {},
+    "escrow_disputed": {},
+    "escrow_draw": {},
+    "escrow_funded": {},
+    "escrow_funding_failed": {},
+    "escrow_mediator": {"icon": "decide", "to": ["/escrow"]},
+    "escrow_offer": {},
+    "escrow_party_left": {},
+    "escrow_payout_failed": {},
+    "escrow_proposed": {},
+    "escrow_refund": {},
+    "escrow_released": {},
+    "escrow_review_ends": {},
+    "escrow_sign": {},
+    "escrow_signed": {},
+    "escrow_terms_changed": {},
+    "escrow_title_waiting": {}
+  }},
+  "payments": {"category": "deals", "icon": "pay", "switch": "payments", "to": ["/payments?group={group_id}", "/payments"], "kinds": {
+    "payments.contribution_due": {},
+    "payments.ledger_check_failed": {"category": "staff", "icon": "caution", "switch": "payments.ledger_check_failed", "to": ["/feature-queues?tab=payments"]},
+    "payments.plan_uncovered": {},
+    "payments.pool_decided": {},
+    "payments.share_sponsored": {},
+    "payments.share_waived": {},
+    "payments.topup_disputed": {},
+    "payments.topup_refunded": {},
+    "payments.wallet_grace_expired": {},
+    "payments.wallet_low": {}
+  }},
+  "lookthenpay": {"category": "deals", "icon": "view", "switch": "lookthenpay", "to": ["/look-then-pay/purchases/{purchase_id}", "/look-then-pay"], "kinds": {
+    "lookthenpay.cancelled": {},
+    "lookthenpay.deposited": {},
+    "lookthenpay.exchange_failed": {},
+    "lookthenpay.exchanged": {},
+    "lookthenpay.expired": {},
+    "lookthenpay.funded": {},
+    "lookthenpay.refunded": {},
+    "lookthenpay.reminder": {},
+    "lookthenpay.requested": {},
+    "lookthenpay.sold": {}
+  }},
+  "ideamarket": {"category": "deals", "icon": "market", "switch": "ideamarket", "to": ["/idea-market/matches/{match_id}", "/idea-market/{idea_id}", "/idea-market"], "kinds": {
+    "ideamarket.accepted": {},
+    "ideamarket.closed": {},
+    "ideamarket.deal": {},
+    "ideamarket.declined": {},
+    "ideamarket.expired": {},
+    "ideamarket.interest": {},
+    "ideamarket.invited": {},
+    "ideamarket.overlap": {},
+    "ideamarket.rescore": {},
+    "ideamarket.scored": {},
+    "ideamarket.signed": {},
+    "ideamarket.terms": {},
+    "ideamarket.withdrawn": {},
+    "ideamarket.your_turn": {}
+  }},
+  "vault": {"category": "deals", "icon": "storehouse", "switch": "vault", "to": ["/vault"], "kinds": {
+    "vault.contact_key_changed": {},
+    "vault.recovery_cancelled": {"to": ["/settings/account#vault-recovery"]},
+    "vault.recovery_contact": {"to": ["/settings/account#vault-recovery"]},
+    "vault.recovery_request": {"to": ["/settings/account#vault-recovery"]},
+    "vault.shared": {"to": ["/vault?tab=shared"]}
+  }},
+  "seal": {"category": "deals", "icon": "seal", "switch": "seal", "to": ["/seals/{seal_id}", "/seals"], "kinds": {
+    "seal.approval_requested": {},
+    "seal.approved": {},
+    "seal.approver_gone": {},
+    "seal.check_in_due": {},
+    "seal.released": {},
+    "seal.withdrawn": {}
+  }},
+  "ipregistry": {"category": "deals", "icon": "right", "switch": "ipregistry", "to": ["/ip-registry/titles/{title_id}", "/ip-registry/records/{record_id}", "/ip-registry"], "kinds": {
+    "ipregistry.change_closed": {},
+    "ipregistry.change_proposed": {},
+    "ipregistry.contributor_added": {},
+    "ipregistry.contributor_answered": {},
+    "ipregistry.cosign_requested": {},
+    "ipregistry.dispute_closed": {},
+    "ipregistry.terms_changed": {},
+    "ipregistry.title_confirmed": {},
+    "ipregistry.title_disputed": {},
+    "ipregistry.title_left": {},
+    "ipregistry.title_objection": {},
+    "ipregistry.title_public": {},
+    "ipregistry.title_removed": {"to": ["/ip-registry"]},
+    "ipregistry.title_transferred": {}
+  }},
+  "cleantitle": {"category": "deals", "icon": "clean", "switch": "cleantitle", "to": ["/clean-title/{report_id}", "/clean-title"], "kinds": {
+    "cleantitle.report_attached": {}
+  }},
+  "humanhand": {"category": "deals", "icon": "hand", "switch": "humanhand", "to": ["/human-hand/{record_id}", "/human-hand"], "kinds": {
+    "humanhand.amending": {},
+    "humanhand.confirmed": {},
+    "humanhand.disputed": {},
+    "humanhand.handed_over": {},
+    "humanhand.named": {},
+    "humanhand.removed": {},
+    "humanhand.sealed": {}
+  }},
+  "ledger": {"category": "deals", "icon": "ledger", "switch": "ledger", "to": ["/ledger/agreements/{agreement_id}", "/ledger?group={group_id}", "/ledger"], "kinds": {
+    "ledger.agreement_active": {},
+    "ledger.agreement_ended": {},
+    "ledger.agreement_proposed": {},
+    "ledger.agreement_returned": {},
+    "ledger.contribution_corrected": {},
+    "ledger.contribution_disputed": {}
+  }},
+  "rulebooks": {"category": "deals", "icon": "rule", "switch": "rulebooks", "to": ["/rulebooks?group={group_id}", "/rulebooks"], "kinds": {
+    "rulebooks.adopted": {},
+    "rulebooks.not_adopted": {},
+    "rulebooks.objection": {},
+    "rulebooks.title_registered": {}
+  }},
+  "settleit": {"category": "deals", "icon": "decide", "switch": "settleit", "to": ["/settle-it/{dispute_id}", "/settle-it"], "kinds": {
+    "settleit.answer": {},
+    "settleit.cancel_declined": {},
+    "settleit.cancel_request": {},
+    "settleit.cancelled": {},
+    "settleit.claim_submitted": {},
+    "settleit.invite": {},
+    "settleit.lab_accepted": {},
+    "settleit.lab_declined": {},
+    "settleit.lab_request": {},
+    "settleit.response": {},
+    "settleit.result": {},
+    "settleit.result_answer": {},
+    "settleit.runner_proposed": {},
+    "settleit.runner_rejected": {},
+    "settleit.runner_released": {},
+    "settleit.running": {},
+    "settleit.sealed": {},
+    "settleit.signatures_void": {},
+    "settleit.signed": {},
+    "settleit.test_proposed": {},
+    "settleit.unpublished": {},
+    "settleit.withdrawn": {}
+  }},
+  "blindvalidation": {"category": "deals", "icon": "cover", "switch": "blindvalidation", "to": ["/blind-validation/{study_id}", "/blind-validation"], "kinds": {
+    "blindvalidation": {}
+  }},
+  "neutralground": {"category": "deals", "icon": "middle", "switch": "neutralground", "to": ["/neutral-ground?room={session_id}", "/neutral-ground"], "kinds": {
+    "neutralground.cancelled": {},
+    "neutralground.closed": {},
+    "neutralground.expiring": {},
+    "neutralground.export_declined": {},
+    "neutralground.export_released": {},
+    "neutralground.export_requested": {},
+    "neutralground.opened": {},
+    "neutralground.proposed": {},
+    "neutralground.run_declined": {},
+    "neutralground.run_finished": {},
+    "neutralground.run_proposed": {},
+    "neutralground.signature_lapsed": {},
+    "neutralground.wiped": {}
+  }},
+  "referee": {"category": "deals", "icon": "forget", "switch": "referee", "to": ["/forgetful-referee/{session_id}", "/forgetful-referee"], "kinds": {
+    "referee.agreed": {},
+    "referee.answered": {},
+    "referee.cancelled": {},
+    "referee.edited": {},
+    "referee.expired": {},
+    "referee.proposed": {},
+    "referee.waiting": {}
+  }},
+  "ifwevanish": {"category": "deals", "icon": "bequeath", "switch": "ifwevanish", "to": ["/if-we-vanish?deposit={deposit_id}", "/if-we-vanish"], "kinds": {
+    "ifwevanish": {},
+    "ifwevanish.check_in": {},
+    "ifwevanish.decide": {},
+    "ifwevanish.needs_care": {},
+    "ifwevanish.release_started": {},
+    "ifwevanish.released": {}
+  }},
+  "labrefs": {"category": "deals", "icon": "recommend", "switch": "labrefs", "to": ["/references"], "private": true, "kinds": {
+    "labrefs.update": {}
+  }},
+  "business": {"category": "deals", "icon": "make", "switch": "business", "to": ["/business/{org}", "/business"], "kinds": {
+    "business.hand_accepted": {"to": ["/business?tab=you"]},
+    "business.hand_declined": {"to": ["/business?tab=you"]},
+    "business.hand_received": {},
+    "business.intro": {"to": ["/business?tab=you"]},
+    "business.intro_accepted": {},
+    "business.ownership": {},
+    "business.plan_ended": {},
+    "business.plan_rejected": {"to": ["/business?tab=orgs"]},
+    "business.plan_set": {},
+    "business.seat_invite": {"to": ["/business?tab=orgs"]}
+  }},
+  "missingpiece": {"category": "tools", "icon": "lack", "switch": "missingpiece", "to": ["/missing-piece/{request_id}", "/missing-piece"], "kinds": {
+    "missingpiece.connect": {"icon": "bond", "to": ["/settings/safety#filtered-requests"]},
+    "missingpiece.followup": {},
+    "missingpiece.helper": {},
+    "missingpiece.ping": {},
+    "missingpiece.replication_response": {"icon": "duplicate", "to": ["/replicate/{challenge_id}", "/replicate"]},
+    "missingpiece.replication_result": {"icon": "duplicate", "to": ["/replicate/{challenge_id}", "/replicate"]},
+    "missingpiece.team_answer": {"icon": "chance", "to": ["/opportunities?tab=teams"]},
+    "missingpiece.team_ask": {"icon": "chance", "to": ["/opportunities?tab=invites"]},
+    "missingpiece.team_interest": {"icon": "chance", "to": ["/opportunities?tab=teams"]},
+    "missingpiece.team_invite": {"icon": "chance", "to": ["/opportunities?tab=invites"]},
+    "missingpiece.thanks": {}
+  }},
+  "pilotmatch": {"category": "tools", "icon": "trial", "switch": "pilotmatch", "to": ["/pilot-match/{pilot_id}", "/pilot-match/invites/{invite_id}", "/pilot-match"], "kinds": {
+    "pilotmatch.accepted": {},
+    "pilotmatch.checkin": {},
+    "pilotmatch.feedback": {},
+    "pilotmatch.invite": {},
+    "pilotmatch.reminder": {}
+  }},
+  "coldread": {"category": "tools", "icon": "read", "switch": "coldread", "to": ["/cold-read"], "kinds": {
+    "coldread.helpful": {},
+    "coldread.invited": {},
+    "coldread.reading": {"to": ["/cold-read?abstract={submission_id}", "/cold-read"]}
+  }},
+  "frontdesk": {"category": "tools", "icon": "receive", "switch": "frontdesk", "to": ["/front-desk?desk={desk_id}&q={question_id}", "/front-desk?desk={desk_id}", "/front-desk"], "kinds": {
+    "frontdesk.answer": {"to": ["/front-desk?tab=asked"]},
+    "frontdesk.desk": {},
+    "frontdesk.helper": {"to": ["/front-desk"]},
+    "frontdesk.question": {}
+  }},
+  "paperrooms": {"category": "tools", "icon": "discourse", "switch": "paperrooms", "to": ["/paper-rooms/clubs/{club_id}", "/paper-rooms?tab=clubs"], "prefix": "club_session_", "kinds": {
+    "club_session_cancelled": {},
+    "club_session_moved": {},
+    "club_session_reminder": {},
+    "club_session_scheduled": {}
+  }},
+  "datafinder": {"category": "tools", "icon": "resources", "switch": "datafinder", "to": ["/who-has-this-data?tab=requests"], "kinds": {
+    "datafinder.declined": {},
+    "datafinder.request": {"to": ["/who-has-this-data?tab=group&group={group_id}", "/who-has-this-data?tab=group"]},
+    "datafinder.revealed": {}
+  }},
+  "folklore": {"category": "tools", "icon": "transmit", "switch": "folklore", "to": ["/folklore?tab=review"], "kinds": {
+    "folklore.reconfirm": {},
+    "folklore.review": {},
+    "folklore.status": {"to": ["/folklore?tab=mine"]}
+  }},
+  "raceradar": {"category": "tools", "icon": "compete", "switch": "raceradar", "to": ["/race-radar?group={group_id}", "/race-radar"], "kinds": {
+    "raceradar.overlap": {},
+    "raceradar.preprint": {},
+    "raceradar.revealed": {}
+  }},
+  "handover": {"category": "tools", "icon": "inherit", "switch": "handover", "to": ["/unfinished-business?tab=offers"], "private": true, "kinds": {
+    "handover.agreed": {"to": ["/unfinished-business?tab=projects&group={group_id}", "/unfinished-business?tab=projects"]},
+    "handover.declined": {},
+    "handover.ended": {},
+    "handover.interest": {"to": ["/unfinished-business?tab=projects&group={group_id}", "/unfinished-business?tab=projects"]},
+    "handover.interview": {"to": ["/unfinished-business/interviews/{interview_id}", "/unfinished-business?tab=offers"]},
+    "handover.offer": {},
+    "handover.ready": {"to": ["/unfinished-business?tab=documents&group={group_id}", "/unfinished-business?tab=documents"]},
+    "handover.terms": {},
+    "handover.withdrawn": {}
+  }},
+  "anomaly": {"category": "tools", "icon": "unusual", "switch": "anomaly", "to": ["/anomaly-drawer/matches/{match_id}", "/anomaly-drawer"], "private": true, "kinds": {
+    "anomaly.connected": {},
+    "anomaly.introduced": {},
+    "anomaly.match": {}
+  }},
+  "grantshelf": {"category": "tools", "icon": "grant", "switch": "grantshelf", "to": ["/grant-shelf"], "kinds": {
+    "grantshelf.approved": {"to": ["/grant-shelf?tab=borrowed"]},
+    "grantshelf.declined": {"to": ["/grant-shelf?tab=borrowed"]},
+    "grantshelf.ended": {"to": ["/grant-shelf?tab=borrowed"]},
+    "grantshelf.request": {"to": ["/grant-shelf?tab=requests"]},
+    "grantshelf.thanks": {"to": ["/grant-shelf?tab=requests"]}
+  }},
+  "manyhands": {"category": "tools", "icon": "multitude", "switch": "manyhands", "to": ["/many-hands/{study_id}", "/many-hands"], "kinds": {
+    "manyhands.cancelled": {},
+    "manyhands.deadline_moved": {},
+    "manyhands.due_soon": {},
+    "manyhands.invite": {},
+    "manyhands.lab_dropped": {},
+    "manyhands.lab_joined": {},
+    "manyhands.needs_signer": {},
+    "manyhands.released": {},
+    "manyhands.signer_left": {},
+    "manyhands.submitted": {},
+    "manyhands.too_few": {}
+  }},
+  "overmyshoulder": {"category": "tools", "icon": "shoulder", "switch": "overmyshoulder", "to": ["/over-my-shoulder"], "kinds": {
+    "overmyshoulder.cancelled": {},
+    "overmyshoulder.completed": {},
+    "overmyshoulder.left": {},
+    "overmyshoulder.matched": {},
+    "overmyshoulder.ping": {},
+    "overmyshoulder.unanswered": {}
+  }},
+  "tally": {"category": "tools", "icon": "inquire", "switch": "tally", "to": ["/has-anyone-tried?view=mine"], "kinds": {
+    "tally.ended": {},
+    "tally.question": {"to": ["/has-anyone-tried?view=answer&group={group_id}", "/has-anyone-tried?view=answer"]},
+    "tally.released": {}
+  }},
+  "travelinganalysis": {"category": "tools", "icon": "travel", "switch": "travelinganalysis", "to": ["/traveling-analysis/{package_id}", "/traveling-analysis"], "kinds": {
+    "travelinganalysis.closed": {},
+    "travelinganalysis.released": {},
+    "travelinganalysis.result_rejected": {},
+    "travelinganalysis.reviewed": {},
+    "travelinganalysis.submitted": {}
+  }},
+  "proam": {"category": "tools", "icon": "bridge", "switch": "proam", "to": ["/pro-am"], "kinds": {
+    "proam.assigned": {},
+    "proam.claim": {},
+    "proam.decision": {},
+    "proam.declined": {},
+    "proam.ended": {},
+    "proam.expired": {},
+    "proam.released": {},
+    "proam.reminder": {},
+    "proam.review": {},
+    "proam.submission": {},
+    "proam.unreviewed": {},
+    "proam.waiting": {},
+    "proam.withdrawn": {}
+  }},
+  "publishing": {"category": "tools", "icon": "edition", "switch": "publishing", "to": ["/publishing/reviews/{invitation_id}", "/publishing/journals/{journal_id}/papers/{submission_id}", "/publishing/journals/{journal_id}", "/publishing/{manuscript_id}", "/publishing"], "kinds": {
+    "publishing.all_confirmed": {},
+    "publishing.article_published": {"to": ["/publishing/{manuscript_id}?tab=journal", "/publishing"]},
+    "publishing.author_left": {"to": ["/publishing/{manuscript_id}?tab=authors", "/publishing"]},
+    "publishing.author_removed": {"to": ["/publishing"]},
+    "publishing.board_invitation": {},
+    "publishing.board_role": {},
+    "publishing.confirm_authorship": {},
+    "publishing.deposit_failed": {},
+    "publishing.draft_deleted": {"to": ["/publishing"]},
+    "publishing.journal_decision": {"to": ["/publishing/{manuscript_id}?tab=journal", "/publishing"]},
+    "publishing.journal_paused": {},
+    "publishing.journal_selected": {"to": ["/publishing/{manuscript_id}?tab=journal", "/publishing"]},
+    "publishing.journal_submitted": {"to": ["/publishing/{manuscript_id}?tab=journal", "/publishing"]},
+    "publishing.journal_withdrawn": {"to": ["/publishing/{manuscript_id}?tab=journal", "/publishing"]},
+    "publishing.preprint_posted": {},
+    "publishing.reopened": {},
+    "publishing.review_invitation": {},
+    "publishing.review_over": {},
+    "publishing.review_reminder": {},
+    "publishing.review_reply": {},
+    "publishing.review_submitted": {"to": ["/publishing/{manuscript_id}?tab=reviews", "/publishing"]},
+    "publishing.round_closed": {},
+    "publishing.submission_new": {},
+    "publishing.submission_ready": {},
+    "publishing.submission_revised": {},
+    "publishing.submission_withdrawn": {},
+    "publishing.withdrawn": {}
+  }},
+  "makingof": {"category": "tools", "icon": "craft", "switch": "makingof", "to": ["/making-of/{story_id}", "/making-of"], "kinds": {
+    "makingof.approval": {},
+    "makingof.declined": {},
+    "makingof.published": {},
+    "makingof.ready": {},
+    "makingof.retracted": {}
+  }},
+  "surveys": {"category": "tools", "icon": "vote", "switch": "surveys", "to": ["/surveys/{survey_id}", "/surveys"], "kinds": {
+    "surveys.ad_approved": {},
+    "surveys.ad_rejected": {},
+    "surveys.closed": {},
+    "surveys.group_poll": {"to": ["/surveys/{survey_id}/take", "/surveys"]},
+    "surveys.paused": {},
+    "surveys.payment_returned": {},
+    "surveys.published": {}
+  }},
+  "workspaces": {"category": "tools", "icon": "place", "switch": "workspaces", "to": ["/workspaces?w={workspace_id}", "/workspaces"], "kinds": {
+    "workspaces.awaiting_funds": {},
+    "workspaces.enrol_again": {},
+    "workspaces.enrol_expired": {},
+    "workspaces.export_done": {},
+    "workspaces.export_requested": {},
+    "workspaces.failed": {},
+    "workspaces.grace": {},
+    "workspaces.low_balance": {},
+    "workspaces.order_expired": {},
+    "workspaces.paused": {},
+    "workspaces.ready": {},
+    "workspaces.rekey": {},
+    "workspaces.resumed": {},
+    "workspaces.rules_changed": {},
+    "workspaces.share_changed": {},
+    "workspaces.slow": {},
+    "workspaces.sponsor_failed": {},
+    "workspaces.sponsored": {},
+    "workspaces.unreachable": {}
+  }},
+  "tickles": {"category": "groups", "icon": "imagine", "switch": "tickles", "to": ["/tickles/{tickle_id}", "/tickles"], "kinds": {
+    "tickles.proposal_accepted": {},
+    "tickles.proposal_rejected": {},
+    "tickles.removed": {},
+    "tickles.reported": {}
+  }},
+  "favorloops": {"category": "recognition", "icon": "ring", "switch": "favorloops", "to": ["/favor-loops?loop={loop_id}", "/favor-loops"], "kinds": {
+    "favorloops.active": {},
+    "favorloops.cancelled": {},
+    "favorloops.changed": {},
+    "favorloops.declined": {},
+    "favorloops.done": {},
+    "favorloops.draft": {},
+    "favorloops.expired": {},
+    "favorloops.failed": {},
+    "favorloops.finished": {},
+    "favorloops.message": {},
+    "favorloops.proposed": {},
+    "favorloops.review": {}
+  }},
+  "assists": {"category": "recognition", "icon": "aid", "switch": "assists", "to": ["/assists"], "prefix": "assist.", "kinds": {
+    "assist.accepted": {"to": ["/assists?tab=given"]},
+    "assist.received": {"to": ["/assists?tab=received"]}
+  }},
+  "outsideear": {"category": "messages", "icon": "ear", "switch": "outsideear", "to": ["/outside-ear"], "private": true, "kinds": {
+    "outsideear.update": {}
+  }},
+  "securemsg": {"category": "messages", "icon": "key", "switch": "securemsg", "to": ["/secure"], "private": true, "kinds": {
+    "securemsg.device_approved": {},
+    "securemsg.group_invite": {},
+    "securemsg.new": {},
+    "securemsg.new_device": {},
+    "securemsg.recovery": {}
+  }}
+ }
+}

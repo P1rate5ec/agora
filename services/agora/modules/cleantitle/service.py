@@ -195,7 +195,7 @@ def stale_reasons(db: Session, row: CleanReport) -> list[str]:
                 else [REASONS["upstream"]]
     if str(row.intended_use.get("on") or "") < utcnow().date().isoformat():
         out.append(REASONS["date"])
-    return list(dict.fromkeys(out))
+    return [text for text in REASONS.values() if text in out]  # the item first: Postgres does not keep the order of `basis`
 
 
 def attach_to_deal(db: Session, row: CleanReport, deal_id: str) -> CleanReport:

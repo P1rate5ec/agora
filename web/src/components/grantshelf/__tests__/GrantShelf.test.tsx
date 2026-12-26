@@ -111,6 +111,34 @@ describe("Grant Shelf, lending", () => {
     expect(await screen.findByText("The loan has ended.")).toBeInTheDocument();
   }, 40_000);
 
+  it("knows a loan as lent when only the answer got lost, and sends the same approval again when it cannot tell", async () => {
+    await otherKey("u_lin");
+    const { user, ada } = await openPage("requests");
+    const app = as("u_ada", "POST", "/applications", GRANT);
+    for (const part of ["aims_page", "reviewer_summary"]) {
+      as("u_ada", "PUT", `/applications/${app.id}/docs/${part}`, { ...(await crypto.encryptEntry("x", ada.publicKeyB64)).body, redaction_confirmed: true });
+    }
+    as("u_lin", "POST", `/applications/${app.id}/loans`, { part: "aims_page" });
+    const real = grantshelf.approve;
+    const lost = async (...a: Parameters<typeof real>) => { await real(...a); throw new TypeError("Failed to fetch"); };
+    const approve = vi.spyOn(grantshelf, "approve").mockImplementationOnce(lost as never);
+    const again = async () => { await user.click(screen.getByRole("tab", { name: "Search" })); await user.click(screen.getByRole("tab", { name: /Requests/ })); };
+    await again();
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    await user.click(await screen.findByRole("button", { name: "Lend it" }));
+    expect(await screen.findByText(/^Lent\./)).toBeInTheDocument();
+    as("u_lin", "POST", `/applications/${app.id}/loans`, { part: "reviewer_summary" });
+    await again();
+    approve.mockImplementationOnce(lost as never);
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    vi.spyOn(grantshelf, "incoming").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await user.click(await screen.findByRole("button", { name: "Lend it" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Lend it" }));
+    expect(await screen.findByText(/^Lent\./)).toBeInTheDocument();
+    expect(approve.mock.calls[2]![1].wrapped_key).toEqual(approve.mock.calls[1]![1].wrapped_key);
+  }, 40_000);
+
   it("never locks a text to a key whose fingerprint does not fit", async () => {
     await otherKey("u_lin");
     const { user, ada } = await openPage("requests");

@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { CardHead, Expander, GroupLine } from "@/components/discovery/parts";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { GroupSearch } from "./GroupSearch";
+import { ReportContent } from "@/components/ReportContent";
 
 export function CirclesTab({ groupId, admin }: { groupId: string; admin: boolean }) {
   const state = useApi(() => nearmiss.circles(groupId), [groupId]);
@@ -63,6 +64,7 @@ function CircleCard({ c, groupId, admin, act }: {
 }) {
   return (
     <li className="card mp-card">
+    <div><ReportContent surface="nearmiss:circle" id={c.id} what="this circle's name" /></div>
       <CardHead title={c.name} status={c.status === "invited" ? <StatusTag status="pending" label="Invitation" /> : undefined} />
       <p className="mp-meta">{c.owner ? "Your group made it" : `Made by ${c.owner_name}`} · {c.group_count === 1 ? "1 group" : `${c.group_count} groups`} in it</p>
       {c.status === "invited" ? (
@@ -82,7 +84,7 @@ function CircleCard({ c, groupId, admin, act }: {
               <li key={g.group_id} className="mp-row">
                 <GroupLine name={g.name}>{g.status === "invited" ? "Invited, no answer yet" : g.status === "declined" ? "Said no or left" : null}</GroupLine>
                 {c.owner && admin && g.group_id !== groupId && g.status !== "declined" && (
-                  <ConfirmButton label="Remove" question={`Remove ${g.name}? What it shared here and is not out yet is deleted. The circle gets a new code.`} yesLabel="Remove it"
+                  <ConfirmButton label="Remove" danger={false} className="btn-sm btn-ghost" question={`Remove ${g.name}? What it shared here and is not out yet is deleted. The circle gets a new code.`} yesLabel="Remove it"
                     onConfirm={() => act(() => nearmiss.removeGroup(c.id, g.group_id), "Removed. The circle has a new code.")} />
                 )}
               </li>
@@ -102,7 +104,7 @@ function CircleCard({ c, groupId, admin, act }: {
           )}
           {!c.owner && admin && (
             <div className="row">
-              <ConfirmButton label="Leave circle" question="Leave? Tests of yours that are out already stay, without your name. The rest is deleted." yesLabel="Leave"
+              <ConfirmButton label="Leave circle" danger={false} className="btn-sm btn-ghost" question="Leave? Tests of yours that are out already stay, without your name. The rest is deleted." yesLabel="Leave"
                 onConfirm={() => act(() => nearmiss.leave(c.id, groupId))} />
             </div>
           )}

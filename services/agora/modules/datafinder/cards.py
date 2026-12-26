@@ -98,7 +98,9 @@ def add_card(db: Session, group_id: str, user_id: str, modality: str, organism: 
     conditions = list(dict.fromkeys(x.strip()[:100] for x in conditions if x.strip()))[:10]
     ok, reasons = moderation.check_text(" ".join([modality, organism, *conditions]))
     if not ok:
-        raise BadRequest("text not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("text not allowed: " + plain_reasons(reasons))
     active = db.execute(select(func.count()).select_from(DataCard).where(
         DataCard.group_id == group_id, DataCard.active.is_(True))).scalar_one()
     if active >= CARDS_PER_GROUP:

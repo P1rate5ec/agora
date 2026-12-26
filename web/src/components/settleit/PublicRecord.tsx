@@ -54,6 +54,7 @@ export function PublicRecord({ id }: { id: string }) {
               <section className="card stack">
                 <h2>Result</h2>
                 <p><strong>{meaning(p.result.outcome, p)}</strong>: {p.result.outcome_means}</p>
+                {!!p.runner_known_to?.length && <p className="small muted">The person who ran the test was known to {p.runner_known_to.map((s) => p.claims_and_predictions[s].name).join(" and ")}, who said so before it was agreed.</p>}
                 {p.result.observations && <p className="settle-pre">{p.result.observations}</p>}
                 {p.result.evidence_url && <p><a href={p.result.evidence_url} target="_blank" rel="noopener noreferrer nofollow">Open the linked data</a></p>}
                 {p.result.standing === "contested" && <p className="alert alert-warning">This result is contested by one of the two.</p>}

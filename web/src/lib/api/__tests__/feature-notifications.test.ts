@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { glyphFor, kindLabelKey } from "@/components/notifications/notifKinds";
-import { FEATURE_KINDS } from "@/components/settings/SettingsForms";
 import { en } from "@/lib/i18n/en";
 import { fr } from "@/lib/i18n/fr";
 
+const FEATURE_KINDS = ["agents", "byoagent", "bots", "signedskills", "ftlabs", "humanhand", "overmyshoulder", "outsideear", "securemsg", "anomaly", "handover"];
 const n = (kind: string, data: Record<string, unknown> = {}) => ({ id: "n", kind, source: "agora", title: "", body: "", data, read: false, created_at: "" }) as Notification;
 const PAGES: [string, Record<string, unknown>, string][] = [
   ["agents.approval", {}, "/approvals"], ["agents.brief", { brief_id: "b" }, "/agents?brief=b"], ["agents.prescreen", {}, "/agents"],

@@ -9,6 +9,7 @@ import { opportunities, type OppKind, type Opportunity } from "@/lib/api/missing
 import { useApi } from "@/lib/useApi";
 import { AskPeople } from "./TeamAsks";
 import { errText, OutLink, PersonLink, PlainText, useAct } from "./common";
+import { ReportContent } from "@/components/ReportContent";
 
 export const OPP_KIND_LABELS: Record<OppKind, string> = { grant: "Grant", conference: "Conference", postdoc: "Postdoc", job: "Job" };
 const MAX_TEAM = 8;
@@ -27,6 +28,7 @@ export function OpportunityCard({ o, onChange, onTeam }: { o: Opportunity; onCha
         {o.deadline ? <>Deadline <When at={o.deadline} day /></> : "No deadline"} · shared by {o.mine ? "you" : <PersonLink id={o.poster_id} name={o.poster_name} />}
       </p>
       <PlainText text={o.description} />
+      <div><ReportContent surface="missingpiece:opportunity" id={o.id} what="this opportunity" /></div>
       <Tags items={o.fields} label="Fields" />
       <div className="mp-acts">
         {open && <button type="button" className="btn btn-primary btn-sm" onClick={() => setTeaming(true)}>Find a team</button>}

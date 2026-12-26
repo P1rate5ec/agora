@@ -56,6 +56,7 @@ def group_preview(group_id: str, p: Principal = Depends(get_principal), db: Sess
 def create_link(group_id: str, body: LinkIn, p: Principal = Depends(require_member_human),
                 db: Session = Depends(get_db)) -> dict:
     core.require_group_admin(db, group_id, p.user_id)
+    svc.limit(db, p.user_id, "link", 30)
     link = links.create_link(db, svc.active_group(db, group_id), p.user_id, body.max_uses, body.expires_in_hours)
     return links.describe_link(link)
 

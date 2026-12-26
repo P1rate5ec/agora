@@ -280,6 +280,8 @@ def suspend(db: Session, bot_id: str, reason: str, by: str) -> Bot:
 
 def unsuspend(db: Session, bot_id: str, by: str) -> Bot:
     bot = _third_party(db, bot_id)
+    if bot.owner_user_id == by:
+        raise Forbidden("someone else has to release your own bot")
     if bot.status == "suspended":
         bot.status, bot.status_reason = "disabled", ""
         db.flush()

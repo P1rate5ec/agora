@@ -63,7 +63,7 @@ export async function completeLogin(search: URLSearchParams, fetchImpl: typeof f
       code_verifier: pending.verifier,
     }).toString(),
   });
-  if (!res.ok) throw new Error("Token exchange failed.");
+  if (!res.ok) throw new Error("The sign-in could not be finished. Try again.");
   const tok = (await res.json()) as {
     access_token: string; expires_in?: number; id_token?: string; refresh_token?: string; refresh_expires_in?: number;
   };

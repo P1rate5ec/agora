@@ -55,7 +55,9 @@ def _check_note(note: str) -> None:
         return
     ok, reasons = mod.check_text(note)
     if not ok:
-        raise BadRequest("note not allowed: " + ", ".join(reasons))
+        from agora.modules.moderation.api import plain_reasons
+
+        raise BadRequest("note not allowed: " + plain_reasons(reasons))
 
 
 def give(db: Session, giver_id: str, kind: str, receiver_id: str, *, giver_is_moderator: bool = False,

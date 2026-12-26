@@ -68,15 +68,17 @@ class StatusIn(BaseModel):
 class CrashIn(BaseModel):
     route: str = Field(max_length=300, pattern=crashes.ROUTE)
     digest: str = Field(default="", max_length=40, pattern=crashes.DIGEST)
+    platform: Literal["web", "ios", "android"] = "web"
+    release: str = Field(default="", max_length=40, pattern=crashes.RELEASE)
 
 
 @router.post("/crash", status_code=202)
 def crash(body: CrashIn, request: Request, db: Session = Depends(get_db)) -> dict:
-    """The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored."""
+    """The web or phone app hit an error. Anonymous on purpose: any sign-in sent along is ignored."""
     ip = request.client.host if request.client else None
     if not crashes.allowed(request.app.state, service.sender_key(ip)):
         raise HTTPException(status_code=429, detail="Too many reports. Wait a minute.")
-    crashes.record(db, body.route, body.digest)
+    crashes.record(db, body.route, body.digest, platform=body.platform, release=body.release)
     return {"counted": True}
 
 

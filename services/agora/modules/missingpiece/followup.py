@@ -13,12 +13,12 @@ from agora.jobs import each_item
 
 from . import contact, service
 from .models import MPPing, MPRequest, MPSettings, OpportunityAsk
+from .reading import EXPIRE_AFTER
 
 WIDEN_AFTER_HOURS = 72
 MAX_WAVES = 4
 BATCH = 200
 NUDGE_AFTER = timedelta(days=7)
-EXPIRE_AFTER = timedelta(days=60)
 WINDOW = timedelta(days=90)
 
 
@@ -37,6 +37,7 @@ def widen_due(db: Session, now: datetime | None = None) -> int:
     cutoff = now - timedelta(hours=WIDEN_AFTER_HOURS)
     ids = list(db.execute(select(MPRequest.id).where(
         MPRequest.status == "open", MPRequest.waves < MAX_WAVES, MPRequest.last_pinged_at <= cutoff,
+        MPRequest.created_at > now - EXPIRE_AFTER,
         MPRequest.id.not_in(_helped())).order_by(MPRequest.last_pinged_at).limit(BATCH)).scalars())
     widened = 0
     for rid in ids:
@@ -108,11 +109,12 @@ def metrics(db: Session, now: datetime | None = None) -> dict[str, Any]:
         out["offer_in_7_days"] += int(r.id in offered and offered[r.id] - start <= week)
         out["useful_in_7_days"] += int(r.status == "resolved" and r.closed_at is not None and aware(r.closed_at) - start <= week)
     asks = dict(db.execute(select(MPPing.status, func.count()).where(
-        MPPing.created_at >= since, MPPing.source != "board").group_by(MPPing.status)).all())
+        MPPing.created_at >= since, MPPing.source != "board", MPPing.status != contact.WITHHELD).group_by(MPPing.status)).all())
     out.update(asked=sum(asks.values()), said_yes=asks.get("helping", 0), passed=asks.get("declined", 0) + asks.get("withdrawn", 0),
                suggested_someone=asks.get("referred", 0),
                turned_off=db.scalar(select(func.count()).select_from(MPSettings).where(MPSettings.pings_enabled.is_(False))) or 0)
-    team = dict(db.execute(select(OpportunityAsk.status, func.count()).where(OpportunityAsk.created_at >= since)
+    team = dict(db.execute(select(OpportunityAsk.status, func.count()).where(OpportunityAsk.created_at >= since,
+                                                                                      OpportunityAsk.status != contact.WITHHELD)
                            .group_by(OpportunityAsk.status)).all())
     out.update(team_asks=sum(team.values()), team_interested=team.get("interested", 0))
     return out

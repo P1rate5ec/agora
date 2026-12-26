@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import followup, replicate
+from . import contact, followup, replicate
 from .models import (
     MPPing,
     MPRequest,
@@ -41,7 +41,8 @@ PERIODIC_JOBS = [("missingpiece.follow_up", follow_up, 86_400)]
 def export_user_data(db: Session, user_id: str) -> dict:
     def rows(model, col):
         return [{c.name: getattr(r, c.name) for c in model.__table__.columns}
-                for r in db.execute(select(model).where(col == user_id)).scalars().all()]
+                for r in db.execute(select(model).where(col == user_id)).scalars().all()
+                if getattr(r, "status", "") != contact.WITHHELD]  # nobody is told that an ask was kept from them
 
     return {
         "requests": rows(MPRequest, MPRequest.author_id),

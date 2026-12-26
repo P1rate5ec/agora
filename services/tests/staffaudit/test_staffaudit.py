@@ -67,6 +67,16 @@ def test_transparency_has_counts_only(client, db, make_user):
     assert admin.id not in flat and member.id not in flat and "naming" not in flat
 
 
+def test_transparency_does_not_say_what_security_staff_look_at(client, db, make_user):
+    p = Principal(make_user("A", is_admin=True).id, {"admin"})
+    api.record(db, p, "tripwire.hits_view", [], ("tripwire_hits", None))
+    api.record(db, p, "tripwire.switch", [], ("switch", "exports"))
+    db.commit()
+    r = client.get("/v1/staffaudit/transparency")
+    assert {x["action"]: x["count"] for x in r.json()["by_month_action"]} == {"security.review": 2}
+    assert "tripwire" not in r.text
+
+
 def test_non_user_subjects_dropped_and_audited_helper(db, make_user):
     mod, member = make_user("Mod"), make_user("M")
     p = Principal(mod.id, {"moderator"})

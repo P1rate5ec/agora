@@ -16,6 +16,7 @@ import { SourcesPanel } from "./SourcesPanel";
 import { TrainingPanel } from "./TrainingPanel";
 import { ActError, useAct } from "./useAct";
 import s from "./ftlabs.module.css";
+import { ReportContent } from "@/components/ReportContent";
 
 export const POLL_MS = 5000;
 
@@ -31,7 +32,11 @@ function useProgress(id: string, state: ApiState<Engagement>, pollMs: number): v
       ftlabs.progress(id).then((p) => {
         if (!on) return;
         const by = new Map<string, JobProgress>(p.jobs.map((j) => [j.id, j]));
-        if (!p.jobs.some((j) => j.status === "queued" || j.status === "running")) reload();
+        if (!p.jobs.some((j) => j.status === "queued" || j.status === "running")) {
+          on = false; // a slow answer still on its way must not load it a second time
+          clearInterval(timer);
+          reload();
+        }
         else setData((cur) => (cur ? { ...cur, status: p.status, jobs: cur.jobs.map((j) => ({ ...j, ...by.get(j.id) })) } : cur!));
       }).catch(() => { /* a missed look is fine; the next one comes */ });
     }, pollMs);
@@ -118,6 +123,7 @@ export function EngagementView({ id, pollMs = POLL_MS }: { id: string; pollMs?: 
               <NotesPanel e={d} reload={reload} />
               <History e={d} />
               <EndProject e={d} reload={reload} />
+              <div><ReportContent parts={[{ surface: "ftlabs:engagement", id: d.id, what: "the request and the plan" }, ...d.sources.map((x) => ({ surface: "ftlabs:source", id: x.id, what: "a note about data", mine: x.mine })), ...d.cards.map((c) => ({ surface: "ftlabs:card", id: c.id, what: c.kind === "dataset" ? "the notes about the data" : "the notes about the model" }))]} /></div>
             </div>
           )}
         </Async>

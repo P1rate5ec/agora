@@ -120,6 +120,8 @@ def transparency(db: Session) -> dict:
     """Counts only: per month and action, plus break-glass request outcomes. No ids, no reasons."""
     counts: dict[tuple[str, str], int] = {}
     for at, action in db.execute(select(StaffAccess.at, StaffAccess.action)):
+        if action.startswith("tripwire."):  # counted, but this page does not tell an intruder what staff look at
+            action = "security.review"
         key = (_aware(at).strftime("%Y-%m"), action)
         counts[key] = counts.get(key, 0) + 1
     bg: dict[tuple[str, str], int] = {}

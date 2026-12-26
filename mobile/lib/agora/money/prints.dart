@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:material_ui/material_ui.dart';
 
+import '../ip/files.dart' show discardPickedCopy;
 import '../widgets/agora_glyph.dart';
 import '../widgets/parts.dart';
 import 'kit.dart';
@@ -24,10 +25,17 @@ Future<bool> keepFile(String name, Uint8List bytes) => saveMoneyFile(name, bytes
 /// A chosen file: only its fingerprint (SHA-256) ever leaves the phone.
 typedef FilePrint = ({String name, String hash});
 
-Future<List<FilePrint>> _choose() async => [
-  for (final f in await pickMoneyFiles())
-    (name: f.name, hash: (await sha256.bind(f.openRead()).first).toString()),
-];
+Future<List<FilePrint>> _choose() async {
+  final files = await pickMoneyFiles();
+  try {
+    return [for (final f in files) (name: f.name, hash: (await sha256.bind(f.openRead()).first).toString())];
+  } finally {
+    // Only the fingerprint is used; the copy in the app's cache is not kept.
+    for (final f in files) {
+      await discardPickedCopy(f.path);
+    }
+  }
+}
 
 /// Chooses files and shows their fingerprints, made on this phone. The files are not sent.
 class FilePrints extends StatefulWidget {

@@ -5,9 +5,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from agora.core import groups, release
+from agora.core import release
 from agora.core.errors import BadRequest, Conflict, NotFound
 
+from . import circle
 from . import common as c
 from .models import SIDispute
 
@@ -16,32 +17,37 @@ def _tie(db: Session, lab_id: str, who: str, label: str) -> str | None:
     """One tie between a would-be runner and one party, or None."""
     if c.blocked(db, lab_id, who):
         return f"block between lab and {label}"
-    from agora.modules.requests import api as req  # core module: a failed conflict check is an error
+    how = circle.knows(db, who, lab_id)
+    if how:
+        return f"connected to {label}" if how == "connected" else f"shares a group with {label}"
+    return hard_tie(db, lab_id, who, label)
 
-    if req.are_connected(db, lab_id, who):
-        return f"connected to {label}"
-    if {g.id for g in groups.groups_of(db, lab_id)} & {g.id for g in groups.groups_of(db, who)}:
-        return f"shares a group with {label}"
+
+def hard_tie(db: Session, lab_id: str, who: str, label: str) -> str | None:
+    """A tie that rules a person out even when both sides would accept them: a block, or a paper written together."""
+    if c.blocked(db, lab_id, who):
+        return f"block between lab and {label}"
     # words the reason for members who opted out; fails closed
     from agora.modules.matching import api as matching
 
     return matching.coauthor_conflict(db, lab_id, [who], label)
 
 
-def _eligible(db: Session, lab_id: str) -> bool:
+def eligible(db: Session, lab_id: str) -> bool:
     from agora.modules.account import api as account
 
     return c.active_human(db, lab_id) and account.is_adult(db, lab_id)
 
 
-def conflicts(db: Session, lab_id: str, a: str, b: str) -> list[str]:
-    if not _eligible(db, lab_id):
+def conflicts(db: Session, lab_id: str, a: str, b: str, known_to: tuple[str, ...] = ()) -> list[str]:
+    """`known_to`: those who said openly that they know this person (circle.py)."""
+    if not eligible(db, lab_id):
         return ["not an active human"]
     reasons = []
     for who, label in ((a, "party A"), (b, "party B")):
         if lab_id == who:
             reasons.append(f"is {label}")
-        elif tie := _tie(db, lab_id, who, label):
+        elif tie := (hard_tie if who in known_to else _tie)(db, lab_id, who, label):
             reasons.append(tie)
     return reasons
 
@@ -49,7 +55,7 @@ def conflicts(db: Session, lab_id: str, a: str, b: str) -> list[str]:
 def _refusal(db: Session, d: SIDispute, lab_id: str, asker: str) -> str | None:
     """What the person proposing may be told: their own ties in detail, the other side's ties (which are private:
     blocks, connections, groups) only as "not independent"."""
-    if not _eligible(db, lab_id):
+    if not eligible(db, lab_id):
         return "that person cannot run a test"
     mine = _tie(db, lab_id, asker, "you")
     if mine and not mine.startswith("block"):
@@ -84,7 +90,8 @@ def candidates(db: Session, d: SIDispute, asker: str, q: str = "", limit: int = 
     return [{**x, "display_name": names.get(x["user_id"], "")} for x in out]
 
 
-def propose(db: Session, d: SIDispute, user_id: str, lab_id: str, fee: dict[str, Any] | None) -> SIDispute:
+def propose(db: Session, d: SIDispute, user_id: str, lab_id: str, fee: dict[str, Any] | None,
+            from_circle: bool = False) -> SIDispute:
     c.require_party(d, user_id)
     c.expect(d, "sealed", msg="seal the agreed test first, and only one runner at a time")
     c.require_live(db, d)
@@ -102,28 +109,36 @@ def propose(db: Session, d: SIDispute, user_id: str, lab_id: str, fee: dict[str,
         if currency not in limits["currencies"] or not 0 < int(fee["amount_minor"]) <= limits["max_deal_minor"]:
             raise BadRequest(f"the fee must be above zero, at most {limits['max_deal_minor'] // 100:,}.00, in "
                              + " or ".join(limits["currencies"]))
-    if not by_party and (why := _refusal(db, d, lab_id, user_id)):
+    if d.lab_user_id == lab_id and circle.invited(d) and not by_party:
+        why = None  # proposed already: this is an answer to it, checked in `approve`
+    elif from_circle and not by_party:
+        why = circle.refusal(db, lab_id, user_id)
+    else:
+        why = None if by_party else _refusal(db, d, lab_id, user_id)
+    if why:
         raise Conflict(why)
     if d.lab_user_id == lab_id:
         if fee and (int(fee["amount_minor"]), str(fee.get("currency", "USD")).upper()) != (d.fee_minor, d.fee_currency):
             raise Conflict("this runner is already proposed with other terms; turn it down first")
-        return approve(db, d, user_id)
+        return approve(db, d, user_id, from_circle)
     d.lab_user_id, d.lab_proposed_by, d.lab_approved_by = lab_id, user_id, [user_id]
+    d.lab_known_by = [c.slot(d, user_id)] if from_circle and not by_party else []
     if fee:
         d.fee_minor, d.fee_currency = int(fee["amount_minor"]), str(fee.get("currency", "USD")).upper()
     c.touch(d)
     db.flush()
-    c.tell(db, d, c.other(d, user_id), "settleit.runner_proposed", "Someone was proposed to run the test")
+    c.tell(db, d, c.other(d, user_id), "settleit.runner_proposed", "Someone they know was proposed to run the test" if circle.invited(d) else "Someone was proposed to run the test")
     return d
 
 
-def approve(db: Session, d: SIDispute, user_id: str) -> SIDispute:
+def approve(db: Session, d: SIDispute, user_id: str, know_them: bool = False) -> SIDispute:
     c.require_party(d, user_id)
     if d.status == "lab_pending" or (d.status == "running" and c.party_runs(d)):
         return d  # repeated click
     if d.status != "sealed" or not d.lab_user_id:
         raise Conflict("nobody is proposed to run it")
     c.require_live(db, d)
+    circle.check_approval(db, d, user_id, know_them)
     d.lab_approved_by = sorted({*d.lab_approved_by, user_id})
     if set(d.lab_approved_by) >= set(c.parties(d)):
         if c.party_runs(d):
@@ -162,7 +177,8 @@ def answer(db: Session, d: SIDispute, user_id: str, accept: bool) -> SIDispute:
             c.tell(db, d, uid, "settleit.lab_declined", "The proposed runner declined; choose someone else")
         return d
     c.require_live(db, d)
-    if conflicts(db, user_id, *c.parties(d)):
+    said = tuple(u for u in c.parties(d) if c.slot(d, u) in d.lab_known_by)
+    if conflicts(db, user_id, *c.parties(d), said):
         raise Conflict("a tie with one of the two has appeared since you were asked; please decline")
     d.lab_accepted, d.status = True, "running"
     c.touch(d)

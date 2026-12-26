@@ -10,6 +10,7 @@ import { useAction } from "@/components/story/useAction";
 import { ActionStatus } from "@/components/story/ActionStatus";
 import { StoryEditor } from "./StoryEditor";
 import { AI_NOTE, STATUS_LABEL, nextStep } from "./status";
+import { ReportContent } from "@/components/ReportContent";
 
 export function StoryView({ id }: { id: string }) {
   const state = useApi(() => makingof.get(id), [id]);
@@ -45,6 +46,7 @@ function Loaded({ story: s, setStory, reload }: { story: Story; setStory: (s: St
       {AI_NOTE[s.ai_note] && <p className="small muted">{AI_NOTE[s.ai_note]}</p>}
       {s.missing_sources.length > 0 && <p className="small muted">Some records could not be read when this was drafted, so it may be incomplete. Draft it again later.</p>}
       <ActionStatus error={action.error} done={action.done} />
+      <div><ReportContent surface="makingof:story" id={s.id} what="this story" /></div>
 
       {editing && s.can.edit ? <StoryEditor story={s} busy={action.busy} onSave={save} onCancel={() => setEditing(null)} /> : (
         <section className="card stack" aria-labelledby="mo-words">

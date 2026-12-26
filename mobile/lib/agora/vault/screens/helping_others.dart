@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/json_http.dart' show Json;
 import '../../services.dart';
 import '../../widgets/parts.dart';
 import '../vault_api.dart';
@@ -23,6 +24,9 @@ class _ApproveRecoveryScreenState extends State<ApproveRecoveryScreen> with Vaul
   final _code = TextEditingController();
   bool _spoke = false;
 
+  /// Locked once: the same piece sent again after a lost answer is not a second answer.
+  Json? _piece;
+
   @override
   void dispose() {
     _code.dispose();
@@ -42,7 +46,7 @@ class _ApproveRecoveryScreenState extends State<ApproveRecoveryScreen> with Vaul
     if (mine.isEmpty) {
       throw const VaultProblem('Your vault key is not on this phone. Open this on the device that has your vault.');
     }
-    await vault.approve(r.id, await rewrapShare(r.myEnvelope, mine, r.tempPublicKey, r.ownerId));
+    await vault.approve(r.id, _piece ??= await rewrapShare(r.myEnvelope, mine, r.tempPublicKey, r.ownerId));
     if (mounted) Navigator.pop(context, "Thanks. Your piece was sent to $_name's new device.");
     return null;
   });

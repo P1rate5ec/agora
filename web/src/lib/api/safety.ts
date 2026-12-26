@@ -12,7 +12,7 @@ export interface ContactPrefs { allow: ContactAllow; outside: ContactOutside; li
 
 export type ReportStatus = "received" | "in_review" | "resolved";
 export type ReportOutcome = "no_action" | "warning" | "content_removed" | "account_action" | null;
-export interface MyReport { id: string; kind: string; target_id: string; reason: string; status: ReportStatus; outcome: ReportOutcome; created_at: string }
+export interface MyReport { id: string; kind: string; label?: string; target_id: string; reason: string; status: ReportStatus; outcome: ReportOutcome; created_at: string }
 
 export type AppealStatus = "open" | "upheld" | "overturned";
 export interface MyAction {
@@ -24,7 +24,7 @@ export interface MyAction {
   /** When a freeze ends by itself (while it is active). */
   expires_at?: string | null;
   reason_category: string;
-  content: { kind: string; target_id: string } | null;
+  content: { kind: string; target_id: string; label?: string } | null;
   appeal: { id: string; status: AppealStatus; decision_note: string } | null;
 }
 export interface FilteredRequest { id: string; from_user_id: string; note: string; created_at: string; folder?: string }

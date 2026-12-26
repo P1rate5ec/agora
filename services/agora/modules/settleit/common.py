@@ -90,7 +90,9 @@ def check_text(*texts: str) -> None:
         if text:
             allowed, reasons = mod.check_text(text)
             if not allowed:
-                raise BadRequest("text not allowed: " + ", ".join(reasons))
+                from agora.modules.moderation.api import plain_reasons
+
+                raise BadRequest("text not allowed: " + plain_reasons(reasons))
 
 
 def touch(d: SIDispute, now: datetime | None = None) -> None:
@@ -117,6 +119,7 @@ def end_payment(db: Session, d: SIDispute) -> bool:
 def clear_runner(db: Session, d: SIDispute) -> None:
     d.escrow_deal_id = None if end_payment(db, d) else d.escrow_deal_id
     d.lab_user_id, d.lab_proposed_by, d.lab_approved_by, d.lab_accepted = None, None, [], False
+    d.lab_known_by = []
     d.fee_minor, d.fee_currency, d.escrow_note, d.cancel_requested_by = None, "", "", None
     d.status = "sealed"
     touch(d)

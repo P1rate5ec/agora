@@ -11,6 +11,7 @@ import { formatAbsolute, formatDay } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { AgreementEditor } from "./AgreementEditor";
 import { AgreementState } from "./Agreements";
+import { ReportContent } from "@/components/ReportContent";
 
 const who = (a: { people: Record<string, string> }, u: string) => a.people[u] ?? "Former member";
 const names = (a: { people: Record<string, string> }, ids: string[]) => ids.map((u) => who(a, u)).join(", ");
@@ -118,6 +119,7 @@ export function AgreementView({ a, t, onChange }: { a: Agreement; t: Template; o
         <h2 className="flush">The text</h2>
         {v.change_note && <p className="small muted flush">What changes: {v.change_note}</p>}
         <Text a={a} v={v} t={t} />
+        <div><ReportContent surface="ledger:agreement" id={a.id} what="this agreement" /></div>
       </section>
       {a.my_turn && v === cur && <Sign a={a} v={cur} onChange={onChange} />}
       {v.status !== "draft" && (

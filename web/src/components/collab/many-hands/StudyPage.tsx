@@ -10,6 +10,7 @@ import { NOTICE } from "./Home";
 import { LabPanel } from "./LabPanel";
 import { ProposerPanel } from "./ProposerPanel";
 import { day, STATUS_LABEL, timeLeft } from "./text";
+import { ReportContent } from "@/components/ReportContent";
 
 /** One sentence: where the study stands and who has to act. */
 export function nextStep(s: Study): string {
@@ -78,6 +79,7 @@ export function StudyPage({ id }: { id: string }) {
             </p>
             <p className="card unread" role="status">{nextStep(s)}</p>
             <Plan s={s} />
+            <div><ReportContent surface="manyhands:study" id={s.id} what="this study" mine={s.you.role === "proposer"} /></div>
             {s.you.role === "proposer" ? <ProposerPanel study={s} reload={study.reload} /> : <LabPanel study={s} reload={study.reload} />}
             <Notices items={[NOTICE]} />
           </div>

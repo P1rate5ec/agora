@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/json_http.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/loader.dart';
@@ -28,9 +29,9 @@ class _SealsScreenState extends State<SealsScreen> {
       await push<void>(context, screen);
       if (mounted) setState(() => _version++);
     }
-    Widget list(Future<List<Json>> Function() load, String empty) => AgoraLoader<List<Json>>(
+    Widget list(Future<List<Json>> Function() load, String empty, String why) => AgoraLoader<List<Json>>(
       key: ValueKey('$_version $empty'), load: load, builder: (context, seals, reload) => seals.isEmpty
-        ? emptyList(empty)
+        ? emptyPage(glyph: 'seal', title: empty, text: why)
         : Body([for (final x in [...seals]..sort((a, b) => (boolean(b['can_approve']) ? 1 : 0) - (boolean(a['can_approve']) ? 1 : 0)))
             _SealRow(x, onTap: () => open(SealScreen(sealId: str(x['seal_id']))))]));
     return DefaultTabController(length: 3, child: Scaffold(
@@ -39,9 +40,9 @@ class _SealsScreenState extends State<SealsScreen> {
       floatingActionButton: FloatingActionButton.extended(key: const Key('seal-new'), icon: const Icon(Icons.add_rounded),
         label: const Text('Seal'), tooltip: 'Seal a file or a text', onPressed: () => open(const NewSealScreen())),
       body: TabBarView(children: [
-        list(api.mySeals, 'No seals yet. Seal a file to show later that you had exactly this version at this time.'),
-        list(api.sharedSeals, 'Nothing waits for you. When someone names you to approve opening a seal, or a seal opens '
-          'for you, it shows here.'),
+        list(api.mySeals, 'No seals yet', 'Seal a file to show later that you had exactly this version at this time.'),
+        list(api.sharedSeals, 'Nothing waits for you', 'When someone names you to approve opening a seal, or a seal '
+          'opens for you, it shows here.'),
         const CheckProofView(),
       ])));
   });
@@ -62,7 +63,7 @@ class _SealRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = str(x['title']);
-    return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: ListTile(
+    return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: ListTile(
       leading: AgoraGlyph(boolean(x['has_ciphertext']) ? 'storehouse' : 'seal'),
       title: Text(title.isEmpty ? 'Untitled seal' : title), onTap: onTap,
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

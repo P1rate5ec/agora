@@ -36,7 +36,7 @@ describe("Operations", () => {
     clearQueryCache();
     as("moderator");
     render(<Operations />);
-    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Accounts", "Page errors", "Staff access", "Launch"]);
+    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Health", "Accounts", "Page errors", "Staff access", "Launch"]);
     expect(await screen.findByRole("listitem", { name: "Member u_new1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });
@@ -314,7 +314,7 @@ describe("Member repairs and reported text", () => {
 describe("staff navigation", () => {
   const nav = (modules: Record<string, "ga" | "core">) => visibleStaffNav({ modules, staff: true }).map((n) => n.href);
   it("lists escrow and feature queues only when a feature needs them", () => {
-    expect(nav({})).toEqual(["/moderation", "/support-queue", "/operations", "/waitlist-staff"]);
+    expect(nav({})).toEqual(["/staff-today", "/moderation", "/support-queue", "/operations", "/waitlist-staff"]);
     expect(nav({ escrow: "ga" })).toContain("/escrow-staff");
     expect(nav({ surveys: "ga" })).toContain("/feature-queues");
   });

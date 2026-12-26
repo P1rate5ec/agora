@@ -19,6 +19,9 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/** Are browser notifications allowed here at all? (Then, and only then, their code is loaded.) */
+const pushHere = () => typeof window !== "undefined" && "serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted";
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Subscribe to the session store, so a refresh, an expiry or a sign-out anywhere updates every screen (audit H7).
   // While expired the store keeps the ended session (without tokens) so screens, and any unsaved form input, stay
@@ -36,13 +39,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return startAutoRefresh();
   }, []);
 
+  const memberId = expired ? null : session?.userId ?? null;
+  useEffect(() => {
+    if (memberId && pushHere()) void import("@/lib/api/notifyprefs").then((m) => m.refreshBrowserPush(memberId)).catch(() => undefined);
+  }, [memberId]);
+
   const signInDev = useCallback((userId: string) => setSession(devSession(userId)), []);
 
   const signOut = useCallback(() => {
     const idToken = session?.idToken;
     const wasOidc = session?.kind === "oidc";
-    clearSession();
-    if (wasOidc) window.location.assign(logoutUrl(idToken));
+    const leave = () => {
+      clearSession();
+      if (wasOidc) window.location.assign(logoutUrl(idToken));
+    };
+    // With browser notifications on, this browser first stops getting them: it needs the sign-in that is about to end.
+    if (session && pushHere()) void import("@/lib/api/notifyprefs").then((m) => m.silenceBrowserPush(session.userId)).catch(() => undefined).finally(leave);
+    else leave();
   }, [session]);
 
   const value = useMemo(() => ({ session, ready, expired, signInDev, signOut }), [session, ready, expired, signInDev, signOut]);

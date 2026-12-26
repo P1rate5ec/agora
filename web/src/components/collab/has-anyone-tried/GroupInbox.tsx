@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { EmptyState, ErrorState, SectionHeading, Select, Skeleton, toast } from "@/components/kit";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { AiLabel, Tags } from "@/components/ui";
 import { AnswerForm } from "./AnswerForm";
 import { tally, type InboxItem, type MyGroup } from "./client";
@@ -43,6 +44,8 @@ function Draft({ item, aiReads, onChange }: { item: InboxItem; aiReads: boolean;
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const noAi = useFeatureOff("agents");
+  if (noAi && !item.ai_draft) return null;
   if (!aiReads && !item.ai_draft) return <p className="small muted" style={{ margin: 0 }}>No AI help here: your group&rsquo;s AI setting does not let AI read its content.</p>;
   async function ask() {
     setBusy(true);

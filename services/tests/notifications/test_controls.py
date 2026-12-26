@@ -99,7 +99,9 @@ def test_digest_daily_titles_only_and_unsubscribe(client, db, make_user, outbox)
     db.commit()
     assert client.get("/v1/notifications/unsubscribe?token=bad.token").status_code == 400
     r = client.get(f"/v1/notifications/unsubscribe?token={token}")
-    assert r.status_code == 200 and "unsubscribed" in r.text
+    assert r.status_code == 200 and "<form" in r.text
+    db.expire_all()
+    assert service.get_prefs(db, u.id).email_opt_out is False  # opening the link asks; mail scanners open every link
     assert client.post(f"/v1/notifications/unsubscribe?token={token}").status_code == 200
     db.expire_all()
     assert service.get_prefs(db, u.id).email_opt_out is True

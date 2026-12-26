@@ -4,7 +4,7 @@ Duplicates that a race left behind are removed first: the row that says most is 
 one, then the oldest). Notices to tool makers lose the id of the lab member who caused them.
 
 Revision ID: c1a7e9d3b5f8
-Revises: c5e2b7a4d9f1
+Revises: c4d7e2a9b153
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c1a7e9d3b5f8"
-down_revision = "c5e2b7a4d9f1"
+down_revision = "c4d7e2a9b153"
 branch_labels = None
 depends_on = None
 
@@ -70,6 +70,7 @@ def upgrade() -> None:
     op.add_column("missingpiece_requests", sa.Column("outcome", sa.String(length=16), nullable=True))
     op.add_column("missingpiece_requests", sa.Column("nudged_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("missingpiece_pings", sa.Column("source", sa.String(length=16), nullable=False, server_default="match"))
+    op.add_column("missingpiece_pings", sa.Column("group_invited_at", sa.DateTime(timezone=True), nullable=True))
     op.execute("UPDATE missingpiece_pings SET source = 'referral' WHERE referred_by IS NOT NULL")
     op.add_column("missingpiece_replication_results",
                   sa.Column("independent", sa.Boolean(), nullable=False, server_default=sa.false()))  # never checked: not independent
@@ -89,6 +90,7 @@ def downgrade() -> None:
     with op.batch_alter_table("missingpiece_replication_results") as b:
         b.drop_column("independent")
     with op.batch_alter_table("missingpiece_pings") as b:
+        b.drop_column("group_invited_at")
         b.drop_column("source")
     with op.batch_alter_table("missingpiece_requests") as b:
         b.drop_column("nudged_at")

@@ -1,7 +1,7 @@
 // Missing Piece, Opportunities and Replicate This.
 const stamp = () => Date.now().toString(36).slice(-4);
 
-export default {
+const flows = {
   async "Missing Piece"(h) {
     const [ada, bea] = [await h.member("ada"), await h.member("bea")];
     const title = `Separating soil fungi signals ${stamp()}`;
@@ -39,7 +39,7 @@ export default {
     await h.step("author sees the offer and connects (already connected)", async () => {
       await h.go(ada, ada.url().replace(h.WEB, ""));
       await h.see(ada, "I can show you the stain we use.");
-      await h.see(ada, /you are connected: open chats/i);
+      await h.see(ada, /^open chats$/i);
     });
     await h.step("second helper: connect request from the offer", async () => {
       const dee = await h.member("dee");
@@ -53,7 +53,7 @@ export default {
       await h.click(ada, /^connect$/i);
       await h.click(ada, /send request/i);
       await h.see(ada, /request sent/i);
-      await h.see(ada, /connect request waiting/i);
+      await h.see(ada, /connect request sent/i);
       await h.go(dee, "/requests");
       await h.see(dee, h.name("ada"));
     });
@@ -146,3 +146,5 @@ export default {
     });
   },
 };
+
+export default flows;

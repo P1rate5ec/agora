@@ -6,6 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
 import { Skeleton, ErrorState, EmptyState } from "@/components/kit";
 import { DIVIDED, PLAIN_LIST, Problem, useAction } from "./common";
+import { ReportContent } from "@/components/ReportContent";
 
 const STATUS: Record<Offer["status"], string> = {
   offered: "New", interested: "Waiting for the group's terms", terms_proposed: "Terms to read", agreed: "Agreed",
@@ -40,6 +41,7 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
         <p style={{ margin: 0 }}>Next step: get in touch with <Link href={`/profile/${o.contact.user_id}`}>{o.contact.display_name}</Link>.</p>
       )}
       {notice && <p role="status" className="notice">{notice}</p>}
+      <div><ReportContent surface="handover:agreement" id={o.id} what="this offer" /></div>
       <Problem text={error} />
       <div className="row">
         {o.status === "offered" && <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void act(() => handover.interest(o.id, true))}>I am interested</button>}
@@ -89,6 +91,7 @@ export function Offers() {
                   <div>
                     <strong>{l.teaser}</strong>
                     <div className="small muted">Credit offered: {l.credit_offered}</div>
+                    <ReportContent surface="handover:project" id={l.id} what="this project" />
                   </div>
                   <ConfirmButton label="Offer to finish it" danger={false} question="The group will see your name. Offer?" yesLabel="Yes, offer"
                     disabled={busy} onConfirm={async () => { if (await run(() => handover.offerToFinish(l.id))) reload(); }} />

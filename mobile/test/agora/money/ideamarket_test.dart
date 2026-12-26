@@ -118,7 +118,7 @@ void main() {
     var copied = 'faint parity pattern' as String?;
     fake.routes['POST /v1/ideamarket/leak-check'] = (_) => {'copied': copied};
     fake.on('POST /v1/ideamarket/ideas', idea({'id': 'i7'}));
-    final send = find.widgetWithText(FilledButton, 'Seal and post');
+    final send = find.widgetWithText(FilledButton, 'Seal and keep private');
     await _tap(tester, send);
     expect(find.text('The title needs at least 3 characters.'), findsOne);
     await _type(tester, 'Title', 'Notebooks');
@@ -137,6 +137,39 @@ void main() {
     check(body['fields']).isA<List<Object?>>().deepEquals(['Ecology', 'Physics']);
     check(body.containsKey('confirm_public_overlap')).isFalse();
     check((body['terms'] as Map)['revenue_share_pct']).equals(5);
+    check(body.containsKey('publish')).isFalse();
+    check(body.containsKey('acknowledge_disclosure')).isFalse();
+  });
+
+  testWidgets('posting on the market needs the patent note ticked', (tester) async {
+    final fake = await _open(tester, const IdeaFormScreen());
+    fake.on('POST /v1/ideamarket/leak-check', {'copied': null});
+    fake.on('POST /v1/ideamarket/ideas', idea({'id': 'i7'}));
+    await _type(tester, 'Title', 'Notebooks');
+    await _type(tester, 'Teaser (public)', 'Notebooks that repair themselves');
+    await _type(tester, 'Fields, separated by commas', 'Ecology');
+    await _type(tester, 'Full idea (sealed)', 'Print a faint parity pattern in the margin.');
+    expect(find.byKey(const Key('publish-understood')), findsNothing);
+    await _tap(tester, find.text('Post it on the Idea Market'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Seal and post'));
+    expect(find.textContaining('tick the box first'), findsOne);
+    check(count(fake, 'POST /v1/ideamarket/ideas')).equals(0);
+    await _tap(tester, find.byKey(const Key('publish-understood')));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Seal and post'));
+    final body = fake.lastBody('POST /v1/ideamarket/ideas');
+    check(body['publish']).equals(true);
+    check(body['acknowledge_disclosure']).equals(true);
+  });
+
+  testWidgets('a private idea goes on the market only after the same note', (tester) async {
+    final fake = await _open(tester, const IdeaScreen(ideaId: 'i2'), {_mine: myIdea({'status': 'private'})});
+    fake.on('POST $_mine/publish', <String, Object?>{});
+    expect(find.text('Withdraw'), findsNothing);
+    await _tap(tester, find.text('Post it on the market'));
+    check(_enabled(tester, _yes)).isFalse();
+    await _tap(tester, find.byKey(const Key('publish-understood')));
+    await _tap(tester, _yes);
+    check(fake.lastBody('POST $_mine/publish')).deepEquals({'acknowledge_disclosure': true});
   });
 
   testWidgets('leaving a started form asks first', (tester) async {
@@ -144,7 +177,7 @@ void main() {
     final s = moneyServer().services();
     await tester.pumpWidget(screen(s, const IdeaMarketScreen()));
     await tester.pumpAndSettle();
-    await _tap(tester, find.byTooltip('Post an idea'));
+    await _tap(tester, find.byTooltip('New idea'));
     await _type(tester, 'Title', 'Half an idea');
     await _tap(tester, find.byType(BackButton));
     await _tap(tester, find.text('Stay'));
@@ -162,7 +195,11 @@ void main() {
     expect(find.text('Full idea (sealed)'), findsNothing);
     await _type(tester, 'Title', 'Better title');
     await _tap(tester, find.text('Save changes'));
+    check(count(fake, 'PATCH $_mine')).equals(0);
+    await _tap(tester, find.byKey(const Key('publish-understood')));
+    await _tap(tester, find.text('Save changes'));
     final body = fake.lastBody('PATCH $_mine');
+    check(body['acknowledge_disclosure']).equals(true);
     check(body['title']).equals('Better title');
     check(body.containsKey('full_text')).isFalse();
   });

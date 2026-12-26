@@ -13,7 +13,8 @@ import type { SealedPrediction } from "@/lib/api/blindvalidation";
 
 export const MAX_FILE = 480_000;
 export const MAX_TEXT = 20_000;
-const SIZES = [4_096, 16_384, 65_536, 262_144, 720_000];
+/** Sizes a package is padded to. */
+export const SIZES = [4_096, 16_384, 65_536, 262_144, 720_000];
 const AAD = new TextEncoder().encode("agora-blindvalidation/v1|prediction");
 const KEY_KIND = "agora-blind-validation-key/v1";
 

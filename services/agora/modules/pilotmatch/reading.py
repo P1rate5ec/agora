@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups
 from agora.core.models import Group, GroupMember, User
 
-from .matching import mod
+from .matching import UNSEEN, mod, shown_status
 from .models import PMCheckin, PMFeedback, PMInvite, PMOptIn, PMPilot
 from .service import NOT_ADVICE, invite_for_member
 
@@ -51,13 +51,13 @@ def maker_views(db: Session, pilots: list[PMPilot]) -> list[dict[str, Any]]:
     for p in pilots:
         own, labs = [i for i in invites if i.pilot_id == p.id], []
         for i in own:
-            item: dict[str, Any] = {"invite_id": i.id, "status": i.status}
+            item: dict[str, Any] = {"invite_id": i.id, "status": shown_status(i)}
             if i.status in ("accepted", "completed"):
                 item.update(lab_name=names.get(i.group_id, ""), escrow_deal_id=i.escrow_deal_id, agreement=maker_agreement(i),
                             checkins=checks.get(i.id, [])[-MAX_CHECKINS:],
                             feedback=feedback_view(fbs[i.id]) if i.id in fbs else None)
             labs.append(item)
-        counts = {s: sum(1 for i in own if i.status == s) for s in ("invited", "accepted", "declined", "completed", "expired")}
+        counts = {s: sum(1 for i in own if shown_status(i) == s) for s in ("invited", "accepted", "declined", "completed", "expired")}
         out.append({**pilot_view(p), "counts": counts, "labs": labs})
     return out
 
@@ -77,14 +77,14 @@ def inbox(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[d
     """Invites to the groups I am in. Waiting ones from makers I can no longer reach are left out before the page is
     cut, so a short page always means the end of the list."""
     roles = _roles(db, user_id)
-    mine = (PMInvite.group_id.in_(roles), PMPilot.status != "draft")
+    mine = (PMInvite.group_id.in_(roles), PMPilot.status != "draft", PMInvite.status.not_in(list(UNSEEN)))
     joined = PMPilot.id == PMInvite.pilot_id
     names = _maker_names(db, user_id, set(db.scalars(select(PMPilot.maker_id).join(PMInvite, joined).where(*mine).distinct())))
     rows = db.execute(select(PMInvite, PMPilot).join(PMPilot, joined).where(
         *mine, PMPilot.maker_id.in_(names) | PMInvite.status.in_(("accepted", "completed"))).order_by(PMInvite.created_at.desc(), PMInvite.id)
         .limit(limit).offset(offset)).all()
     labs = dict(db.execute(select(Group.id, Group.name).where(Group.id.in_({i.group_id for i, _p in rows}))).all())
-    return [{"invite_id": i.id, "group_id": i.group_id, "group_name": labs.get(i.group_id, ""), "status": i.status,
+    return [{"invite_id": i.id, "group_id": i.group_id, "group_name": labs.get(i.group_id, ""), "status": shown_status(i),
              "title": p.title, "i_can_answer": roles[i.group_id] == "admin", "maker_name": names.get(p.maker_id),
              "created_at": i.created_at, "pilot": pilot_view(p)}
             for i, p in rows]
@@ -96,7 +96,7 @@ def invite_view(db: Session, invite_id: str, user_id: str) -> dict[str, Any]:
     m = groups.membership(db, inv.group_id, user_id)
     agreement = {k: v for k, v in inv.agreement.items() if k != "accepted_by"} if inv.agreement else None
     pay = int((p.offers or {}).get("payment_minor", 0) or 0)
-    return {"invite_id": inv.id, "status": inv.status, "group_id": inv.group_id,
+    return {"invite_id": inv.id, "status": shown_status(inv), "group_id": inv.group_id,
             "group_name": groups.get_group(db, inv.group_id).name, "i_can_answer": bool(m and m.role == "admin"),
             "maker_id": p.maker_id if p.maker_id in names else None, "maker_name": names.get(p.maker_id),
             "pilot": pilot_view(p), "agreement": agreement, "escrow_deal_id": inv.escrow_deal_id,

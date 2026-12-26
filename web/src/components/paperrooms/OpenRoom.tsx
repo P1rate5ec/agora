@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { paperrooms, type Audience, type Door, type Lookup, type PaperDetails } from "@/lib/api/paperrooms";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { CardTitle, SegmentedControl, SwitchRow } from "@/components/kit";
 import { DetailsFields, PaperTitle, PersonName, PlainList, Said, byline, readDetails } from "./parts";
 import { useAct } from "./useAct";
@@ -40,6 +41,7 @@ export function OpenRoom() {
   const [typing, setTyping] = useState(false);
   const [audience, setAudience] = useState<Audience>("mine");
   const [ai, setAi] = useState<boolean | null>(null); // null: not chosen
+  const noAi = useFeatureOff("agents");
   const identifier = text.trim();
 
   async function look(ev: FormEvent) {
@@ -49,7 +51,7 @@ export function OpenRoom() {
   }
   const typed = typing || (found !== null && !found.found);
   // A published abstract is summarised unless switched off. Text somebody typed in may be unpublished: only if asked for.
-  const summary = ai ?? !typed;
+  const summary = !noAi && (ai ?? !typed);
   const open = (details?: PaperDetails) => act.run(async () => {
     const room = await paperrooms.create({ ...(identifier ? { identifier } : {}), audience, ...(details ? { details } : {}), ai_summary: summary });
     router.push(roomHref(room.id));
@@ -59,7 +61,7 @@ export function OpenRoom() {
       <div className="field"><span className="lbl lbl-ink" aria-hidden="true">Who can join</span>
         <SegmentedControl label="Who can join" value={audience} onChange={(v) => setAudience(v as Audience)} options={AUDIENCE_OPTIONS} />
         <span className="hint small muted">{AUDIENCE_HINT[audience]}</span></div>
-      <SwitchRow label="AI summary" hint={typed ? "Off, because what you type in may not be public. Switch it on to have the abstract sent to an AI model." : "Written from the abstract and always labelled as AI. Anyone can hide it."} checked={summary} onChange={(e) => setAi(e.target.checked)} />
+      {!noAi && <SwitchRow label="AI summary" hint={typed ? "Off, because what you type in may not be public. Switch it on to have the abstract sent to an AI model." : "Written from the abstract and always labelled as AI. Anyone can hide it."} checked={summary} onChange={(e) => setAi(e.target.checked)} />}
     </>
   );
 

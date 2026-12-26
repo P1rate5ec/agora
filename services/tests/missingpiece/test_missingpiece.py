@@ -45,9 +45,11 @@ def test_create_pings_top_n_excluding_author_blocked_optout(db, world):
     state["blocked"].add((author.id, users[1].id))
     contact.set_pings_enabled(db, users[2].id, False)
     req = service.create_request(db, author.id, "Need Bayesian stats", skills=["bayes"], offers=["coauthorship"])
-    got = pinged(db, req.id)
-    assert len(got) == 5
-    assert author.id not in got and users[1].id not in got and users[2].id not in got
+    rows = db.query(MPPing).filter_by(request_id=req.id).all()
+    withheld = {r.user_id for r in rows if r.status == contact.WITHHELD}
+    got = {r.user_id for r in rows} - withheld
+    assert len(rows) == 5 and withheld == {users[1].id}  # counted for the author, never delivered
+    assert author.id not in got and users[2].id not in got
     assert req.visibility == "targeted"
     assert service.board(db, users[5].id) == []
 

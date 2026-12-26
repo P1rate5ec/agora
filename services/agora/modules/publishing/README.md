@@ -97,6 +97,7 @@ round is over, because only then the page shows them. States: `none | test | pen
 ## api.py
 - `manuscript_status(db, manuscript_id) -> dict` ({} if unknown), `manuscript_facts(db, manuscript_id) -> dict`
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
+- `on_late_side_effect(db, kind, payload)`: a deposit from before a long pause is not sent; the author can try again.
 - `create_manuscript_shell(db, user_id, title, *, group_id, authors, source_kind, source_id, abstract="") -> dict | None`:
   draft in `group_id` (caller must be a member; `ledger_subject_id = source_id`); group members in `authors` become author
   rows, others are listed in the first version. Returns `{id, group_id, authors_added, authors_pending}`, None without a group. Used by Many Hands.

@@ -79,6 +79,12 @@ class _ResultSectionState extends State<ResultSection> with Busy<ResultSection> 
               child: const Text('Take back my agreement')),
           ]),
         ],
+        if (d.consents >= 2) Buttons([TextButton(onPressed: busy ? null : () async {
+          final why = await askText(context, title: 'Report this record', label: 'What is wrong?',
+            body: 'For example, it names someone. Moderators read what you write.', action: 'Send report',
+            max: 500, min: 3);
+          if (why != null) await act(() => api.report(d.id, why), doing: 'send the report', done: 'Report sent to moderators');
+        }, child: const Text('Report this record'))]),
       ]),
     ]);
   }

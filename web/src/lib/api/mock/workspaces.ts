@@ -121,7 +121,8 @@ export function workspacesMock(method: string, path: string, body: unknown, me: 
 
   const m = /^\/workspaces\/([^/]+)(?:\/(.+))?$/.exec(bare);
   const w = m ? s.ws[decodeURIComponent(m[1]!)] : undefined;
-  if (!m || !w) return { hit: false };
+  if (!m) return { hit: false };
+  if (!w) return no(404, "workspace not found");
   const rest = m[2] ?? "";
   const [a, id, verb] = rest.split("/") as [string, string?, string?];
   switch (`${method} ${a}`) {

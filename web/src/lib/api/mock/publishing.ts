@@ -173,15 +173,17 @@ const parts = (b: Obj) => ({ summary: String(b.summary ?? ""), strengths: String
 const invRow = (i: Inv) => ({ id: i.id, manuscript_id: i.manuscript_id, round: i.round, status: i.status, anonymous: i.anonymous, due_at: i.due_at, manuscript_title: i.manuscript_title, has_draft: !!i.draft, created_at: i.created_at });
 
 export function publishingMock(method: string, path: string, body: unknown, me: string, query: Obj = {}): Result {
-  if (/^\/ledger\/groups\/[^/]+\/contributions$/.test(path) && method === "GET") return { hit: true, out: [{ id: "c1", subject_id: "bloom-timing", kind: "code", status: "confirmed", description: "Bloom model", group_id: "g_bayes" }] };
   if (!path.startsWith("/publishing/") || path === "/publishing/admin/journals") return { hit: false };
   const b = (body ?? {}) as Obj;
   const ok = (out?: unknown): Result => ({ hit: true, out: out ?? null });
   const err = (status: number, error: string): Result => ({ hit: true, status, error });
-  const p = path.slice("/publishing".length);
+  const [p = "", search] = path.slice("/publishing".length).split("?");
   if (p.startsWith("/journals") || p.endsWith("/submissions")) return journalsMock(method, p, b, me);
   if (p === "/manuscripts") {
-    if (method === "GET") return ok([...list].sort((x, y) => y.updated_at.localeCompare(x.updated_at)).map((m) => row(m, me)));
+    if (method === "GET") {
+      const gid = query.group_id ?? new URLSearchParams(search).get("group_id");
+      return ok(list.filter((m) => !gid || m.group_id === gid).sort((x, y) => y.updated_at.localeCompare(x.updated_at)).map((m) => row(m, me)));
+    }
     const m = blank({ title: String(b.title), group_id: String(b.group_id), format: b.format as "markdown", license: String(b.license ?? "CC-BY-4.0"), updated_at: day(0) });
     list.unshift(m);
     return ok(view(m, me));

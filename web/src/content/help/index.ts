@@ -1,5 +1,8 @@
 import { ACCOUNT } from "./articles-account";
 import { BASICS } from "./articles-basics";
+import { FEATURES_GROUPS } from "./articles-features-groups";
+import { FEATURES_RESEARCH } from "./articles-features-research";
+import { FEATURES_TRUST } from "./articles-features-trust";
 import { blocksText, type HelpArticle } from "./types";
 
 export type { HelpArticle } from "./types";
@@ -8,6 +11,9 @@ export type { HelpArticle } from "./types";
 export const HELP_ARTICLES: HelpArticle[] = [
   ...BASICS.filter((a) => a.slug !== "contact-us"),
   ...ACCOUNT,
+  ...FEATURES_RESEARCH,
+  ...FEATURES_GROUPS,
+  ...FEATURES_TRUST,
   ...BASICS.filter((a) => a.slug === "contact-us"),
 ];
 

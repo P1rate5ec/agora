@@ -18,10 +18,11 @@ describe("staff appeals", () => {
     const list = await screen.findByRole("list", { name: "Open appeals" });
     expect(within(list).getByText(/quote from the paper/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reverse the decision" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reverse it" }));
     expect(decide).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Write a short reason first");
+    expect(screen.getByRole("alert")).toHaveTextContent("Fill in: reason for your decision");
     await userEvent.type(screen.getByLabelText(/Reason for your decision/), "It was a quotation.");
-    await userEvent.click(screen.getByRole("button", { name: "Reverse the decision" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reverse it" }));
     expect(decide).toHaveBeenCalledWith("ap_1", true, "It was a quotation.");
     expect(await screen.findByText("No open appeals")).toBeInTheDocument();
   });
@@ -29,10 +30,18 @@ describe("staff appeals", () => {
   it("says in plain words when the same moderator may not decide", async () => {
     vi.spyOn(moderation, "decideAppeal").mockRejectedValue(new ApiError(403, "another moderator must decide an appeal against your own action"));
     render(<Appeals />);
-    await userEvent.type(await screen.findByLabelText(/Reason for your decision/), "Stands.");
-    await userEvent.click(screen.getByRole("button", { name: "Keep the decision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Keep the decision" }));
+    await userEvent.type(screen.getByLabelText(/Reason for your decision/), "Stands.");
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Another moderator must decide this one");
     expect(screen.getByRole("list", { name: "Open appeals" })).toBeInTheDocument();
+  });
+
+  it("does not offer a decision the same person may not take", async () => {
+    vi.spyOn(moderation, "appeals").mockResolvedValue([{ id: "ap_2", action_id: "a", user_id: "u_x", text: "Please look again.", status: "open", decision_note: "", action: "suspend", needs_other: true }]);
+    render(<Appeals />);
+    expect(await screen.findByText(/Somebody else has to decide this one/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Keep the decision" })).toBeNull();
   });
 
   it("offers a retry when appeals cannot be loaded", async () => {

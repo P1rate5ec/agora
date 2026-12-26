@@ -46,12 +46,18 @@ class _DetailState extends State<_Detail> with Busy<_Detail> {
   final List<Proposal> _more = [];
   late int? _next = widget.data.$3;
 
+  /// Pages of the canon loaded after the first.
+  final List<CanonEntry> _canonMore = [];
+  late int? _canonNext = widget.data.$1.canonNext;
+
   @override
   void didUpdateWidget(_Detail old) {
     super.didUpdateWidget(old);
     if (!identical(old.data, widget.data)) {
       _more.clear();
       _next = widget.data.$3;
+      _canonMore.clear();
+      _canonNext = widget.data.$1.canonNext;
     }
   }
 
@@ -61,9 +67,16 @@ class _DetailState extends State<_Detail> with Busy<_Detail> {
     _next = next;
   }, doing: 'load more');
 
+  Future<void> _moreCanon() => act(() async {
+    final (page, next) = await ticklesApi(context).canon(widget.data.$1.id, _canonNext!);
+    _canonMore.addAll(page);
+    _canonNext = next;
+  }, doing: 'load more');
+
   @override
   Widget build(BuildContext context) {
     final (t, first, _) = widget.data;
+    final canon = [...t.canon, ..._canonMore];
     final all = [...first, ..._more];
     final open = [for (final p in all) if (p.status == 'open') p];
     final closed = [for (final p in all) if (p.status != 'open') p];
@@ -72,7 +85,7 @@ class _DetailState extends State<_Detail> with Busy<_Detail> {
     for (final b in t.branches) {
       byBranch[b.id] = [];
     }
-    for (final c in t.canon) {
+    for (final c in canon) {
       (byBranch[c.branchId] ??= []).add(c);
     }
     return Body([
@@ -88,15 +101,17 @@ class _DetailState extends State<_Detail> with Busy<_Detail> {
         TextButton(onPressed: () => _report(context, 'tickle', t.id), child: const Text('Report tickle')),
       ]),
       const Heading('Canon'),
-      if (t.canon.isEmpty) const Muted('Nothing is canon yet. Propose the first line; the group votes on it.'),
+      if (canon.isEmpty) const Muted('Nothing is canon yet. Propose the first line; the group votes on it.'),
       for (final c in byBranch[null]!) _entry(context, t, c),
       for (final b in t.branches) ...[
         Heading('Branch: ${b.name.isEmpty ? 'unnamed' : b.name}'),
-        Muted(_forkPoint(t, b)),
+        Muted(_forkPoint(canon, b)),
         for (final c in byBranch[b.id]!) _entry(context, t, c),
         if (!t.archived) Buttons([OutlinedButton(onPressed: () => propose(context, t, reload, branch: b),
           child: const Text('Continue this branch'))]),
       ],
+      if (_canonNext != null) Buttons([TextButton(onPressed: busy ? null : _moreCanon,
+        child: Text('Load more of the canon (${canon.length} of ${t.canonTotal})'))]),
       const Heading('Open proposals'),
       if (open.isEmpty) const Muted('No proposals are waiting for votes.'),
       for (final p in open) ProposalBox(key: ValueKey(p.id), proposal: p, reload: reload),
@@ -108,9 +123,9 @@ class _DetailState extends State<_Detail> with Busy<_Detail> {
     ]);
   }
 
-  String _forkPoint(Tickle t, TickleBranch b) {
-    final from = t.canon.where((c) => c.id == b.fromCanonId);
-    return from.isEmpty ? 'A fork of the main line.' : 'Forks after entry ${from.first.position}.';
+  String _forkPoint(List<CanonEntry> canon, TickleBranch b) {
+    final from = canon.where((c) => c.id == b.fromCanonId);
+    return from.isEmpty ? 'A fork of an earlier entry.' : 'Forks after entry ${from.first.position}.';
   }
 
   Future<void> _report(BuildContext context, String target, String id) {

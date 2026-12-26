@@ -364,42 +364,11 @@ def exchanged(db: Session, p: LtpPurchase) -> LtpPurchase:
     return p
 
 
-# --- 5. take delivery --------------------------------------------------------------------------------
-def key_for_buyer(db: Session, purchase_id: str, buyer_id: str) -> bytes:
-    p = get_purchase(db, purchase_id, buyer_id)
-    if p.buyer_id != buyer_id or p.state != "exchanged":
-        raise NotFound("no key available")
-    key = _seal().release_payload(db, p.key_seal_id)
-    if key is None:
-        raise Conflict("this file is no longer available for download" if p.wiped_at else "key not released")
-    return key
-
-
-def package_for_buyer(db: Session, purchase_id: str, buyer_id: str) -> Any:
-    """Path of the encrypted file, for the buyer once exchanged."""
-    p = get_purchase(db, purchase_id, buyer_id)
-    if p.buyer_id != buyer_id or p.state != "exchanged":
-        raise NotFound("no file available")
-    path = held.package_path(p.ground_session_id)
-    if path is None:
-        raise Conflict("this file is no longer available for download")
-    return path
-
-
-def mark_received(db: Session, purchase_id: str, buyer_id: str) -> LtpPurchase:
-    p = _as(db, purchase_id, buyer_id, "buyer", "only the buyer receives the file")
-    if p.state != "exchanged":
-        raise Conflict("there is nothing to receive yet")
-    if not any(h["step"] == "downloaded" for h in p.history or []):
-        note(p, "downloaded")
-        db.flush()
-    return p
-
-
 def drop_key(db: Session, p: LtpPurchase) -> None:
     if p.key_seal_id:
         _seal().delete_user_data(db, key_owner(p))  # the seal's stored key is erased; its hash entry stays
 
 
+from .delivery import key_for_buyer, mark_received, package_for_buyer  # noqa: F401
 from .endings import abandon, delete_user_data  # noqa: F401 - long-standing names used by api.py and tests
 from .views import to_dict

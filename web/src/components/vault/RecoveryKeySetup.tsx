@@ -2,16 +2,19 @@
 import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
-import { vaultBackup, type StoredBackup } from "@/lib/api/vaultbackup";
+import { vaultBackup, type NewBackup, type StoredBackup } from "@/lib/api/vaultbackup";
 import { loadWrappedIdentity } from "@/lib/vault/crypto";
 import {
-  encryptBackup, formatRecoveryKey, generateRecoveryKey, keyGroups, revealIdentity, type RecoveryBundle,
+  encryptBackup, formatRecoveryKey, generateRecoveryKey, keyGroups, revealIdentity,
 } from "@/lib/crypto/recovery";
 import { fingerprint } from "@/lib/vault/fingerprint";
 import { isReauthRequired } from "@/lib/vault/keyChange";
-import { Feedback, isNotFound, SignInAgain, useAction } from "./recoveryShared";
+import { Feedback, isNotFound, outcomeUnknown, SignInAgain, useAction } from "./recoveryShared";
 
-type Pending = { key: Uint8Array; text: string; bundle: RecoveryBundle; ask: number; replaces: StoredBackup | null };
+/** `body` is encrypted once and sent again unchanged on a retry: Agora then knows it for the same one. */
+type Pending = { key: Uint8Array; text: string; body: NewBackup; ask: number; replaces: StoredBackup | null };
+const SAVED = "Recovery key saved. Keep it somewhere safe: Agora cannot show it again or reset it.";
+const UNSURE = "Agora did not answer, so it is not certain whether this key was saved. Keep it: it may already be active. Press the button again to make sure.";
 
 /** Asked again right before use: another device may have changed it since this page loaded. */
 async function currentBackup(): Promise<StoredBackup | null> {
@@ -38,6 +41,8 @@ export function RecoveryKeySetup({ userId, memberId, backup, onChange }: {
   });
   const [pending, setPending] = useState<Pending | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Sent, and no answer came: the key shown may be the active one, so nobody is told to throw it away. */
+  const [unsure, setUnsure] = useState(false);
 
   function start(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,7 +61,10 @@ export function RecoveryKeySetup({ userId, memberId, backup, onChange }: {
       const text = await formatRecoveryKey(key);
       const groups = keyGroups(text).length;
       const ask = globalThis.crypto.getRandomValues(new Uint32Array(1))[0]! % (groups - 1); // never the checksum group
-      setPending({ key, text, ask, replaces, bundle: { v: 1, created: new Date().toISOString(), vault } });
+      const body = { ...(await encryptBackup(key, memberId, { v: 1, created: new Date().toISOString(), vault })),
+        key_fingerprint: fingerprint(vault.public_key), ...(replaces ? { expected_key_check: replaces.key_check } : {}) };
+      setPending({ key, text, ask, replaces, body });
+      setUnsure(false);
       setCopied(false);
     });
   }
@@ -68,11 +76,28 @@ export function RecoveryKeySetup({ userId, memberId, backup, onChange }: {
     const typed = String(new FormData(e.currentTarget).get("group") ?? "").replace(/[\s-]/g, "").toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
     void guarded(async () => {
       if (typed !== keyGroups(pending.text)[pending.ask]) throw new Error("That group does not match. Check what you saved.");
-      const saved = await vaultBackup.putBackup({ ...(await encryptBackup(pending.key, memberId, pending.bundle)),
-        key_fingerprint: fingerprint(pending.bundle.vault.public_key), ...(pending.replaces ? { expected_key_check: pending.replaces.key_check } : {}) });
+      let saved: StoredBackup;
+      try { saved = await vaultBackup.putBackup(pending.body); } catch (e) {
+        if (!outcomeUnknown(e)) { if (isReauthRequired(e)) setUnsure(false); throw e; }
+        setUnsure(true);
+        const now = await currentBackup().catch(() => null);
+        if (now?.key_check !== pending.body.key_check) throw new Error(UNSURE);
+        saved = now;
+      }
       onChange(saved, pending.key);
       setPending(null);
-      return "Recovery key saved. Keep it somewhere safe: Agora cannot show it again or reset it.";
+      return SAVED;
+    });
+  }
+
+  function cancel() {
+    if (!pending || !unsure) { setPending(null); return; }
+    void guarded(async () => {
+      const now = await currentBackup().catch(() => { throw new Error(UNSURE); });
+      const active = now?.key_check === pending.body.key_check;
+      onChange(now, active ? pending.key : undefined);
+      setPending(null);
+      return active ? `It was saved after all, and it is active. ${SAVED}` : "The new key was not saved.";
     });
   }
 
@@ -93,13 +118,13 @@ export function RecoveryKeySetup({ userId, memberId, backup, onChange }: {
         {reauth && <SignInAgain>Your sign-in is too old to save this. The key above is NOT active: sign in again and make a new one.</SignInAgain>}
         <p><strong>Write this down or save it in a password manager now.</strong> It is shown only once.
           Anyone with it and access to your account can open your vault.</p>
-        {pending.replaces && <p>{pending.replaces.key_fingerprint === fingerprint(pending.bundle.vault.public_key)
+        {pending.replaces && <p>{pending.replaces.key_fingerprint === pending.body.key_fingerprint
           ? "Once you confirm, your old recovery key stops working. Keep the old one until then."
           : "Your earlier recovery key belongs to an earlier vault key. Keep it too: it is the only way back to entries still locked with that key."}</p>}
         <p className="recovery-key" data-testid="recovery-key"><code style={{ fontSize: "1.1em", wordBreak: "break-word" }}>{pending.text}</code></p>
         <div className="row">
           <button type="button" className="btn btn-sm" onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPending(null)}>Cancel</button>
+          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={cancel}>Cancel</button>
         </div>
         <form onSubmit={confirm} className="stack" aria-label="Confirm you saved the recovery key">
           <div className="field">

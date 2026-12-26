@@ -183,13 +183,16 @@ def decide(jid: str, sid: str, body: DecisionIn, p: Human, db: DB):
 
 def _author_sub(db: DB, jid: str, sid: str, user_id: str):
     sub = submissions.get(db, jid, sid)
-    require_reader(db, get_manuscript(db, sub.manuscript_id), user_id)
+    require_reader(db, get_manuscript(db, sub.manuscript_id), user_id, "submission")
     return sub
 
 
 @router.post("/journals/{jid}/submissions/{sid}/consent", dependencies=HUMAN)
 def consent(jid: str, sid: str, p: Human, db: DB):
-    submissions.consent_to_publish(db, submissions.get(db, jid, sid), p.user_id)
+    sub = submissions.get(db, jid, sid)
+    if journals.role_of(db, jid, p.user_id) is None:  # an editor may know of it, and is told that only authors agree
+        _author_sub(db, jid, sid, p.user_id)
+    submissions.consent_to_publish(db, sub, p.user_id)
     return {"ok": True}
 
 

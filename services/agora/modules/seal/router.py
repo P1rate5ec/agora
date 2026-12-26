@@ -9,11 +9,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_member_human
+from agora.core.auth import Principal, get_principal, require_member_human
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.fieldlimits import CODE, ID
+from agora.modules.staffaudit import api as staffaudit
 
 from . import crypto, member, policy, service, signing, timestamping
 from .models import ChainEntry, Seal
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/seal", tags=["seal"])
 DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[Principal, Depends(get_principal)]
 Human = Annotated[Principal, Depends(require_member_human)]
-Admin = Annotated[Principal, Depends(require_admin)]
+Admin = Annotated[Principal, Depends(staffaudit.admin_human)]
 NO_KEY = "stored content cannot be used on this server right now"
 
 

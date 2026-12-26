@@ -5,9 +5,15 @@ import 'ideamarket_api.dart';
 import 'kit.dart' show PathState;
 import 'money_text.dart';
 
-const legalNotice = 'Ideas alone are not legally protectable. This is not legal advice.';
+const legalNotice = 'Ideas alone are generally not legally protectable. This is not legal advice.';
 
-String ideaStatus(String s) => const {'sealed': 'Open', 'matched': 'Has a builder', 'withdrawn': 'Withdrawn'}[s] ?? s;
+/// The web's note about patents (web/src/lib/api/ideamarket.ts, the server's PUBLIC_WARNING).
+const publicWarning = 'Everyone on Agora can read the title, teaser, fields and offered terms. Making something about an '
+  'invention public can end the chance of a patent on it, in many countries at once and for good; taking it down later '
+  'does not undo that. If a patent is possible, talk to a patent attorney or your institution first. This is a general '
+  'note, not legal advice. Confirm that you have read it to go on.';
+
+String ideaStatus(String s) => const {'private': 'Private', 'sealed': 'Open', 'matched': 'Has a builder', 'withdrawn': 'Withdrawn'}[s] ?? s;
 
 String matchStatus(IdeaMatch m) => switch (m.status) {
   'invited' => 'Invited',

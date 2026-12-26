@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/vault_key_change.dart';
+import '../../api/json_http.dart' show Json;
 import '../../services.dart';
 import '../../widgets/parts.dart';
 import '../vault_api.dart';
@@ -23,6 +24,10 @@ Future<Set<String>> recoveryIds(AgoraServices s) async =>
 Future<StoredBackup> requireBackup(AgoraServices s) async => await s.features.vault.backup()
   ?? (throw const VaultProblem('There is no recovery backup for your account.'));
 
+const _savedText = 'Recovery key saved. Keep it somewhere safe: Agora cannot show it again or reset it.';
+const _unsureText = 'Agora did not answer, so it is not certain whether this key was saved. Keep it: it may already be active. '
+  'Press the button again to make sure.';
+
 /// Make (or replace) the recovery key. It is made here and shown once; the backup is sent only after the member types
 /// one group back. The server gets what it cannot open, never the key.
 class RecoveryKeyScreen extends StatefulWidget {
@@ -39,7 +44,13 @@ class RecoveryKeyScreen extends StatefulWidget {
 
 class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> with VaultAction {
   final _typed = TextEditingController();
-  Uint8List? _key;
+
+  /// The new backup, encrypted once: sent again unchanged on a retry, Agora knows it for the same one. Null before a key is made.
+  Json? _body;
+  String _fingerprint = '';
+
+  /// Sent, and no answer came: the key shown may be the active one, so nobody is told to throw it away.
+  bool _unsure = false;
   String _text = '';
   int _ask = 0;
   bool _sameKey = true;
@@ -59,37 +70,73 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> with VaultAction 
     }
     if (now != null && !now.canChange && (!mounted || !await signInAgainFor(context, recoveryReauthText))) return null;
     final me = await widget.keys.local();
-    _sameKey = me != null && now?.keyFingerprint == vaultFingerprint(me.publicKeyB64);
+    if (me == null) throw const VaultProblem('There is no vault key on this phone.');
+    if (!mounted) return null;
+    _fingerprint = vaultFingerprint(me.publicKeyB64);
+    _sameKey = now?.keyFingerprint == _fingerprint;
     final key = vaultRandom(32);
+    final body = await encryptBackup(key, (await AgoraScope.of(context).agora.me()).userId, me);
     _text = await formatRecoveryKey(key);
     _ask = Random.secure().nextInt(_text.split('-').length - 1); // never the checksum group
-    _key = key;
+    _body = body;
     return null;
   });
 
   Future<void> _turnOn() => act(() async {
-    final s = AgoraScope.of(context);
+    final vault = AgoraScope.of(context).features.vault;
     if (plainKeyText(_typed.text) != _text.split('-')[_ask]) {
       throw const VaultProblem('That group does not match. Check what you saved.');
     }
-    final me = await widget.keys.local();
-    if (me == null) throw const VaultProblem('There is no vault key on this phone.');
-    final body = await encryptBackup(_key!, (await s.agora.me()).userId, me);
-    if (!mounted) return null;
-    final saved = await withFreshSignIn(context, recoveryReauthText, () => s.features.vault.putBackup(body,
-      keyFingerprint: vaultFingerprint(me.publicKeyB64), replaces: widget.replaces?.keyCheck));
-    if (!saved) throw const VaultProblem('Not saved: this recovery key is not active yet.');
-    if (mounted) {
-      Navigator.pop(context, 'Recovery key saved. Keep it somewhere safe: Agora cannot show it again or reset it.');
+    try {
+      final saved = await withFreshSignIn(context, recoveryReauthText, () => vault.putBackup(_body!,
+        keyFingerprint: _fingerprint, replaces: widget.replaces?.keyCheck));
+      if (!saved) {
+        _unsure = false;
+        throw const VaultProblem('Not saved: this recovery key is not active yet.');
+      }
+    } on Object catch (e) {
+      if (!outcomeUnknown(e)) rethrow;
+      _unsure = true;
+      if (await _active() != true) throw const VaultProblem(_unsureText);
+    }
+    _leave(_savedText);
+    return null;
+  });
+
+  /// Whether the key on screen is the one Agora has; null when it cannot be asked.
+  Future<bool?> _active() async {
+    try {
+      return (await AgoraScope.of(context).features.vault.backup())?.keyCheck == _body!['key_check'];
+    } on Object {
+      return null;
+    }
+  }
+
+  void _leave(String? said) {
+    if (!mounted) return;
+    Navigator.pop(context, said);
+  }
+
+  /// Going back after a lost answer: looks first, and says what is true.
+  Future<void> _back() => act(() async {
+    final active = await _active();
+    if (active != null) {
+      _leave(active ? 'It was saved after all, and it is active. $_savedText' : 'The new key was not saved.');
+    } else if (mounted && await confirmAndRun(context, title: 'Leave without knowing?', action: 'Leave', cancel: 'Stay',
+        body: 'Agora cannot be reached. Keep this recovery key until you have looked here again: it may already be active, '
+          'and then the old one no longer works.', run: () async {})) {
+      _leave(null);
     }
     return null;
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope<Object?>(canPop: !_unsure, onPopInvokedWithResult: (popped, _) {
+    if (!popped) _back();
+  }, child: Scaffold(
     appBar: AppBar(title: const Text('Recovery key')),
     body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-      if (_key == null) ...[
+      if (_body == null) ...[
         const HelpText('A recovery key is a long code that brings your vault back on a new device. It is made on this phone; '
           'Agora never sees it.'),
         if (widget.replaces != null) const VaultNote(kind: VaultNoteKind.warning, 'With a new recovery key, the old one no '
@@ -100,7 +147,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> with VaultAction 
       ] else ...[
         const VaultNote(kind: VaultNoteKind.warning, title: 'Write this down or save it in a password manager now',
           'It is shown only once. Anyone with it and access to your account can open your vault.'),
-        VaultCode(_text, label: 'Your new recovery key'),
+        VaultCover(child: VaultCode(_text, label: 'Your new recovery key')),
         if (widget.replaces != null) HelpText(_sameKey
           ? 'Once you confirm, your old recovery key stops working. Keep the old one until then.'
           : 'Your earlier recovery key belongs to an earlier vault key. Keep it too: it is the only way back to entries still '
@@ -116,7 +163,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> with VaultAction 
         ...feedback,
         VaultButton('I saved it, turn on recovery', busy: busy, working: 'Saving…', onPressed: _turnOn),
       ],
-    ]));
+    ])));
 }
 
 /// Bring the vault key back with the recovery key.
@@ -166,10 +213,10 @@ class _RestoreWithKeyScreenState extends State<RestoreWithKeyScreen> with VaultA
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Use recovery key')),
     body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(controller: _typed, minLines: 2, maxLines: 4,
+      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: VaultCover(child: TextField(controller: _typed, minLines: 2, maxLines: 4,
         autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters,
         decoration: const InputDecoration(labelText: 'Recovery key', helperMaxLines: 3,
-          helperText: '14 groups of 4 characters. Spaces, dashes and small letters are fine.'))),
+          helperText: '14 groups of 4 characters. Spaces, dashes and small letters are fine.')))),
       ...feedback,
       const HelpText('If this phone has another vault key, that one is kept as an earlier key.'),
       VaultButton('Restore my vault key', busy: busy, working: 'Restoring…', onPressed: _restore),

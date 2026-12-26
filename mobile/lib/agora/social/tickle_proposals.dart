@@ -105,12 +105,14 @@ class _ProposalBoxState extends State<ProposalBox> with Busy<ProposalBox> {
   Widget build(BuildContext context) {
     final p = widget.proposal;
     final api = ticklesApi(context);
-    final what = p.rewrite ? 'Rewrite' : p.fork ? 'Fork: ${p.branchName ?? 'new branch'}' : null;
+    final at = p.entryPosition == null ? '' : ' ${p.entryPosition}';
+    final what = p.rewrite ? 'Rewrite${at.isEmpty ? '' : ' of entry$at'}'
+      : p.fork ? 'Fork${at.isEmpty ? '' : ' after entry$at'}: ${p.branchName ?? 'new branch'}' : null;
     Widget vote(String value, String label) {
       final mine = p.myVote == value;
       return Semantics(selected: mine, child: (mine ? FilledButton.new : OutlinedButton.new)(
         key: Key('vote-$value-${p.id}'),
-        onPressed: busy ? null : () => _then(() => api.vote(p.id, mine ? 'clear' : value), 'vote'),
+        onPressed: busy ? null : () => _then(() => api.vote(p.id, mine ? 'clear' : value, p.version), 'vote'),
         child: Text(mine ? '$label (your vote)' : label)));
     }
     return Box(children: [

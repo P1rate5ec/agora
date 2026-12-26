@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from agora.core import release
 from agora.core.errors import Conflict
 
 from .models import EscrowDeal, EscrowPayout
@@ -20,6 +21,8 @@ FEE_POOL = "escrow_fees"
 
 
 def _payments() -> Any:
+    if not release.is_running("payments"):
+        raise Conflict("group wallets are not available yet")
     try:
         from agora.modules.payments import api as payments
     except ImportError as exc:

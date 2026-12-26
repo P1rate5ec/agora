@@ -12,8 +12,8 @@ from agora.core.db import get_db
 from agora.fieldlimits import CODE, HASH, ID
 from agora.modules.staffaudit import api as staffaudit
 
+from . import circle, negotiate, outcome, runner, view
 from . import common as c
-from . import negotiate, outcome, runner, view
 from .models import SIDispute
 
 router = APIRouter(prefix="/settleit", tags=["settleit"])
@@ -49,6 +49,11 @@ class LabIn(BaseModel):
     lab_user_id: str = Field(max_length=ID)
     amount_minor: int | None = Field(default=None, ge=1)
     currency: str = Field("USD", max_length=CODE)
+    from_circle: bool = False  # one of the proposer's own connections or group members; the other side is told
+
+
+class ApproveIn(BaseModel):
+    know_them: bool = False  # "I know this person too": needed when it is so; both sides then see it
 
 
 class AnswerIn(BaseModel):
@@ -164,15 +169,24 @@ def candidates(did: str, q: str = Query("", max_length=200), p: Principal = Adul
     return runner.candidates(db, d, p.user_id, q)
 
 
+@router.get("/disputes/{did}/lab-circle")
+def lab_circle(did: str, q: str = Query("", max_length=200), p: Principal = Adult,
+               db: Session = Depends(get_db)) -> list[dict]:
+    """People the caller can offer as the runner: their own connections and members of their groups."""
+    d = c.load(db, did, p.user_id)
+    c.require_party(d, p.user_id)
+    return circle.people(db, d, p.user_id, q)
+
+
 @router.post("/disputes/{did}/lab")
 def propose_lab(did: str, body: LabIn, p: Principal = Adult, db: Session = Depends(get_db)) -> dict:
     fee = {"amount_minor": body.amount_minor, "currency": body.currency} if body.amount_minor else None
-    return _out(db, runner.propose(db, _get(db, did, p), p.user_id, body.lab_user_id, fee), p)
+    return _out(db, runner.propose(db, _get(db, did, p), p.user_id, body.lab_user_id, fee, body.from_circle), p)
 
 
 @router.post("/disputes/{did}/lab/approve")
-def approve_lab(did: str, p: Principal = Adult, db: Session = Depends(get_db)) -> dict:
-    return _out(db, runner.approve(db, _get(db, did, p), p.user_id), p)
+def approve_lab(did: str, body: ApproveIn | None = None, p: Principal = Adult, db: Session = Depends(get_db)) -> dict:
+    return _out(db, runner.approve(db, _get(db, did, p), p.user_id, bool(body and body.know_them)), p)
 
 
 @router.post("/disputes/{did}/lab/reject")

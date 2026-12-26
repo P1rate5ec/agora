@@ -80,7 +80,7 @@ describe("notification kinds (M70)", () => {
     const set = vi.spyOn(notifications, "setPrefs");
     const user = userEvent.setup();
     render(<NotifSection initial={prefs} enabled={() => false} />);
-    expect(screen.queryByText(/Deals:/)).toBeNull();
+    expect(screen.queryByText("Deals")).toBeNull();
     const row = screen.getByRole("button", { name: /Connect requests/ });
     expect(row).toHaveTextContent("In app · Push");
     await user.click(row);
