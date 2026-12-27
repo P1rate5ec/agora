@@ -23,7 +23,8 @@ def manuscript_status(db: Session, manuscript_id: str) -> dict[str, Any]:
     n_reviews = len(db.execute(select(PubReview.id).where(PubReview.manuscript_id == ms.id)).all())
     return {"manuscript_id": ms.id, "group_id": ms.group_id, "title": ms.title, "status": ms.status, "doi": ms.doi,
             "round": ms.round, "authors": len(authors), "authors_confirmed": sum(1 for a in authors if is_confirmed(a, v.id if v else None)),
-            "reviews": n_reviews, "badges": [b["kind"] for b in badges.current(db, ms)]}
+            "reviews": n_reviews, "badges": [b["kind"] for b in badges.current(db, ms)
+                                              if b["evidence"].get("registry_checked") is not False]}
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:

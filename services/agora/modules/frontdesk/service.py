@@ -13,6 +13,8 @@ from agora.core.models import User
 
 from .models import Desk, DeskNote, DeskQuestion, DeskStaff
 
+_ORCID = re.compile(r"(?<![\dX-])\d{4}-\d{4}-\d{4}-\d{3}[\dX](?![\dX-])")
+
 MAX_NOTES = 200
 NOTE_KINDS = ("protocol", "reagent", "instrument", "parameter", "pitfall", "code_data", "faq", "other")
 AI_LABEL = "AI answer from this paper's front desk. It is not the author and can be wrong."
@@ -56,11 +58,11 @@ def verify_authorship(db: Session, user_id: str, paper: dict[str, Any]) -> str:
     except ImportError:
         pass
     u = db.get(User, user_id)
-    orcid = (u.orcid or "").strip().lower().rsplit("/", 1)[-1] if u else ""
-    if orcid:
+    orcid = (u.orcid or "").strip().upper().rsplit("/", 1)[-1] if u else ""
+    if _ORCID.fullmatch(orcid):  # whole ids only: a prefix is shared by thousands of people
         for a in paper.get("authors") or []:
             blob = (a.get("orcid") or "") if isinstance(a, dict) else str(a)
-            if orcid in blob.lower():
+            if orcid in _ORCID.findall(blob.upper()):
                 return "orcid"
     return ""
 
@@ -186,13 +188,15 @@ def edit_note(db: Session, d: Desk, note_id: str, **fields: Any) -> DeskNote:
     n = db.get(DeskNote, note_id)
     if n is None or n.desk_id != d.id:
         raise NotFound("note not found")
+    before = (n.title, n.body)
     for k in ("title", "body", "kind", "quotable"):
         if fields.get(k) is not None:
             setattr(n, k, fields[k])
     if n.kind not in NOTE_KINDS:
         raise BadRequest(f"kind must be one of {', '.join(NOTE_KINDS)}")
-    check(f"{n.title}\n{n.body}", "note")
-    n.embedding = embeddings.embed_one(f"{n.title}\n{n.body}")
+    if (n.title, n.body) != before:  # the same text needs no new check and no new embedding
+        check(f"{n.title}\n{n.body}", "note")
+        n.embedding = embeddings.embed_one(f"{n.title}\n{n.body}")
     db.flush()
     return n
 

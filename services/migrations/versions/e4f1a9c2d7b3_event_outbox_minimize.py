@@ -16,6 +16,8 @@ down_revision = '5798ffc6024f'
 branch_labels = None
 depends_on = None
 
+BATCH = 1000
+
 
 def upgrade() -> None:
     op.create_table('event_outbox',
@@ -41,16 +43,22 @@ def _minimize_existing() -> None:
 
     conn = op.get_bind()
     log = sa.table('event_log', sa.column('id', sa.String), sa.column('type', sa.String), sa.column('payload', agora.core.db.JSONType()))
-    rows = conn.execute(sa.select(log.c.id, log.c.type, log.c.payload)).fetchall()
-    for rid, etype, payload in rows:
-        if isinstance(payload, str):
-            try:
-                payload = json.loads(payload)
-            except ValueError:
-                payload = {}
-        slim = minimize(etype, payload if isinstance(payload, dict) else {})
-        if slim != payload:
-            conn.execute(sa.update(log).where(log.c.id == rid).values(payload=slim))
+    last = ''
+    while True:  # a few rows at a time: the log can be larger than memory
+        rows = conn.execute(sa.select(log.c.id, log.c.type, log.c.payload).where(log.c.id > last)
+                            .order_by(log.c.id).limit(BATCH)).fetchall()
+        for rid, etype, payload in rows:
+            if isinstance(payload, str):
+                try:
+                    payload = json.loads(payload)
+                except ValueError:
+                    payload = {}
+            slim = minimize(etype, payload if isinstance(payload, dict) else {})
+            if slim != payload:
+                conn.execute(sa.update(log).where(log.c.id == rid).values(payload=slim))
+        if len(rows) < BATCH:
+            return
+        last = rows[-1][0]
 
 
 def downgrade() -> None:

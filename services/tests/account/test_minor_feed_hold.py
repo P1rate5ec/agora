@@ -114,3 +114,21 @@ def test_starting_the_link_leaves_adults_and_linked_minors_alone(db, make_user, 
     feedlink.start_link(db, linked.id)
     assert not social.called("unsuspend_account")
 
+
+
+def test_starting_over_and_over_does_not_keep_a_held_account_open(db, make_user, social, directory, monkeypatch):
+    """Pen test 16: each start opened the account for ten more minutes, with no end."""
+    teen = _teen(make_user)
+    directory.append({"id": "1", "username": "teen", "email": "teen@example.org", "suspended": True})
+    monkeypatch.setattr(social, "authorize_url", lambda *a: "https://feed/authorize", raising=False)
+    for _ in range(feedlink.MAX_LINKS_PER_DAY):
+        feedlink.start_link(db, teen.id)
+    open_links = [r for r in db.query(feedlink.AccountFeedLink).all() if not r.state.startswith(feedlink.USED)]
+    assert len(open_links) == 1  # an older attempt ends when a new one starts
+    with pytest.raises(feedlink.LinkError) as e:
+        feedlink.start_link(db, teen.id)
+    assert e.value.status == 429
+    assert api.sweep_feed_orphans(db)["minor_holds"] == 1 and directory[0]["suspended"]
+    adult = make_user(email="a@example.org", mastodon_account_id=None, age_checked=True)
+    for _ in range(feedlink.MAX_LINKS_PER_DAY + 2):
+        feedlink.start_link(db, adult.id)  # nothing is held for adults, so nothing is limited

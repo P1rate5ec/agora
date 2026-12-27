@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core import events
+from agora.core.errors import Conflict, Forbidden
 from agora.core.ids import utcnow
 
 from .models import CleanReport
@@ -64,12 +65,14 @@ def evaluate(db: Session, item_id: str, intended_use: dict | str, viewer_id: str
     findings: list[dict] = []
     upstream_items: list[dict] = []
     seen = {item_id}
+    private: set[str] = set()  # items the viewer may not open: the report says what is wrong, never which item it is
     queue: deque[tuple[str, int]] = deque([(item_id, 1)])
     while queue and len(seen) <= MAX_NODES:
         node, depth = queue.popleft()
         for e in ip.provenance(db, node):
+            shown = e if node not in private else {**e, "title_id": None, "external": None}
             if depth > max_depth:
-                findings.append(_finding("depth_limit_reached", e, depth, {}))
+                findings.append(_finding("depth_limit_reached", {**shown, "parent_title_id": None}, depth, {}))
                 continue
             if e["parent_title_id"]:
                 pid = e["parent_title_id"]
@@ -77,9 +80,12 @@ def evaluate(db: Session, item_id: str, intended_use: dict | str, viewer_id: str
                 if parent is None:
                     continue
                 visible = viewer_id is None or ip.get_title(db, pid, viewer_id) is not None
-                up = {"title_id": pid, "item_kind": parent["item_kind"],
-                      "title": parent["title"] if visible else "(private upstream item)",
+                up = {"title_id": pid, "item_kind": parent["item_kind"], "title": parent["title"],
                       "status": parent["status"], "licence": (parent["terms"] or {}).get("licence_key")}
+                if not visible:
+                    private.add(pid)
+                    shown = {**shown, "parent_title_id": None}
+                    up = {"redacted": True, "title": "(private upstream item)"}
                 codes = ip.terms_conflicts(parent["terms"], use)
                 if parent["status"] == "asserted":
                     codes.append("unverified_upstream_claim")
@@ -93,7 +99,8 @@ def evaluate(db: Session, item_id: str, intended_use: dict | str, viewer_id: str
                 ext = e["external"] or {}
                 kind = ext.get("kind") or "dataset"
                 terms = {"properties": ip.licence_properties(e["licence"])} if e["licence"] else None
-                up = {"external": ext, "item_kind": kind, "licence": e["licence"]}
+                up = ({"redacted": True, "title": "(private upstream item)"} if node in private
+                      else {"external": ext, "item_kind": kind, "licence": e["licence"]})
                 codes = ip.terms_conflicts(terms, use)
                 if not ext.get("url") and not e["evidence"]:
                     codes.append("unknown_external_source")
@@ -102,7 +109,7 @@ def evaluate(db: Session, item_id: str, intended_use: dict | str, viewer_id: str
             if "missing_licence" in codes and use["purpose"] == "research":
                 codes = ["missing_licence_research" if c == "missing_licence" else c for c in codes]
             upstream_items.append({**up, "edge_id": e["id"], "depth": depth})
-            findings += [_finding(c, e, depth, up) for c in codes]
+            findings += [_finding(c, shown, depth, up) for c in codes]
     sev = {f["severity"] for f in findings}
     status = "conflicts" if "conflict" in sev else ("warnings" if "warning" in sev else "clean")
     return {"format": "agora-clean-title/v1", "item_id": item_id, "item_title": root["title"],
@@ -133,7 +140,15 @@ def check(db: Session, item_id: str, intended_use: dict | str, actor_id: str | N
     return row
 
 
-def attach_to_deal(db: Session, row: CleanReport, deal_id: str) -> CleanReport:
+def attach_to_deal(db: Session, row: CleanReport, deal_id: str, actor_id: str) -> CleanReport:
+    """`actor_id` ran the check; the caller has checked that the deal is theirs. A report proves something about one
+    deal, so it never moves to another."""
+    if row.requested_by != actor_id:
+        raise Forbidden("only the person who ran the check can attach it")
+    if row.deal_id == deal_id:
+        return row
+    if row.deal_id:
+        raise Conflict("this report already belongs to another deal; run a new check for this one")
     row.deal_id = deal_id
     db.flush()
     events.publish(db, "cleantitle.report_attached", {"report_id": row.id, "deal_id": deal_id, "status": row.status,

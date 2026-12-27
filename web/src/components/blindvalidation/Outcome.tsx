@@ -30,7 +30,7 @@ export function ReadingsView({ readings, team, lab }: { readings: Readings; team
 }
 
 export function OpenedStudy({ study, onChange }: { study: Study; onChange: (s: Study) => void }) {
-  const state = useApi(() => blindValidation.opened(study.id), [study.id, study.prediction_withheld]);
+  const state = useApi(() => blindValidation.opened(study.id), [study.id, study.readings.opened_late]);
   return (
     <section className="card">
       <h2>What was predicted and what was found</h2>

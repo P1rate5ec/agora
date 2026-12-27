@@ -88,6 +88,8 @@ def resolve(db: Session, rep: Report, actor_id: str, action: str, note: str = ""
             service.audit(db, actor_id, f"report.propose.{action}", "report", rep.id, {"target_user_id": rep.target_user_id})
             db.flush()
             return rep
+        if rep.proposed_action != action:
+            raise BadRequest(f"{rep.proposed_action} was proposed: confirm that, or answer the report another way")
         if actor_id == rep.proposed_by:
             raise Forbidden("a second moderator or an admin must confirm this")
     return service.apply_resolution(db, rep, actor_id, action, note)

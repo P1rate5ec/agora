@@ -52,7 +52,7 @@ def test_end_to_end_server_never_sees_plaintext(client, make_user, connected, db
         assert "theorem" not in row.ciphertext and "theorem" not in str(row.header)
     items = client.post("/v1/securemsg/inbox/fetch", json={"device_id": dbob.device_id}, headers=auth(bob)).json()["items"]
     assert len(items) == 1 and items[0]["sender_user_id"] == alice.id
-    inner = p.decrypt_message(dbob, items[0], _bundles(client, bob, alice.id))
+    inner = p.decrypt_message(dbob, items[0], _bundles(client, bob, alice.id), alice.id)
     assert inner["body"] == "draft theorem 4"
     r = client.post("/v1/securemsg/inbox/ack", json={"device_id": dbob.device_id,
                                                       "delivery_ids": [items[0]["delivery_id"]]}, headers=auth(bob))

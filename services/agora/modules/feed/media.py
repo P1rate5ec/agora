@@ -16,6 +16,8 @@ from agora.core.errors import BadRequest
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # refuse decompression bombs well below Pillow's own warning level
+MAX_FRAMES = 300
+MAX_ANIMATED_PIXELS = 80_000_000  # all frames together, about 320 MB once decoded
 ALT_MAX = 1500
 FORMATS = {"JPEG": ("image/jpeg", "jpg"), "PNG": ("image/png", "png"), "WEBP": ("image/webp", "webp"), "GIF": ("image/gif", "gif")}
 
@@ -35,6 +37,9 @@ def clean_image(data: bytes) -> tuple[bytes, str, str]:
                 raise BadRequest("only JPEG, PNG, WebP or GIF photos can be attached")
             if img.width * img.height > MAX_PIXELS:
                 raise BadRequest("that photo is too large")
+            count = int(getattr(img, "n_frames", 1))  # an animation is every frame, not the first one
+            if count > MAX_FRAMES or count * img.width * img.height > MAX_ANIMATED_PIXELS:
+                raise BadRequest("that animation is too long or too large")
             img.load()
     except BadRequest:
         raise

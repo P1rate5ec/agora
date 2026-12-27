@@ -1,11 +1,11 @@
-# Lab: LaTeX writing. code-server plus a TeX Live image used as a build container. Tags UNVERIFIED.
+# Lab: LaTeX writing. code-server plus a TeX Live image used as a build container. Images pinned by digest (2026-12-26): update on purpose.
 code-server:
-  image: codercom/code-server:4
+  image: codercom/code-server:4.151.0@sha256:b38b1610d4571f3d63ef45ee6382ec5737fc333224f3e2e5a10e53bcead028ea
   restart: unless-stopped
   env_file: /srv/workspace/secrets/code-server.env
   volumes: ["/srv/workspace/code:/home/coder/project"]
 texlive:
-  image: texlive/texlive:latest
+  image: texlive/texlive:latest@sha256:24face11dc1c64a6e650356a90ea8624d28ebabd83c2d5d7e4f611816d204b68
   restart: "no"
   command: ["sleep", "infinity"]
   volumes: ["/srv/workspace/code:/workdir"]

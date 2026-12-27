@@ -19,6 +19,7 @@ from agora.core.errors import Conflict
 from agora.core.ids import utcnow
 
 from . import compliance, money, payout
+from .dealcard import MAX_HOURS
 from .models import EscrowDeal, EscrowMilestone
 
 log = logging.getLogger("agora.escrow")
@@ -145,6 +146,11 @@ def _deadline(deal: EscrowDeal, ms: EscrowMilestone) -> datetime | None:
     return _aware(ms.deadline) or _aware(((deal.meta or {}).get("card") or {}).get("delivery_deadline"))
 
 
+def _hours(value: Any, default: int, least: int) -> timedelta:
+    hours = int(value) if value is not None else default
+    return timedelta(hours=hours if least <= hours <= MAX_HOURS else default)
+
+
 def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """Apply time-outs. Safe to run repeatedly: each milestone moves at most once. Does nothing while the
     "payments" kill switch is on (time-outs are applied on the first tick after it is turned off)."""
@@ -159,9 +165,9 @@ def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     for deal in deals:
         deal = payout.lock_deal(db, deal.id)  # a concurrent approval/tick waits; states are re-read
         card = (deal.meta or {}).get("card") or {}
-        window = timedelta(hours=int(card.get("review_window_hours") or cfg.default_review_window_hours))
-        grace = timedelta(hours=int(card.get("grace_hours") if card.get("grace_hours") is not None
-                                    else cfg.default_grace_hours))
+        # Checked when the card is written; checked again here, because a time-out moves money without anyone's click.
+        window = _hours(card.get("review_window_hours") or None, cfg.default_review_window_hours, 1)
+        grace = _hours(card.get("grace_hours"), cfg.default_grace_hours, 0)
         from .service import milestones
 
         for ms in milestones(db, deal.id):

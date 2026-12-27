@@ -14,8 +14,10 @@ the official 5.3.1 XSD. Treat every adapter as UNVERIFIED LIVE until a sandbox a
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import quote
 
 ZENODO_SANDBOX = "https://sandbox.zenodo.org/api"
 CROSSREF_TEST = "https://test.crossref.org/servlet/deposit"
@@ -157,22 +159,32 @@ class HttpZenodo:
         j = _check("zenodo", self._c.post("/deposit/depositions", json={})).json()
         return {"id": j["id"], "bucket": j["links"]["bucket"]}
 
+    @staticmethod
+    def _id(record_id) -> str:
+        """Zenodo ids are numbers. Anything else would be a path of its own, sent with Agora's token."""
+        rid = str(record_id)
+        if not (rid.isascii() and rid.isdigit()):
+            raise ClientError("zenodo", 400, "not a deposition id")
+        return rid
+
     def get_deposition(self, record_id):
         """GET /deposit/depositions/{id}: `submitted` tells whether it was already published (a retry must not publish
         twice)."""
-        j = _check("zenodo", self._c.get(f"/deposit/depositions/{record_id}")).json()
+        j = _check("zenodo", self._c.get(f"/deposit/depositions/{self._id(record_id)}")).json()
         return {"id": j["id"], "bucket": (j.get("links") or {}).get("bucket", ""), "submitted": bool(j.get("submitted")),
                 "doi": j.get("doi") or ""}
 
     def upload(self, deposition, filename, data):
-        _check("zenodo", self._c.put(f"{deposition['bucket']}/{filename}", content=data,
+        if filename in ("", ".", "..") or any(ord(c) < 32 for c in filename):
+            raise ClientError("zenodo", 400, "bad file name")
+        _check("zenodo", self._c.put(f"{deposition['bucket']}/{quote(filename, safe='')}", content=data,
                                      headers={"Content-Type": "application/octet-stream"}))
 
     def set_metadata(self, deposition, metadata):
-        _check("zenodo", self._c.put(f"/deposit/depositions/{deposition['id']}", json={"metadata": metadata}))
+        _check("zenodo", self._c.put(f"/deposit/depositions/{self._id(deposition['id'])}", json={"metadata": metadata}))
 
     def publish(self, deposition):
-        j = _check("zenodo", self._c.post(f"/deposit/depositions/{deposition['id']}/actions/publish")).json()
+        j = _check("zenodo", self._c.post(f"/deposit/depositions/{self._id(deposition['id'])}/actions/publish")).json()
         doi = j.get("doi") or j.get("metadata", {}).get("prereserve_doi", {}).get("doi") or ""
         if not doi:
             raise ClientError("zenodo", 200, "publish response carried no DOI")
@@ -256,6 +268,8 @@ class CrossrefDoi:
 
         # Callers pass a suffix made from the row id: a counter starts again after a restart and would reuse a DOI.
         suffix = metadata.get("suffix") or f"agora.{kind}.{next(self._n)}"
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}", suffix):
+            raise ClientError("crossref", 400, "bad DOI suffix")
         doi = f"{self.prefix}/{suffix}"
         xml = crossref_xml.build(kind, doi, metadata, self.depositor)
         r = _check("crossref", self._c.post(

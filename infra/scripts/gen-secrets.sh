@@ -19,6 +19,11 @@ secret_for() {  # secret_for <name>: a random value of the shape that setting ne
     MINIO_APP_ACCESS_KEY) rand 10 ;;
     # Fernet key: urlsafe base64 of 32 random bytes.
     AGORA_SECRETS_KEY) openssl rand -base64 32 | tr '+/' '-_' ;;
+    # Base64 of 32 bytes. A server that already has one in its per-service files keeps it: it opens the old seals.
+    AGORA_SEAL_SERVER_KEY)
+      local have=""
+      [[ ! -f env/api-transitional.env ]] || have="$(sed -n 's/^AGORA_SEAL_SERVER_KEY=//p' env/api-transitional.env | tail -1)"
+      if [[ -n "$have" ]]; then printf '%s\n' "$have"; else openssl rand -base64 32; fi ;;
     *) rand 24 ;;
   esac
 }

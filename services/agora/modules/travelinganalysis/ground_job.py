@@ -19,8 +19,10 @@ import subprocess
 import sys
 import tarfile
 import threading
+import time
 
 MAX_UNPACKED = 200 * 1024 * 1024
+MAX_MEMBERS = 10_000
 BOOT = ("import runpy,sys;sys.argv=sys.argv[1:];sys.path.insert(0,sys.argv[0].rpartition('/')[0]);"
         "runpy.run_path(sys.argv[0],run_name='__main__')")  # isolated, but may import the files next to it
 
@@ -29,8 +31,11 @@ def unpack(archive: str, dest: str) -> None:
     os.makedirs(dest, exist_ok=True)
     total = 0
     with tarfile.open(archive, "r:gz") as tf:
-        members = tf.getmembers()
-        for m in members:
+        members = []
+        for m in tf:  # one at a time: millions of empty entries fit in a small archive
+            members.append(m)
+            if len(members) > MAX_MEMBERS:
+                raise ValueError("archive has too many files")
             parts = m.name.split("/")
             if m.name.startswith("/") or ".." in parts or not (m.isfile() or m.isdir()):
                 raise ValueError("unsafe archive member")
@@ -67,7 +72,7 @@ def main(argv: list[str]) -> int:
         clear(out_dir)
         return 6
     entry_path = os.path.join(code_dir, entry)
-    if not os.path.isfile(entry_path):
+    if not os.path.realpath(entry_path).startswith(os.path.realpath(code_dir) + os.sep) or not os.path.isfile(entry_path):
         clear(out_dir)
         return 6
     proc = subprocess.Popen([sys.executable, "-I", "-c", BOOT, entry_path, data_dir], cwd=code_dir, stdout=subprocess.PIPE,
@@ -79,15 +84,24 @@ def main(argv: list[str]) -> int:
         except OSError:
             pass
 
-    timer = threading.Timer(timeout, kill)
-    timer.start()
-    stdout = proc.stdout.read(max_bytes + 1) if proc.stdout else b""
-    if len(stdout) > max_bytes:
-        kill()
-    code = proc.wait()
-    timer.cancel()
+    got: list[bytes] = []
+    # Read beside us: a process that left the group could keep the pipe open past the kill.
+    reader = threading.Thread(target=lambda: got.append(proc.stdout.read(max_bytes + 1)), daemon=True)  # type: ignore[union-attr]
+    deadline = time.monotonic() + timeout
+    reader.start()
+    reader.join(timeout)
+    late = reader.is_alive()
+    stdout = got[0] if got else b""
+    if not late and len(stdout) <= max_bytes:
+        try:
+            proc.wait(max(0.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            late = True
     kill()
+    code = proc.wait()
     clear(out_dir)
+    if late:
+        return 4
     if len(stdout) > max_bytes:
         return 5
     if code != 0:

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -101,6 +102,7 @@ class MultisigPsbtCoordinator:
             raise ValueError("unknown network")
         self.watcher, self.network, self.fee_rate, self.min_conf = watcher, network, fee_rate_sat_vb, min_conf
         self.spends: dict[str, Spend] = {}
+        self._building = threading.Lock()  # choosing coins and reserving them is one step
 
     # --- build --------------------------------------------------------------------------------------
     def _reserved(self) -> set[tuple[str, int]]:
@@ -112,7 +114,12 @@ class MultisigPsbtCoordinator:
                     out.add((vin.txid.hex(), vin.vout))
         return out
 
-    def build(self, descriptor: str, outputs: dict[str, int], *, keys: dict[str, str | None] | None = None,
+    def build(self, descriptor: str, outputs: dict[str, int], **kwargs: Any) -> str:
+        """Prepare a spend and reserve its coins. Two at once never get the same coins."""
+        with self._building:
+            return self._build(descriptor, outputs, **kwargs)
+
+    def _build(self, descriptor: str, outputs: dict[str, int], *, keys: dict[str, str | None] | None = None,
               witness_script: str | None = None, address: str | None = None,
               addresses: dict[str, str | None] | None = None, **_: Any) -> str:
         _, psbt_m, script_m, tx_m = _embit()

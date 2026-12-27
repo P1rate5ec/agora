@@ -29,6 +29,29 @@ void main() {
     check(fake.last('GET /v1/account/me').headers['Authorization']).equals('Bearer dev:alice');
   });
 
+  test('the token never follows a redirect to another server (pen test 38)', () async {
+    fake.routes['GET /v1/account/me'] = (_) =>
+      http.Response('', 302, headers: {'location': 'https://elsewhere.test/v1/account/me'});
+    await check(api.me()).throws<AgoraApiException>();
+    check(fake.requests).length.equals(1);
+    check(fake.requests.single.followRedirects).isFalse();
+  });
+
+  test('a redirect within the same server still works', () async {
+    fake.routes['GET /v1/account/me'] = (_) => http.Response('', 307, headers: {'location': '/v1/account/me2'});
+    fake.on('GET /v1/account/me2', {'user_id': 'u1', 'display_name': 'Alice', 'adult_confirmed': true,
+      'provisioning': <String, Object?>{}});
+    check((await api.me()).userId).equals('u1');
+  });
+
+  test('an oversized or unreadable answer is an ordinary error (pen test 114)', () async {
+    fake.routes['GET /v1/account/me'] = (_) => http.Response.bytes([0xff, 0xfe, 0x7b], 200);
+    await check(api.me()).throws<AgoraApiException>();
+    fake.routes['GET /v1/account/me'] = (_) =>
+      http.Response.bytes(List.filled(JsonHttp.maxBytes + 1, 0x20), 200);
+    await check(api.me()).throws<AgoraApiException>();
+  });
+
   test('confirmAge posts only the birth date, as YYYY-MM-DD', () async {
     fake.on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': false});
     await api.confirmAge(DateTime(2011, 3, 4));

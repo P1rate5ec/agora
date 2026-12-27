@@ -163,6 +163,8 @@ def respond(db: Session, delivery_id: str, user_id: str, choice: str, tried: boo
     """The group's one decision. "Stay silent" can be changed while the question is open; an answer cannot, because
     nothing records which answer came from which group."""
     d, q = _find(db, delivery_id, user_id)
+    if rules.is_agent(db, user_id):
+        raise Forbidden("a person in the group decides, not an AI")
     _validate(choice, tried, outcome)
     note = (note or "").strip()[:1000] if choice == "answer" else ""
     if note:

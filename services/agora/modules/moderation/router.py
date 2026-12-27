@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -46,7 +46,7 @@ class ReportIn(BaseModel):
     target_id: str = Field(min_length=1, max_length=128)
     reason: Literal["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other"]
     details: str = Field(default="", max_length=2000)
-    evidence_ids: list[str] = Field(default_factory=list, max_length=10)
+    evidence_ids: list[Annotated[str, Field(max_length=128)]] = Field(default_factory=list, max_length=10)
     target_user_id: str | None = Field(default=None, max_length=64)
 
 

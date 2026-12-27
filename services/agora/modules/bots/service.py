@@ -193,6 +193,8 @@ def _rate_ok(db: Session, bot: Bot, group_id: str, now: datetime) -> bool:
 
 def _call_third_party(db: Session, bot: Bot, group, sender: User, payload: dict[str, Any], command: str | None,
                       args: str, now: datetime) -> None:
+    if group.ai_policy == "humans_only":  # the group said no AI reads here, also to bots installed before that
+        return
     if not bot.webhook_url or not bot.webhook_secret_enc or not _rate_ok(db, bot, group.id, now):
         return
     if agents_paused(db):  # third-pass N15: third-party bot webhooks stop with the "agents" kill switch

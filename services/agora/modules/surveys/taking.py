@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -167,10 +168,10 @@ def submit(db: Session, survey_id: str, user_id: str, consent: bool, answers: di
         raise BadRequest("that was too fast; please take a moment to read each question")
     try:
         from agora.modules.moderation import api as mod
-        if not mod.allow_action(db, user_id, "surveys.answer", MAX_ANSWERS_PER_DAY, 86400):
-            raise Conflict("daily survey limit reached; try again tomorrow")
-    except ImportError:
-        pass
+    except ImportError as exc:  # no limit can be kept: refuse rather than take any number of answers
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
+    if not mod.allow_action(db, user_id, "surveys.answer", MAX_ANSWERS_PER_DAY, 86400):
+        raise Conflict("daily survey limit reached; try again tomorrow")
     clean, excluded = {}, False
     for q in s.questions:
         if q["id"] not in answers or answers[q["id"]] in (None, "", []):

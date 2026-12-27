@@ -90,10 +90,10 @@ def attach(report_id: str, body: AttachIn, p: Human, db: DB) -> dict:
         from agora.modules.escrow import api as escrow_api
 
         deal = escrow_api.deal_status(db, body.deal_id)
-    except ImportError:
-        deal = None
+    except ImportError as exc:  # nobody can say whose deal it is: attach nothing
+        raise HTTPException(status_code=503, detail="deals are unavailable; try again later") from exc
     except Exception:  # noqa: BLE001 - unknown deal
         raise NotFound("deal not found") from None
-    if deal is not None and p.user_id not in {deal.get("created_by"), deal.get("seller_id"), deal.get("buyer_id")}:
+    if p.user_id not in {deal.get("created_by"), deal.get("seller_id"), deal.get("buyer_id")}:
         raise NotFound("deal not found")
-    return service.to_dict(service.attach_to_deal(db, row, body.deal_id))
+    return service.to_dict(service.attach_to_deal(db, row, body.deal_id, p.user_id))

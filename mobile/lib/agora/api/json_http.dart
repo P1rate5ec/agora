@@ -39,6 +39,10 @@ class JsonHttp {
   final TokenProvider tokens;
   final http.Client _client;
 
+  /// The largest answer the app reads into memory; pictures are at most 8 MB on the server.
+  static const maxBytes = 16 * 1024 * 1024;
+  static const _maxRedirects = 3;
+
   /// Called when the server answers that this account has not passed the sign-up age check
   /// (403 "finish the age check first"), so the app can show the age step (app.dart).
   void Function()? onAgeCheckRequired;
@@ -80,21 +84,56 @@ class JsonHttp {
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
     final token = await tokens.accessToken();
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    return http.Response.fromStream(await _client.send(req));
+    return _send(req);
   });
 
   /// A file behind the member's sign-in (a profile picture), as it is. [path] may carry its own query.
-  Future<Uint8List> bytes(String path) async => (await _checked(() async {
-    final req = http.Request('GET', url(path));
-    final token = await tokens.accessToken();
-    if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    return http.Response.fromStream(await _client.send(req));
-  })).bodyBytes;
+  Future<Uint8List> bytes(String path) async =>
+    (await _checked(() => _get(url(path), {}))).bodyBytes;
+
+  /// Sends [req], whose headers carry the member's token: never on to an address the answer names.
+  Future<http.Response> _send(http.BaseRequest req) async {
+    req.followRedirects = false;
+    final resp = await _client.send(req);
+    final bytes = BytesBuilder(copy: false);
+    if ((resp.contentLength ?? 0) <= maxBytes) {
+      await for (final chunk in resp.stream) {
+        bytes.add(chunk);
+        if (bytes.length > maxBytes) break;
+      }
+    }
+    if ((resp.contentLength ?? 0) > maxBytes || bytes.length > maxBytes) {
+      throw AgoraApiException(resp.statusCode, 'the answer is too large');
+    }
+    return http.Response.bytes(bytes.takeBytes(), resp.statusCode, headers: resp.headers,
+      request: resp.request, reasonPhrase: resp.reasonPhrase);
+  }
+
+  /// A GET that may be moved, but only within the same server: the token goes nowhere else.
+  Future<http.Response> _get(Uri from, Map<String, String> headers) async {
+    var at = from;
+    for (var hop = 0;; hop++) {
+      final req = http.Request('GET', at)..headers.addAll(headers);
+      final token = await tokens.accessToken();
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      final resp = await _send(req);
+      final to = resp.headers['location'];
+      if (to == null || !const {301, 302, 303, 307, 308}.contains(resp.statusCode)) return resp;
+      at = at.resolve(to);
+      if (hop >= _maxRedirects || at.origin != baseUrl.origin) {
+        throw AgoraApiException(resp.statusCode, 'the server sent the app somewhere else');
+      }
+    }
+  }
 
   Future<Object?> _answer(Future<http.Response> Function() once) async {
     final resp = await _checked(once);
-    if (resp.body.isEmpty) return null;
-    return jsonDecode(utf8.decode(resp.bodyBytes));
+    if (resp.bodyBytes.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(resp.bodyBytes));
+    } on FormatException {
+      throw AgoraApiException(resp.statusCode, 'the answer could not be read');
+    }
   }
 
   Future<http.Response> _checked(Future<http.Response> Function() once) async {
@@ -110,6 +149,7 @@ class JsonHttp {
 
   Future<http.Response> _once(
       String method, String path, Object? body, Map<String, Object?>? query) async {
+    if (method == 'GET' && body == null) return _get(url(path, query), {'Accept': 'application/json'});
     final req = http.Request(method, url(path, query));
     req.headers['Accept'] = 'application/json';
     final token = await tokens.accessToken();
@@ -118,7 +158,7 @@ class JsonHttp {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
     }
-    return http.Response.fromStream(await _client.send(req));
+    return _send(req);
   }
 
   static Json? _errorDetail(http.Response resp) {

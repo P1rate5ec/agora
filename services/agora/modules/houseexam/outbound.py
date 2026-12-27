@@ -29,7 +29,9 @@ DEADLINE_S = 90.0
 PORTS = (443, 8443)
 Resolver = Callable[[str, int], list[str]]
 _EXTRA_BLOCKED = tuple(ipaddress.ip_network(n) for n in ("100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15"))
-_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"),)  # the IPv4 address is in the last 32 bits
+# Never public: old "::1.2.3.4" addresses, and local-use NAT64 (it keeps the IPv4 address elsewhere).
+_NEVER = (ipaddress.ip_network("::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
 
 
 class EndpointError(Exception):
@@ -66,6 +68,8 @@ def ip_allowed(addr: str) -> bool:
             return ip_allowed(str(ip.ipv4_mapped))
         if ip.sixtofour is not None:
             return ip_allowed(str(ip.sixtofour))
+        if any(ip in n for n in _NEVER):
+            return False
         if any(ip in n for n in _NAT64):
             return ip_allowed(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))
         if ip.teredo is not None or ip.is_site_local:

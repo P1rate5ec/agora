@@ -29,6 +29,8 @@ fetch_verified() {  # id url dest
     [ "$got" = "$want" ] || { say "  ! checksum mismatch for $url (got $got, want $want)"; audit checksum_mismatch tool="$id" url="$url" got="$got"; return 1; }
   elif [ -n "$pinned" ]; then
     [ "$got" = "$pinned" ] || { say "  ! $url changed since first use (got $got, pinned $pinned)"; audit checksum_mismatch tool="$id" url="$url" got="$got"; return 1; }
+  elif [ "${ALLOW_UNPINNED:-0}" != 1 ]; then
+    say "  ! no published checksum for $url: re-run with --allow-unpinned to trust it on first use"; rm -f "$dest"; audit unpinned_refused tool="$id" url="$url"; return 1
   else
     jq --arg id "$id" --arg u "$url" --arg h "$got" '.[$id][$u] = $h' "$PINS" > "$PINS.tmp" && mv "$PINS.tmp" "$PINS"
     audit pinned_on_first_use tool="$id" url="$url" sha256="$got"
@@ -59,6 +61,10 @@ m_apt_repo() {
     else
       local pinned; pinned=$(jq -r --arg id "$id" '.[$id]["apt-key"] // empty' "$PINS")
       if [ -n "$pinned" ] && [ "$pinned" != "$got" ]; then say "  ! signing key changed since first use"; return 1; fi
+      if [ -z "$pinned" ] && [ "${ALLOW_UNPINNED:-0}" != 1 ]; then
+        say "  ! no published fingerprint for the signing key of $id: re-run with --allow-unpinned to trust it on first use"
+        audit unpinned_refused tool="$id" url="$key_url"; return 1
+      fi
       jq --arg id "$id" --arg h "$got" '.[$id]["apt-key"] = $h' "$PINS" > "$PINS.tmp" && mv "$PINS.tmp" "$PINS"
       audit pinned_on_first_use tool="$id" key_fingerprint="$got"
     fi

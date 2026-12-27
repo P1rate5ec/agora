@@ -92,7 +92,7 @@ def respond(request_id: str, body: RespondIn, p: Principal = Depends(require_mem
 
 
 @router.post("/requests/{request_id}/refer", status_code=201)
-def refer(request_id: str, body: ReferIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def refer(request_id: str, body: ReferIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     svc.refer(db, request_id, p.user_id, body.user_id)
     return {"referred": body.user_id}
 
@@ -103,7 +103,7 @@ def helpers(request_id: str, p: Principal = Depends(get_principal), db: Session 
 
 
 @router.get("/requests/{request_id}/helpers/{helper_id}/connect")
-def connect(request_id: str, helper_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def connect(request_id: str, helper_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.connect_data(db, request_id, p.user_id, helper_id)
 
 
@@ -114,7 +114,7 @@ def invite(request_id: str, helper_id: str, body: InviteIn, p: Principal = Depen
 
 
 @router.post("/requests/{request_id}/close")
-def close(request_id: str, body: CloseIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def close(request_id: str, body: CloseIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.view(svc.close_request(db, request_id, p.user_id, body.helper_id, body.note), True)
 
 
@@ -139,7 +139,7 @@ class AnswerIn(BaseModel):
 
 
 @router.post("/opportunities", status_code=201)
-def opp_create(body: OppIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def opp_create(body: OppIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return opp.view(opp.create(db, p.user_id, **body.model_dump()))
 
 
@@ -191,7 +191,7 @@ class OwnerResponseIn(BaseModel):
 
 
 @router.post("/replications", status_code=201)
-def rep_open(body: ChallengeIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def rep_open(body: ChallengeIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return rep.view(rep.open_challenge(db, p.user_id, **body.model_dump()))
 
 
@@ -210,17 +210,17 @@ def rep_get(cid: str, p: Principal = Depends(get_principal), db: Session = Depen
 
 
 @router.post("/replications/{cid}/results", status_code=201)
-def rep_submit(cid: str, body: ResultIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def rep_submit(cid: str, body: ResultIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     r = rep.submit_result(db, cid, p.user_id, body.outcome, body.report, body.artifact_hashes)
     return {"id": r.id, "badges": rep.subject_badges(db, rep.get(db, cid).subject_kind, rep.get(db, cid).subject_id)}
 
 
 @router.post("/replications/results/{rid}/respond")
-def rep_respond(rid: str, body: OwnerResponseIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def rep_respond(rid: str, body: OwnerResponseIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     rep.respond_to_result(db, rid, p.user_id, body.response)
     return {"ok": True}
 
 
 @router.post("/replications/{cid}/close")
-def rep_close(cid: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def rep_close(cid: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return rep.view(rep.close_challenge(db, cid, p.user_id))

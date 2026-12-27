@@ -302,6 +302,12 @@ class MastodonBridge:
         single budget across every member (2026-12-11 walks: 429s on the admin token)."""
         return (self.tokens.get(as_account) if as_account else None) or self.admin_token
 
+    def _seen_by(self, as_account: str | None, status: dict[str, Any]) -> bool:
+        """A member without a stored token is read for on the admin's: then only what anyone may see comes back, never
+        a post that only the admin's own account was sent."""
+        own = as_account is None or bool(self.tokens.get(as_account))
+        return own or status.get("visibility", "public") in ("public", "unlisted")
+
     def public_timeline(self, limit: int = 40, max_id: str | None = None,
                         as_account: str | None = None) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": min(limit, 40), "local": "true"}
@@ -313,16 +319,15 @@ class MastodonBridge:
 
     def get_status(self, status_id: str, as_account: str | None = None) -> dict[str, Any] | None:
         out = self._call("GET", f"/api/v1/statuses/{status_id}", self._reader_token(as_account), ok_codes=(404,))
-        return normalize_status(out) if out.get("id") else None
+        return normalize_status(out) if out.get("id") and self._seen_by(as_account, out) else None
 
     def search_statuses(self, query: str, limit: int = 20, account_id: str | None = None) -> list[dict[str, Any]]:
         """GET /api/v2/search?type=statuses, as the member when their token is stored, else as the bridge admin.
         Without the engine's full-text index, search only covers statuses the searching account wrote or interacted
         with. Each result carries "visibility" so callers can keep public statuses only."""
-        token = (self.tokens.get(account_id) if account_id else None) or self.admin_token
-        out = self._call("GET", "/api/v2/search", token, params={
+        out = self._call("GET", "/api/v2/search", self._reader_token(account_id), params={
             "q": query, "type": "statuses", "limit": max(1, min(limit, 40)), "resolve": "false"})
-        return [{**normalize_status(s), "visibility": s.get("visibility", "public")} for s in (out or {}).get("statuses", [])]
+        return [{**normalize_status(s), "visibility": s.get("visibility", "public")} for s in (out or {}).get("statuses", []) if self._seen_by(account_id, s)]
 
     def notifications(self, account_id: str, since_id: str | None = None, types: tuple[str, ...] = ("follow", "mention"),
                       limit: int = 30) -> list[dict[str, Any]]:
@@ -435,8 +440,16 @@ class MastodonBridge:
             nxt = resp.links.get("next", {}).get("url")
             # Only the path and query of the next link are used, always against base_url: the token never goes to
             # whatever host the engine names in its Link header.
-            url = (urlsplit(nxt).path + ("?" + urlsplit(nxt).query if urlsplit(nxt).query else "")) if nxt else None
+            url = self._same_host(nxt) if nxt else None
         return out
+
+    @staticmethod
+    def _same_host(link: str) -> str | None:
+        """Path and query of a next link. One leading slash: "//other.example/x" would name a host of its own."""
+        parts = urlsplit(link)
+        if not parts.path.strip("/"):
+            return None
+        return "/" + parts.path.lstrip("/") + (f"?{parts.query}" if parts.query else "")
 
     @staticmethod
     def _admin_account(a: dict[str, Any]) -> dict[str, Any]:

@@ -308,6 +308,10 @@ Future<GetFileTemporaryUrlResult> getFileTemporaryUrl(ApiConnection connection, 
   required int realmId,
   required String filename,
 }) {
+  // [filename] is part of a URL's path, already encoded: `ab/cd/file%20name.pdf`.
+  if (filename.contains(RegExp(r'[?#\\]')) || filename.split('/').any((s) => const {'', '.', '..'}.contains(s))) {
+    throw ArgumentError.value(filename, 'filename', 'not the path of an uploaded file');
+  }
   return connection.get('getFileTemporaryUrl', GetFileTemporaryUrlResult.fromJson,
     'user_uploads/$realmId/$filename', {});
 }

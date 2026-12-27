@@ -16,14 +16,16 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
 log = logging.getLogger("agora.moderation")
 _WORDLIST = Path(__file__).with_name("wordlist.txt")
+WINDOW, OVERLAP = 20_000, 1_000  # long texts are read in overlapping parts, so the work grows with the length only
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>()]+", re.IGNORECASE)
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{8,}\d(?!\w)")
+_EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,255}\.[\w.-]{1,255}")
+_PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{8,30}\d(?!\w)")
 _HANDLE = re.compile(r"(?<![\w@])@[A-Za-z0-9_.]{4,}(?!@)")
 _MOVE = re.compile(r"\b(whatsapp|telegram|signal|wechat|snapchat|kik|dm me|text me|call me|message me on|add me on)\b", re.IGNORECASE)
 
@@ -66,7 +68,17 @@ def check_text(text: str) -> tuple[bool, list[str]]:
     reasons: list[str] = []
     if not text or not text.strip():
         return True, reasons
-    text = text[:20000]
+    for start in range(0, len(text), WINDOW - OVERLAP):  # all of it: what follows the first screens counts too
+        for r in _check_part(text[start:start + WINDOW]):
+            if r not in reasons:
+                reasons.append(r)
+        if start + WINDOW >= len(text):
+            break
+    return (not reasons), reasons
+
+
+def _check_part(text: str) -> list[str]:
+    reasons: list[str] = []
     for word, pat in _compiled():
         if pat.search(text):
             reasons.append(f"wordlist:{word}")
@@ -74,7 +86,7 @@ def check_text(text: str) -> tuple[bool, list[str]]:
     if len(links) >= 4 or len(links) != len(set(links)):
         reasons.append("spam:repeated_links")
     tokens = text.lower().split()
-    if len(tokens) >= 12 and max(tokens.count(t) for t in set(tokens)) >= 12 and len(set(tokens)) <= len(tokens) // 4:
+    if len(tokens) >= 12 and max((counts := Counter(tokens)).values()) >= 12 and len(counts) <= len(tokens) // 4:
         reasons.append("spam:repeated_text")
     contacts = {k for k, p in (("email", _EMAIL), ("phone", _PHONE), ("handle", _HANDLE)) if p.search(text)}
     if (contacts and _MOVE.search(text)) or len(contacts) >= 2:
@@ -84,4 +96,4 @@ def check_text(text: str) -> tuple[bool, list[str]]:
             reasons += [f"classifier:{label}" for label in _classifier(text)]
         except Exception:  # noqa: BLE001 - a broken classifier must never block users
             log.warning("moderation classifier failed")
-    return (not reasons), reasons
+    return reasons

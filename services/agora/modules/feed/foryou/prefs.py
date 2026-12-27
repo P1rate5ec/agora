@@ -36,7 +36,7 @@ def is_minor(db: Session, user_id: str) -> bool:
     try:
         from agora.modules.moderation.api import is_minor as check
     except ImportError:
-        return False
+        return True
     try:
         return bool(check(db, user_id))
     except Exception:
@@ -83,10 +83,12 @@ def update(db: Session, user: User, changes: dict[str, Any]) -> dict[str, Any]:
 
 
 def not_recommendable(db: Session, user_ids: set[str]) -> set[str]:
-    """Authors (of `user_ids`) who asked not to be suggested to people who do not follow them."""
+    """Authors (of `user_ids`) not to be suggested to people who do not follow them: those who asked, and younger
+    members whatever their stored value says (as `view` shows it)."""
     if not user_ids:
         return set()
-    return set(db.execute(select(FeedPreference.user_id).where(
+    maybe = db.execute(select(User.id).where(User.id.in_(user_ids), User.adult_confirmed.is_(False))).scalars().all()
+    return {u for u in maybe if is_minor(db, u)} | set(db.execute(select(FeedPreference.user_id).where(
         FeedPreference.user_id.in_(user_ids), FeedPreference.recommendable.is_(False))).scalars().all())
 
 

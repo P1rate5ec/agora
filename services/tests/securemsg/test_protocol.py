@@ -47,7 +47,7 @@ def test_message_roundtrip_multi_device():
         w = next(d for d in out["deliveries"] if d["device_id"] == dev.device_id)
         item = {"header": out["header"], "nonce": out["nonce"], "ciphertext": out["ciphertext"],
                 "wrapped_key": w["wrapped_key"]}
-        inner = p.decrypt_message(dev, item, senders)
+        inner = p.decrypt_message(dev, item, senders, "ua")
         assert inner["body"] == "unpublished result: p=0.003" and inner["from_user"] == "ua"
 
 
@@ -79,7 +79,7 @@ def test_every_failure_rejects(mutate):
         for _ in range(3):
             b.rotate_prekey()
     with pytest.raises(p.E2EError):
-        p.decrypt_message(b, item, senders)
+        p.decrypt_message(b, item, senders, "ua")
 
 
 def test_padding_hides_length():
@@ -114,6 +114,6 @@ def test_opens_message_written_by_web_client():
     out = vec["message"]
     item = {"header": out["header"], "nonce": out["nonce"], "ciphertext": out["ciphertext"],
             "wrapped_key": out["deliveries"][0]["wrapped_key"]}
-    inner = p.decrypt_message(me, item, {vec["sender_device"]: vec["sender_bundle"]})
+    inner = p.decrypt_message(me, item, {vec["sender_device"]: vec["sender_bundle"]}, "user-webby")
     assert inner["body"] == "héllo from the browser ✓ 🔐"
     assert p.safety_number("user-pyth", [me.bundle()], "user-webby", [vec["sender_bundle"]]) == vec["safety_number"]

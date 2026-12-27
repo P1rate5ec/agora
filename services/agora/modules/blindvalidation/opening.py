@@ -140,7 +140,7 @@ def open_together(db: Session, s: BvStudy, withheld: bool = False) -> None:
 def open_prediction(db: Session, study_id: str, team_id: str, key_b64: str) -> BvStudy:
     """The team opens a prediction only it could read. Too late (withheld) is still better than never."""
     s = as_role(db, study_id, team_id, "team", "only the team opens its prediction")
-    if s.state == "opened" and not s.prediction_withheld:
+    if s.state == "opened" and (not s.prediction_withheld or (s.readings or {}).get("opened_late")):
         return s
     expect(s, "result_in", "opened")
     raw = seal_api().owner_payload(db, s.prediction_seal_id, team_id)
@@ -150,8 +150,7 @@ def open_prediction(db: Session, study_id: str, team_id: str, key_b64: str) -> B
     s.opening_key = key_b64
     if s.state == "result_in":
         open_together(db, s)
-    else:
-        s.prediction_withheld = False
+    else:  # `prediction_withheld` stays: it is what the sealed outcome says happened at the deadline
         s.readings = {**(s.readings or {}), "opened_late": True}
         notify(db, s.lab_id, "The team opened its prediction late", s)
     return s

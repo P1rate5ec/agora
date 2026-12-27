@@ -96,12 +96,10 @@ def add_comment(db: Session, survey_id: str, user_id: str, text: str) -> dict:
     if not 1 <= len(text) <= 2000:
         raise BadRequest("comments are 1 to 2000 characters")
     svc._check_text(text)
-    try:
-        from agora.modules.moderation import api as mod
-        if not mod.allow_action(db, user_id, "surveys.comment", 30, 3600):
-            raise BadRequest("slow down: too many comments this hour")
-    except ImportError:
-        pass
+    from agora.modules.moderation import api as mod  # there: _check_text refuses without it
+
+    if not mod.allow_action(db, user_id, "surveys.comment", 30, 3600):
+        raise BadRequest("slow down: too many comments this hour")
     c = SurveyComment(survey_id=s.id, author_id=user_id, text=text)
     db.add(c)
     db.flush()

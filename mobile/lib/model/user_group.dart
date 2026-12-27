@@ -82,13 +82,18 @@ class UserGroupStoreImpl extends PerAccountStoreBase with UserGroupStore {
     };
   }
 
-  bool _selfInGroup(int groupId) {
+  bool _selfInGroup(int groupId) => _selfInGroupUnseen(groupId, {});
+
+  /// [seen] has the groups already looked at, so that groups which contain
+  /// each other end the search.
+  bool _selfInGroupUnseen(int groupId, Set<int> seen) {
+    if (!seen.add(groupId)) return false;
     final group = _groups[groupId];
     if (group == null) return false; // TODO(log); should know all groups
     // TODO(perf), TODO(#814): memoize which groups the self-user is in,
     //   to save doing this depth-first search on each permission check
     return group.members.contains(selfUserId)
-      || group.directSubgroupIds.any(_selfInGroup);
+      || group.directSubgroupIds.any((id) => _selfInGroupUnseen(id, seen));
   }
 
   final Map<int, UserGroup> _groups;

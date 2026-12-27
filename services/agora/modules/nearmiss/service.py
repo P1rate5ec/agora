@@ -12,6 +12,7 @@ from agora.core import groups
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.models import Group
 
+from . import patterns
 from .models import NMCircle, NMReport, NMResult
 from .scrub import scrub
 
@@ -51,7 +52,7 @@ def evaluate(test: dict[str, Any], output: str) -> bool:
     low, prop = output.lower(), test["property"]
     return (all(str(s).lower() in low for s in prop.get("must_contain", []))
             and not any(str(s).lower() in low for s in prop.get("must_not_contain", []))
-            and not any(re.search(p, output) for p in prop.get("regex_absent", [])))
+            and not patterns.found(prop.get("regex_absent", []), output))
 
 
 def _circle_visible_to(db: Session, circle: NMCircle, group_id: str) -> bool:
@@ -107,6 +108,8 @@ def file_report(db: Session, user_id: str, group_id: str, data: dict[str, Any]) 
     if not any(prop.values()):
         raise BadRequest("the test needs a property: must_contain, must_not_contain or regex_absent")
     for pat in prop["regex_absent"]:
+        if len(pat) > patterns.MAX_PATTERN:
+            raise BadRequest(f"a regex_absent pattern is at most {patterns.MAX_PATTERN} characters")
         try:
             re.compile(pat)
         except re.error as exc:
@@ -233,6 +236,8 @@ def withdraw(db: Session, user_id: str, report_id: str) -> NMReport:
     r = db.get(NMReport, report_id)
     if r is None or not groups.is_member(db, r.group_id, user_id):
         raise NotFound("report not found")
+    if r.filed_by != user_id:
+        groups.require_group_admin(db, r.group_id, user_id)
     r.status = "withdrawn"
     db.flush()
     return r

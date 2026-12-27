@@ -129,6 +129,15 @@ void main() {
       ]);
     });
 
+    test('groups that contain each other end the search', () { // pen test 67
+      final a = eg.userGroup(id: 9001, directSubgroupIds: [9002]);
+      final b = eg.userGroup(id: 9002, directSubgroupIds: [9001, 9003]);
+      final c = eg.userGroup(id: 9003, members: [eg.selfUser.userId]);
+      final alone = eg.userGroup(id: 9004, directSubgroupIds: [9004]);
+      prepare([a, b, c, alone]);
+      check([a, b, c, alone].map(isMember)).deepEquals([true, true, true, false]);
+    });
+
     test('UserGroupEvent', () async {
       final groups = List.generate(4, (_) => eg.userGroup());
       prepare(groups);

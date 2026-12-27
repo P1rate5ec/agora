@@ -112,7 +112,7 @@ export const RESEARCH: Record<string, Extension> = {
         actions: [
           button("I am interested", "/handover/offers/{id}/interest", { body: { interested: true } }),
           button("Not for me", "/handover/offers/{id}/interest", { body: { interested: false } }),
-          button("Accept the terms", "/handover/offers/{id}/accept", { body: { accept: true } }),
+          button("Accept the terms", "/handover/offers/{id}/accept", { body: { accept: true, terms_id: "{item_terms_id}" } }),
         ],
       },
     },

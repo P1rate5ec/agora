@@ -141,7 +141,8 @@ def create_app() -> FastAPI:
                 conn.execute(text("SELECT 1"))
             checks["database"] = "ok"
         except Exception as exc:  # noqa: BLE001
-            checks["database"] = f"error: {type(exc).__name__}"
+            log.warning("readiness: database error (%s)", type(exc).__name__)  # anyone can ask: the kind stays here
+            checks["database"] = "error"
         checks["modules"] = "ok" if not FAILED_MODULES else "failed"  # names stay in the logs and /v1/admin/health
         ready = all(v == "ok" for v in checks.values())
         return JSONResponse(status_code=200 if ready else 503, content={"ready": ready, "checks": checks})

@@ -83,6 +83,9 @@ def test_headscale_client_calls():
         if req.url.path == "/api/v1/user" and req.method == "POST":
             users.append({"id": "7", "name": json.loads(req.content)["name"]})
             return httpx.Response(200, json={"user": users[-1]})
+        if req.url.path == "/api/v1/preauthkey" and req.method == "GET":
+            return httpx.Response(200, json={"preAuthKeys": [{"id": "9", "user": {"name": "g-grpx"}},
+                                                             {"id": "1", "user": {"name": "g-other"}}]})
         if req.url.path == "/api/v1/preauthkey":
             return httpx.Response(200, json={"preAuthKey": {"id": "9", "key": "hskey-auth-123", "aclTags": ["tag:g-grpx"]}})
         if req.url.path == "/api/v1/node":
@@ -108,6 +111,9 @@ def test_headscale_client_calls():
     assert ("POST", "/api/v1/preauthkey/expire", {"id": "9"}) in seen
     with pytest.raises(mesh.MeshError):
         hs.expire_key("grp-x", "hskey-auth-secret")  # never sends a secret
+    with pytest.raises(mesh.MeshError):
+        hs.expire_key("grp-x", "1")  # another group's key (pen test 46)
+    assert ("POST", "/api/v1/preauthkey/expire", {"id": "1"}) not in seen
     hs.expire_node("4")
     hs.set_policy(mesh.build_acl(["grp-x"]))
     assert ("POST", "/api/v1/node/4/expire", None) in seen

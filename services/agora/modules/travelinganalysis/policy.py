@@ -157,6 +157,7 @@ def enforce(manifest: dict, min_count: int, table: dict) -> tuple[list[str], lis
     count_idx = [j for j, c in enumerate(declared) if c["type"] == "count"]
     small = _small_rows(rows, count_idx, min_count) if count_idx else set()
     suppressed, out_rows = 0, []
+    size = len(canonical(names, []))
     for i, r in enumerate(rows):
         r2 = [float(f"{cell:.{DIGITS}g}") if c["type"] == "float" and cell is not None else cell
               for c, cell in zip(declared, r, strict=True)]
@@ -166,7 +167,7 @@ def enforce(manifest: dict, min_count: int, table: dict) -> tuple[list[str], lis
                     r2[j] = None
                     suppressed += 1
         out_rows.append(r2)
-    size = len(canonical(names, out_rows))
-    if size > schema["max_bytes"]:
-        return names, None, 0, [f"{size} bytes exceed max_bytes {schema['max_bytes']}"]
+        size += len(json.dumps(r2, separators=(",", ":"))) + (i > 0)  # counted as we go: never the whole table at once
+        if size > schema["max_bytes"]:
+            return names, None, 0, [f"more than max_bytes {schema['max_bytes']}"]
     return names, out_rows, suppressed, []

@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import gzip
 import json
+import shlex
 from pathlib import Path
 
 import yaml
@@ -65,9 +66,9 @@ def render_install_script(*, workspace_id: str, template: str, hostname: str, no
     out.append(_heredoc("/usr/local/sbin/agora-heartbeat", "0700", (root / "scripts" / "agora-heartbeat.sh").read_text()))
     out.append(_heredoc("/usr/local/sbin/agora-detach", "0700", (root / "scripts" / "agora-detach.sh").read_text()))
     out.append(_heredoc("/etc/agora/own-server.json", "0644", own_conf))
-    out.append(f'''AGORA_URL={json.dumps(agora_url.rstrip("/"))}
-WS={json.dumps(workspace_id)}
-TOKEN={json.dumps(token)}
+    out.append(f'''AGORA_URL={shlex.quote(agora_url.rstrip("/"))}
+WS={shlex.quote(workspace_id)}
+TOKEN={shlex.quote(token)}
 install -d -m 0700 /etc/agora /run/agora /var/lib/agora
 # 1. machine key: generated here, the private half never leaves this machine
 [ -f /etc/agora/machine.key ] || (umask 077; openssl genpkey -algorithm ed25519 -out /etc/agora/machine.key)

@@ -440,7 +440,8 @@ mixin _MessageSequence {
   /// outbox message in linear time is efficient.
   void _removeOutboxMessageOfEvent(MessageEvent event) {
     if (event.localMessageId == null) return;
-    final localMessageId = int.parse(event.localMessageId!, radix: 10);
+    final localMessageId = int.tryParse(event.localMessageId!, radix: 10);
+    if (localMessageId == null) return; // not an ID this app made
     outboxMessages.removeWhere(
       (message) => message.localMessageId == localMessageId);
   }
@@ -1369,7 +1370,7 @@ class MessageListView with ChangeNotifier, _MessageSequence {
 
     if (!_messageBelongsHere(message)) {
       assert(event.localMessageId == null || outboxMessages.none((message) =>
-        message.localMessageId == int.parse(event.localMessageId!, radix: 10)));
+        message.localMessageId == int.tryParse(event.localMessageId!, radix: 10)));
       return;
     }
     if (!haveNewest) {

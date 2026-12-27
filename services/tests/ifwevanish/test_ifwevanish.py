@@ -365,7 +365,7 @@ def test_deleted_accounts(db, make_user):
         api.delete_user_data(db, u.id)
     db.commit()
     assert w.d.title == "Model X" and w.d.company_id == "deleted" and w.d.arbiter_id is None
-    left = str([w.d.history, w.d.trigger, api.deposit_status(db, w.d.id)])
+    left = str([w.d.history, w.d.trigger, api.deposit_status(db, w.d.id, w.admin2.id)])
     assert not any(u.id in left for u in (w.admin, w.a1, w.cust, w.arb))
     assert api.export_user_data(db, w.cust.id)["recipient_of"] == []
     watch.check_heartbeats(db, utcnow())

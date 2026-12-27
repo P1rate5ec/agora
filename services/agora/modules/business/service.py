@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -74,6 +75,22 @@ def require_seat(db: Session, org_id: str, user_id: str, admin: bool = False) ->
     return seat
 
 
+def _website(value: str | None) -> str:
+    """An http(s) address or nothing: the site shows it as a link."""
+    url = (value or "").strip()
+    if not url:
+        return ""
+    if "://" not in url and re.match(r"[\w-]+(\.[\w-]+)+(?=[/:?#]|$)", url):
+        url = f"https://{url}"
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        raise BadRequest("the website must be a web address") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname or re.search(r"[\s\x00-\x1f<>\"]", url) or len(url) > 300:
+        raise BadRequest("the website must be a web address")
+    return url
+
+
 def create_org(db: Session, user_id: str, data: dict[str, Any]) -> BusinessOrg:
     kind = data.get("kind", "startup")
     if kind not in P.KINDS:
@@ -87,7 +104,7 @@ def create_org(db: Session, user_id: str, data: dict[str, Any]) -> BusinessOrg:
     check_text(data["name"], data.get("tagline", ""), data.get("about", ""))
     org = BusinessOrg(
         slug=_slugify(db, data["name"]), name=data["name"].strip(), kind=kind, tagline=data.get("tagline", ""),
-        about=data.get("about", ""), website=data.get("website", ""), location=data.get("location", ""),
+        about=data.get("about", ""), website=_website(data.get("website")), location=data.get("location", ""),
         fields=_clean_list(data.get("fields")), stage=data.get("stage", "idea"), team_size=data.get("team_size", 1),
         founded_year=data.get("founded_year"), looking_for=_clean_list(data.get("looking_for"), P.CATEGORIES),
         plan=P.DEFAULT_PLAN[kind], created_by=user_id,
@@ -260,6 +277,12 @@ def request_plan(db: Session, org_id: str, user_id: str, plan: str, cycle: str) 
         raise BadRequest("that plan is not available for this kind of organisation")
     if cycle not in ("monthly", "annual"):
         raise BadRequest("cycle must be monthly or annual")
+    waiting = db.scalars(select(BusinessPlanRequest).where(BusinessPlanRequest.org_id == org.id,
+                                                           BusinessPlanRequest.status == "pending")).first()
+    if waiting is not None:  # one request per organisation waits for staff: a new choice replaces it
+        waiting.plan, waiting.billing_cycle, waiting.requested_by = plan, cycle, user_id
+        db.flush()
+        return waiting
     req = BusinessPlanRequest(org_id=org.id, requested_by=user_id, plan=plan, billing_cycle=cycle)
     db.add(req)
     db.flush()

@@ -216,6 +216,8 @@ def _delete_unlinked_feed(social: Any, payload: dict[str, Any]) -> str:
     if finder is None:
         return "feed lookup unsupported"
     found = finder(email=email) if email else []
+    if len(found) > 1:  # the engine keeps addresses unique; if it ever does not, one of these is somebody else's
+        raise RuntimeError(f"{len(found)} feed accounts have this address: staff must tell them apart")
     for a in found:
         social.delete_account(str(a["id"]))
     return f"unlinked feed accounts deleted: {len(found)}" if found else "no feed account"

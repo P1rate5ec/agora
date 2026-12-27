@@ -47,7 +47,7 @@ def test_env_override_works_when_db_unreachable(monkeypatch):
         def execute(self, *a, **k):
             raise OperationalError("select", {}, Exception("db down"))
 
-    assert api.switch_on(Broken(), "payments") is False  # type: ignore[arg-type]
+    assert api.switch_on(Broken(), "payments") is True  # type: ignore[arg-type]  # unknown = paused (pen test 110)
     monkeypatch.setenv("AGORA_KILL_SWITCHES", "payments")
     assert api.switch_on(Broken(), "payments") is True  # type: ignore[arg-type]
 

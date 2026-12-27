@@ -196,7 +196,7 @@ def set_agents(db: Session, deposit_id: str, user_id: str, agents: list[str], k:
     else:
         if protection is not None:
             raise BadRequest("this deposit's key is held by Agora: to split it, upload a new version")
-        protection = material.same_server_key(db, d)
+        protection = material.same_server_key(db, d, user_id)
     material.protect(db, d, user_id, ids, k, protection)
     record(d, "agents_changed", user_id, k=k, n=len(ids))
     _tell_named(db, d, agents=fresh)

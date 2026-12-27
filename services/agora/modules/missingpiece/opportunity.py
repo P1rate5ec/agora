@@ -108,6 +108,11 @@ def form_team(db: Session, opp_id: str, creator_id: str, user_ids: list[str], na
     for a, b in combinations(selected, 2):
         if mp.is_blocked(db, a, b):
             raise BadRequest("selection includes people who cannot work together")
+    asked = set(db.scalars(select(TeamInvite.user_id).where(
+        TeamInvite.opportunity_id == o.id, TeamInvite.inviter_id == creator_id, TeamInvite.status != "declined")))
+    selected = [u for u in selected if u not in asked]
+    if not selected:
+        raise Conflict("you have invited these people already")
     group = groups.create_group(db, name or f"Team: {o.title}"[:200], creator_id, [], description=o.description[:1000],
                                 kind="team", meta={"opportunity_id": o.id})
     invites = []
@@ -129,6 +134,9 @@ def answer_invite(db: Session, invite_id: str, user_id: str, accept: bool) -> di
         raise Conflict("already answered")
     if accept and mp.is_blocked(db, inv.inviter_id, user_id):
         raise NotFound("invite not found")
+    o = db.get(Opportunity, inv.opportunity_id)
+    if accept and o is not None and o.status != "open":
+        raise Conflict("opportunity closed")
     inv.status = "accepted" if accept else "declined"
     if accept:
         mp.groups_api().admit(db, inv.group_id, user_id, via="invite", by_user_id=inv.inviter_id)

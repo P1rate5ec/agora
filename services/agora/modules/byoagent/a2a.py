@@ -190,6 +190,8 @@ def handle(db: Session, p: AgentPrincipal, target_agent_id: str, body: Any) -> d
     if reason:
         return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": reason}}
     try:
+        if "a2a.handshake" not in p.scopes:
+            raise PermissionError("missing scope a2a.handshake")
         if method in SEND:
             res = {"task": send_message(db, p, target_agent_id, params)}
         elif method in GET:

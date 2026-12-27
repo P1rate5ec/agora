@@ -193,7 +193,9 @@ def test_team_that_never_opens_is_recorded_as_withholding_and_may_still_open_lat
     out = w.get(w.lab, f"/studies/{sid}/opened")
     assert out["prediction_b64"] is None and base64.b64decode(out["result_b64"]) == RESULT
     assert "open_prediction" in w.get(w.team, f"/studies/{sid}")["actions"]
-    assert w.post(w.team, f"/studies/{sid}/open", {"key_b64": key})["prediction_withheld"] is False
+    assert w.post(w.team, f"/studies/{sid}/open", {"key_b64": key})["prediction_withheld"] is True  # as sealed
+    assert base64.b64decode(w.get(w.lab, f"/studies/{sid}/opened")["prediction_b64"])
+    assert "open_prediction" not in w.get(w.team, f"/studies/{sid}")["actions"]
     assert w.get(w.lab, f"/studies/{sid}")["readings"]["opened_late"] is True
 
 

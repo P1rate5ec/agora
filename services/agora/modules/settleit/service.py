@@ -20,6 +20,7 @@ from .models import SIClaim, SIDispute, SIResponse, SIResult, SITest
 log = logging.getLogger("agora.settleit")
 DISCLAIMER = ("Settle It is a structured way to run one agreed test. It declares no winner beyond the criteria both parties "
               "signed in advance. It is not legal advice and not arbitration; there is no betting and no scoreboard.")
+LAB_SEES = ("lab_pending", "running", "resulted")  # the states in which the named lab may see a dispute
 
 
 def publish_flag() -> bool:
@@ -36,7 +37,7 @@ def get(db: Session, did: str, user_id: str | None = None) -> SIDispute:
         raise NotFound("dispute not found")
     if user_id is not None:
         is_party = user_id in (d.party_a_id, d.party_b_id)
-        lab_ok = user_id == d.lab_user_id and d.status in ("lab_pending", "running", "resulted")
+        lab_ok = user_id == d.lab_user_id and d.status in LAB_SEES
         if not (is_party or lab_ok):
             raise NotFound("dispute not found")  # no IDOR: outsiders cannot tell it exists
     return d
@@ -388,9 +389,9 @@ def delete_for(db: Session, user_id: str) -> None:
     """Account deletion: remove personal text; keep sealed hashes. Open disputes are cancelled; ids pseudonymised."""
     for c in db.execute(select(SIClaim).where(SIClaim.user_id == user_id)).scalars():
         c.claim = c.would_change_mind = c.prediction = ""
-        c.user_id = "deleted"
+        c.user_id = f"deleted_{c.id}"[:64]  # one claim per person and dispute: both sides may leave
     for r in db.execute(select(SIResponse).where(SIResponse.user_id == user_id)).scalars():
-        r.text, r.user_id = "", "deleted"
+        r.text, r.user_id = "", f"deleted_{r.id}"[:64]
     for d in db.execute(select(SIDispute).where(or_(SIDispute.party_a_id == user_id, SIDispute.party_b_id == user_id,
                                                     SIDispute.lab_user_id == user_id))).scalars():
         if d.status != "resulted":

@@ -1,6 +1,6 @@
-# Notebooks: JupyterHub (BSD). Image tag UNVERIFIED.
+# Notebooks: JupyterHub (BSD). Images pinned by digest (2026-12-26): update on purpose.
 jupyterhub:
-  image: quay.io/jupyterhub/jupyterhub:5
+  image: quay.io/jupyterhub/jupyterhub:5@sha256:38efaa8715e961276e12f9269614a79f8afeefbf4b4a9d8b3aa2937a0557c414
   restart: unless-stopped
   command: ["jupyterhub", "-f", "/srv/jupyterhub/jupyterhub_config.py"]
   env_file: /srv/workspace/secrets/jupyterhub.env

@@ -1161,6 +1161,18 @@ void main() {
       checkNotNotified();
     }));
 
+    test('from another client whose localMessageId is not a number', () => awaitFakeAsync((async) async {
+      final stream = eg.stream();
+      await prepare(narrow: ChannelNarrow(stream.streamId), stream: stream);
+      await prepareMessages(foundOldest: true, messages:
+        List.generate(30, (i) => eg.streamMessage(stream: stream)));
+
+      await store.handleEvent(MessageEvent(id: 0,
+        message: eg.streamMessage(stream: stream), localMessageId: 'x1.2')); // pen test 64
+      checkNotifiedOnce();
+      check(model).messages.length.equals(31);
+    }));
+
     test('for an OutboxMessage in the narrow', () => awaitFakeAsync((async) async {
       final stream = eg.stream();
       await prepare(narrow: ChannelNarrow(stream.streamId), stream: stream);

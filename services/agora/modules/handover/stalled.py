@@ -1,6 +1,7 @@
 """Stalled projects: listed privately, matched to people, redacted teaser, credit agreed before disclosure."""
 from __future__ import annotations
 
+import hashlib
 import logging
 
 from sqlalchemy import select
@@ -92,9 +93,14 @@ def _match_for_person(db: Session, match_id: str, user_id: str) -> tuple[Handove
     return m, p
 
 
+def terms_id(m: HandoverMatch) -> str | None:
+    """Names the exact terms on screen, so an acceptance can only ever mean those."""
+    return hashlib.sha256(f"{m.id}|{m.terms}".encode()).hexdigest()[:32] if m.terms else None
+
+
 def offer_out(m: HandoverMatch, p: HandoverProject) -> dict:
     out = {"id": m.id, "status": m.status, "skills": p.skills, "credit_offered": p.credit_offered,
-           "terms": m.terms, "teaser": "A group has a stalled project that needs: " + (", ".join(p.skills) or "your skills")}
+           "terms": m.terms, "terms_id": terms_id(m), "teaser": "A group has a stalled project that needs: " + (", ".join(p.skills) or "your skills")}
     if m.status == "agreed":  # details only after credit terms are agreed and recorded
         out.update(title=p.title, summary=p.summary, group_id=p.group_id, project_id=p.id)
     return out
@@ -128,6 +134,7 @@ def propose_terms(db: Session, project_id: str, match_id: str, user_id: str, ter
     m = db.get(HandoverMatch, match_id)
     if m is None or m.project_id != p.id:
         raise NotFound("match not found")
+    db.refresh(m, with_for_update=True)
     if m.status not in ("interested", "terms_proposed"):
         raise Conflict("the person has not said they are interested")
     m.terms = terms.strip()
@@ -138,8 +145,9 @@ def propose_terms(db: Session, project_id: str, match_id: str, user_id: str, ter
     return project_out(db, p)
 
 
-def accept_terms(db: Session, match_id: str, user_id: str, accept: bool) -> dict:
+def accept_terms(db: Session, match_id: str, user_id: str, accept: bool, seen_terms_id: str | None = None) -> dict:
     m, p = _match_for_person(db, match_id, user_id)
+    db.refresh(m, with_for_update=True)
     if m.status != "terms_proposed" or not m.terms:
         raise Conflict("no terms to accept")
     if not accept:
@@ -147,6 +155,8 @@ def accept_terms(db: Session, match_id: str, user_id: str, accept: bool) -> dict
         m.terms = None
         db.flush()
         return offer_out(m, p)
+    if seen_terms_id != terms_id(m):
+        raise Conflict("these terms changed since you read them: read them again before you accept")
     entry_id = None
     try:
         from agora.modules.ledger import api as ledger

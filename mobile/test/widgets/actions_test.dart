@@ -281,6 +281,13 @@ void main() {
         check(await future).equals(
           store.tryResolveUrl('/temp/s3kr1t-auth-token/paper.pdf')!);
       });
+
+      test('only the path of an uploaded file', () { // pen test 62
+        for (final bad in ['../../users/me', 'ab/../../x', 'ab//x', 'a?b', 'a#b', '']) {
+          check(because: bad, () => getFileTemporaryUrl(
+            FakeApiConnection(), realmId: 123, filename: bad)).throws<ArgumentError>();
+        }
+      });
     });
 
     group('updateSubscriptionSettings', () {

@@ -34,12 +34,12 @@ SAFE_AT = "＠"
 
 def _lookup_needed(db: Session, author: User) -> bool:
     """Could any mention need defusing? Only when an account with a feed account is not an ordinary adult member in
-    good standing (a younger member, banned, deactivated, held, never checked: a conservative superset; the
+    good standing (an AI agent, a younger member, banned, deactivated, held, never checked: a conservative superset; the
     caller's `may_reach` decides each one), or when the author is in a block with anyone. Otherwise every mention is
     reachable and nothing is looked up."""
     unusual = db.execute(select(User.id).where(
-        User.mastodon_account_id.is_not(None), User.is_agent.is_(False), User.id != author.id,
-        or_(User.status != "active", User.adult_confirmed.is_(False))).limit(1)).first() is not None
+        User.mastodon_account_id.is_not(None), User.id != author.id,
+        or_(User.status != "active", User.adult_confirmed.is_(False), User.age_checked.is_(False))).limit(1)).first() is not None
     return unusual or _in_a_block(db, author.id)
 
 

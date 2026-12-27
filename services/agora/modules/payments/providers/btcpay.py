@@ -17,6 +17,12 @@ import httpx
 
 from .base import CheckoutResult, WebhookError, WebhookEvent
 
+
+def _ref_ok(ref: str) -> bool:
+    """BTCPay invoice ids are letters and digits; anything else would change the path of the call."""
+    plain = ref.replace("-", "").replace("_", "")
+    return plain.isascii() and plain.isalnum()
+
 CURRENCY_EXPONENT = {"USD": 2, "EUR": 2, "GBP": 2, "CHF": 2, "JPY": 0, "BTC": 8, "SATS": 0}
 
 
@@ -85,7 +91,7 @@ class BTCPayProvider:
         """GET the invoice (audit C5). "Settled" -> paid; "Expired"/"Invalid" -> expired; else None.
         The amount is left out on purpose: the checkout's stored amount is the one credited (as for the webhook).
         An invoice stays "Settled" after a refund, so the store's refunds are looked up too (`_refund_hold`)."""
-        if not provider_ref or not provider_ref.replace("-", "").replace("_", "").isalnum():
+        if not _ref_ok(provider_ref):
             return None
         obj = self._get(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}")
         if not isinstance(obj, dict):
@@ -115,6 +121,13 @@ class BTCPayProvider:
         if any(invoice_id in f"{p.get('name') or ''} {p.get('description') or ''}" for p in pulls):
             return "refunded_at_provider"
         return ""
+
+    def _webhook_hold(self, ref: str) -> str:
+        """`_refund_hold`, never raising: while BTCPay does not answer the payment waits (the reconcile job asks again)."""
+        try:
+            return self._refund_hold(ref) if _ref_ok(ref) else "refund_state_unknown"
+        except (httpx.HTTPError, ValueError):
+            return "refund_state_unknown"
 
     def create_checkout(self, *, checkout_id: str, amount_minor: int, currency: str, description: str,
                         success_url: str, cancel_url: str, metadata: dict[str, str]) -> CheckoutResult:
@@ -146,13 +159,24 @@ class BTCPayProvider:
         eid = data.get("deliveryId", "")
         if etype == "InvoiceSettled":
             # Amount is taken from our stored checkout (the settled webhook does not carry it reliably).
-            return WebhookEvent(kind="paid", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype)
+            # A redelivered webhook can arrive after a refund: the invoice is still "Settled" then.
+            return WebhookEvent(kind="paid", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype,
+                                hold=self._webhook_hold(ref))
         if etype in ("InvoiceExpired", "InvoiceInvalid"):
             return WebhookEvent(kind="expired", provider_ref=ref, checkout_id=checkout_id, event_id=eid, raw_type=etype)
         return WebhookEvent(kind="ignored", provider_ref=ref, event_id=eid, raw_type=etype)
 
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
+        """The whole invoice at today's rate, or exactly `amount_minor` in the invoice's own currency."""
+        if not _ref_ok(provider_ref):
+            raise ValueError("not a BTCPay invoice id")
         payload: dict = {"refundVariant": "CurrentRate"}
+        if amount_minor is not None:
+            if amount_minor <= 0:
+                raise ValueError("a refund must be more than zero")
+            currency = str(self._get(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}")["currency"])
+            payload = {"refundVariant": "Custom", "customAmount": minor_to_decimal(amount_minor, currency),
+                       "customCurrency": currency}
         res = self._post(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}/refund", payload)
         return res.get("id", "")
 

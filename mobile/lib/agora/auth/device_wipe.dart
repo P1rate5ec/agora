@@ -159,6 +159,7 @@ Future<SignOutResult?> signOutAndWipe(AgoraServices s, {bool everywhere = false,
 Future<void> claimDeviceFor(AgoraServices s, String userId, {Set<String> keep = const {}}) async {
   final owner = await s.store.read(deviceOwnerKey);
   if (owner != null && owner != userId) {
+    await _step('push', s.push.stop); // else this phone still gets the other member's notifications
     await _step('chat', s.chat.signOutAll);
     await _step('feed', () async => s.mastodonTokens?.signOut());
     await _step('store', () => wipeStore(s, keep: keep));

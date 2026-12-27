@@ -1,6 +1,6 @@
-# Lab: data science (Python and R). Jupyter docker-stacks image; tag UNVERIFIED.
+# Lab: data science (Python and R). Jupyter docker-stacks image; images pinned by digest (2026-12-26): update on purpose.
 datascience:
-  image: quay.io/jupyter/datascience-notebook:latest
+  image: quay.io/jupyter/datascience-notebook:latest@sha256:19ec96212f99be984a6c97ef06a657bc198ce9d06f7fbf66876684b968952689
   restart: unless-stopped
   env_file: /srv/workspace/secrets/jupyterhub.env
   volumes: ["/srv/workspace/notebooks:/home/jovyan/work"]

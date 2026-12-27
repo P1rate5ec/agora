@@ -44,7 +44,13 @@ class AppAuthBrowser implements OidcBrowser {
   final FlutterAppAuth _appAuth;
 
   /// Local stacks use `http://10.0.2.2:8080`; production must be https.
-  static bool _insecure(String issuer) => issuer.startsWith('http://');
+  /// Plain http to any other host is refused by AppAuth.
+  @visibleForTesting
+  static bool insecureAllowed(String issuer) {
+    final u = Uri.tryParse(issuer);
+    return u != null && u.isScheme('http')
+      && const {'localhost', '127.0.0.1', '[::1]', '::1', '10.0.2.2'}.contains(u.host);
+  }
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
@@ -57,7 +63,7 @@ class AppAuthBrowser implements OidcBrowser {
         issuer: issuer, scopes: scopes,
         promptValues: freshLogin ? const ['login'] : null,
         additionalParameters: authorizeParameters(freshLogin: freshLogin, kcAction: kcAction),
-        allowInsecureConnections: _insecure(issuer)));
+        allowInsecureConnections: insecureAllowed(issuer)));
     } on FlutterAppAuthUserCancelledException {
       throw const SignInCancelled();
     }
@@ -83,7 +89,7 @@ class AppAuthBrowser implements OidcBrowser {
       clientId, redirectUri, clientSecret: clientSecret, scopes: scopes,
       serviceConfiguration: AuthorizationServiceConfiguration(
         authorizationEndpoint: authorizationEndpoint, tokenEndpoint: tokenEndpoint),
-      allowInsecureConnections: _insecure(authorizationEndpoint)));
+      allowInsecureConnections: insecureAllowed(authorizationEndpoint)));
     final access = r.accessToken;
     if (access == null) throw StateError('no access token');
     return OidcTokens(accessToken: access, refreshToken: r.refreshToken);
@@ -95,6 +101,6 @@ class AppAuthBrowser implements OidcBrowser {
     if (idToken == null) return;
     await _appAuth.endSession(EndSessionRequest(
       idTokenHint: idToken, postLogoutRedirectUrl: redirectUri, issuer: issuer,
-      allowInsecureConnections: _insecure(issuer)));
+      allowInsecureConnections: insecureAllowed(issuer)));
   }
 }

@@ -4,6 +4,8 @@
 `open_intro_dm` after commit. The nightly reconcile job re-queues interviews still without a DM (`reconcile_intro_dms`)."""
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,14 @@ from agora.core.models import User
 
 from .models import ConnectRequest, Interview
 from .service import INTRO_DM, _aware, _blocked, _jitsi_url
+
+
+def _plain(value: str) -> str:
+    """Words from a member's profile inside a message that Agora itself sends: no mentions, links or formatting, so
+    nobody can speak through it."""
+    text = re.sub(r"[^\w\s.,:;!?'()+/=-]|_", " ", re.sub(r"[a-z][a-z0-9+.-]*://", " ", value, flags=re.IGNORECASE))
+    text = re.sub(r"(?<=\w)\.(?=[^\W\d_]{2})", ". ", text)  # "site.example" is not made into a link
+    return " ".join(text.split())[:120]
 
 
 def starter_questions(db: Session, a: str, b: str) -> list[str]:
@@ -28,7 +38,7 @@ def starter_questions(db: Session, a: str, b: str) -> list[str]:
         out = []
         for p in profiles:
             v = p.get(key) or []
-            out.append([str(x) for x in (v if isinstance(v, list) else [v]) if x])
+            out.append([t for x in (v if isinstance(v, list) else [v]) if (t := _plain(str(x)))])
         return out
 
     qs: list[str] = []
@@ -42,7 +52,7 @@ def starter_questions(db: Session, a: str, b: str) -> list[str]:
             break
     for lst in oqs:
         if lst:
-            qs.append(f"One open question was: \"{lst[0][:120]}\". Where are you stuck on it?")
+            qs.append(f"One open question was: \"{lst[0]}\". Where are you stuck on it?")
             break
     generic = [
         "What are you working on right now, in a sentence or two?",

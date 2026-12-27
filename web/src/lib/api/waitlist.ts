@@ -34,10 +34,8 @@ export const waitlist = {
 };
 
 /** The token from a link like /waitlist/confirm#token=...: in the fragment, so it never reaches a server log or a
- * Referer header. Query strings are accepted too (a mail client may move it), but the fragment wins. */
-export function tokenFromLocation(loc: { hash: string; search: string }): string {
-  const fromHash = new URLSearchParams(loc.hash.replace(/^#/, "")).get("token");
-  const fromQuery = new URLSearchParams(loc.search).get("token");
-  const t = (fromHash || fromQuery || "").trim();
+ * Referer header. One in the query string has been in the request line already, so it is not used. */
+export function tokenFromLocation(loc: { hash: string }): string {
+  const t = (new URLSearchParams(loc.hash.replace(/^#/, "")).get("token") ?? "").trim();
   return /^[A-Za-z0-9_.-]{1,200}$/.test(t) ? t : "";
 }

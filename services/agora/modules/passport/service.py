@@ -24,8 +24,9 @@ CLOCK_SKEW = timedelta(minutes=5)
 def record_test(db: Session, agent_id: str, test_kind: str, name: str, result: str, evidence_ref: str = "", agent_version: str = "") -> str:
     if identity.resolve(db, agent_id) is None:
         raise NotFound("agent not found")
-    row = PassportTest(agent_id=agent_id, test_kind=str(test_kind)[:48], name=str(name)[:200], result=str(result)[:64],
-                       evidence_ref=str(evidence_ref)[:300], agent_version=str(agent_version)[:64])
+    line = identity.clean_name  # strangers see these: no hidden or direction characters
+    row = PassportTest(agent_id=agent_id, test_kind=line(test_kind, 48), name=line(name, 200), result=line(result, 64),
+                       evidence_ref=line(evidence_ref, 300), agent_version=line(agent_version, 64))
     db.add(row)
     db.flush()
     return row.id
@@ -186,7 +187,7 @@ def verify(db: Session, doc: dict[str, Any]) -> dict[str, Any]:
         if (doc.get("track_record") or {}).get("reports_upheld") != current["track_record"]["reports_upheld"]:
             changed.append("reports_upheld")
     signature = doc["signature"]
-    return {**_verdict(verdict), "signature_ok": True, "changed": changed, "test_key": bool(signature.get("ephemeral")),
+    return {**_verdict(verdict), "signature_ok": True, "changed": changed, "test_key": signing.is_test_key(signature),
             "card": {"agent_id": agent_id, "name": doc.get("name"), "owner": doc.get("owner"),
                      "issued_at": doc["issued_at"], "valid_until": doc["valid_until"]}}
 

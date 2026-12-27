@@ -31,7 +31,7 @@ class LocalArtifactStore:
         p = self._path(key)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
-        return f"file://{p}"
+        return f"artifact://{p.relative_to(self.root).as_posix()}"  # never where it is on this server
 
     def get(self, key: str) -> bytes:
         return self._path(key).read_bytes()

@@ -10,19 +10,23 @@ import 'compose_post.dart';
 /// Replies in reading order (each reply directly after what it answers) with how deep each one sits.
 List<(FeedStatus, int)> threadOrder(String root, List<FeedStatus> all) {
   final known = {for (final s in all) s.id};
+  final under = <String, List<FeedStatus>>{};
+  for (final s in all) {
+    final parent = s.inReplyToId;
+    // At the top level also a reply whose parent this member may not see, so nothing is lost.
+    final at = parent == null || !known.contains(parent) ? root : parent;
+    (under[at] ??= []).add(s);
+  }
   final out = <(FeedStatus, int)>[];
   final placed = <String>{};
-  void walk(String parent, int depth) {
-    for (final s in all) {
-      final here = s.inReplyToId == parent
-        // At the top level also a reply whose parent this member may not see, so nothing is lost.
-        || (depth == 0 && (s.inReplyToId == null || (s.inReplyToId != root && !known.contains(s.inReplyToId))));
-      if (!here || !placed.add(s.id)) continue;
-      out.add((s, depth));
-      walk(s.id, depth + 1);
-    }
+  // A list of what is still to place, not recursion: other people decide how deep a thread goes.
+  final next = [for (final s in (under[root] ?? const <FeedStatus>[]).reversed) (s, 0)];
+  while (next.isNotEmpty) {
+    final (s, depth) = next.removeLast();
+    if (!placed.add(s.id)) continue;
+    out.add((s, depth));
+    next.addAll([for (final r in (under[s.id] ?? const <FeedStatus>[]).reversed) (r, depth + 1)]);
   }
-  walk(root, 0);
   return out;
 }
 

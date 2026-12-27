@@ -204,8 +204,9 @@ def open_server_key(db: Session, d: IwvDeposit, by: str) -> bytes | None:
     return seal().release_payload(db, d.key_seal_id)
 
 
-def same_server_key(db: Session, d: IwvDeposit) -> Protection:
-    """The key Agora already holds, to seal again under new release agents."""
+def same_server_key(db: Session, d: IwvDeposit, by: str) -> Protection:
+    """The key Agora already holds, to seal again under new release agents. Only for the depositing side."""
+    people.require_company(db, d, by)
     s = seal().get_seal(db, d.key_seal_id) if d.key_seal_id else None
     key = seal().owner_payload(db, d.key_seal_id, s["owner_id"]) if s else None
     if key is None:

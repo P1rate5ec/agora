@@ -249,7 +249,7 @@ def encrypt_message(sender: Device, conv_id: str, body: str, recipients: dict[st
     return {"mode": SUITE, "header": header, "nonce": b64e(nonce), "ciphertext": b64e(ct), "deliveries": deliveries}
 
 
-def decrypt_message(me: Device, delivery: dict, sender_bundles: dict[str, dict]) -> dict:
+def decrypt_message(me: Device, delivery: dict, sender_bundles: dict[str, dict], from_user: str) -> dict:
     """Open one inbox item. `sender_bundles` maps device_id -> bundle for devices of the claimed sender
     (fetched from the server; compare against the verified safety number). Returns the inner payload."""
     try:
@@ -267,7 +267,7 @@ def decrypt_message(me: Device, delivery: dict, sender_bundles: dict[str, dict])
         inner = json.loads(unpad(AESGCM(k).decrypt(b64d(delivery["nonce"]), b64d(delivery["ciphertext"]), aad)))
         sig = inner.pop("sig")
         sb = sender_bundles.get(inner["from_device"])
-        if sb is None or not hybrid_verify(sb["ik_ed25519"], sb["ik_mldsa65"], _sig_msg(aad, inner), sig):
+        if sb is None or inner["from_user"] != from_user or not verify_bundle(sb) or not hybrid_verify(sb["ik_ed25519"], sb["ik_mldsa65"], _sig_msg(aad, inner), sig):
             raise E2EError("bad signature")
         if me.device_id not in inner["recipients"]:
             raise E2EError("not addressed to this device")

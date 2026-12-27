@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import shlex
 import shutil
 import subprocess
 import time
@@ -77,7 +78,7 @@ def start(client, team, **kw):
 
 def token_of(r) -> str:
     line = next(x for x in r.json()["install_script"].splitlines() if x.startswith("TOKEN="))
-    return json.loads(line.removeprefix("TOKEN="))
+    return shlex.split(line.removeprefix("TOKEN="))[0]
 
 
 def enrol(client, ws_id, token, m: Machine, proof_token: str | None = None):
@@ -189,13 +190,13 @@ def test_reissue_invalidates_old_token(client, team):
     assert r2.status_code == 200
     new = next(x for x in r2.json()["install_script"].splitlines() if x.startswith("TOKEN="))
     assert enrol(client, ws_id, old, Machine()).status_code == 403
-    assert enrol(client, ws_id, json.loads(new.removeprefix("TOKEN=")), Machine()).status_code == 200
+    assert enrol(client, ws_id, shlex.split(new.removeprefix("TOKEN="))[0], Machine()).status_code == 200
     # the machine stopped half way (no heartbeat yet): a new script works, and the old machine is forgotten
     r3 = client.post(f"/v1/workspaces/{ws_id}/own-server/token", headers=auth(team["admin"]))
     assert r3.status_code == 200
     m = Machine()
     tok = next(x for x in r3.json()["install_script"].splitlines() if x.startswith("TOKEN="))
-    assert enrol(client, ws_id, json.loads(tok.removeprefix("TOKEN=")), m).status_code == 200
+    assert enrol(client, ws_id, shlex.split(tok.removeprefix("TOKEN="))[0], m).status_code == 200
     assert heartbeat(client, ws_id, m).status_code == 200
     assert client.post(f"/v1/workspaces/{ws_id}/own-server/token", headers=auth(team["admin"])).status_code == 409
 

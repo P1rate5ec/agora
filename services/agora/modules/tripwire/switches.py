@@ -51,10 +51,9 @@ def switch_on(db: Session, name: str) -> bool:
     try:
         row = db.execute(select(TripwireSwitch.on).where(TripwireSwitch.name == name)).scalar_one_or_none()
     except SQLAlchemyError:
-        # Fail open here: if the database is down the guarded action fails anyway. Operators who need a pause that
-        # survives a database outage use the env var above.
-        log.exception("kill switch %s: database unreachable; treating as off (use %s to force)", name, ENV_VAR)
-        return False
+        # Nobody can tell whether an operator paused this: treat it as paused until the database answers again.
+        log.exception("kill switch %s: the database did not answer; treating as on", name)
+        return True
     return bool(row)
 
 

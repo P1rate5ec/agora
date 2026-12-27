@@ -111,6 +111,11 @@ def name_of(db: Session, provider: str) -> str:
     return {GROUP_SERVER: "Our own server", "fake": "Test model"}.get(provider, "Unknown")
 
 
+def _stand_in(provider: str) -> bool:
+    """A test model in place of a real one: tests and local development only."""
+    return (provider in _runner_overrides or provider == "fake") and not get_settings().is_production
+
+
 def refusal(db: Session, exam: Exam, provider: str) -> str:
     """Why this provider may not see this exam's questions right now, or "". Asked again before every question."""
     if provider not in (exam.approved_providers or []):
@@ -118,7 +123,7 @@ def refusal(db: Session, exam: Exam, provider: str) -> str:
     group = get_group(db, exam.group_id)
     if group.status == "archived":
         return "this group is archived"
-    if provider in _runner_overrides or provider == "fake":
+    if _stand_in(provider):
         return ""
     if group.ai_policy == "humans_only":
         return HUMANS_ONLY
@@ -126,7 +131,7 @@ def refusal(db: Session, exam: Exam, provider: str) -> str:
 
 
 def make_runner(db: Session, exam: Exam, user_id: str, provider: str) -> ModelRunner:
-    if provider in _runner_overrides:
+    if provider in _runner_overrides and _stand_in(provider):
         return _runner_overrides[provider]
     check_known(db, exam.group_id, provider)
     kind, _, rest = provider.partition(":")

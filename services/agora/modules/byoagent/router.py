@@ -218,6 +218,19 @@ def admin_revoke_grant(group_id: str, grant_id: str, p: Principal = Depends(requ
 
 # ---------------------------------------------------------------- MCP and A2A (agent-authenticated)
 
+MAX_BODY = 1_000_000
+
+
+async def _small_body(request: Request) -> bytes:
+    """The request body, never more than MAX_BODY of it in memory."""
+    got = bytearray()
+    async for chunk in request.stream():
+        got += chunk
+        if len(got) > MAX_BODY:
+            raise HTTPException(status_code=413, detail="the request is too large")
+    return bytes(got)
+
+
 @router.post("/mcp")
 async def mcp_endpoint(request: Request, p: AgentPrincipal = Depends(get_agent_principal), db: Session = Depends(get_db)) -> Response:
     import json
@@ -228,7 +241,7 @@ async def mcp_endpoint(request: Request, p: AgentPrincipal = Depends(get_agent_p
     if origin and allowed and origin not in allowed:
         raise HTTPException(status_code=403, detail="origin not allowed")
     try:
-        body = json.loads(await request.body())
+        body = json.loads(await _small_body(request))
     except ValueError:
         return Response(json.dumps(mcp._err(None, mcp.PARSE_ERROR, "parse error")), media_type="application/json")
     result = mcp.handle(db, p, body)

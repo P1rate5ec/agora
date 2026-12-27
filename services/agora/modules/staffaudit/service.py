@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal
@@ -212,6 +212,10 @@ def break_glass(db: Session, p: Principal, action: str, subject_ids: Iterable[st
             raise Forbidden("break-glass grant does not cover this access")
         if _aware(g.expires_at) <= utcnow():
             raise Forbidden("break-glass grant expired")
-        g.used = True
+        # One approval, one access: the update decides, so two calls at once cannot both take it.
+        taken = db.execute(update(BreakGlass).where(BreakGlass.id == g.id, BreakGlass.used.is_(False))
+                           .values(used=True).execution_options(synchronize_session="fetch"))
+        if taken.rowcount != 1:  # type: ignore[attr-defined]
+            raise Forbidden("break-glass grant was already used: ask for a new one")
         gid = g.id
     return record(db, p, action, subjects, resource, reason, break_glass_id=gid or "single-person")

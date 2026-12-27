@@ -3,19 +3,22 @@ Data stays on the group's workspace by default; this module records descriptors,
 hand-over, and never trains anything itself."""
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.auth import Principal
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.groups import is_member, require_group_admin, require_member
+from agora.core.groups import is_member, membership, require_group_admin, require_member
 from agora.core.ids import utcnow
 
 from . import training
 from .models import Card, DataSource, Engagement, EvalLink, Handover, Lab, LabStaff, TrainingJob
 
 STAFF_ROLE = "ftlab_staff"
+MAX_CARD = 20_000  # characters of JSON
 ACTIVE = ("scoped", "agreed", "training")
 LOCATIONS = ("group_workspace", "agora_managed")
 DESCRIPTOR_KEYS = {"name", "kind", "format", "size", "records", "location", "collected", "contains_personal_data",
@@ -143,6 +146,10 @@ def add_card(db: Session, p: Principal, e: Engagement, kind: str, content: dict)
         raise BadRequest("kind must be dataset or model")
     if not (is_staff(db, p, e.lab_id) or is_member(db, e.group_id, p.user_id)):
         raise Forbidden("not part of this engagement")
+    if e.status == "handed_over":
+        raise Conflict("this engagement is finished")
+    if len(json.dumps(content, default=str)) > MAX_CARD:
+        raise BadRequest("the card is too large")
     prev = db.execute(select(func.max(Card.version)).where(Card.engagement_id == e.id, Card.kind == kind)).scalar()
     c = Card(engagement_id=e.id, kind=kind, version=(prev or 0) + 1, content=content, author_id=p.user_id)
     db.add(c)
@@ -161,7 +168,7 @@ def submit_job(db: Session, p: Principal, e: Engagement, spec: dict) -> Training
     except (ValueError, TypeError) as exc:
         raise BadRequest(str(exc)) from exc
     backend = training.get_backend()
-    ref = backend.submit(e.training_location, clean)
+    ref = backend.submit(f"{e.training_location}/{e.id}", clean)  # its own folder: groups never share data
     res = backend.result(ref)
     job = TrainingJob(engagement_id=e.id, spec=clean, estimate=training.estimate(clean), backend_ref=ref,
                       submitted_by=p.user_id, status=backend.status(ref),
@@ -173,8 +180,10 @@ def submit_job(db: Session, p: Principal, e: Engagement, spec: dict) -> Training
 
 
 def record_eval(db: Session, p: Principal, e: Engagement, run_id: str) -> EvalLink:
-    if not (is_staff(db, p, e.lab_id) or is_member(db, e.group_id, p.user_id)):
-        raise Forbidden("not part of this engagement")
+    """The verdict that accepts the work and may release money: lab staff or a group admin, never an AI agent."""
+    mine = membership(db, e.group_id, p.user_id)
+    if p.is_agent or not (is_staff(db, p, e.lab_id) or (mine is not None and mine.role == "admin")):
+        raise Forbidden("lab staff or a group admin records the acceptance exam")
     from agora.modules.houseexam import api as he
 
     run = he.get_run(db, run_id)
@@ -203,6 +212,7 @@ def record_eval(db: Session, p: Principal, e: Engagement, run_id: str) -> EvalLi
 def handover(db: Session, p: Principal, e: Engagement, weights_sha256: str, note: str = "") -> Handover:
     """Group admin records receipt. Ownership follows the group's rulebook (via ipregistry Clean Title if present)."""
     require_group_admin(db, e.group_id, p.user_id)
+    db.refresh(e, with_for_update=True)  # two clicks at once: the second waits, then finds it handed over
     if e.status != "accepted":
         raise Conflict("hand-over requires an accepted engagement (House Exam threshold met)")
     owners: list = [{"group_id": e.group_id, "share_bps": 10000}]

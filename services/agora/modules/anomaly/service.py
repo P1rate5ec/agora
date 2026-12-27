@@ -208,7 +208,7 @@ def match_dict(db: Session, m: AnomalyMatch, viewer: str) -> dict:
     d = {"match_id": m.id, "my_entry_id": m.entry_a if mine_a else m.entry_b, "my_consent": m.consent_a if mine_a else m.consent_b,
          "status": "closed" if m.status == "closed" else ("introduced" if m.status == "introduced" else "pending"),
          "message": "Someone else has logged a similar anomaly."}
-    if m.status == "introduced":
+    if m.status == "introduced" and m.consent_a and m.consent_b:
         persona = None
         prof = _lazy("profile")
         if prof:
@@ -238,7 +238,10 @@ def consent(db: Session, m: AnomalyMatch, user_id: str, agree: bool) -> AnomalyM
         m.consent_a = agree
     else:
         m.consent_b = agree
-    if m.consent_a and m.consent_b:  # a decline stays invisible to the other side; the match just expires
+    if not agree and m.status == "introduced":  # taken back: the introduction is gone for both sides
+        m.status, m.closed_at = "closed", utcnow()
+        events.publish(db, "anomaly.withdrawn", {"match_id": m.id})
+    elif m.consent_a and m.consent_b:  # a decline stays invisible to the other side; the match just expires
         m.status = "introduced"
         events.publish(db, "anomaly.introduced", {"match_id": m.id})
     db.flush()

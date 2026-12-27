@@ -22,6 +22,7 @@ client (v1.104.7) registering through a key minted by this class: see `tests/wor
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -96,6 +97,8 @@ class HeadscaleProvider(MeshProvider):
         kid = str(key).removeprefix("id:")
         if not kid.isdigit():
             raise MeshError("expire_key needs the key id")
+        if kid not in {k["id"] for k in self.list_keys(group_id)}:  # Headscale itself expires any id it is given
+            raise MeshError("this key does not belong to the group")
         self._req("POST", "/api/v1/preauthkey/expire", json={"id": kid})
 
     def list_keys(self, group_id: str) -> list[dict]:
@@ -124,14 +127,21 @@ class HeadscaleProvider(MeshProvider):
                                 (n.get("ipAddresses") or [None])[0]))
         return out
 
+    @staticmethod
+    def _id(node_id: str) -> str:
+        """Part of a request path, so nothing but a number. Callers take ids from `list_nodes(group_id)`."""
+        if not re.fullmatch(r"[0-9]{1,20}", str(node_id)):
+            raise MeshError("not a node id")
+        return str(node_id)
+
     def node(self, node_id: str) -> dict | None:
-        return self._req("GET", f"/api/v1/node/{node_id}", ok404=True).get("node")
+        return self._req("GET", f"/api/v1/node/{self._id(node_id)}", ok404=True).get("node")
 
     def expire_node(self, node_id: str) -> None:
-        self._req("POST", f"/api/v1/node/{node_id}/expire")
+        self._req("POST", f"/api/v1/node/{self._id(node_id)}/expire")
 
     def delete_node(self, node_id: str) -> None:
-        self._req("DELETE", f"/api/v1/node/{node_id}", ok404=True)  # already gone is fine
+        self._req("DELETE", f"/api/v1/node/{self._id(node_id)}", ok404=True)  # already gone is fine
 
     # ---- policy --------------------------------------------------------------------------------------------
 
