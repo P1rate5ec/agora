@@ -75,6 +75,7 @@ export const en = {
   "signin.devUser": "Dev user id",
   "signin.devSubmit": "Sign in (dev)",
   "signin.submit": "Sign in",
+  "signin.google": "Sign in with Google",
   "signin.orcid": "Sign in with ORCID",
   "signin.checkTitle": "One quick check",
   "signin.dob": "Date of birth",

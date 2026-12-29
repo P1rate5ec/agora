@@ -9,6 +9,7 @@ import { account } from "@/lib/api";
 import type { Me } from "@/lib/api/account";
 import { DoorNote } from "@/components/entry/DoorNote";
 import { JoinStep } from "@/components/entry/JoinStep";
+import { GoogleLogo } from "@/components/entry/GoogleLogo";
 import { AgoraMark } from "@/components/AgoraMark";
 import { SignoutResult } from "@/components/security/SignoutResult";
 import { MOTTO, MOTTO_EN } from "@/components/ui";
@@ -110,6 +111,9 @@ function SignIn() {
                 <>
                   <button className="btn btn-primary btn-lg" type="button"
                     onClick={() => void start()}>{t("signin.submit")}<span className="arrow" aria-hidden="true">→</span></button>
+                  {config.googleSignin && (
+                    <button className="btn btn-lg" type="button" onClick={() => oidc("google")}><GoogleLogo />{t("signin.google")}</button>
+                  )}
                   {config.orcidSignin && (
                     <button className="btn btn-lg" type="button" onClick={() => oidc("orcid")}>{t("signin.orcid")}</button>
                   )}

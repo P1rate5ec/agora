@@ -78,6 +78,11 @@
 .st-people li + li { border-top: 1px solid var(--line-1); }
 .st-people .st-person { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .st-people .btn { flex: none; }
+/* An "are you sure?" takes its own line on a phone instead of squeezing the text beside it. */
+@media (max-width: 640px) {
+  .st-people li:has(.inline-ask) { flex-wrap: wrap; }
+  .st-people li:has(.inline-ask) .st-person { flex-basis: 100%; }
+}
 
 /* Sheets */
 .st-sheet-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }

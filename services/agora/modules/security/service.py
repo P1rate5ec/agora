@@ -28,11 +28,13 @@ LOW_RECOVERY_CODES = 3
 MANY_SESSIONS = 5
 # Keycloak application-initiated actions (kc_action) per setup method.
 SETUP_ACTIONS = {"totp": "CONFIGURE_TOTP", "passkey": "webauthn-register-passwordless",
-                 "recovery-codes": "CONFIGURE_RECOVERY_AUTHN_CODES", "password": "UPDATE_PASSWORD"}
+                 "recovery-codes": "CONFIGURE_RECOVERY_AUTHN_CODES", "password": "UPDATE_PASSWORD",
+                 "google": "idp_link:google"}
 CLIENT_LABELS = {"agora-web": "Agora on the web", "agora-mobile": "Agora app", "agora-admin": "Staff console",
                  "zulip": "Chat", "mastodon": "Feed"}
 CREDENTIAL_EVENTS = {"UPDATE_PASSWORD", "UPDATE_TOTP", "REMOVE_TOTP", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL",
                      "RESET_PASSWORD"}
+LINK_EVENTS = {"FEDERATED_IDENTITY_LINK", "IDENTITY_PROVIDER_LINK_ACCOUNT"}
 CREDENTIAL_WORDS = {"password": "password", "otp": "authenticator app", "webauthn": "security key",
                     "webauthn-passwordless": "passkey", "recovery-authn-codes": "recovery codes"}
 
@@ -41,7 +43,7 @@ events.register_persisted_fields("security.new_login", ("user_id",))
 
 
 # ---- helpers -----------------------------------------------------------------------------------------------------
-def _sub(db: Session, user_id: str) -> str | None:
+def sub_of(db: Session, user_id: str) -> str | None:
     user = db.get(User, user_id)
     if user is None:
         raise NotFound("user not found")
@@ -70,7 +72,7 @@ def _aware(d: datetime) -> datetime:
 
 # ---- credentials, sessions, overview ------------------------------------------------------------------------------
 def credentials_status(db: Session, user_id: str) -> dict[str, Any]:
-    sub = _sub(db, user_id)
+    sub = sub_of(db, user_id)
     creds = keycloak.get_admin().list_credentials(sub) if sub else []
     by_type: dict[str, list[dict[str, Any]]] = {}
     for c in creds:
@@ -94,7 +96,7 @@ def _device_label(clients: list[str]) -> str:
 
 def list_sessions(db: Session, user_id: str, current_sid: str | None = None) -> list[dict[str, Any]]:
     """Signed-in sessions, newest activity first. Never includes IP addresses."""
-    sub = _sub(db, user_id)
+    sub = sub_of(db, user_id)
     raw = keycloak.get_admin().list_sessions(sub) if sub else []
     out = [{"id": s["id"], "device": _device_label(s.get("clients") or []), "started_at": _iso_ms(s.get("start")),
             "last_active_at": _iso_ms(s.get("last_access")), "current": bool(current_sid) and s["id"] == current_sid}
@@ -104,7 +106,7 @@ def list_sessions(db: Session, user_id: str, current_sid: str | None = None) -> 
 
 def end_session(db: Session, user_id: str, session_id: str) -> None:
     """Sign one of the member's own sessions out. A session id that is not theirs is a 404 (no probing)."""
-    sub = _sub(db, user_id)
+    sub = sub_of(db, user_id)
     admin = keycloak.get_admin()
     if not sub or session_id not in {s["id"] for s in admin.list_sessions(sub)}:
         raise NotFound("session not found")
@@ -116,7 +118,7 @@ def sign_out_everywhere(db: Session, user_id: str) -> dict[str, Any]:
     """Third-pass audit N6: Keycloak sessions AND every other credential (signout.py)."""
     from . import signout
 
-    return signout.sign_out_everywhere(db, user_id, _sub(db, user_id))
+    return signout.sign_out_everywhere(db, user_id, sub_of(db, user_id))
 
 
 def checkup(creds: dict[str, Any], session_count: int, alerts: bool = False) -> list[dict[str, Any]]:
@@ -145,10 +147,11 @@ def checkup(creds: dict[str, Any], session_count: int, alerts: bool = False) -> 
 def overview(db: Session, user_id: str, current_sid: str | None = None) -> dict[str, Any]:
     creds = credentials_status(db, user_id)
     sessions = list_sessions(db, user_id, current_sid)
+    from .connections import google_status
     from .eventfeed import alerts_active
 
     alerts = alerts_active(db)
-    return {**creds, "two_factor": creds["authenticator_app"] or creds["security_keys"] > 0,
+    return {**creds, **google_status(db, user_id), "two_factor": creds["authenticator_app"] or creds["security_keys"] > 0,
             "sessions_count": len(sessions), "login_alerts": alerts, "checkup": checkup(creds, len(sessions), alerts)}
 
 
@@ -211,7 +214,13 @@ def record_login(db: Session, payload: dict[str, Any], now: datetime | None = No
 def credential_changed(db: Session, payload: dict[str, Any]) -> None:
     user_id = str(payload.get("user_id") or "")
     etype = str(payload.get("type") or "").upper()
-    if not user_id or etype not in CREDENTIAL_EVENTS:
+    if not user_id or etype not in CREDENTIAL_EVENTS | LINK_EVENTS:
+        return
+    if etype in LINK_EVENTS:
+        notify(db, user_id, "security.credential_changed", "Another account now signs you in",
+               "An outside account, such as Google, was connected to your Agora account and can sign in to it. If this "
+               "wasn't you, disconnect it in Settings, Security, then change your password and choose "
+               "\"Sign out everywhere\".", {"link": SECURITY_LINK})
         return
     ctype = str(payload.get("credential_type") or "")
     if etype in ("UPDATE_PASSWORD", "RESET_PASSWORD"):

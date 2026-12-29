@@ -31,6 +31,9 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `container-smoke` | `scripts/container_smoke.sh`: builds the API and web images, starts the `core` profile in production mode on throwaway secrets and named fakes, and requires healthy containers, a finished migration, `/healthz`, `/readyz`, API docs off, staff routes closed, the sign-in page, non-root images without baked-in secrets | push, local on request |
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 
+Not a job, on request: `cd services && AGORA_LIVE_GOOGLE=1 .venv/bin/pytest tests/live/test_google_signin_live.py`, Google sign-in on
+a real Keycloak with a stand-in for Google (Docker, root for port 443, ~2 min).
+
 Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 
 ## On a Mac

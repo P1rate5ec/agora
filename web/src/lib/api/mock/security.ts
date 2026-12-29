@@ -6,9 +6,9 @@ const err = (status: number, error: string): Res => ({ hit: true, out: null, sta
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 interface Sess { id: string; device: string; started_at: string; last_active_at: string; current: boolean }
-interface State { app: boolean; passkeys: number; codes: number | null; sessions: Sess[] }
+interface State { app: boolean; passkeys: number; codes: number | null; google: string | null; sessions: Sess[] }
 const fresh = (): State => ({
-  app: true, passkeys: 0, codes: 3,
+  app: true, passkeys: 0, codes: 3, google: null,
   sessions: [
     { id: "s_here", device: "Agora on the web · Chat", started_at: ago(5), last_active_at: ago(0), current: true },
     { id: "s_phone", device: "Agora app", started_at: ago(72), last_active_at: ago(20), current: false },
@@ -22,7 +22,7 @@ export function resetSecurity(): void {
 
 const ACTIONS: Record<string, string> = {
   totp: "CONFIGURE_TOTP", passkey: "webauthn-register-passwordless",
-  "recovery-codes": "CONFIGURE_RECOVERY_AUTHN_CODES", password: "UPDATE_PASSWORD",
+  "recovery-codes": "CONFIGURE_RECOVERY_AUTHN_CODES", password: "UPDATE_PASSWORD", google: "idp_link:google",
 };
 
 function overview() {
@@ -39,6 +39,7 @@ function overview() {
   return {
     password: true, password_set_at: ago(24 * 90), authenticator_app: st.app, security_keys: 0, passkeys: st.passkeys,
     recovery_codes: st.codes !== null, recovery_codes_left: st.codes, two_factor: st.app,
+    google: st.google !== null, google_account: st.google,
     sessions_count: st.sessions.length, login_alerts: true, checkup,
   };
 }
@@ -68,6 +69,11 @@ export function securityMock(method: string, path: string): Res {
     st.sessions = st.sessions.filter((x) => x.id !== id);
     return ok({ ended: true });
   }
+  if (method === "DELETE" && path === "/security/connections/google") {
+    if (st.google === null) return err(404, "Google is not connected");
+    st.google = null;
+    return ok({ disconnected: true });
+  }
   const m = /^\/security\/setup\/([^/]+)$/.exec(path);
   if (m && method === "GET") {
     const action = ACTIONS[m[1]!];
@@ -75,6 +81,7 @@ export function securityMock(method: string, path: string): Res {
     if (m[1] === "totp") st.app = true;
     if (m[1] === "passkey") st.passkeys += 1;
     if (m[1] === "recovery-codes") st.codes = 10;
+    if (m[1] === "google") st.google = "ada.lovelace@example.com";
     return ok({ method: m[1], action, url: "/settings?security=updated#security" });
   }
   return { hit: false };

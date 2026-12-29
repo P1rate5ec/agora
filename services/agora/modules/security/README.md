@@ -20,7 +20,7 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
 
 ## Routes (`/v1/security`, all `MemberHuman`: humans past the age check; AI agents get 403)
 - `GET /overview` -> `{password, password_set_at, authenticator_app, security_keys, passkeys, recovery_codes,
-  recovery_codes_left (int|null), two_factor, sessions_count, login_alerts, checkup: [{key, done, title, action}]}`.
+  recovery_codes_left (int|null), two_factor, google (bool), google_account (str|null, the member's own Google address), sessions_count, login_alerts, checkup: [{key, done, title, action}]}`.
   Checkup keys: password (only when one is set), two_factor, recovery_codes (not done when <= 3 left), passkey,
   sessions (not done above 5), login_alerts. `action` is a setup method, `"sessions"` or null.
 - `GET /sessions` -> `{items: [{id, device, started_at, last_active_at, current}]}` newest activity first. `device` is
@@ -36,8 +36,10 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
   thief hold); feed by revoking at the engine the token Agora itself holds and forgetting it. `message` and
   `still_open` are plain words for the member (`complete` false while anything is still open) and never name the chat
   or feed engine: clients must show them instead of claiming everything ended.
-- `GET /setup/{totp|passkey|recovery-codes|password}` -> `{method, action, url}`; action is `CONFIGURE_TOTP`,
-  `webauthn-register-passwordless`, `CONFIGURE_RECOVERY_AUTHN_CODES` or `UPDATE_PASSWORD`. The URL has no PKCE values:
+- `DELETE /connections/google` -> `{disconnected: true}`: stop Google from signing the member in (`connections.py`). 401
+  `reauth_required` without a fresh sign-in, 404 when not connected, 409 when no password or passkey would be left.
+- `GET /setup/{totp|passkey|recovery-codes|password|google}` -> `{method, action, url}`; action is `CONFIGURE_TOTP`,
+  `webauthn-register-passwordless`, `CONFIGURE_RECOVERY_AUTHN_CODES`, `UPDATE_PASSWORD` or `idp_link:google`. The URL has no PKCE values:
   the web app adds `kc_action` to its own PKCE sign-in request (see `web/src/components/security/`).
 - `GET /known-devices` -> `{items: [{device, first_seen, last_seen}]}`.
 - 503 "Sign-in settings are unavailable right now..." when Keycloak cannot be reached.
@@ -57,6 +59,7 @@ payload `{user_id, type, time, client_id, browser, os, ip_prefix_hash, credentia
   The very first sign-in is not alerted.
 - `UPDATE_PASSWORD`, `RESET_PASSWORD`, `UPDATE_TOTP`, `REMOVE_TOTP`, `UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL` ->
   `notify(kind="security.credential_changed")`.
+- `FEDERATED_IDENTITY_LINK`, `IDENTITY_PROVIDER_LINK_ACCOUNT` (an outside account was connected) -> the same notification kind.
 Consumes `user.deleted` (drops fingerprints). Publishes `security.session_ended {user_id, scope: one|all}`.
 
 ## Unverified / limits

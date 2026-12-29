@@ -108,6 +108,10 @@ body, input, button, select, textarea, .pf-v5-c-button, .pf-v5-c-form-control, .
 
 /* Alerts: readable, not shouting. */
 .pf-v5-c-alert { border-radius: 4px; background: color-mix(in srgb, var(--ag-danger) 8%, var(--ag-surface)); }
+.pf-v5-c-alert.pf-m-info, .pf-v5-c-login__main:has(#linkAccount) .pf-v5-c-alert {
+  --pf-v5-c-alert--BorderTopColor: var(--ag-primary); --pf-v5-c-alert__title--Color: var(--ag-text);
+  --pf-v5-c-alert__icon--Color: var(--ag-primary); background: color-mix(in srgb, var(--ag-primary) 10%, var(--ag-surface));
+}
 .pf-v5-c-alert__title, .kc-feedback-text { font-weight: 400; }
 
 a, .pf-v5-c-button.pf-m-link { color: var(--ag-primary); }
@@ -120,3 +124,12 @@ a:hover, .pf-v5-c-button.pf-m-link:hover { color: var(--ag-primary-strong); }
   --pf-v5-c-button--m-control--hover--Color: var(--ag-text);
   --pf-v5-c-button--m-control--after--BorderBottomColor: var(--ag-border);
 }
+
+/* Google and other providers: one "or" is enough when the passkey button already has it. */
+.pf-v5-c-login__main:has(#authenticateWebAuthnButton) .kc-login-divider:has(+ #kc-social-providers) { display: none; }
+.pf-v5-c-login__main:has(#authenticateWebAuthnButton) #kc-social-providers { margin-block-start: 0.5rem; }
+
+/* First sign-in with Google: what the form is for. */
+#agora-first-signin { margin-block: 0.75rem 1.5rem; color: var(--ag-muted); font-size: 0.875rem; line-height: 1.5; }
+#agora-first-signin p + p { margin-block-start: 0.5rem; }
+#kc-link-idp-form, form:has([name="continue"]) { margin-block-start: 1rem; }

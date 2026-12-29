@@ -30,7 +30,7 @@ export function privacyFor(minAge: number): LegalDoc {
     ] },
     { id: "collect", heading: "2. What we collect", body: [
       ul(
-        "Account: your email address, the name you choose, and, if you sign in with it, your ORCID iD.",
+        "Account: your email address, the name you choose, and, if you sign in with it, your ORCID iD. If you sign in with Google, Google gives us your name, your email address and an account number, and nothing else from your Google account; Google learns that you use Agora.",
         adultsOnly
           ? "Age check: when you sign up we check once that you are 18 or older. We do not store your date of birth, only that the check was passed."
           : "Age check: when you sign up we check once that you meet the minimum age. We do not store your date of birth, only that the check was passed (and whether you are an adult, so paid features can be limited).",
