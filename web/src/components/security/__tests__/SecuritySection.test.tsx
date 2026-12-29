@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { setMockMode } from "@/lib/api/http";
+import { ApiError, setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { security, type SignOutEverywhere } from "@/lib/api/security";
+import { security, type SecurityOverview, type SignOutEverywhere } from "@/lib/api/security";
 import { setupDestination, SecuritySection } from "../SecuritySection";
 import { SignoutResult } from "../SignoutResult";
 import { devSession, getSession, setSession } from "@/lib/auth/session";
@@ -26,6 +26,62 @@ describe("security api (mock)", () => {
 
   it("keeps mock setup local", async () => {
     expect(await setupDestination("totp")).toEqual({ url: "/settings?security=updated#security", local: true });
+  });
+});
+
+describe("Google", () => {
+  const row = async () => within((await screen.findByText("Google")).closest("li")!);
+  const answer = async (o: Partial<SecurityOverview>) => {
+    const now = await security.overview();
+    vi.spyOn(security, "overview").mockResolvedValue({ ...now, ...o });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__AGORA_CONFIG__;
+    window.history.replaceState({}, "", "/settings");
+  });
+
+  it("is not mentioned while the server has no Google sign-in", async () => {
+    render(<SecuritySection />);
+    await screen.findByText("Authenticator app");
+    expect(screen.queryByText("Google")).toBeNull();
+  });
+
+  it("connects, shows which account, and disconnects after asking", async () => {
+    window.__AGORA_CONFIG__ = { googleSignin: true };
+    render(<SecuritySection />);
+    await userEvent.click((await row()).getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Connected: ada.lovelace@example.com")).toBeInTheDocument();
+    await userEvent.click((await row()).getByRole("button", { name: "Disconnect" }));
+    expect((await security.overview()).google).toBe(true);
+    await userEvent.click((await row()).getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Google is disconnected");
+  });
+
+  it("keeps the only way in, and stays visible after Google is switched off", async () => {
+    await answer({ google: true, google_account: "a@example.com", password: false, passkeys: 0 });
+    render(<SecuritySection />);
+    expect((await row()).getByText("Set a password to disconnect it")).toBeInTheDocument();
+    expect((await row()).queryByRole("button")).toBeNull();
+  });
+
+  it("asks for a fresh sign-in when the server wants one", async () => {
+    await answer({ google: true, google_account: null });
+    vi.spyOn(security, "disconnectGoogle").mockRejectedValue(new ApiError(401, "Sign in again", { code: "reauth_required" }));
+    render(<SecuritySection />);
+    await userEvent.click((await row()).getByRole("button", { name: "Disconnect" }));
+    await userEvent.click((await row()).getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeInTheDocument();
+  });
+
+  it.each([[true, "Google is connected"], [false, "Google was not connected"]])("says how connecting ended (%s)", async (google, text) => {
+    window.__AGORA_CONFIG__ = { googleSignin: true };
+    window.history.replaceState({}, "", "/settings?security=google");
+    await answer({ google });
+    render(<SecuritySection />);
+    await screen.findByText("Google");
+    expect(screen.getByRole(google ? "status" : "alert")).toHaveTextContent(text);
   });
 });
 

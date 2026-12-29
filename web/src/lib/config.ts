@@ -14,6 +14,8 @@ export interface PublicConfig {
   socialUrl: string;
   /** Show "Sign in with ORCID" only once the ORCID sign-in is registered (NEXT_PUBLIC_ORCID_SIGNIN=1). */
   orcidSignin: boolean;
+  /** Show "Sign in with Google" once a Google client is entered (NEXT_PUBLIC_GOOGLE_SIGNIN=1, set by GOOGLE_SIGNIN). */
+  googleSignin: boolean;
   /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13 or 18, default 18 = adults-only, the founder 2026-12-12). Keep it
    * equal to the API's AGORA_MIN_AGE. Only the Terms and Privacy pages state it; elsewhere it only hides wording
    * about younger members. */
@@ -48,6 +50,7 @@ export function envConfig(env: Record<string, string | undefined> = {
   NEXT_PUBLIC_SOCIAL_URL: process.env.NEXT_PUBLIC_SOCIAL_URL,
   NEXT_PUBLIC_MASTODON_URL: process.env.NEXT_PUBLIC_MASTODON_URL,
   NEXT_PUBLIC_ORCID_SIGNIN: process.env.NEXT_PUBLIC_ORCID_SIGNIN,
+  NEXT_PUBLIC_GOOGLE_SIGNIN: process.env.NEXT_PUBLIC_GOOGLE_SIGNIN,
   NEXT_PUBLIC_AGORA_MIN_AGE: process.env.NEXT_PUBLIC_AGORA_MIN_AGE,
 }): PublicConfig {
   return {
@@ -60,6 +63,7 @@ export function envConfig(env: Record<string, string | undefined> = {
     chatUrl: trim(env.NEXT_PUBLIC_CHAT_URL || env.NEXT_PUBLIC_ZULIP_URL || "http://localhost:9991"),
     socialUrl: trim(env.NEXT_PUBLIC_SOCIAL_URL || env.NEXT_PUBLIC_MASTODON_URL || "http://localhost:3001"),
     orcidSignin: flag(env.NEXT_PUBLIC_ORCID_SIGNIN),
+    googleSignin: flag(env.NEXT_PUBLIC_GOOGLE_SIGNIN),
     minAge: parseMinAge(env.NEXT_PUBLIC_AGORA_MIN_AGE),
   };
 }
@@ -79,6 +83,7 @@ export const config: PublicConfig = {
   get chatUrl() { return current().chatUrl; },
   get socialUrl() { return current().socialUrl; },
   get orcidSignin() { return current().orcidSignin; },
+  get googleSignin() { return current().googleSignin; },
   get minAge() { return current().minAge; },
 };
 

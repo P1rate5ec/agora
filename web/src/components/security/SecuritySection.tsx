@@ -4,11 +4,15 @@ import { security, type SecurityOverview, type SetupMethod, type SignedInSession
 import { isMock } from "@/lib/api/http";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { clearSession, getSession } from "@/lib/auth/session";
+import { saveReturnTo } from "@/lib/auth/returnTo";
+import { isReauthRequired } from "@/lib/vault/keyChange";
+import { config } from "@/lib/config";
 import { saveSignoutNotice } from "@/lib/auth/signoutNotice";
 import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
 import { Glyph } from "@/components/Glyph";
+import { REAUTH_ASK, ReauthAsk } from "@/components/privacy/ReauthAsk";
 import { Async, timeAgo } from "@/components/ui";
 
 /** Where a "Set up" button goes: the member's own sign-in request with the setup step added (PKCE kept), so they
@@ -133,13 +137,22 @@ function KnownDevices() {
   );
 }
 
+/** What to say after the trip to "Connect Google" (`?security=google`, see `setup` below). */
+function afterGoogle(o: SecurityOverview): { ok?: string; failed?: string } {
+  if (new URLSearchParams(window.location.search).get("security") !== "google") return {};
+  return o.google ? { ok: "Google is connected. You can sign in with it from now on." }
+    : { failed: "Google was not connected. Either the step was cancelled, or that Google account already signs in to another Agora account." };
+}
+
 function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedInSession[]; reload: () => void }) {
   const [busy, setBusy] = useState<SetupMethod | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(() => afterGoogle(o).ok ?? null);
+  const [err, setErr] = useState<string | null>(() => afterGoogle(o).failed ?? null);
+  const [reauth, setReauth] = useState(false);
   async function setup(method: SetupMethod) {
     setBusy(method);
     setErr(null);
+    setMsg(null);
     try {
       const dest = await setupDestination(method);
       if (dest.local && isMock()) {
@@ -148,10 +161,24 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
         setBusy(null);
         return;
       }
+      // Back here afterwards, and not to Home; `security=google` lets this screen say how that step ended.
+      saveReturnTo(method === "google" ? "/settings?security=google#security" : "/settings#security");
       window.location.assign(dest.url);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not open sign-in settings");
       setBusy(null);
+    }
+  }
+  async function disconnect() {
+    setErr(null);
+    setMsg(null);
+    try {
+      await security.disconnectGoogle();
+      setMsg("Google is disconnected. Sign in with your username or email from now on.");
+      reload();
+    } catch (e) {
+      if (isReauthRequired(e)) setReauth(true);
+      else setErr(e instanceof Error ? e.message : "That didn't work. Please try again.");
     }
   }
   const btn = (method: SetupMethod, label: string, opts: { primary?: boolean; disabled?: boolean } = {}) => (
@@ -166,11 +193,25 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
     <>
       {msg && <p role="status" className="alert">{msg}</p>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
+      {reauth && (
+        <div className="alert stack" role="status">
+          <p>{REAUTH_ASK}</p>
+          <ReauthAsk onCancel={() => setReauth(false)} />
+        </div>
+      )}
       <ul className="st-people" aria-label="Sign-in methods">
         <StatusRow title="Password" on={o.password}
           status={o.password ? (o.password_set_at ? `Set ${timeAgo(o.password_set_at)}` : "Set") : "You sign in with another account"}>
           {btn("password", o.password ? "Change" : "Set a password")}
         </StatusRow>
+        {(config.googleSignin || o.google) && (
+          <StatusRow title="Google" on={o.google}
+            status={o.google ? `Connected${o.google_account ? `: ${o.google_account}` : ""}` : "Not connected"}>
+            {!o.google ? btn("google", "Connect") : o.password || o.passkeys > 0 ? (
+              <ConfirmButton label="Disconnect" yesLabel="Disconnect" question="Stop signing in with Google?" onConfirm={disconnect} />
+            ) : <span className="small muted">Set a password to disconnect it</span>}
+          </StatusRow>
+        )}
         <StatusRow title="Authenticator app" on={o.authenticator_app}
           status={o.authenticator_app ? "On: you'll enter a code from the app when you sign in" : "Off"}>
           {!o.authenticator_app && btn("totp", "Set up", { primary: true })}

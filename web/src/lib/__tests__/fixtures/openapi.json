@@ -89017,6 +89017,58 @@
     ]
    }
   },
+  "/v1/security/connections/google": {
+   "delete": {
+    "description": "Stop Google from signing this member in. Needs a fresh sign-in; 409 while Google is the only way in.",
+    "operationId": "disconnect_google_v1_security_connections_google_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Disconnect Google V1 Security Connections Google Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disconnect Google",
+    "tags": [
+     "security"
+    ]
+   }
+  },
   "/v1/security/known-devices": {
    "get": {
     "description": "Coarse labels of where the member has signed in from (last 180 days), used for sign-in alerts.",
@@ -89244,7 +89296,8 @@
         "totp",
         "passkey",
         "recovery-codes",
-        "password"
+        "password",
+        "google"
        ],
        "title": "Method",
        "type": "string"

@@ -9,10 +9,11 @@ from typing import Any, Literal, TypeVar
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
+from agora.core.auth import require_recent_auth
 from agora.core.db import get_db
 from agora.modules.account.api import MemberHuman
 
-from . import keycloak, service
+from . import connections, keycloak, service
 
 router = APIRouter(prefix="/security", tags=["security"])
 DB = Depends(get_db)
@@ -67,8 +68,16 @@ def sign_out_everywhere(p: MemberHuman, db: Session = DB) -> dict[str, Any]:
 
 
 @router.get("/setup/{method}")
-def get_setup(method: Literal["totp", "passkey", "recovery-codes", "password"], p: MemberHuman) -> dict[str, Any]:
+def get_setup(method: Literal["totp", "passkey", "recovery-codes", "password", "google"], p: MemberHuman) -> dict[str, Any]:
     return service.setup_url(method)
+
+
+@router.delete("/connections/google")
+def disconnect_google(p: MemberHuman, db: Session = DB) -> dict[str, Any]:
+    """Stop Google from signing this member in. Needs a fresh sign-in; 409 while Google is the only way in."""
+    require_recent_auth(p, "disconnect Google")
+    _kc(lambda: connections.disconnect_google(db, p.user_id))
+    return {"disconnected": True}
 
 
 @router.get("/known-devices")

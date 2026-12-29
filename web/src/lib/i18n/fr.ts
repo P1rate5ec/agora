@@ -77,6 +77,7 @@ export const fr: Record<MessageKey, string> = {
   "signin.devUser": "Identifiant d'utilisateur (dev)",
   "signin.devSubmit": "Se connecter (dev)",
   "signin.submit": "Se connecter",
+  "signin.google": "Se connecter avec Google",
   "signin.orcid": "Se connecter avec ORCID",
   "signin.checkTitle": "Une petite vérification",
   "signin.dob": "Date de naissance",

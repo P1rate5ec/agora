@@ -1,7 +1,7 @@
 // Matches services/agora/modules/security/router.py.
 import { http } from "./http";
 
-export type SetupMethod = "totp" | "passkey" | "recovery-codes" | "password";
+export type SetupMethod = "totp" | "passkey" | "recovery-codes" | "password" | "google";
 
 export interface CheckupItem {
   key: string;
@@ -20,6 +20,9 @@ export interface SecurityOverview {
   recovery_codes: boolean;
   recovery_codes_left: number | null;
   two_factor: boolean;
+  /** Google signs this member in too, and the address of that Google account. */
+  google: boolean;
+  google_account: string | null;
   sessions_count: number;
   /** True only while Agora actually receives sign-in events (audit N16). */
   login_alerts: boolean;
@@ -44,6 +47,8 @@ export const security = {
   sessions: async () => (await http.get<{ items: SignedInSession[] }>("/security/sessions")).items,
   knownDevices: async () => (await http.get<{ items: KnownDevice[] }>("/security/known-devices")).items,
   endSession: (id: string) => http.del<{ ended: boolean }>(`/security/sessions/${encodeURIComponent(id)}`),
+  /** Needs a sign-in from the last minutes (401 reauth_required), and another way in (409). */
+  disconnectGoogle: () => http.del<{ disconnected: boolean }>("/security/connections/google"),
   /** Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).
    *  `ended` is null while the sign-in service is unreachable (the logout is queued and retried). */
   signOutEverywhere: () => http.post<SignOutEverywhere>("/security/sign-out-everywhere"),

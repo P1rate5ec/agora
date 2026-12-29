@@ -22,7 +22,8 @@ import httpx
 # Event types the poller reads (LOGIN for new-sign-in alerts, credential changes, and REGISTER/DELETE_ACCOUNT so the
 # account module also learns of them when no webhook listener is installed).
 EVENT_TYPES = ("LOGIN", "REGISTER", "DELETE_ACCOUNT", "UPDATE_PASSWORD", "RESET_PASSWORD", "UPDATE_TOTP",
-               "REMOVE_TOTP", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL")
+               "REMOVE_TOTP", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL", "FEDERATED_IDENTITY_LINK",
+               "IDENTITY_PROVIDER_LINK_ACCOUNT")
 CREDENTIAL_TYPES = ("password", "otp", "webauthn", "webauthn-passwordless", "recovery-authn-codes")
 
 
@@ -35,6 +36,8 @@ class KeycloakAdminLike(Protocol):
     def delete_session(self, session_id: str) -> None: ...
     def logout_all(self, sub: str) -> None: ...
     def list_credentials(self, sub: str) -> list[dict[str, Any]]: ...
+    def list_connections(self, sub: str) -> dict[str, str]: ...
+    def remove_connection(self, sub: str, provider: str) -> None: ...
     def delete_user(self, sub: str) -> None: ...
     def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]: ...
 
@@ -112,6 +115,14 @@ class KeycloakAdmin:
     def list_credentials(self, sub: str) -> list[dict[str, Any]]:
         return [_credential(c) for c in (self._call("GET", f"/users/{sub}/credentials") or [])]
 
+    def list_connections(self, sub: str) -> dict[str, str]:
+        """Outside accounts that sign this member in: {provider alias: the account's name there}."""
+        rows = self._call("GET", f"/users/{sub}/federated-identity") or []
+        return {str(r.get("identityProvider", "")): str(r.get("userName") or "") for r in rows}
+
+    def remove_connection(self, sub: str, provider: str) -> None:
+        self._call("DELETE", f"/users/{sub}/federated-identity/{provider}")
+
     def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]:
         """Stored user events of the realm (newest first), for sign-in alerts without an event-listener SPI (audit
         N16). Needs realm-management view-events on the service account and eventsEnabled with the types below."""
@@ -159,6 +170,7 @@ class FakeKeycloakAdmin:
     deleted: set[str] = field(default_factory=set)
     events: list[dict[str, Any]] = field(default_factory=list)  # Keycloak event representations, any order
     roles: dict[str, set[str]] = field(default_factory=dict)
+    connections: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def _ensure(self, sub: str) -> None:
         if sub in self.sessions or not self.seed:
@@ -186,6 +198,12 @@ class FakeKeycloakAdmin:
         self._ensure(sub)
         return [dict(c) for c in self.credentials[sub]]
 
+    def list_connections(self, sub: str) -> dict[str, str]:
+        return dict(self.connections.get(sub, {}))
+
+    def remove_connection(self, sub: str, provider: str) -> None:
+        self.connections.get(sub, {}).pop(provider, None)
+
     def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]:
         rows = sorted(self.events, key=lambda e: e.get("time", 0), reverse=True)  # newest first, like Keycloak
         return [dict(e) for e in rows[first:first + max_results]]
@@ -193,6 +211,7 @@ class FakeKeycloakAdmin:
     def delete_user(self, sub: str) -> None:
         self.sessions.pop(sub, None)
         self.credentials.pop(sub, None)
+        self.connections.pop(sub, None)
         self.deleted.add(sub)
         self.roles.pop(sub, None)
 

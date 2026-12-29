@@ -15,7 +15,7 @@ def on_keycloak_event(db: Session, payload: dict[str, Any]) -> None:
     etype = str(payload.get("type") or "").upper()
     if etype == "LOGIN":
         service.record_login(db, payload)
-    elif etype in service.CREDENTIAL_EVENTS:
+    elif etype in service.CREDENTIAL_EVENTS | service.LINK_EVENTS:
         service.credential_changed(db, payload)
 
 
