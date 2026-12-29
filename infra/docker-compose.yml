@@ -338,6 +338,7 @@ services:
       AGORA_ANDROID_CERT_SHA256: ${AGORA_ANDROID_CERT_SHA256:-}
       AGORA_IOS_APP_ID: ${AGORA_IOS_APP_ID:-}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
+      NEXT_PUBLIC_GOOGLE_SIGNIN: ${GOOGLE_SIGNIN:-0}  # infra/keycloak/google_signin.py sets it (docs: infra/keycloak/README.md)
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

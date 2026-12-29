@@ -30,6 +30,7 @@
     "DELETE_ACCOUNT",
     "UPDATE_PROFILE",
     "IDENTITY_PROVIDER_LINK_ACCOUNT",
+    "FEDERATED_IDENTITY_LINK",
     "UPDATE_TOTP",
     "REMOVE_TOTP",
     "UPDATE_CREDENTIAL",
@@ -361,7 +362,7 @@
       "providerId": "oidc",
       "enabled": true,
       "trustEmail": false,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "agora-first-broker",
       "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "authorizationUrl": "https://orcid.org/oauth/authorize",
@@ -386,14 +387,19 @@
       "providerId": "google",
       "enabled": true,
       "trustEmail": false,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "agora-first-broker",
       "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "clientId": "${GOOGLE_CLIENT_ID}",
         "clientSecret": "${GOOGLE_CLIENT_SECRET}",
         "defaultScope": "openid profile email",
-        "syncMode": "IMPORT"
-      }
+        "syncMode": "IMPORT",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "prompt": "select_account"
+      },
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false
     },
     {
       "alias": "apple",
@@ -401,7 +407,7 @@
       "providerId": "oidc",
       "enabled": true,
       "trustEmail": false,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "agora-first-broker",
       "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "authorizationUrl": "https://appleid.apple.com/auth/authorize",
@@ -437,6 +443,16 @@
         "claim": "email",
         "user.attribute": "email",
         "syncMode": "INHERIT"
+      }
+    },
+    {
+      "name": "no-username-from-google",
+      "identityProviderAlias": "google",
+      "identityProviderMapper": "oidc-username-idp-mapper",
+      "config": {
+        "template": "${CLAIM.agora-asks-for-a-username}",
+        "target": "LOCAL",
+        "syncMode": "IMPORT"
       }
     }
   ],
@@ -800,12 +816,87 @@
       ]
     },
     {
+      "alias": "agora-post-broker-member-step",
+      "description": "After a Google/Apple/ORCID sign-in: a member who has a second step (app, security key, passkey or recovery codes) shows it, as after a password; not again when it was just shown to connect the account",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "cond-not-admin-post-broker"
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30,
+          "authenticatorConfig": "cond-not-moderator-post-broker"
+        },
+        {
+          "authenticator": "conditional-credential",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 35,
+          "authenticatorConfig": "cond-no-second-step-yet"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 40
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "webauthn-authenticator-passwordless",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 70
+        }
+      ]
+    },
+    {
       "alias": "agora-post-broker",
-      "description": "After every Google/Apple/ORCID sign-in: the engine gate (third-pass N1) and, for staff, a passkey or TOTP (third-pass N10). One flow, because an identity provider has a single post-broker flow.",
+      "description": "After every Google/Apple/ORCID sign-in: the second step (staff: security key or TOTP; members: when they have one) and the engine gate. One flow, because an identity provider has a single post-broker flow.",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
+        {
+          "authenticator": "allow-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 5
+        },
         {
           "flowAlias": "agora-post-broker-mfa-admin",
           "requirement": "CONDITIONAL",
@@ -819,6 +910,13 @@
           "userSetupAllowed": false,
           "autheticatorFlow": true,
           "priority": 20
+        },
+        {
+          "flowAlias": "agora-post-broker-member-step",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 25
         },
         {
           "flowAlias": "agora-engine-gate post-broker",
@@ -1114,6 +1212,128 @@
           "authenticatorConfig": "amr-otp"
         }
       ]
+    },
+    {
+      "alias": "agora-first-broker",
+      "description": "First sign-in with Google/Apple/ORCID: choose a username, then a new account, or connect to the account that already has this e-mail address (its password and second step, never a mail link)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-review-profile",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "agora-review-always"
+        },
+        {
+          "flowAlias": "agora-first-broker account",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-first-broker account",
+      "description": "A new account, or the existing one",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-create-user-if-unique",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "agora-create-unique"
+        },
+        {
+          "flowAlias": "agora-first-broker connect",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-first-broker connect",
+      "description": "The address or username is taken: only whoever can sign in to that account may connect it",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-confirm-link",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "idp-username-password-form",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        },
+        {
+          "flowAlias": "agora-first-broker second step",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-first-broker second step",
+      "description": "Whoever has a second step (app, security key, passkey or recovery codes) shows it before the account is connected",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        },
+        {
+          "authenticator": "webauthn-authenticator-passwordless",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 40
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        }
+      ]
     }
   ],
   "authenticatorConfig": [
@@ -1214,9 +1434,50 @@
         "condUserRole": "agora-member",
         "negate": "true"
       }
+    },
+    {
+      "alias": "cond-not-admin-post-broker",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-moderator-post-broker",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-no-second-step-yet",
+      "config": {
+        "credentials": "otp##webauthn##webauthn-passwordless##recovery-authn-codes",
+        "included": "false"
+      }
+    },
+    {
+      "alias": "agora-review-always",
+      "config": {
+        "update.profile.on.first.login": "on"
+      }
+    },
+    {
+      "alias": "agora-create-unique",
+      "config": {
+        "require.password.update.after.registration": "false"
+      }
     }
   ],
   "requiredActions": [
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 50
+    },
     {
       "alias": "webauthn-register",
       "name": "Webauthn Register",
@@ -1256,6 +1517,14 @@
       "enabled": true,
       "defaultAction": false,
       "priority": 30
+    },
+    {
+      "alias": "idp_link",
+      "name": "Connect a sign-in provider",
+      "providerId": "idp_link",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 100
     }
   ]
 }

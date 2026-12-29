@@ -24,8 +24,8 @@ the apps. Apple's secret is a signed JWT that must be regenerated at least every
 
 **No e-mail trust for account linking (third-pass audit A9).** All three providers have `trustEmail: false`: an e-mail
 address claimed by Google, Apple or ORCID is not taken as verified, so the first broker login cannot attach an
-outside sign-in to an existing Agora account on the e-mail alone; the member confirms the link (password or the
-verification mail). Sign-in with Google/Apple keeps working. Running servers: Identity providers -> google/apple ->
+outside sign-in to an existing Agora account on the e-mail alone; the member connects the two by signing in to the
+Agora account (flow `agora-first-broker`, see "Google sign-in"; a mailed link is not enough). Sign-in with Google/Apple keeps working. Running servers: Identity providers -> google/apple ->
 "Trust Email" off (admin API: `PUT /admin/realms/agora/identity-provider/instances/<alias>` with `trustEmail:false`);
 `deploy/test-server/bootstrap.sh` does it on the test server.
 
@@ -47,6 +47,39 @@ not the internal secret; audit M14): headers `X-Agora-Timestamp: <unix seconds>`
 source allow-list `AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS`. A listener that cannot sign this way needs a small relay that
 does (reference: `services/agora/modules/account/webhook.py` `sign`). Until then, the API creates a user on first valid token
 (`get_principal`), so the webhook is an optimisation for deletes/email changes, not required for login.
+
+## Google sign-in
+
+Off until the owner's own Google client is entered on the server. `google_signin.py` does all of it, on a new server and
+on one that was set up before (Python 3.9+ standard library and Docker only, works on Linux and macOS):
+
+```sh
+python3 infra/keycloak/google_signin.py           # on or off, and the redirect address to enter at Google
+python3 infra/keycloak/google_signin.py on        # asks for the client ID and the secret (not shown), checks them, switches on
+python3 infra/keycloak/google_signin.py off       # takes the button away; members and their connections stay
+```
+
+`on` saves `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_SIGNIN=1` in `infra/.env` (mode 600). Start the web
+container again for the web app's own button, and Keycloak's when the theme files are newer than the container (it
+caches pages). At Google the client is a "Web application" with one authorized redirect address,
+`https://id.<DOMAIN>/realms/agora/broker/google/endpoint` (`status` prints it with the server's host prefix), no
+JavaScript origins, audience "External", published.
+
+What Google is asked: `openid profile email`, with PKCE and the account chooser; no offline access, and its tokens are
+not stored. What happens then:
+
+- **Someone new** chooses a username (never filled in from the Google address: members see it), can change the name,
+  confirms the address by mail where e-mail confirmation is on (`trustEmail` is false), sets up the second step, and then
+  meets the same age check, invitation and terms as everyone (the API does those).
+- **Someone whose address already has an Agora account** is not signed in to it. They sign in to that account once, with
+  its password and its second step; then the two are connected. An unconfirmed or borrowed address opens nothing.
+- **A signed-in member** connects or disconnects Google in Settings, Security (`kc_action=idp_link:google`). They are
+  told of every new connection. The last way in cannot be disconnected.
+- **Second step.** Google counts as the password, not as the second step: members give their authenticator code after
+  Google too (`agora-post-broker-member-step`), staff as before.
+
+Tests: `services/tests/core/test_google_signin.py` (rules and script, always) and
+`services/tests/live/test_google_signin_live.py` (a real Keycloak with a stand-in for Google; `AGORA_LIVE_GOOGLE=1`).
 
 ## Registration and invites: who may become a member
 
